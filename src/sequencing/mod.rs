@@ -170,8 +170,9 @@ const REF_AMPLICON_RRL: &str =
 const REF_AMPLICON_RRL_MTB: &str =
     include_str!("../../res/sequences/references/23S_SP1F_SP2Rmod.fasta");
 /// Species → species group (complex) lookup from cosmic-seq (`scripts/04_ncbi_species_groups.py`:
-/// NCBI species groups, NCBI genus Mycobacteroides as the chelonae-abscessus complex, and the curated
-/// kansasii complex), copied here by
+/// NCBI species groups, NCBI genus Mycobacteroides as the chelonae-abscessus complex, NCBI genus
+/// Corynebacterium (label "Corynebacterium"), NCBI genus Nocardia (label "Nocardia"), and the
+/// curated kansasii complex), copied here by
 /// `scripts/sync_cosmic_seq.py`. Tab-separated, columns include `label` and `species`; species use
 /// GTDB's genus *Mycobacterium*.
 const REF_SPECIES_GROUPS: &str = include_str!("../../res/sequences/references/species_groups.tsv");
@@ -220,31 +221,70 @@ fn catalogue_species(description: &str) -> Option<String> {
     })
 }
 
+/// The erm(41)-style name ([`DESC_ABSCESSUS`], [`DESC_BOLLETII`], [`DESC_MASSILIENSE`]) of an
+/// *M. abscessus* complex hit description, whatever genus or naming the reference uses
+/// ("Mycobacteroides abscessus", "Mycobacterium massiliense", "... subsp. bolletii"). A plain
+/// "abscessus" is subsp. *abscessus* (the other two are always named). `None` otherwise.
+pub(crate) fn abscessus_subspecies_desc(description: &str) -> Option<&'static str> {
+    match canonical_binomial(description)?.as_str() {
+        "Mycobacterium bolletii" => Some(DESC_BOLLETII),
+        "Mycobacterium massiliense" => Some(DESC_MASSILIENSE),
+        "Mycobacterium abscessus" => Some(if description.contains("subsp. bolletii") {
+            DESC_BOLLETII
+        } else if description.contains("subsp. massiliense") {
+            DESC_MASSILIENSE
+        } else {
+            DESC_ABSCESSUS
+        }),
+        _ => None,
+    }
+}
+
 /// `species → label` from the cosmic-seq species group table; columns are found by header name.
+/// A group that is a whole genus (group name = the genus of its species, e.g. "Corynebacterium")
+/// is also keyed by the genus alone, for GTDB species NCBI does not list. Genus Mycobacteroides
+/// is no such group: the table writes its species as *Mycobacterium*.
 fn parse_species_groups(tsv: &str) -> std::collections::HashMap<String, &str> {
     let mut lines = tsv.lines();
     let header: Vec<&str> = lines.next().unwrap_or("").split('\t').collect();
     let column = |name: &str| header.iter().position(|h| h.trim() == name);
-    let (Some(label), Some(species)) = (column("label"), column("species")) else {
+    let (Some(group), Some(label), Some(species)) =
+        (column("group"), column("label"), column("species"))
+    else {
         return std::collections::HashMap::new();
     };
-    lines
-        .filter_map(|line| {
-            let fields: Vec<&str> = line.split('\t').collect();
-            let label = fields.get(label)?.trim();
-            let species = canonical_binomial(fields.get(species)?)?;
-            (!label.is_empty()).then_some((species, label))
-        })
-        .collect()
+    let mut groups = std::collections::HashMap::new();
+    for line in lines {
+        let fields: Vec<&str> = line.split('\t').collect();
+        let (Some(group), Some(label), Some(species)) = (
+            fields.get(group).map(|g| g.trim()),
+            fields.get(label).map(|l| l.trim()),
+            fields.get(species).and_then(|s| canonical_binomial(s)),
+        ) else {
+            continue;
+        };
+        if label.is_empty() {
+            continue;
+        }
+        if species.split(' ').next() == Some(group) {
+            groups.insert(group.to_string(), label);
+        }
+        groups.insert(species, label);
+    }
+    groups
 }
 
 /// Species group label (e.g. "M. kansasii complex") of a hit description. The lookup uses
 /// [`canonical_binomial`], so "Mycobacteroides abscessus subsp. massiliense" and
 /// "[Mycobacterium] chelonae" match the table's "Mycobacterium abscessus" / "... chelonae"; GTDB
-/// suffixes are already stripped by [`parse_multi_fasta`]. `None` for species in no group.
+/// suffixes are already stripped by [`parse_multi_fasta`]. A species not in the table falls back
+/// to its genus when the genus is a group (Corynebacterium, Nocardia). `None` for species in no group.
 pub(crate) fn species_group(description: &str) -> Option<&'static str> {
+    let binomial = canonical_binomial(description)?;
+    let genus = binomial.split(' ').next().unwrap_or_default();
     SPECIES_GROUPS
-        .get(&canonical_binomial(description)?)
+        .get(&binomial)
+        .or_else(|| SPECIES_GROUPS.get(genus))
         .copied()
 }
 /// pncA CDS + 50bp upstream promoter flank for each M. tuberculosis complex member with a
