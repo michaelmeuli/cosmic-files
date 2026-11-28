@@ -1,10 +1,10 @@
-date:    2026-11-26T08:31:33+01:00
-host:    u24-cva0000-117
+date:    2026-11-28T19:24:58+01:00
+host:    u24-cva0ls0-516
 user:    mimeul
 repo:    cosmic-seq
-commit:  64ba579ad02aba306a0b159dea4add67281addf8 (dirty)
+commit:  529e40dcdec9152f473b522f67fc9c8e982a43ef (clean)
 script:  scripts/05_export_cosmic_files.py
-env:     none (conda list sha256 none)
+env:     env_cosmic (conda list sha256 822d7876f477)
 inputs:
   /shares/sander.imm.uzh/MM/kansasii/output/cosmic-seq/results/references/fasta
   /shares/sander.imm.uzh/MM/kansasii/output/cosmic-seq/results/species_groups/species_groups.tsv
