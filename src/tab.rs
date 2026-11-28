@@ -471,7 +471,7 @@ pub enum Message {
     /// Alignment hits for an AB1 file the background scan didn't cover, computed on demand
     /// for the preview.
     Ab1Analysed(PathBuf, Vec<SeqIdHit>),
-    /// The preview asked for the hits below the cache's 98 % identity filter: re-align the
+    /// The preview asked for the hits below the cache's identity filter (`MIN_SEQ_ID_IDENTITY`): re-align the
     /// AB1 file in the background (not cached).
     Ab1LoadMoreHits(PathBuf),
     /// Result of [`Message::Ab1LoadMoreHits`]: the unfiltered top hits per source.

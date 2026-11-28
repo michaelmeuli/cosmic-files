@@ -69,12 +69,16 @@ use rrs::{RrsSnpCall, RrsSusceptibilityCalls};
 use rrs_mtb::{RrsMtbSnpCall, RrsMtbSusceptibilityCalls};
 use rrs3end::{Rrs3EndPosition1248, RrsSnpCall3End, RrsSusceptibilityCalls3End};
 
-pub const MIN_SEQ_ID_IDENTITY: f32 = 80.0;
-
-/// Minimum identity (percent) of a hit to be stored in any of the AB1 caches (in-memory, scan
-/// and preview disk caches). Lower hits are only shown when the preview asks for them
-/// ([`batch::analyse_ab1_all_hits`]), and those are never cached.
-pub const CACHE_MIN_IDENTITY: f32 = 98.0;
+/// Minimum identity (percent) of a hit, for two purposes that must agree:
+///
+/// - **Reporting:** a read is reported (CSV, PDF reports, preview calls) only if its best hit
+///   reaches it ([`batch::SampleSusceptibilityRecord::best_identity`], [`SeqIdHit::identity`]).
+/// - **Caching:** only hits reaching it are stored in the AB1 caches (in-memory, scan and
+///   preview disk caches; [`retain_cacheable`]). Lower hits are only shown when the preview
+///   asks for them ([`batch::analyse_ab1_all_hits`]), and those are never cached.
+///
+/// One constant for both, so the cached preview shows exactly what the reports use.
+pub const MIN_SEQ_ID_IDENTITY: f32 = 96.0;
 
 /// Maximum number of hits per [`RefSource`] kept after an alignment, cached or shown.
 pub const MAX_HITS_PER_SOURCE: usize = 10;
@@ -685,10 +689,10 @@ pub(crate) fn truncate_per_source(hits: &mut Vec<SeqIdHit>, n: usize) {
     });
 }
 
-/// Reduces `hits` to what the caches store: hits with identity ≥ [`CACHE_MIN_IDENTITY`], at
+/// Reduces `hits` to what the caches store: hits with identity ≥ [`MIN_SEQ_ID_IDENTITY`], at
 /// most [`MAX_HITS_PER_SOURCE`] per source, preserving order.
 pub(crate) fn retain_cacheable(hits: &mut Vec<SeqIdHit>) {
-    hits.retain(|h| h.identity >= CACHE_MIN_IDENTITY);
+    hits.retain(|h| h.identity >= MIN_SEQ_ID_IDENTITY);
     truncate_per_source(hits, MAX_HITS_PER_SOURCE);
 }
 
@@ -1413,14 +1417,14 @@ pub struct SeqData {
     /// listing doesn't touch AB1 files).
     pub read_opt: Option<Ab1Read>,
     pub seq_id_hits: Vec<SeqIdHit>,
-    /// Whether the hits below [`CACHE_MIN_IDENTITY`] were requested from the preview.
+    /// Whether the hits below [`MIN_SEQ_ID_IDENTITY`] were requested from the preview.
     pub more_hits: MoreHits,
 }
 
-/// State of the preview's "show alignments below 98 %" request for one item.
+/// State of the preview's "show alignments below [`MIN_SEQ_ID_IDENTITY`]" request for one item.
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
 pub enum MoreHits {
-    /// `seq_id_hits` are the cached hits (≥ [`CACHE_MIN_IDENTITY`] only).
+    /// `seq_id_hits` are the cached hits (≥ [`MIN_SEQ_ID_IDENTITY`] only).
     #[default]
     NotLoaded,
     /// The unfiltered re-alignment is running.
@@ -1868,8 +1872,8 @@ mod tests {
         let mut hits: Vec<_> = (0..12)
             .map(|i| hit(&format!("n{i}"), "x", Ncbi, 100.0 - i as f32 * 0.1))
             .collect();
-        hits.push(hit("n_low", "x", Ncbi, 97.9));
-        hits.push(hit("g1", "x", Gtdb, 98.0));
+        hits.push(hit("n_low", "x", Ncbi, 95.9));
+        hits.push(hit("g1", "x", Gtdb, 96.0));
         hits.push(hit("g2", "x", Gtdb, 90.0));
         super::retain_cacheable(&mut hits);
         let order: Vec<&str> = hits.iter().map(|h| h.accession.as_str()).collect();
