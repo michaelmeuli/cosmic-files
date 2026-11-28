@@ -253,7 +253,9 @@ pub struct SampleSusceptibilityRecord {
 /// 28: genus Corynebacterium is a species group: its 16S calls read "Corynebacterium".
 /// 29: chelonae-abscessus group label is "M. chelonae/abscessus complex".
 /// 30: genus Nocardia is a species group: its 16S calls read "Nocardia".
-pub(crate) const ANALYSIS_VERSION: u32 = 30;
+/// 31: NCBI subgenus Mycolicibacterium (1866885) is a species group: 16S calls read
+///     "M. fortuitum complex".
+pub(crate) const ANALYSIS_VERSION: u32 = 31;
 
 impl SampleSusceptibilityRecord {
     /// Highest identity over both reference sources; the report filters on this, so targets
@@ -1579,9 +1581,26 @@ mod tests {
         );
         // Split genera without a group keep their own name.
         assert_eq!(
-            call_16s(&[("Mycolicibacterium fortuitum", 99.0)]),
-            Some("Mycolicibacterium fortuitum".to_string())
+            call_16s(&[("Mycolicibacter terrae", 99.0)]),
+            Some("Mycolicibacter terrae".to_string())
         );
+    }
+
+    #[test]
+    fn species_16s_fortuitum_complex() {
+        // NCBI subgenus Mycolicibacterium (1866885): every species, in either genus spelling.
+        for description in [
+            "Mycolicibacterium fortuitum",
+            "Mycobacterium fortuitum subsp. acetamidolyticum",
+            "Mycolicibacterium peregrinum",
+            "Mycolicibacterium smegmatis",
+        ] {
+            assert_eq!(
+                call_16s(&[(description, 99.0)]),
+                Some("M. fortuitum complex".to_string()),
+                "{description}"
+            );
+        }
     }
 
     #[test]
