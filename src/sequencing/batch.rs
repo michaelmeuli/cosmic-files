@@ -255,11 +255,12 @@ pub struct SampleSusceptibilityRecord {
 /// 30: genus Nocardia is a species group: its 16S calls read "Nocardia".
 /// 31: NCBI subgenus Mycolicibacterium (1866885) is a species group: 16S calls read
 ///     "M. fortuitum complex".
-pub(crate) const ANALYSIS_VERSION: u32 = 31;
+/// 32: NCBI hsp65 pool (type material + ntm-db groEL2).
+pub(crate) const ANALYSIS_VERSION: u32 = 32;
 
 impl SampleSusceptibilityRecord {
     /// Highest identity over both reference sources; the report filters on this, so targets
-    /// with only GTDB references (hsp65, Mtb rpoB regions) are still reported.
+    /// with only GTDB references (Mtb rpoB regions) are still reported.
     #[must_use]
     pub fn best_identity(&self) -> Option<f32> {
         match (self.identity, self.identity_gtdb) {
