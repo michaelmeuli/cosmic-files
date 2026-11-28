@@ -222,5 +222,8 @@ identity** recomputes the pane's calls from the unfiltered hits.
 
 A background scan runs every 2 hours for each configured AB1 directory and writes
 `ab1_susceptibility_report.csv`, `rare_mutations.csv` (when there is something to list) and a PDF.
-Optional steps download new files from Microsynth, push the PDF to ntfy and email it. Details are
-in the [sequencing internals](SEQUENCING_INTERNALS.md#2-end-to-end-pipeline-periodic-scan).
+Optional steps download new files from Microsynth, push the PDF to ntfy and email it. With
+Microsynth sync on, the server is also polled every 15 minutes, and new results are scanned and
+reported as soon as they arrive. Details are in the
+[sequencing internals](SEQUENCING_INTERNALS.md#2-end-to-end-pipeline-periodic-scan) and in
+[scan scheduling](SCAN_SCHEDULING.md).

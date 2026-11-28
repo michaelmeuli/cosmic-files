@@ -70,7 +70,9 @@ graph LR
 `app.rs` subscribes to a **2-hour timer** for each configured scan directory (`ab1_scan_path`
 and, optionally, `ab1_scan_path_2`). When Microsynth sync is enabled, the timer for the first
 path fires `SyncMicrosynth`, which downloads new files before the scan. If the download fails,
-the scan still runs.
+the scan still runs. In between, `PollMicrosynth` checks the server every 15 minutes and scans
+only when it wrote new files. Syncs and scans of the first path never overlap. For the full
+sequencing, guards and report triggers, see [SCAN_SCHEDULING.md](SCAN_SCHEDULING.md).
 
 ```mermaid
 flowchart TD
