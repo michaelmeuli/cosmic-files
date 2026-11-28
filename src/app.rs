@@ -559,6 +559,9 @@ pub enum Message {
     /// Download new AB1 files from Microsynth into `ab1_scan_path`, then scan it.
     #[cfg(feature = "russh")]
     SyncMicrosynth,
+    /// Download new AB1 files from Microsynth; scan only when the sync wrote files.
+    #[cfg(feature = "russh")]
+    PollMicrosynth,
     #[cfg(feature = "russh")]
     MicrosynthSyncComplete(Result<crate::sequencing::microsynth::SyncSummary, String>),
     /// Edit one of the SMTP / email settings.
@@ -903,10 +906,27 @@ pub struct App {
     /// Whether the OS keyring holds a password for the configured SMTP user.
     #[cfg(feature = "russh")]
     smtp_password_saved: bool,
-    /// `.ab1` files written by the latest Microsynth sync, reported (and cleared) by the next
-    /// scan.
+    /// `.ab1` files written by Microsynth syncs that no scan has started on yet. The next
+    /// `ScanAb1Directory` moves them to `scanning_new_ab1`.
     #[cfg(feature = "russh")]
     pending_new_ab1: Vec<std::path::PathBuf>,
+    /// `.ab1` files the running scan of `ab1_scan_path` reports (and clears) when it completes.
+    #[cfg(feature = "russh")]
+    scanning_new_ab1: Vec<std::path::PathBuf>,
+    /// A Microsynth sync is running; another `SyncMicrosynth` / `PollMicrosynth` waits for it.
+    #[cfg(feature = "russh")]
+    microsynth_sync_running: bool,
+    /// Scan after the running sync even if it writes no files (a `SyncMicrosynth` asked for it).
+    #[cfg(feature = "russh")]
+    microsynth_scan_after_sync: bool,
+    /// The last Microsynth sync failed: polls are skipped until a full `SyncMicrosynth`
+    /// succeeds, so a wrong password isn't retried every few minutes.
+    #[cfg(feature = "russh")]
+    microsynth_sync_failed: bool,
+    /// A scan of `ab1_scan_path` is running.
+    ab1_scan_running: bool,
+    /// Another scan of `ab1_scan_path` was requested while one was running.
+    ab1_scan_queued: bool,
     #[cfg(all(feature = "wayland", feature = "desktop-applet"))]
     layer_sizes: FxHashMap<window::Id, Size>,
     #[cfg(all(feature = "wayland", feature = "desktop-applet"))]
@@ -2662,9 +2682,10 @@ impl App {
         out_dir: &std::path::Path,
     ) {
         use crate::sequencing::{
-            build_new_files_report_pdf, email_notify, kansasii_align_pdf::build_kansasii_alignment_pdf,
+            build_new_files_report_pdf, email_notify,
+            kansasii_align_pdf::build_kansasii_alignment_pdf,
         };
-        let new_files = std::mem::take(&mut self.pending_new_ab1);
+        let new_files = std::mem::take(&mut self.scanning_new_ab1);
         if new_files.is_empty() {
             return;
         }
@@ -2699,10 +2720,7 @@ impl App {
             log::info!("new Microsynth files: email not configured, PDFs saved only");
             return;
         }
-        let subject = format!(
-            "New AB1 files from Microsynth - {} file(s)",
-            selected.len()
-        );
+        let subject = format!("New AB1 files from Microsynth - {} file(s)", selected.len());
         let body = format!(
             "{} new AB1 file(s) were downloaded from Microsynth ({} in the report).\n\
              Attached: new-files report{}.",
@@ -2788,8 +2806,18 @@ impl App {
             "Enter to save in keyring"
         };
         vec![
-            field("SMTP host (new-files email)", "smtp.example.org", &c.smtp_host, SmtpField::Host),
-            field("SMTP port", "587", &c.smtp_port.to_string(), SmtpField::Port),
+            field(
+                "SMTP host (new-files email)",
+                "smtp.example.org",
+                &c.smtp_host,
+                SmtpField::Host,
+            ),
+            field(
+                "SMTP port",
+                "587",
+                &c.smtp_port.to_string(),
+                SmtpField::Port,
+            ),
             field("SMTP username", "", &c.smtp_username, SmtpField::Username),
             widget::settings::item::builder("SMTP password")
                 .control(
@@ -2798,8 +2826,18 @@ impl App {
                         .on_submit(|_| Message::SaveSmtpPassword),
                 )
                 .into(),
-            field("Email from", "lab@example.org", &c.email_from, SmtpField::From),
-            field("Email to (comma separated)", "a@example.org, b@example.org", &c.email_to, SmtpField::To),
+            field(
+                "Email from",
+                "lab@example.org",
+                &c.email_from,
+                SmtpField::From,
+            ),
+            field(
+                "Email to (comma separated)",
+                "a@example.org, b@example.org",
+                &c.email_to,
+                SmtpField::To,
+            ),
         ]
     }
 
@@ -3155,6 +3193,16 @@ impl Application for App {
             smtp_password_saved: false,
             #[cfg(feature = "russh")]
             pending_new_ab1: Vec::new(),
+            #[cfg(feature = "russh")]
+            scanning_new_ab1: Vec::new(),
+            #[cfg(feature = "russh")]
+            microsynth_sync_running: false,
+            #[cfg(feature = "russh")]
+            microsynth_scan_after_sync: false,
+            #[cfg(feature = "russh")]
+            microsynth_sync_failed: false,
+            ab1_scan_running: false,
+            ab1_scan_queued: false,
         };
 
         #[cfg(feature = "russh")]
@@ -3163,10 +3211,9 @@ impl Application for App {
                 &app.config.tb_config.microsynth_username,
             )
             .is_some();
-            app.smtp_password_saved = crate::sequencing::email_notify::load_password(
-                &app.config.tb_config.smtp_username,
-            )
-            .is_some();
+            app.smtp_password_saved =
+                crate::sequencing::email_notify::load_password(&app.config.tb_config.smtp_username)
+                    .is_some();
         }
 
         let mut commands = vec![app.update_config(), app.update(Message::CheckClipboard)];
@@ -6824,13 +6871,28 @@ impl Application for App {
                 }
             }
             #[cfg(feature = "russh")]
-            Message::SyncMicrosynth => {
+            Message::SyncMicrosynth | Message::PollMicrosynth => {
+                let full = matches!(message, Message::SyncMicrosynth);
+                if !full && self.microsynth_sync_failed {
+                    log::debug!("microsynth: poll skipped after a failed sync");
+                    return Task::none();
+                }
                 let username = self.config.tb_config.microsynth_username.clone();
                 let dest = std::path::PathBuf::from(&self.config.tb_config.ab1_scan_path);
                 let max_age_days = self.config.tb_config.report_max_age_days;
                 if username.is_empty() || dest.as_os_str().is_empty() {
-                    return self.update(Message::ScanAb1Directory);
+                    return if full {
+                        self.update(Message::ScanAb1Directory)
+                    } else {
+                        Task::none()
+                    };
                 }
+                self.microsynth_scan_after_sync |= full;
+                if self.microsynth_sync_running {
+                    // The running sync scans afterwards if this request needs it.
+                    return Task::none();
+                }
+                self.microsynth_sync_running = true;
                 return Task::future(async move {
                     let user = username.clone();
                     let password = tokio::task::spawn_blocking(move || {
@@ -6899,15 +6961,27 @@ impl Application for App {
             }
             #[cfg(feature = "russh")]
             Message::MicrosynthSyncComplete(result) => {
+                self.microsynth_sync_running = false;
+                let full = std::mem::take(&mut self.microsynth_scan_after_sync);
                 match result {
-                    Ok(summary) => self.pending_new_ab1 = summary.new_files,
+                    Ok(summary) => {
+                        self.microsynth_sync_failed = false;
+                        for path in summary.new_files {
+                            if !self.pending_new_ab1.contains(&path) {
+                                self.pending_new_ab1.push(path);
+                            }
+                        }
+                    }
                     Err(e) => {
                         log::warn!("microsynth: sync failed: {e}");
-                        self.pending_new_ab1.clear();
+                        self.microsynth_sync_failed = true;
                     }
                 }
-                // Always scan, so files already on disk are analysed even if the download failed.
-                return self.update(Message::ScanAb1Directory);
+                // A full sync always scans, so files already on disk are analysed even if the
+                // download failed; a poll scans only when it brought new files.
+                if full || !self.pending_new_ab1.is_empty() {
+                    return self.update(Message::ScanAb1Directory);
+                }
             }
             Message::SetNtfyTopic(v) => {
                 let mut tb_config = self.config.tb_config.clone();
@@ -6936,6 +7010,16 @@ impl Application for App {
                 if scan_path.is_empty() {
                     return Task::none();
                 }
+                if self.ab1_scan_running {
+                    // Run once more when this scan completes, so files that arrived meanwhile
+                    // are picked up.
+                    self.ab1_scan_queued = true;
+                    return Task::none();
+                }
+                self.ab1_scan_running = true;
+                // The files on disk now are the ones this scan reports as new.
+                #[cfg(feature = "russh")]
+                self.scanning_new_ab1.append(&mut self.pending_new_ab1);
                 let ab1_cache_path = self.config.tb_config.ab1_cache_path.clone();
                 let max_age_days = self.config.tb_config.report_max_age_days;
                 return Task::future(async move {
@@ -6956,6 +7040,7 @@ impl Application for App {
                 });
             }
             Message::Ab1ScanComplete(records) => {
+                self.ab1_scan_running = false;
                 let ab1_out_dir_csv = self.config.tb_config.ab1_out_dir_csv.clone();
                 let scan_path = self.config.tb_config.ab1_scan_path.clone();
                 let out_path = if !ab1_out_dir_csv.is_empty() {
@@ -7029,7 +7114,11 @@ impl Application for App {
                 if let Some(dir) = pdf_path.parent() {
                     self.report_new_files(&records, dir);
                 }
-                return self.refresh_ab1_items();
+                let refresh = self.refresh_ab1_items();
+                if std::mem::take(&mut self.ab1_scan_queued) {
+                    return Task::batch([refresh, self.update(Message::ScanAb1Directory)]);
+                }
+                return refresh;
             }
             Message::PreloadAb1Cache => {
                 let cache_files =
@@ -8945,6 +9034,13 @@ impl Application for App {
         }
 
         if !self.config.tb_config.ab1_scan_path.is_empty() {
+            #[cfg(feature = "russh")]
+            if self.microsynth_sync_enabled() {
+                subscriptions.push(
+                    iced::time::every(crate::sequencing::microsynth::POLL_INTERVAL)
+                        .map(|_| Message::PollMicrosynth),
+                );
+            }
             let every = iced::time::every(time::Duration::from_secs(2 * 60 * 60));
             // `Subscription::map` closures must not capture, so branch here.
             #[cfg(feature = "russh")]

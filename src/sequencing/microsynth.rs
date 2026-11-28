@@ -27,6 +27,9 @@ pub const HOST: &str = "shop.microsynth.com";
 pub const PORT: u16 = 22;
 /// Keyring service name under which the webshop password is stored.
 const KEYRING_SERVICE: &str = "cosmic-files-microsynth";
+/// How often the app polls the server for new orders between the 2-hour full runs. A poll
+/// that writes no `.ab1` files doesn't start a scan.
+pub const POLL_INTERVAL: Duration = Duration::from_secs(15 * 60);
 /// File in `dest` recording which remote archives were already extracted.
 const MANIFEST_NAME: &str = ".microsynth_sync.json";
 
@@ -615,9 +618,11 @@ mod tests {
         assert!(!dir.join("s1_rrl.seq").exists());
         assert!(!dir.join("report.pdf").exists());
         // Second extraction writes nothing: files already match.
-        assert!(extract_ab1_from_zip(&data, &dir, 1_700_000_000)
-            .unwrap()
-            .is_empty());
+        assert!(
+            extract_ab1_from_zip(&data, &dir, 1_700_000_000)
+                .unwrap()
+                .is_empty()
+        );
         std::fs::remove_dir_all(&dir).unwrap();
     }
 
@@ -632,9 +637,11 @@ mod tests {
                 .len(),
             1
         );
-        assert!(extract_ab1_from_zip(&older, &dir, 1_000_000_000)
-            .unwrap()
-            .is_empty());
+        assert!(
+            extract_ab1_from_zip(&older, &dir, 1_000_000_000)
+                .unwrap()
+                .is_empty()
+        );
         assert_eq!(std::fs::read(dir.join("x.ab1")).unwrap(), b"NEW");
         std::fs::remove_dir_all(&dir).unwrap();
     }
