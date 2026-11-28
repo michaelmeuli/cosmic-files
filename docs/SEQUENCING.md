@@ -57,7 +57,7 @@ never merged: each is deduplicated, ranked, cut to its top 10 and turned into it
 | rpoB, Mtb RRDR | none | `rpoB_TR1_TR2b` |
 | rpoB, Mtb 5′ region | none | `rpoB_Tb176f_Tb176r` |
 | rpoB, Mtb Xpert region | none | `rpoB_Xpert_F1_R`, `_F2_R`, `_F2_R2` |
-| hsp65 | none | `hsp65_TB11_TB12`, `hsp65_TB11_TB12w` |
+| hsp65 | `myco_hsp65.fasta` (type material + ntm-db groEL2) | `hsp65_TB11_TB12`, `hsp65_TB11_TB12w` |
 | erm(41) | three subspecies references (*abscessus*, *bolletii*, *massiliense*) | none; the GTDB call is the NCBI call from the same three references |
 | pncA | H37Rv, *M. bovis*, *M. canettii* | none |
 
@@ -183,7 +183,7 @@ The heading of each pane is the lab's protocol name. In species previews, hits a
 | Preview | Species information | Gene-specific content | Verdict text |
 |---|---|---|---|
 | **erm(41)** | Identity to the three *M. abscessus* subspecies references | Position 28, loss-of-function SNPs, chromatogram around position 28 | Macrolide: susceptible or inducible resistance, with overrides (section 4) |
-| **hsp65** | 16S call of the same sample; GTDB hits | none | none |
+| **hsp65** | 16S call of the same sample; NCBI and GTDB hits | none | none |
 | **rpoB** | 16S call of the same sample; rpoB call per source; *M. chelonae* note when 16S and rpoB support it | Mtb regions only: WHO-catalogue sites | Mtb regions only: rifampicin |
 | **16S** | Own 16S call per source; NCBI and GTDB hits | Covered rrs aminoglycoside SNPs, between the two sections; if none is covered, a note that resistance is not assessed | none |
 | **16S 3′ end** | 16S call of the same sample; *marinum* / *ulcerans* note | Position 1248, rrs SNPs, chromatogram, hits per source | none (position 1248 separates *marinum* from *ulcerans* only; the pane names one only if the sample's 16S read points to that pair) |

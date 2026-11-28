@@ -296,6 +296,10 @@ fn fetch_myco_sequences(seq_dir: &std::path::Path, api_key: Option<&str>) {
             "myco_rpob.fasta",
         ),
         (
+            "Mycobacteriales[Organism] AND (hsp65[Gene Name] OR groEL2[Gene Name]) AND 400:3000[SLEN] AND type_material[Filter]",
+            "myco_hsp65.fasta",
+        ),
+        (
             "Mycobacteriales[Organism] AND (16S[Title] OR rrs[Gene Name]) AND 1200:3500[SLEN] AND type_material[Filter]",
             "myco_rrs.fasta",
         ),
@@ -547,8 +551,55 @@ fn gff_feature_matches(f: &GffFeature, gene: &str) -> bool {
         "rrl" => name == "rrl" || (f.ftype == "rRNA" && product.contains("23S ribosomal RNA")),
         "rpoB" => name == "rpoB" || gene_kv == "rpoB",
         "erm" => !name.is_empty() && name.to_ascii_lowercase().contains("erm"),
+        // PGAP annotates both mycobacterial GroEL paralogs identically as gene=groL /
+        // product="chaperonin GroEL" — this only narrows to *candidates*; is_hsp65_paralog2()
+        // below picks the standalone one (hsp65/groEL2), discarding the groES-operonic one
+        // (groEL1).
+        // Annotation styles in ntm-db: PGAP `gene=groL` (M. avium, marinum, …), Sanger
+        // `Name=groEL2` without `gene=` (M. leprae), Ensembl `description=60 kDa chaperonin 2`
+        // without name or gene (M. abscessus).
+        "hsp65" => {
+            if f.ftype != "gene" && f.ftype != "CDS" {
+                return false;
+            }
+            let description = f
+                .attrs
+                .get("description")
+                .or_else(|| f.attrs.get("Product"))
+                .map(|s| s.to_ascii_lowercase())
+                .unwrap_or_default();
+            [name, gene_kv].iter().any(|n| {
+                n.eq_ignore_ascii_case("groL")
+                    || n.eq_ignore_ascii_case("groEL2")
+                    || n.eq_ignore_ascii_case("hsp65")
+            }) || product.to_ascii_lowercase().contains("chaperonin groel")
+                || description.contains("chaperonin 2")
+        }
         _ => false,
     }
+}
+
+/// `true` for a groES (cpn10) feature, whichever annotation style names it.
+fn is_groes(f: &GffFeature) -> bool {
+    let attr = |k: &str| f.attrs.get(k).map(String::as_str).unwrap_or("");
+    let named = |n: &str| n.eq_ignore_ascii_case("groES") || n.eq_ignore_ascii_case("groS");
+    named(attr("gene"))
+        || named(attr("Name"))
+        || attr("description").to_ascii_lowercase().contains("(groes)")
+}
+
+/// Mycobacteria carry two GroEL paralogs: groEL1, co-transcribed in an operon immediately
+/// downstream/upstream of groES, and groEL2 (a.k.a. "hsp65", the gene used diagnostically for
+/// mycobacterial species ID) standing alone elsewhere in the genome. PGAP gives both the same
+/// gene=groL / product="chaperonin GroEL" annotation, so gff_feature_matches() alone can't tell
+/// them apart — this rejects any groL candidate sitting near a groES gene on the same contig.
+fn is_hsp65_paralog2(features: &[GffFeature], candidate: &GffFeature) -> bool {
+    const OPERON_WINDOW: usize = 5000;
+    !features.iter().any(|g| {
+        g.seqname == candidate.seqname
+            && is_groes(g)
+            && candidate.start.abs_diff(g.start) < OPERON_WINDOW
+    })
 }
 
 /// Walks `db_dir` for per-species `<Genus>_<species>/{genome.gff,genome.fasta}` pairs (the
@@ -573,6 +624,10 @@ fn extract_species_gff_sequences(
         Target {
             gene: "rpoB",
             fasta: "myco_rpob.fasta",
+        },
+        Target {
+            gene: "hsp65",
+            fasta: "myco_hsp65.fasta",
         },
         Target {
             gene: "rrs",
@@ -622,6 +677,9 @@ fn extract_species_gff_sequences(
             let mut seen: HashSet<(String, usize, usize)> = HashSet::new();
             for feature in &features {
                 if !gff_feature_matches(feature, target.gene) {
+                    continue;
+                }
+                if target.gene == "hsp65" && !is_hsp65_paralog2(&features, feature) {
                     continue;
                 }
                 let coord_key = (feature.seqname.clone(), feature.start, feature.stop);

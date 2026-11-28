@@ -28,7 +28,7 @@ are the optional Microsynth download (`microsynth.rs`) and the ntfy push (`ntfy_
 | [`rrs.rs`](../src/sequencing/rrs.rs) | 16S rRNA: species ID plus aminoglycoside-resistance SNPs. |
 | [`rrs3end.rs`](../src/sequencing/rrs3end.rs) | 16S rRNA 3′ end: position 1248 (*M. marinum* A vs *M. ulcerans* G) plus the same aminoglycoside SNP logic as `rrs.rs`. |
 | [`rrs_mtb.rs`](../src/sequencing/rrs_mtb.rs) | *M. tuberculosis* complex rrs (#289/#261): WHO-catalogue calls against H37Rv rrs. |
-| [`hsp65.rs`](../src/sequencing/hsp65.rs) | hsp65/groEL2: species ID (TB11/TB12 and TB11/TB12w amplicons only) and primer trimming. |
+| [`hsp65.rs`](../src/sequencing/hsp65.rs) | hsp65/groEL2: species ID (NCBI `myco_hsp65.fasta`; GTDB TB11/TB12 and TB11/TB12w amplicons) and primer trimming. |
 | [`rpob.rs`](../src/sequencing/rpob.rs) | rpoB: species ID per region; for the Mtb regions also rifampicin resistance (RRDR) from the WHO catalogue. |
 | [`pnca.rs`](../src/sequencing/pnca.rs) | pncA (*M. tuberculosis* complex): pyrazinamide resistance from the WHO catalogue. |
 | [`tb_data.rs`](../src/sequencing/tb_data.rs) | TBProfiler `*.results.json` deserialization, `confidence_rank`, and the TB → *E. coli* coordinate map. |
@@ -244,7 +244,7 @@ hit's species. Genus synonyms (*Mycobacteroides* etc.) and subspecies are ignore
 | **rrs** | `myco_rrs.fasta` (NCBI query limited to 1200–3500 bp at build time) + `references/16S_IMMF_IMMR2.fasta` and the two `16S_Mbak283f_*` files | Aminoglycoside resistance SNPs (e.g. `n.1401A>G`) from ntm-db `variants.csv`. Only ever resistant or undetermined, never susceptible. | `Vec<RrsSnpCall>` |
 | **rrs3end** | `myco_rrs.fasta` + `references/16S_Bact1098s_Bact1525a.fasta` | Anchor call at **1248** (A = *M. marinum*, G = *M. ulcerans*) plus the same SNP logic as `rrs`, stored in `rrs_snp_calls_3end`. Only ever resistant or undetermined. | `Rrs3EndPosition1248`, `Vec<RrsSnpCall3End>` |
 | **rrs_mtb** | `myco_rrs.fasta` + `references/rrs_289_261.fasta`; calls against `rrs/rrs_h37rv.fasta` | WHO-catalogue bases at 1401, 1402, 1403, 1483, 1484, stored in `rrs_mtb_snp_calls` of the top hit and reported in the `rrs_mtb` columns. Only ever resistant or undetermined. | `Vec<RrsMtbSnpCall>` |
-| **hsp65** | `references/hsp65_TB11_TB12.fasta` + `hsp65_TB11_TB12w.fasta` | Trims Telenti and Patel primer sets, then species ID only (no SNP calls). | — |
+| **hsp65** | `myco_hsp65.fasta` + `references/hsp65_TB11_TB12.fasta` + `hsp65_TB11_TB12w.fasta` | Trims Telenti and Patel primer sets, then species ID only (no SNP calls). | — |
 | **rpob** | NTM region: `myco_rpob.fasta` + `references/rpoB_2573f_3337r.fasta` (≥ 400 bp). Mtb regions: `references/rpoB_TR1_TR2b.fasta` (RRDR), `rpoB_Tb176f_Tb176r.fasta` (5′), `rpoB_Xpert_*.fasta` (Xpert), no length filter. Rifampicin calls: `rpob/rpob_h37rv.fasta` (H37Rv Rv0667 CDS) | Species ID; for the Mtb regions the read is also aligned to H37Rv and every RRDR codon (426–452), the catalogued codons outside it (V170F, I491F) and RRDR indels are called against the WHO catalogue | `Vec<RpobSnpCall>` (top hit only) |
 | **pnca** | *M. tuberculosis* H37Rv, *M. bovis* AF2122/97, *M. canettii* CIPT 140010059 (CDS + 50 bp promoter) | Parses the WHO catalogue `tbprofiler/mutations.csv` into nucleotide maps (`c.-N` promoter / `c.N`) and codon maps (`p.Xxx123Yyy`), then calls every listed site, plus every insertion or deletion inside the alignment. An indel is named in HGVS notation (frameshift: first changed codon; in frame: from the translated sequence; promoter: 3′-most position) and looked up among the catalogue's specific indel rows; the generic `frameshift_variant` and ablation rows are not applied. | `Vec<PncaSnpCall>` |
 
@@ -436,7 +436,7 @@ species-identification pool from two sources, kept apart end to end:
 
 - **NCBI** (`RefSource::Ncbi`): `myco_*.fasta` (NCBI type material, `sequences.toml`, ntm-db).
 - **GTDB** (`RefSource::Gtdb`): the cosmic-seq amplicons in `references/`. These are the only
-  references for hsp65 and the Mtb rpoB regions.
+  references for the Mtb rpoB regions.
 
 `references/` is a copy of the cosmic-seq export bundle (`scripts/05_export_cosmic_files.py`,
 on the cluster `output/cosmic-seq/results/cosmic_files/`). Update it by hand (no build step

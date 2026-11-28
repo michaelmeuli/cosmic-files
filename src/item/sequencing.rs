@@ -132,8 +132,8 @@ fn push_species_calls<'a>(
 
 /// Pushes the species-identification section of one reference source: heading, best-hit
 /// identity, and the top [`MAX_HITS_PER_SOURCE`] hits as links to their alignments. Sources
-/// without hits (no references of that source for this target, e.g. NCBI for hsp65) are left
-/// out.
+/// without hits (no references of that source for this target, e.g. NCBI for the Mtb rpoB
+/// regions) are left out.
 fn push_source_section<'a>(
     mut details: Details<'a>,
     hits: &[SeqIdHit],
