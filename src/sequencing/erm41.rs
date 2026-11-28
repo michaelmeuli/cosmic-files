@@ -453,6 +453,10 @@ pub(super) fn find_erm41_display_window(
 /// against the three subspecies references extracted via `sequences.toml` (`build.rs`), not the
 /// broader NCBI-fetched database — erm(41) is used for LOF/position-28 resistance calling within
 /// *M. abscessus* complex, not general species identification.
+///
+/// The hits are tagged [`RefSource::Ncbi`](super::RefSource::Ncbi); the record's GTDB call is
+/// taken from the same hits (`batch::gtdb_hits_for`), and the cosmic-seq erm41 amplicons are
+/// not used.
 pub fn identify_sequence_erm41(query: &[u8]) -> Vec<SeqIdHit> {
     let query = super::trim_start_end(query, ERM41_FWD_START, ERM41_FWD_END);
     let rc = reverse_complement(query);

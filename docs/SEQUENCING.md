@@ -58,12 +58,12 @@ never merged: each is deduplicated, ranked, cut to its top 10 and turned into it
 | rpoB, Mtb 5′ region | none | `rpoB_Tb176f_Tb176r` |
 | rpoB, Mtb Xpert region | none | `rpoB_Xpert_F1_R`, `_F2_R`, `_F2_R2` |
 | hsp65 | none | `hsp65_TB11_TB12`, `hsp65_TB11_TB12w` |
-| erm(41) | three subspecies references (*abscessus*, *bolletii*, *massiliense*) | none |
+| erm(41) | three subspecies references (*abscessus*, *bolletii*, *massiliense*) | none; the GTDB call is the NCBI call from the same three references |
 | pncA | H37Rv, *M. bovis*, *M. canettii* | none |
 
 `references/` holds more amplicon files than these. Only the files named in a `REF_AMPLICON_*`
 constant in [mod.rs](../src/sequencing/mod.rs) are used. `myco_erm41.fasta` is generated but not
-used.
+used, and neither are the erm41 amplicon files (`erm41_f_r`, `erm41_f2_r2`, `erm41prom_for_rev`).
 
 ### How the NCBI references are built
 
