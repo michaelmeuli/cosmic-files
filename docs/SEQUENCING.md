@@ -5,7 +5,7 @@ closest species and, for some genes, predicts drug resistance. This document exp
 reference sequences come from (**NCBI** and **GTDB**) and what each **preview pane** shows.
 
 For how the module works, see [SEQUENCING_INTERNALS.md](SEQUENCING_INTERNALS.md) (pipeline, alignment, key
-types) and [CACHE.md](../src/sequencing/CACHE.md) (caches). [NCBI.md](NCBI.md) explains the NCBI
+types) and [CACHE.md](CACHE.md) (caches). [NCBI.md](NCBI.md) explains the NCBI
 databases and type material; [PREVIEWS.md](PREVIEWS.md) reviews the previews against the lab's
 primers.
 
