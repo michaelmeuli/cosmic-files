@@ -16,7 +16,7 @@ use crate::sequencing::rrl_mtb::{RrlMtbSnpCall, rrl_mtb_findings};
 use crate::sequencing::rrs_mtb::RrsMtbSnpCall;
 use crate::sequencing::rrs3end::Rrs3EndPosition1248;
 use crate::sequencing::{
-    Ab1Channels, Ab1Read, MIN_SEQ_ID_IDENTITY, MAX_HITS_PER_SOURCE, MoreHits, RefSource, SeqData,
+    Ab1Channels, Ab1Read, MAX_HITS_PER_SOURCE, MIN_SEQ_ID_IDENTITY, MoreHits, RefSource, SeqData,
     SeqIdHit, SusceptibilityCalls, best_snp_hit, hits_from, parse_ab1_quality, parse_ab1_sequence,
     tb_data::{DrVariant, TB_ECOLI_MAPPING},
     trim_to_min_quality,

@@ -1626,10 +1626,7 @@ mod tests {
     #[test]
     fn species_16s_nocardia_genus() {
         assert_eq!(
-            call_16s(&[
-                ("Nocardia asteroides", 99.5),
-                ("Nocardia canadensis", 99.5)
-            ]),
+            call_16s(&[("Nocardia asteroides", 99.5), ("Nocardia canadensis", 99.5)]),
             Some("Nocardia".to_string())
         );
         // A species missing from the table (e.g. GTDB-only) gets the genus group too.

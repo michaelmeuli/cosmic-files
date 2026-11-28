@@ -15,7 +15,7 @@ use printpdf::{
 };
 
 use super::batch::SampleSusceptibilityRecord;
-use super::{species_group, RefSource, SeqIdHit};
+use super::{RefSource, SeqIdHit, species_group};
 
 /// Species group label whose reads get an alignment.
 const COMPLEX: &str = "M. kansasii complex";
@@ -89,7 +89,10 @@ impl ReadAlignment {
     /// Best row of a species other than the closest.
     fn runner_up(&self) -> Option<&RefRow> {
         let best = self.by_quality.first()?;
-        self.by_quality.iter().skip(1).find(|r| r.species != best.species)
+        self.by_quality
+            .iter()
+            .skip(1)
+            .find(|r| r.species != best.species)
     }
 
     /// Rows in display order (species order), the closest one's index, for the figure.
@@ -105,7 +108,10 @@ impl ReadAlignment {
             )
         });
         let best_species = &self.by_quality[0].species;
-        let best = rows.iter().position(|r| &r.species == best_species).unwrap_or(0);
+        let best = rows
+            .iter()
+            .position(|r| &r.species == best_species)
+            .unwrap_or(0);
         (rows, best)
     }
 }
@@ -155,11 +161,11 @@ fn align_record(rec: &SampleSusceptibilityRecord) -> Option<ReadAlignment> {
     let hits: Vec<&SeqIdHit> = rec
         .seq_id_hits
         .iter()
-        .filter(|h| {
-            h.source == RefSource::Gtdb && species_group(&h.description) == Some(COMPLEX)
-        })
+        .filter(|h| h.source == RefSource::Gtdb && species_group(&h.description) == Some(COMPLEX))
         .collect();
-    let top = hits.iter().max_by(|a, b| a.identity.total_cmp(&b.identity))?;
+    let top = hits
+        .iter()
+        .max_by(|a, b| a.identity.total_cmp(&b.identity))?;
     let strand = top.is_reverse;
 
     // All hits in the orientation of the best one (the gapped rows reverse-complement as a pair).
@@ -175,9 +181,17 @@ fn align_record(rec: &SampleSusceptibilityRecord) -> Option<ReadAlignment> {
             }
         })
         .collect();
-    let ungap = |q: &[u8]| q.iter().copied().filter(|&b| b != b'-').collect::<Vec<u8>>();
+    let ungap = |q: &[u8]| {
+        q.iter()
+            .copied()
+            .filter(|&b| b != b'-')
+            .collect::<Vec<u8>>()
+    };
     // The longest aligned span is the read; the others are placed inside it.
-    let read = oriented.iter().map(|(_, q, _)| ungap(q)).max_by_key(Vec::len)?;
+    let read = oriented
+        .iter()
+        .map(|(_, q, _)| ungap(q))
+        .max_by_key(Vec::len)?;
     if read.is_empty() {
         return None;
     }
@@ -210,7 +224,10 @@ fn align_record(rec: &SampleSusceptibilityRecord) -> Option<ReadAlignment> {
             diffs,
             compared,
         };
-        match best_per_species.iter_mut().find(|x| x.species == row.species) {
+        match best_per_species
+            .iter_mut()
+            .find(|x| x.species == row.species)
+        {
             Some(existing) => {
                 if quality_key(&row) < quality_key(existing) {
                     *existing = row;
@@ -306,9 +323,9 @@ struct Pdf {
 impl Pdf {
     fn new_page(&mut self) {
         self.pages += 1;
-        let (page, layer) = self
-            .doc
-            .add_page(Mm(PAGE_W), Mm(PAGE_H), format!("Layer {}", self.pages));
+        let (page, layer) =
+            self.doc
+                .add_page(Mm(PAGE_W), Mm(PAGE_H), format!("Layer {}", self.pages));
         self.layer = self.doc.get_page(page).get_layer(layer);
         self.y = MARGIN;
     }
@@ -419,8 +436,20 @@ fn draw_section(pdf: &mut Pdf, rec: &SampleSusceptibilityRecord, aln: &ReadAlign
         }
     }
     for j in 0..n {
-        pdf.rect(mx + j as f32 * cell_w, pdf.y, cell_w - 0.6, cell_h, (0.82, 0.84, 0.87));
-        pdf.text(&(j + 1).to_string(), 6.5, mx + j as f32 * cell_w + 4.5, pdf.y + 0.5, &pdf.sans);
+        pdf.rect(
+            mx + j as f32 * cell_w,
+            pdf.y,
+            cell_w - 0.6,
+            cell_h,
+            (0.82, 0.84, 0.87),
+        );
+        pdf.text(
+            &(j + 1).to_string(),
+            6.5,
+            mx + j as f32 * cell_w + 4.5,
+            pdf.y + 0.5,
+            &pdf.sans,
+        );
     }
     pdf.y += cell_h + 0.4;
     for i in 0..n {
@@ -446,8 +475,20 @@ fn draw_section(pdf: &mut Pdf, rec: &SampleSusceptibilityRecord, aln: &ReadAlign
             } else {
                 ((1.0, 1.0, 1.0), String::new())
             };
-            pdf.rect(mx + j as f32 * cell_w, pdf.y, cell_w - 0.6, cell_h - 0.4, rgb);
-            pdf.text(&txt, 6.0, mx + j as f32 * cell_w + 2.0, pdf.y + 0.5, &pdf.sans);
+            pdf.rect(
+                mx + j as f32 * cell_w,
+                pdf.y,
+                cell_w - 0.6,
+                cell_h - 0.4,
+                rgb,
+            );
+            pdf.text(
+                &txt,
+                6.0,
+                mx + j as f32 * cell_w + 2.0,
+                pdf.y + 0.5,
+                &pdf.sans,
+            );
         }
         pdf.y += cell_h;
     }
@@ -502,11 +543,7 @@ fn draw_section(pdf: &mut Pdf, rec: &SampleSusceptibilityRecord, aln: &ReadAlign
                     );
                 }
             }
-            let grouped = seg
-                .chunks(10)
-                .map(ascii)
-                .collect::<Vec<_>>()
-                .join(" ");
+            let grouped = seg.chunks(10).map(ascii).collect::<Vec<_>>().join(" ");
             pdf.text(&grouped, FONT_PT, x0, yy, &pdf.font);
             pdf.text(
                 &b1.to_string(),
@@ -523,8 +560,8 @@ fn draw_section(pdf: &mut Pdf, rec: &SampleSusceptibilityRecord, aln: &ReadAlign
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::sequencing::batch::{SampleSusceptibilityRecord, ANALYSIS_VERSION};
     use crate::sequencing::SusceptibilityCalls;
+    use crate::sequencing::batch::{ANALYSIS_VERSION, SampleSusceptibilityRecord};
 
     fn hit(desc: &str, source: RefSource, ident: f32, q: &[u8], r: &[u8]) -> SeqIdHit {
         SeqIdHit {
@@ -572,15 +609,35 @@ mod tests {
     fn projects_hits_onto_read_with_gaps_and_offsets() {
         let rec = record(vec![
             // Full read ACGTACGTAC; kansasii differs at read position 3 (T vs A).
-            hit("Mycobacterium kansasii", RefSource::Gtdb, 99.0, b"ACGTACGTAC", b"ACGAACGTAC"),
+            hit(
+                "Mycobacterium kansasii",
+                RefSource::Gtdb,
+                99.0,
+                b"ACGTACGTAC",
+                b"ACGAACGTAC",
+            ),
             // Shorter span (read positions 2..8) with a deletion in the reference.
-            hit("Mycobacterium persicum", RefSource::Gtdb, 97.0, b"GTACGT", b"GT-CGT"),
+            hit(
+                "Mycobacterium persicum",
+                RefSource::Gtdb,
+                97.0,
+                b"GTACGT",
+                b"GT-CGT",
+            ),
         ]);
         let aln = align_record(&rec).unwrap();
         assert_eq!(aln.read, b"ACGTACGTAC");
-        let persicum = aln.by_quality.iter().find(|r| r.species == "persicum").unwrap();
+        let persicum = aln
+            .by_quality
+            .iter()
+            .find(|r| r.species == "persicum")
+            .unwrap();
         assert_eq!(persicum.cols, b"--GT-CGT--");
-        let kansasii = aln.by_quality.iter().find(|r| r.species == "kansasii").unwrap();
+        let kansasii = aln
+            .by_quality
+            .iter()
+            .find(|r| r.species == "kansasii")
+            .unwrap();
         assert_eq!((kansasii.diffs, kansasii.compared), (1, 10));
         assert_eq!(aln.by_quality[0].species, "persicum");
     }
@@ -588,8 +645,20 @@ mod tests {
     #[test]
     fn ignores_ncbi_and_non_complex_hits() {
         let rec = record(vec![
-            hit("Mycobacterium kansasii", RefSource::Ncbi, 99.0, b"ACGT", b"ACGT"),
-            hit("Mycobacterium tuberculosis", RefSource::Gtdb, 99.0, b"ACGT", b"ACGT"),
+            hit(
+                "Mycobacterium kansasii",
+                RefSource::Ncbi,
+                99.0,
+                b"ACGT",
+                b"ACGT",
+            ),
+            hit(
+                "Mycobacterium tuberculosis",
+                RefSource::Gtdb,
+                99.0,
+                b"ACGT",
+                b"ACGT",
+            ),
         ]);
         assert!(align_record(&rec).is_none());
         assert!(build_kansasii_alignment_pdf(&[&rec]).is_none());
@@ -598,8 +667,20 @@ mod tests {
     #[test]
     fn builds_a_pdf_for_a_kansasii_complex_read() {
         let rec = record(vec![
-            hit("Mycobacterium kansasii", RefSource::Gtdb, 99.0, b"ACGTACGTAC", b"ACGAACGTAC"),
-            hit("Mycobacterium persicum", RefSource::Gtdb, 97.0, b"ACGTACGTAC", b"ACGTACGAAC"),
+            hit(
+                "Mycobacterium kansasii",
+                RefSource::Gtdb,
+                99.0,
+                b"ACGTACGTAC",
+                b"ACGAACGTAC",
+            ),
+            hit(
+                "Mycobacterium persicum",
+                RefSource::Gtdb,
+                97.0,
+                b"ACGTACGTAC",
+                b"ACGTACGAAC",
+            ),
         ]);
         let pdf = build_kansasii_alignment_pdf(&[&rec]).unwrap();
         assert!(pdf.starts_with(b"%PDF"));
@@ -607,14 +688,30 @@ mod tests {
 
     #[test]
     fn reverse_hits_are_oriented_like_the_best_hit() {
-        let mut rev = hit("Mycobacterium persicum", RefSource::Gtdb, 90.0, b"GTACGT", b"GTACGT");
+        let mut rev = hit(
+            "Mycobacterium persicum",
+            RefSource::Gtdb,
+            90.0,
+            b"GTACGT",
+            b"GTACGT",
+        );
         rev.is_reverse = true; // revcomp(GTACGT) = ACGTAC
         let rec = record(vec![
-            hit("Mycobacterium kansasii", RefSource::Gtdb, 99.0, b"ACGTACGTAC", b"ACGTACGTAC"),
+            hit(
+                "Mycobacterium kansasii",
+                RefSource::Gtdb,
+                99.0,
+                b"ACGTACGTAC",
+                b"ACGTACGTAC",
+            ),
             rev,
         ]);
         let aln = align_record(&rec).unwrap();
-        let persicum = aln.by_quality.iter().find(|r| r.species == "persicum").unwrap();
+        let persicum = aln
+            .by_quality
+            .iter()
+            .find(|r| r.species == "persicum")
+            .unwrap();
         assert_eq!(persicum.cols, b"ACGTAC----");
     }
 

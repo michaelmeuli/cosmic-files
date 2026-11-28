@@ -1498,18 +1498,10 @@ pub fn build_new_files_report_pdf(records: &[&batch::SampleSusceptibilityRecord]
     build_report_pdf_inner(&filtered, "AB1 Report - new Microsynth files")
 }
 
-fn build_report_pdf_inner(
-    filtered: &[&batch::SampleSusceptibilityRecord],
-    title: &str,
-) -> Vec<u8> {
+fn build_report_pdf_inner(filtered: &[&batch::SampleSusceptibilityRecord], title: &str) -> Vec<u8> {
     use printpdf::*;
 
-    let (doc, page1, layer1) = PdfDocument::new(
-        title,
-        Mm(PDF_PAGE_W),
-        Mm(PDF_PAGE_H),
-        "Layer 1",
-    );
+    let (doc, page1, layer1) = PdfDocument::new(title, Mm(PDF_PAGE_W), Mm(PDF_PAGE_H), "Layer 1");
 
     let font = doc.add_builtin_font(BuiltinFont::Helvetica).unwrap();
     let font_bold = doc.add_builtin_font(BuiltinFont::HelveticaBold).unwrap();
