@@ -250,7 +250,10 @@ pub struct SampleSusceptibilityRecord {
 /// 25: placeholder species (GTDB `sp<digits>`, NCBI `sp.`) are left out of the references.
 /// 26: erm(41) GTDB species/identity mirror the `REF_ERM41_*` call ([`gtdb_hits_for`]).
 /// 27: rpoB species call names *M. abscessus* subspecies like erm(41) (`DESC_*`).
-pub(crate) const ANALYSIS_VERSION: u32 = 27;
+/// 28: genus Corynebacterium is a species group: its 16S calls read "Corynebacterium".
+/// 29: chelonae-abscessus group label is "M. chelonae/abscessus complex".
+/// 30: genus Nocardia is a species group: its 16S calls read "Nocardia".
+pub(crate) const ANALYSIS_VERSION: u32 = 30;
 
 impl SampleSusceptibilityRecord {
     /// Highest identity over both reference sources; the report filters on this, so targets
@@ -1505,7 +1508,7 @@ mod tests {
         );
         assert_eq!(
             call_16s(&[("Mycobacteroides abscessus subsp. massiliense", 99.0)]),
-            Some("M.chelonae/abscessus".to_string())
+            Some("M. chelonae/abscessus complex".to_string())
         );
     }
 
@@ -1556,7 +1559,7 @@ mod tests {
 
     #[test]
     fn species_16s_group_ignores_genus_synonyms() {
-        let label = Some("M.chelonae/abscessus".to_string());
+        let label = Some("M. chelonae/abscessus complex".to_string());
         // NCBI split genus, GTDB genus, and NCBI's bracketed misplaced genus all match.
         for description in [
             "Mycobacteroides stephanolepidis",
@@ -1579,6 +1582,37 @@ mod tests {
             call_16s(&[("Mycolicibacterium fortuitum", 99.0)]),
             Some("Mycolicibacterium fortuitum".to_string())
         );
+    }
+
+    #[test]
+    fn species_16s_corynebacterium_genus() {
+        assert_eq!(
+            call_16s(&[
+                ("Corynebacterium striatum", 99.5),
+                ("Corynebacterium simulans", 99.5)
+            ]),
+            Some("Corynebacterium".to_string())
+        );
+        // A GTDB species NCBI does not list gets the genus group too.
+        assert_eq!(
+            species_group("Corynebacterium camporealense"),
+            Some("Corynebacterium")
+        );
+        // Genus Mycobacteroides (written as Mycobacterium) does not make every Mycobacterium a group.
+        assert_eq!(species_group("Mycobacterium gordonae"), None);
+    }
+
+    #[test]
+    fn species_16s_nocardia_genus() {
+        assert_eq!(
+            call_16s(&[
+                ("Nocardia asteroides", 99.5),
+                ("Nocardia canadensis", 99.5)
+            ]),
+            Some("Nocardia".to_string())
+        );
+        // A species missing from the table (e.g. GTDB-only) gets the genus group too.
+        assert_eq!(species_group("Nocardia notlisted"), Some("Nocardia"));
     }
 
     #[test]
@@ -1641,8 +1675,8 @@ mod tests {
         );
         // "abscessus" in another genus is no longer caught by a substring rule.
         assert_eq!(
-            call_16s(&[("Nocardia abscessus", 99.0)]),
-            Some("Nocardia abscessus".to_string())
+            call_16s(&[("Gordonia abscessus", 99.0)]),
+            Some("Gordonia abscessus".to_string())
         );
         assert_eq!(call_16s(&[]), None);
     }

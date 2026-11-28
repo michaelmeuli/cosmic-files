@@ -452,8 +452,9 @@ changed record counts and refuses to drop a file that a `REF_*` constant embeds.
 run the tests and commit.
 
 `references/species_groups.tsv` (cosmic-seq `scripts/04`: NCBI species groups, the M. chelonae /
-M. abscessus complex as NCBI genus *Mycobacteroides* (taxid 670516), and the curated M. kansasii
-complex) maps species to a group label. 16S does not
+M. abscessus complex as NCBI genus *Mycobacteroides* (taxid 670516), NCBI genus *Corynebacterium*
+(taxid 1716, label "Corynebacterium"), NCBI genus *Nocardia* (taxid 1817, label "Nocardia"), and the curated M. kansasii complex) maps species to a group
+label. A genus group (group name = the species' genus) also catches GTDB species NCBI does not list. 16S does not
 separate the members of a complex, so `species_from_16s_hits` names hits tied within 0.1 % by
 their group (`species_group`, keyed by the first two words of the description with NCBI's split
 genera such as *Mycobacteroides* and bracketed `[Mycobacterium]` read as GTDB's *Mycobacterium*), e.g.
