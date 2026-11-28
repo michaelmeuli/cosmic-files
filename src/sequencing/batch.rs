@@ -248,7 +248,9 @@ pub struct SampleSusceptibilityRecord {
 ///     susceptible.
 /// 24: GTDB M. europaeum_A (GCF_003284975.1) no longer gives a 16S call the simiae complex.
 /// 25: placeholder species (GTDB `sp<digits>`, NCBI `sp.`) are left out of the references.
-pub(crate) const ANALYSIS_VERSION: u32 = 25;
+/// 26: erm(41) GTDB species/identity mirror the `REF_ERM41_*` call ([`gtdb_hits_for`]).
+/// 27: rpoB species call names *M. abscessus* subspecies like erm(41) (`DESC_*`).
+pub(crate) const ANALYSIS_VERSION: u32 = 27;
 
 impl SampleSusceptibilityRecord {
     /// Highest identity over both reference sources; the report filters on this, so targets
@@ -269,6 +271,18 @@ fn species_call(gene: Option<Ab1Gene>, hits: &[&SeqIdHit]) -> Option<String> {
         Some(Ab1Gene::Rrs3End) => species_from_16s3end(hits),
         Some(Ab1Gene::RpoB(_)) => species_from_rpob_hits(hits),
         _ => hits.first().map(|h| h.description.clone()),
+    }
+}
+
+/// Hits behind the record's GTDB species call (`species_gtdb`, `identity_gtdb`). erm(41) has
+/// no GTDB references of its own: the cosmic-seq erm41 amplicons are left out, like NCBI's
+/// `myco_erm41.fasta`, and both sources use the three `REF_ERM41_*` subspecies references, so
+/// the GTDB call is the NCBI one.
+fn gtdb_hits_for(gene: Option<Ab1Gene>, hits: &[SeqIdHit]) -> Vec<&SeqIdHit> {
+    if gene == Some(Ab1Gene::Erm41) {
+        hits_from(hits, RefSource::Ncbi)
+    } else {
+        hits_from(hits, RefSource::Gtdb)
     }
 }
 
@@ -458,9 +472,13 @@ fn species_from_16s3end(hits: &[&SeqIdHit]) -> Option<String> {
 }
 
 /// For rpoB hits, the best hit's description as the reference writes it: rpoB resolves species
-/// and subspecies, so ties are not joined and no complex label is used.
+/// and subspecies, so ties are not joined and no complex label is used. *M. abscessus*
+/// subspecies are named like erm(41) ([`super::abscessus_subspecies_desc`]).
 pub(crate) fn species_from_rpob_hits(hits: &[&SeqIdHit]) -> Option<String> {
-    hits.first().map(|hit| hit.description.clone())
+    hits.first().map(|hit| {
+        super::abscessus_subspecies_desc(&hit.description)
+            .map_or_else(|| hit.description.clone(), str::to_string)
+    })
 }
 
 /// Walk `scan_path` recursively, analyse every `.ab1` file, and return a
@@ -723,7 +741,7 @@ fn analyse_ab1_file(
 
     let (is_susceptible, susceptibility_calls) = susceptibility_from_hits(&all_hits);
     let ncbi_hits = hits_from(&all_hits, RefSource::Ncbi);
-    let gtdb_hits = hits_from(&all_hits, RefSource::Gtdb);
+    let gtdb_hits = gtdb_hits_for(gene, &all_hits);
     let species = species_call(gene, &ncbi_hits);
     let identity = ncbi_hits.first().map(|h| h.identity);
     let species_gtdb = species_call(gene, &gtdb_hits);
@@ -1404,6 +1422,23 @@ mod tests {
     use super::*;
 
     #[test]
+    fn erm41_gtdb_call_mirrors_ref_erm41_hits() {
+        use super::super::DESC_ABSCESSUS;
+        let mut ncbi = hit(DESC_ABSCESSUS, 99.5);
+        ncbi.source = RefSource::Ncbi;
+        let hits = vec![ncbi, hit("Mycobacterium kansasii", 99.9)];
+        let gtdb = gtdb_hits_for(Some(Ab1Gene::Erm41), &hits);
+        assert_eq!(
+            species_call(Some(Ab1Gene::Erm41), &gtdb).as_deref(),
+            Some(DESC_ABSCESSUS)
+        );
+        assert_eq!(gtdb.first().map(|h| h.identity), Some(99.5));
+        // Other genes keep their own GTDB hits.
+        let gtdb = gtdb_hits_for(Some(Ab1Gene::Hsp65), &hits);
+        assert_eq!(gtdb.first().map(|h| h.identity), Some(99.9));
+    }
+
+    #[test]
     fn test_system_time_to_iso8601() {
         use std::time::{Duration, UNIX_EPOCH};
         // 2024-01-15T00:00:00Z = 1705276800 seconds since epoch
@@ -1489,7 +1524,32 @@ mod tests {
         );
         assert_eq!(
             call(&[("Mycobacteroides abscessus subsp. massiliense", 99.0)]),
-            Some("Mycobacteroides abscessus subsp. massiliense".to_string())
+            Some(super::super::DESC_MASSILIENSE.to_string())
+        );
+        // M. abscessus subspecies are named like erm(41), whatever the reference calls them.
+        for (description, expected) in [
+            ("Mycobacterium abscessus", super::super::DESC_ABSCESSUS),
+            ("Mycobacteroides abscessus", super::super::DESC_ABSCESSUS),
+            (
+                "Mycobacteroides abscessus subsp. abscessus",
+                super::super::DESC_ABSCESSUS,
+            ),
+            ("Mycobacterium bolletii", super::super::DESC_BOLLETII),
+            (
+                "Mycobacterium abscessus subsp. bolletii",
+                super::super::DESC_BOLLETII,
+            ),
+            ("Mycobacterium massiliense", super::super::DESC_MASSILIENSE),
+        ] {
+            assert_eq!(
+                call(&[(description, 99.0)]),
+                Some(expected.to_string()),
+                "{description}"
+            );
+        }
+        assert_eq!(
+            call(&[("Nocardia abscessus", 99.0)]),
+            Some("Nocardia abscessus".to_string())
         );
         assert_eq!(call(&[]), None);
     }
