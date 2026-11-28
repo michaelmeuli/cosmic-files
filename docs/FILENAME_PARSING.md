@@ -206,7 +206,7 @@ exists in the hits.
 
 A disk-cached record is reused only if `cached_record_current` accepts it: its
 `analysis_version` equals `ANALYSIS_VERSION`, and its `gene` equals the label the **current**
-parser gives for its `file_name`. See [`CACHE.md`](../src/sequencing/CACHE.md) for the mtime and
+parser gives for its `file_name`. See [`CACHE.md`](CACHE.md) for the mtime and
 size checks.
 
 ### Reports

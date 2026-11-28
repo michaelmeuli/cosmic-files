@@ -2,7 +2,7 @@
 
 This page explains **when** the app downloads, aligns, caches and reports AB1 files, and **in
 what order**. For what the cache stores and how its two layers fit together, see
-[`src/sequencing/CACHE.md`](../src/sequencing/CACHE.md). For the per-file analysis itself, see
+[`CACHE.md`](CACHE.md). For the per-file analysis itself, see
 [SEQUENCING_INTERNALS.md](SEQUENCING_INTERNALS.md).
 
 All of this lives in `App::update` and `App::subscription` in [`app.rs`](../src/app.rs). The
@@ -149,7 +149,7 @@ minutes.
 - After **every scan** and the preload, the tabs get `Ab1CacheUpdated` (`refresh_ab1_items`), so
   listed items pick up their new hits.
 - All caches keep only hits with identity ≥ 96 % (`MIN_SEQ_ID_IDENTITY`), at most 10 per source.
-  Details are in [`CACHE.md`](../src/sequencing/CACHE.md).
+  Details are in [`CACHE.md`](CACHE.md).
 
 ---
 

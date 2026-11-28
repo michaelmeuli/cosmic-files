@@ -399,7 +399,7 @@ classDiagram
 | `ab1_preview_cache.sqlite` | same | disk | Same, for files opened outside the scan directories. |
 | `.microsynth_sync.json` | archives already extracted | disk (scan dir) | Avoids downloading the same Microsynth archives again. |
 
-The disk caches are `DiskCache` ([`disk_cache.rs`](../src/sequencing/disk_cache.rs)); see [CACHE.md](../src/sequencing/CACHE.md)
+The disk caches are `DiskCache` ([`disk_cache.rs`](../src/sequencing/disk_cache.rs)); see [CACHE.md](CACHE.md)
 for how the layers interlock. A configured `ab1_cache_path` ending in `.json` (the old cache
 format) maps to the same name with `.sqlite`; the old JSON file is no longer read and can be
 deleted. Keep the cache outside cloud-synced folders (OneDrive, Dropbox, …): syncing an SQLite
