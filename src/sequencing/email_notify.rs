@@ -78,7 +78,11 @@ fn build_message(
     attachments: Vec<(String, Vec<u8>)>,
 ) -> anyhow::Result<Message> {
     let mut builder = Message::builder()
-        .from(cfg.from.parse::<Mailbox>().context("invalid sender address")?)
+        .from(
+            cfg.from
+                .parse::<Mailbox>()
+                .context("invalid sender address")?,
+        )
         .subject(subject);
     for to in cfg.recipients() {
         builder = builder.to(to
@@ -104,7 +108,9 @@ pub fn send_report_email(
 ) -> anyhow::Result<()> {
     anyhow::ensure!(cfg.is_configured(), "email is not configured");
     let message = build_message(cfg, subject, body, attachments)?;
-    transport(cfg, password)?.send(&message).context("sending email")?;
+    transport(cfg, password)?
+        .send(&message)
+        .context("sending email")?;
     Ok(())
 }
 
@@ -143,8 +149,20 @@ mod tests {
     fn configured_needs_host_sender_and_recipient() {
         assert!(cfg().is_configured());
         assert!(!EmailConfig::default().is_configured());
-        assert!(!EmailConfig { to: " , ".into(), ..cfg() }.is_configured());
-        assert!(!EmailConfig { host: String::new(), ..cfg() }.is_configured());
+        assert!(
+            !EmailConfig {
+                to: " , ".into(),
+                ..cfg()
+            }
+            .is_configured()
+        );
+        assert!(
+            !EmailConfig {
+                host: String::new(),
+                ..cfg()
+            }
+            .is_configured()
+        );
     }
 
     #[test]
@@ -206,7 +224,10 @@ mod tests {
 
     #[test]
     fn invalid_recipient_is_an_error() {
-        let c = EmailConfig { to: "not an address".into(), ..cfg() };
+        let c = EmailConfig {
+            to: "not an address".into(),
+            ..cfg()
+        };
         assert!(build_message(&c, "s", "b", Vec::new()).is_err());
     }
 }
