@@ -16,7 +16,7 @@ use crate::sequencing::rrl_mtb::{RrlMtbSnpCall, rrl_mtb_findings};
 use crate::sequencing::rrs_mtb::RrsMtbSnpCall;
 use crate::sequencing::rrs3end::Rrs3EndPosition1248;
 use crate::sequencing::{
-    Ab1Channels, Ab1Read, CACHE_MIN_IDENTITY, MAX_HITS_PER_SOURCE, MoreHits, RefSource, SeqData,
+    Ab1Channels, Ab1Read, MIN_SEQ_ID_IDENTITY, MAX_HITS_PER_SOURCE, MoreHits, RefSource, SeqData,
     SeqIdHit, SusceptibilityCalls, best_snp_hit, hits_from, parse_ab1_quality, parse_ab1_sequence,
     tb_data::{DrVariant, TB_ECOLI_MAPPING},
     trim_to_min_quality,
@@ -259,16 +259,16 @@ fn rrl_verdict_text(calls: &RrlSusceptibilityCalls) -> Option<&'static str> {
 impl Item {
     /// Text for a preview whose read could not be called. With no hits loaded yet, the
     /// alignment may only have found hits below the cache's identity filter, which the
-    /// "show alignments below 98 %" button ([`Self::push_load_more`]) can show.
+    /// "show alignments below [`MIN_SEQ_ID_IDENTITY`]" button ([`Self::push_load_more`]) can show.
     fn no_alignment_text(&self, hits: &[SeqIdHit], default: &'static str) -> String {
         if hits.is_empty() && self.metadata.ab1_more_hits() != MoreHits::Loaded {
-            format!("No alignment with ≥{CACHE_MIN_IDENTITY:.0}% identity cached.")
+            format!("No alignment with ≥{MIN_SEQ_ID_IDENTITY:.0}% identity cached.")
         } else {
             default.to_string()
         }
     }
 
-    /// Pushes the "show alignments below 98 %" button, or a note while that re-alignment
+    /// Pushes the "show alignments below [`MIN_SEQ_ID_IDENTITY`]" button, or a note while that re-alignment
     /// runs. Nothing once the unfiltered hits are loaded.
     fn push_load_more<'a>(&self, details: Details<'a>) -> Details<'a> {
         let Some(path) = self.path_opt() else {
@@ -277,7 +277,7 @@ impl Item {
         match self.metadata.ab1_more_hits() {
             MoreHits::NotLoaded => details.push(widget::text::body("")).push(
                 widget::button::link(format!(
-                    "Show alignments below {CACHE_MIN_IDENTITY:.0}% identity"
+                    "Show alignments below {MIN_SEQ_ID_IDENTITY:.0}% identity"
                 ))
                 .on_press(Message::Ab1LoadMoreHits(path.clone()))
                 .padding(0),

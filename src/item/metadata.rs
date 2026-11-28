@@ -180,7 +180,7 @@ impl ItemMetadata {
         )
     }
 
-    /// State of the preview's "show alignments below 98 %" request; `NotLoaded` for items
+    /// State of the preview's "show alignments below [`crate::sequencing::MIN_SEQ_ID_IDENTITY`]" request; `NotLoaded` for items
     /// without AB1 data.
     pub fn ab1_more_hits(&self) -> crate::sequencing::MoreHits {
         match self {

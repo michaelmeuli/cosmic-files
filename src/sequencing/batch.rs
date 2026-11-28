@@ -256,7 +256,8 @@ pub struct SampleSusceptibilityRecord {
 /// 31: NCBI subgenus Mycolicibacterium (1866885) is a species group: 16S calls read
 ///     "M. fortuitum complex".
 /// 32: NCBI hsp65 pool (type material + ntm-db groEL2).
-pub(crate) const ANALYSIS_VERSION: u32 = 32;
+/// 33: one identity threshold (96 %) for reporting and caching (was 80 % / 98 %).
+pub(crate) const ANALYSIS_VERSION: u32 = 33;
 
 impl SampleSusceptibilityRecord {
     /// Highest identity over both reference sources; the report filters on this, so targets
@@ -554,7 +555,7 @@ pub fn scan_ab1_directory(
         seen.insert(key.clone());
 
         // Disk cache hit: mtime/size unchanged and the record current → reuse previous result.
-        // A record without hits is reused too: its hits were all below the cache's 98 % filter
+        // A record without hits is reused too: its hits were all below the cache's identity filter
         // (`retain_cacheable`), and re-aligning on every scan would only give the same.
         if let Some(cache) = &disk_cache {
             match cache.get(&key, mtime_secs, file_size) {
@@ -731,7 +732,7 @@ fn align_ab1(path: &Path) -> Option<(String, Option<Ab1Gene>, String, Vec<SeqIdH
 /// Run the full pipeline on one AB1 file: align it ([`align_ab1`]) and derive the species and
 /// susceptibility calls from the unfiltered hits.
 ///
-/// Only the hits that pass [`retain_cacheable`] (identity ≥ 98 %, at most
+/// Only the hits that pass [`retain_cacheable`] (identity ≥ [`MIN_SEQ_ID_IDENTITY`], at most
 /// [`MAX_HITS_PER_SOURCE`] per source) are stored: in [`AB1_SEQ_CACHE`] (with `stamp`, the
 /// file's [`file_stamp`]), for 16S reads in [`SIXTEEN_S_HITS_CACHE`], and in the returned
 /// record's `seq_id_hits`. The record's species, identity and calls still come from all hits,
@@ -758,7 +759,7 @@ fn analyse_ab1_file(
 
     // Populate the in-memory cache using the canonical path so it matches what item_from_entry() uses.
     log::debug!(
-        "ab1_scan: alignment done for {} → {} cached hits ≥98% (top: {:?}, canonical={})",
+        "ab1_scan: alignment done for {} → {} cached hits ≥{MIN_SEQ_ID_IDENTITY:.0}% (top: {:?}, canonical={})",
         path.display(),
         seq_id_hits.len(),
         seq_id_hits.first().map(|h| (&h.description, h.identity)),
@@ -786,7 +787,7 @@ fn analyse_ab1_file(
     })
 }
 
-/// All hits for one AB1 file for the preview's "show alignments below 98 %" request: the top
+/// All hits for one AB1 file for the preview's "show alignments below [`MIN_SEQ_ID_IDENTITY`]" request: the top
 /// [`MAX_HITS_PER_SOURCE`] per source without the cache's identity filter. Nothing is cached.
 /// Blocking: call from a worker thread.
 pub(crate) fn analyse_ab1_all_hits(path: &Path) -> Vec<SeqIdHit> {
@@ -866,7 +867,7 @@ pub fn preload_disk_cache(cache_file: &Path) -> usize {
 /// [`AB1_SEQ_CACHE`], the scan caches `scan_cache_files` (opened read-only, only if they
 /// exist), and the preview cache `cache_file`, each only while the file's mtime and size are
 /// unchanged. Only when none has them does it run [`analyse_ab1_file`] and store its record
-/// (cached hits only: ≥ 98 %, at most 10 per source) in `cache_file`. Either way the hits end up in [`AB1_SEQ_CACHE`], keyed by canonical
+/// (cached hits only: ≥ [`MIN_SEQ_ID_IDENTITY`], at most 10 per source) in `cache_file`. Either way the hits end up in [`AB1_SEQ_CACHE`], keyed by canonical
 /// path. Blocking: call from a worker thread.
 pub(crate) fn analyse_ab1_for_preview(
     path: &Path,
@@ -888,7 +889,7 @@ pub(crate) fn analyse_ab1_for_preview(
     for scan_cache_file in scan_cache_files {
         if let Some(cache) = DiskCache::open_existing(scan_cache_file)
             // A current record with no hits counts too: its hits were all below the cache's
-            // 98 % filter, and aligning again would only give the same.
+            // identity filter, and aligning again would only give the same.
             && let Some(record) = cache.get(&key, mtime_secs, file_size)
             && cached_record_current(&record)
         {
