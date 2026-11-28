@@ -6012,18 +6012,24 @@ impl Application for App {
             }
             Message::ToggleContextPage(context_page) => {
                 //TODO: ensure context menus are closed
-                if self.context_page == context_page
-                    || matches!(self.context_page, ContextPage::Preview(_, _))
-                {
+                let was_preview = matches!(self.context_page, ContextPage::Preview(..));
+                let is_preview = matches!(context_page, ContextPage::Preview(..));
+                // Preview pages carry data, so any two previews count as the same page
+                if self.context_page == context_page || (was_preview && is_preview) {
                     self.set_show_context(!self.core.window.show_context);
                 } else {
                     self.set_show_context(true);
                 }
                 self.context_page = context_page;
                 // Preview status is preserved across restarts
-                if matches!(self.context_page, ContextPage::Preview(_, _)) {
+                if is_preview {
                     return cosmic::task::message(cosmic::action::app(Message::SetShowDetails(
                         self.core.window.show_context,
+                    )));
+                } else if was_preview {
+                    // Switching to another page hides the preview
+                    return cosmic::task::message(cosmic::action::app(Message::SetShowDetails(
+                        false,
                     )));
                 }
             }
