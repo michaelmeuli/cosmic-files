@@ -320,6 +320,24 @@ fn call_rrs_snps(snps: &RrsSnpMap, ga: &GappedAlignment) -> Vec<RrsSnpCall> {
         .collect()
 }
 
+/// The resistance SNP calls for one hit: [`call_rrs_snps`] with the species' catalogue when
+/// `accession` is in [`RRS_SNP_REFS`], otherwise none. Shared with
+/// [`rrs3end`](super::rrs3end), whose pool holds the same NCBI references (the amplicons it
+/// adds have no `:` in their accession, so they never get calls).
+pub(super) fn rrs_snp_calls_for(
+    accession: &str,
+    description: &str,
+    ga: &GappedAlignment,
+) -> Vec<RrsSnpCall> {
+    if !RRS_SNP_REFS.contains(accession) {
+        return vec![];
+    }
+    RRS_RESISTANCE_SNPS
+        .get(description)
+        .map(|snps| call_rrs_snps(snps, ga))
+        .unwrap_or_default()
+}
+
 /// Align `query` against every Mycobacteriaceae 16S rRNA reference in [`REF_MYCO_RRS`] and
 /// return all hits sorted by identity (highest first).
 ///
@@ -350,14 +368,7 @@ pub fn identify_sequence_16s(query: &[u8]) -> Vec<SeqIdHit> {
                 (fwd, false)
             };
             let ga = trim_alignment_ends(ga);
-            let rrs_snp_calls = if RRS_SNP_REFS.contains(accession) {
-                RRS_RESISTANCE_SNPS
-                    .get(description.as_str())
-                    .map(|snps| call_rrs_snps(snps, &ga))
-                    .unwrap_or_default()
-            } else {
-                vec![]
-            };
+            let rrs_snp_calls = rrs_snp_calls_for(accession, description, &ga);
             SeqIdHit {
                 accession: accession.clone(),
                 description: description.clone(),

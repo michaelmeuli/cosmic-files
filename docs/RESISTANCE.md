@@ -76,8 +76,10 @@ is not assessed.
 ### rrs and the 16S 3′ end: aminoglycosides
 
 Catalogue SNPs only. A resistance allele gives **resistant**; otherwise there is no verdict.
-For the 5′ (Mbak) reads, positions the read doesn't cover are left out; with none covered, the
-pane says resistance is not assessed.
+Both modules use the same catalogue, reference check and calls (`rrs3end.rs` calls
+`rrs::rrs_snp_calls_for`), so the rules below apply to both. Positions the read doesn't cover are
+left out of the pane and the report; with none covered (as for 5′ Mbak reads), the pane says
+resistance is not assessed.
 
 - A mixed basecall that includes a resistance allele (IUPAC code such as `R` = A/G) also gives
   **resistant**, tagged e.g. `A1375R (mixed A/G; …)`. A gap in the read at a catalogue site is
@@ -91,7 +93,10 @@ pane says resistance is not assessed.
 
 Position **1248** on the 3′ end separates *M. marinum* (A) from *M. ulcerans* (G). It is a
 species marker, not a resistance call. The pane names one of the two only if the sample's 16S
-read points to that pair.
+read points to that pair. The base is read between both anchors (no mismatch, either
+orientation); the chromatogram window uses the same search. Anchors found with an `N` or a mixed
+basecall between them give `Position 1248 undetermined`; anchors not found give no 1248 call
+(an empty CSV cell).
 
 ### rrs (Mtb): aminoglycosides and capreomycin
 
