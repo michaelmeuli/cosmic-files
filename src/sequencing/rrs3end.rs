@@ -346,5 +346,24 @@ mod tests {
             is_susceptible_rrs_3end(&hit.rrs_snp_calls_3end),
             Some(false)
         );
+
+        // A mixed wild type / alt basecall is resistant on both strands.
+        let mut mixed = wild.clone();
+        mixed[site.ref_pos - start] = crate::sequencing::iupac_pair(site.wt_base, alt);
+        for read in [mixed.clone(), reverse_complement(&mixed)] {
+            let hits = identify_sequence_16s3end(&read);
+            let hit = hits.iter().find(|h| h.accession == accession).unwrap();
+            assert_eq!(
+                is_susceptible_rrs_3end(&hit.rrs_snp_calls_3end),
+                Some(false)
+            );
+            let call = hit
+                .rrs_snp_calls_3end
+                .iter()
+                .find(|c| c.ref_pos == site.ref_pos)
+                .unwrap();
+            assert_eq!(call.resistance_alt(), Some(alt));
+            assert!(call.call_tag().contains("(mixed "), "{}", call.call_tag());
+        }
     }
 }

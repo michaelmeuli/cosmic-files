@@ -257,7 +257,8 @@ pub struct SampleSusceptibilityRecord {
 ///     "M. fortuitum complex".
 /// 32: NCBI hsp65 pool (type material + ntm-db groEL2).
 /// 33: one identity threshold (96 %) for reporting and caching (was 80 % / 98 %).
-pub(crate) const ANALYSIS_VERSION: u32 = 42;
+/// 43: `reverse_complement` keeps IUPAC codes, so reverse-strand mixed basecalls are called.
+pub(crate) const ANALYSIS_VERSION: u32 = 43;
 
 impl SampleSusceptibilityRecord {
     /// Highest identity over both reference sources; the report filters on this, so targets
