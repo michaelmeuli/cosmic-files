@@ -445,6 +445,10 @@ impl std::fmt::Display for SusceptibilityCalls {
     }
 }
 
+/// Reverse complement of a nucleotide sequence (uppercase). IUPAC ambiguity codes are
+/// complemented too (`R` ↔ `Y`, `K` ↔ `M`, `B` ↔ `V`, `D` ↔ `H`; `S`, `W`, `N` stay), so a
+/// mixed basecall survives on a reverse-strand read. A gap `-` stays a gap; other bytes become
+/// `N`.
 pub fn reverse_complement(seq: &[u8]) -> Vec<u8> {
     seq.iter()
         .rev()
@@ -453,6 +457,17 @@ pub fn reverse_complement(seq: &[u8]) -> Vec<u8> {
             b'T' => b'A',
             b'G' => b'C',
             b'C' => b'G',
+            b'R' => b'Y',
+            b'Y' => b'R',
+            b'K' => b'M',
+            b'M' => b'K',
+            b'B' => b'V',
+            b'V' => b'B',
+            b'D' => b'H',
+            b'H' => b'D',
+            b'S' => b'S',
+            b'W' => b'W',
+            b'-' => b'-',
             _ => b'N',
         })
         .collect()
@@ -464,31 +479,54 @@ pub fn reverse_complement(seq: &[u8]) -> Vec<u8> {
 /// case-insensitive matching. Both orientations are tried: if the read is reverse-complemented,
 /// `rc(fwd_end)` anchors the left boundary and `rc(fwd_start)` anchors the right. The returned
 /// slice starts at the earliest primer match and ends just after the latest, so both primers are
-/// included. If a boundary primer is not found, the corresponding end of `seq` is used as a
-/// fallback, leaving that side untrimmed.
+/// included. If a boundary primer is not found, or the end primer is only found before the
+/// start primer, the corresponding end of `seq` is used as a fallback, leaving that side
+/// untrimmed.
 pub fn trim_start_end<'a>(seq: &'a [u8], fwd_start: &[u8], fwd_end: &[u8]) -> &'a [u8] {
-    let rc_start: Vec<u8> = reverse_complement(fwd_end);
-    let rc_end: Vec<u8> = reverse_complement(fwd_start);
+    trim_between_primers(seq, &[fwd_start], &[fwd_end])
+}
 
-    let find_start = |p: &[u8]| seq.windows(p.len()).position(|w| w.eq_ignore_ascii_case(p));
-    let find_end = |p: &[u8]| {
+/// [`trim_start_end`] with several candidate primers per boundary (e.g. two primer pairs for
+/// one amplicon): the slice starts at the earliest match of any start primer (or of any end
+/// primer's reverse complement) and ends just after the latest match of any end primer (or of
+/// any start primer's reverse complement) that lies after that start. Without such a match the
+/// corresponding end of `seq` is kept, so an end-primer match before the start primer (a
+/// primer dimer or chimeric read) never yields an empty or inverted range.
+pub fn trim_between_primers<'a>(
+    seq: &'a [u8],
+    fwd_starts: &[&[u8]],
+    fwd_ends: &[&[u8]],
+) -> &'a [u8] {
+    let rc = |primers: &[&[u8]]| -> Vec<Vec<u8>> {
+        primers.iter().map(|p| reverse_complement(p)).collect()
+    };
+    let (rc_starts, rc_ends) = (rc(fwd_ends), rc(fwd_starts));
+    let matches = |p: &[u8]| -> Vec<usize> {
+        if p.is_empty() || p.len() > seq.len() {
+            return Vec::new();
+        }
         seq.windows(p.len())
-            .rposition(|w| w.eq_ignore_ascii_case(p))
-            .map(|pos| pos + p.len())
+            .enumerate()
+            .filter(|(_, w)| w.eq_ignore_ascii_case(p))
+            .map(|(i, _)| i)
+            .collect()
     };
 
-    let start = [fwd_start, rc_start.as_slice()]
-        .into_iter()
-        .filter_map(find_start)
+    let start = fwd_starts
+        .iter()
+        .copied()
+        .chain(rc_starts.iter().map(Vec::as_slice))
+        .flat_map(|p| matches(p).into_iter().next())
         .min()
         .unwrap_or(0);
-
-    let end = [fwd_end, rc_end.as_slice()]
-        .into_iter()
-        .filter_map(find_end)
+    let end = fwd_ends
+        .iter()
+        .copied()
+        .chain(rc_ends.iter().map(Vec::as_slice))
+        .flat_map(|p| matches(p).into_iter().map(move |i| i + p.len()))
+        .filter(|&end| end > start)
         .max()
         .unwrap_or(seq.len());
-
     &seq[start..end.min(seq.len())]
 }
 
