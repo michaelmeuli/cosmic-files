@@ -3,7 +3,8 @@
 This page explains **when** the app downloads, aligns, caches and reports AB1 files, and **in
 what order**. For what the cache stores and how its two layers fit together, see
 [`CACHE.md`](CACHE.md). For the per-file analysis itself, see
-[SEQUENCING_INTERNALS.md](SEQUENCING_INTERNALS.md).
+[SEQUENCING_INTERNALS.md](SEQUENCING_INTERNALS.md); for the content of the reports, see
+[REPORTS.md](REPORTS.md).
 
 All of this lives in `App::update` and `App::subscription` in [`app.rs`](../src/app.rs). The
 app is Elm-style: a timer or a finished background task sends a `Message`, and `update` decides
@@ -46,18 +47,18 @@ password (`App::microsynth_sync_enabled`). It needs the `russh` feature, which i
 
 ```mermaid
 flowchart TD
-    P(["⏱ every 15 min<br/>PollMicrosynth"]) --> F{last sync failed?}
+    P(["⏱ every 15 min<br/>PollMicrosynth"]) --> F{last login rejected?}
     F -- yes --> X([skip])
     F -- no --> G
     T(["⏱ every 2 h / startup<br/>SyncMicrosynth"]) --> G{sync running?}
     G -- yes --> M["remember: scan afterwards<br/>(full sync only)"]
     G -- no --> S["microsynth::sync_ab1()<br/>SFTP → extract .ab1 into ab1_scan_path"]
     S --> C["MicrosynthSyncComplete<br/>new files → pending_new_ab1"]
-    C --> D{full sync, or<br/>new files?}
+    C --> D{full sync, or<br/>this run wrote files?}
     D -- no --> Y([done, no scan])
     D -- yes --> SC{scan running?}
     T2(["⏱ every 2 h<br/>(sync off)"]) --> SC
-    SC -- yes --> Q["ab1_scan_queued = true"]
+    SC -- yes --> Q["ab1_scan.queued = true"]
     SC -- no --> R["ScanAb1Directory<br/>pending_new_ab1 → scanning_new_ab1<br/>batch::scan_ab1_directory()"]
     R --> DONE["Ab1ScanComplete<br/>write CSV, rare_mutations.csv, PDF<br/>ntfy push, new-files report + email"]
     DONE --> Q2{queued?}
@@ -84,10 +85,16 @@ Guards:
 - **One sync at a time** (`microsynth_sync_running`). A sync or poll that arrives while one is
   running doesn't start a second SFTP session. If it was a full sync, it sets
   `microsynth_scan_after_sync`, so the running sync scans when it completes.
-- **Back off after a failure** (`microsynth_sync_failed`). After a failed sync (wrong password,
-  server down), polls are skipped until a full sync succeeds. This way a bad password is retried
-  every 2 hours rather than every 15 minutes, which could lock the webshop account. A failure at
-  startup also pauses polling until the next 2-hour run.
+- **Timeouts.** Connecting (`CONNECT_TIMEOUT`, 60 s), listing the orders (`LIST_TIMEOUT`,
+  5 min) and each download (`FETCH_TIMEOUT`, 10 min) are limited in `microsynth.rs`. A stalled
+  download ends the sync, keeping the files written so far. Every sync therefore sends
+  `MicrosynthSyncComplete`, and `microsynth_sync_running` can't stay set.
+- **Back off after a rejected login** (`microsynth_sync_failed`). When the server rejects the
+  password, or no password is stored (`SyncError::auth_failed`), polls are skipped until the
+  username or password is changed or a full sync succeeds. This way a bad password is retried
+  every 2 hours rather than every 15 minutes, which could lock the webshop account. Saving a
+  new password polls right away. Other failures (network down, server unreachable) don't pause
+  polling.
 - **No re-download.** Archives already extracted are recorded in
   `ab1_scan_path/.microsynth_sync.json` (size and mtime), so they are not fetched again. Order
   folders older than `report_max_age_days` are not listed at all.
@@ -97,13 +104,21 @@ keeps its cache stamp and isn't aligned again.
 
 ### Scan (`ScanAb1Directory`)
 
-- **One scan at a time** (`ab1_scan_running`). A request that arrives during a scan sets
-  `ab1_scan_queued`. When the scan completes, it runs exactly once more, however many requests
-  arrived. Files a sync wrote during a scan are therefore never missed.
-- **Which files count as new.** At its start, the scan moves `pending_new_ab1` into
-  `scanning_new_ab1`. Only those files appear in that scan's new-files report. Files that arrive
-  during the scan stay in `pending_new_ab1` for the queued scan. A file is reported once, by the
-  first scan that started after it was written.
+- **One scan at a time** (`App::ab1_scan`, an `Ab1ScanSlot`). A request that arrives during a
+  scan sets its `queued` flag. When the scan completes, it runs exactly once more, however many
+  requests arrived. Files a sync wrote during a scan are therefore never missed.
+- **Stalled scans.** A scan still running after `AB1_SCAN_STALL_TIMEOUT` (12 h) is presumed
+  stalled: the next request starts a new scan instead of queueing. Each scan carries a
+  generation number, and a completion from an abandoned scan is ignored.
+- **Which files count as new.** At its start, the scan moves the `pending_new_ab1` files under
+  the current `ab1_scan_path` into `scanning_new_ab1` (files a sync wrote to a previous path are
+  dropped). Only those files appear in that scan's new-files report. Files that arrive during the
+  scan stay in `pending_new_ab1` for the queued scan. A file is reported once, by the first scan
+  that started after it was written and returned records.
+- **Failed scans.** When the scan task fails (panics), the reports are left unchanged and its
+  new files go back to `pending_new_ab1`. A scan that returns no records also keeps them there.
+- **Path changed during a scan.** `Ab1ScanComplete` carries the scanned path. When it no longer
+  matches `ab1_scan_path`, the results are discarded and the new path is scanned.
 
 ---
 
@@ -187,7 +202,8 @@ and no push. The 2-hourly full run still pushes the PDF every time.
 
 `ab1_scan_path_2` has its own 2-hour timer, cache (`ab1_scan_cache_2.sqlite`), age limit
 (`report_max_age_days_2`) and reports (`*_2.csv`, `*_2.pdf`). It has no Microsynth sync, no
-polling, no new-files email and no running or queued guard. Its scans share `SCAN_POOL` with the
+polling and no new-files email, but the same one-scan-at-a-time guard (`App::ab1_scan_2`), stall
+handling and path check as the first directory. Its scans share `SCAN_POOL` with the
 first directory, so two concurrent scans stay within the same thread budget.
 
 ---

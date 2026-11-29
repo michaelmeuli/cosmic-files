@@ -544,9 +544,19 @@ pub enum Message {
     SetTbReportMaxAgeDays(String),
     SetTbReportMaxAgeDays2(String),
     ScanAb1Directory,
-    Ab1ScanComplete(Vec<crate::sequencing::SampleSusceptibilityRecord>),
+    /// A scan of `ab1_scan_path` finished. `records` is `None` when the scan task failed.
+    Ab1ScanComplete {
+        generation: u64,
+        scan_path: String,
+        records: Option<Vec<crate::sequencing::SampleSusceptibilityRecord>>,
+    },
     ScanAb1Directory2,
-    Ab1ScanComplete2(Vec<crate::sequencing::SampleSusceptibilityRecord>),
+    /// A scan of `ab1_scan_path_2` finished. `records` is `None` when the scan task failed.
+    Ab1ScanComplete2 {
+        generation: u64,
+        scan_path: String,
+        records: Option<Vec<crate::sequencing::SampleSusceptibilityRecord>>,
+    },
     /// Load the scan disk caches into memory at startup, ahead of the (possibly sync-delayed) scan.
     PreloadAb1Cache,
     Ab1CachePreloaded,
@@ -563,7 +573,12 @@ pub enum Message {
     #[cfg(feature = "russh")]
     PollMicrosynth,
     #[cfg(feature = "russh")]
-    MicrosynthSyncComplete(Result<crate::sequencing::microsynth::SyncSummary, String>),
+    MicrosynthSyncComplete(
+        Result<
+            crate::sequencing::microsynth::SyncSummary,
+            crate::sequencing::microsynth::SyncError,
+        >,
+    ),
     /// Edit one of the SMTP / email settings.
     #[cfg(feature = "russh")]
     SetSmtp(SmtpField, String),
@@ -854,6 +869,59 @@ impl Window {
     }
 }
 
+/// A scan still running after this long is presumed stalled: the next scan request starts a
+/// new scan instead of queueing behind it, and the stalled scan's result is ignored.
+const AB1_SCAN_STALL_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(12 * 60 * 60);
+
+/// Serialises the scans of one AB1 directory: one at a time, with at most one rerun queued.
+#[derive(Debug, Default)]
+struct Ab1ScanSlot {
+    /// When the running scan started; `None` when no scan is running.
+    started: Option<std::time::Instant>,
+    /// Another scan was requested while one was running.
+    queued: bool,
+    /// Identifies the latest scan; a completion carrying an older one is stale.
+    generation: u64,
+}
+
+impl Ab1ScanSlot {
+    /// Starts a scan and returns its generation, or queues a rerun and returns `None` when a
+    /// scan is already running (unless that one is presumed stalled).
+    fn try_start(&mut self, label: &str) -> Option<u64> {
+        if let Some(started) = self.started {
+            let elapsed = started.elapsed();
+            if elapsed < AB1_SCAN_STALL_TIMEOUT {
+                log::info!("{label}: a scan is running, rescan queued");
+                self.queued = true;
+                return None;
+            }
+            log::warn!(
+                "{label}: scan running for {}s, presumed stalled; starting a new one",
+                elapsed.as_secs()
+            );
+        }
+        self.started = Some(std::time::Instant::now());
+        self.queued = false;
+        self.generation += 1;
+        Some(self.generation)
+    }
+
+    /// Marks the scan `generation` finished. Returns `false` for a stale (abandoned) scan,
+    /// whose result must be ignored.
+    fn finish(&mut self, generation: u64) -> bool {
+        if generation != self.generation || self.started.is_none() {
+            return false;
+        }
+        self.started = None;
+        true
+    }
+
+    /// Whether a rerun was requested while the finished scan ran (and clears the request).
+    fn take_queued(&mut self) -> bool {
+        std::mem::take(&mut self.queued)
+    }
+}
+
 // The [`App`] stores application-specific state.
 pub struct App {
     core: Core,
@@ -919,14 +987,15 @@ pub struct App {
     /// Scan after the running sync even if it writes no files (a `SyncMicrosynth` asked for it).
     #[cfg(feature = "russh")]
     microsynth_scan_after_sync: bool,
-    /// The last Microsynth sync failed: polls are skipped until a full `SyncMicrosynth`
-    /// succeeds, so a wrong password isn't retried every few minutes.
+    /// The last Microsynth sync was rejected at login (or no password is stored): polls are
+    /// skipped until the credentials change or a full `SyncMicrosynth` succeeds, so a wrong
+    /// password isn't retried every few minutes. Other failures don't pause polling.
     #[cfg(feature = "russh")]
     microsynth_sync_failed: bool,
-    /// A scan of `ab1_scan_path` is running.
-    ab1_scan_running: bool,
-    /// Another scan of `ab1_scan_path` was requested while one was running.
-    ab1_scan_queued: bool,
+    /// Scans of `ab1_scan_path`.
+    ab1_scan: Ab1ScanSlot,
+    /// Scans of `ab1_scan_path_2`.
+    ab1_scan_2: Ab1ScanSlot,
     #[cfg(all(feature = "wayland", feature = "desktop-applet"))]
     layer_sizes: FxHashMap<window::Id, Size>,
     #[cfg(all(feature = "wayland", feature = "desktop-applet"))]
@@ -2689,6 +2758,18 @@ impl App {
         if new_files.is_empty() {
             return;
         }
+        if records.is_empty() {
+            // Nothing was analysed, so these files can't have been either: report them after
+            // the next scan instead of dropping them.
+            log::warn!(
+                "new Microsynth files: scan returned no records, {} file(s) kept for the next scan",
+                new_files.len()
+            );
+            let mut later = new_files;
+            later.append(&mut self.pending_new_ab1);
+            self.pending_new_ab1 = later;
+            return;
+        }
         let names: std::collections::HashSet<String> = new_files
             .iter()
             .filter_map(|p| p.file_name())
@@ -3201,8 +3282,8 @@ impl Application for App {
             microsynth_scan_after_sync: false,
             #[cfg(feature = "russh")]
             microsynth_sync_failed: false,
-            ab1_scan_running: false,
-            ab1_scan_queued: false,
+            ab1_scan: Ab1ScanSlot::default(),
+            ab1_scan_2: Ab1ScanSlot::default(),
         };
 
         #[cfg(feature = "russh")]
@@ -6846,6 +6927,8 @@ impl Application for App {
                 self.microsynth_password_saved =
                     crate::sequencing::microsynth::load_password(&tb_config.microsynth_username)
                         .is_some();
+                // New credentials: let polls try them.
+                self.microsynth_sync_failed = false;
                 config_set!(tb_config, tb_config);
                 return self.update_config();
             }
@@ -6866,6 +6949,9 @@ impl Application for App {
                     Ok(()) => {
                         self.microsynth_password_saved = true;
                         log::info!("microsynth: password saved to keyring");
+                        // Try the new password now rather than at the next full sync.
+                        self.microsynth_sync_failed = false;
+                        return self.update(Message::PollMicrosynth);
                     }
                     Err(e) => log::warn!("microsynth: saving password failed: {e:#}"),
                 }
@@ -6909,8 +6995,8 @@ impl Application for App {
                             max_age_days,
                         )
                         .await
-                        .map_err(|e| format!("{e:#}")),
-                        None => Err("no Microsynth password in keyring".to_string()),
+                        .map_err(crate::sequencing::microsynth::SyncError::from),
+                        None => Err(crate::sequencing::microsynth::SyncError::no_password()),
                     };
                     cosmic::action::app(Message::MicrosynthSyncComplete(result))
                 });
@@ -6963,9 +7049,11 @@ impl Application for App {
             Message::MicrosynthSyncComplete(result) => {
                 self.microsynth_sync_running = false;
                 let full = std::mem::take(&mut self.microsynth_scan_after_sync);
+                let mut wrote_files = false;
                 match result {
                     Ok(summary) => {
                         self.microsynth_sync_failed = false;
+                        wrote_files = !summary.new_files.is_empty();
                         for path in summary.new_files {
                             if !self.pending_new_ab1.contains(&path) {
                                 self.pending_new_ab1.push(path);
@@ -6974,12 +7062,14 @@ impl Application for App {
                     }
                     Err(e) => {
                         log::warn!("microsynth: sync failed: {e}");
-                        self.microsynth_sync_failed = true;
+                        if e.auth_failed {
+                            self.microsynth_sync_failed = true;
+                        }
                     }
                 }
                 // A full sync always scans, so files already on disk are analysed even if the
-                // download failed; a poll scans only when it brought new files.
-                if full || !self.pending_new_ab1.is_empty() {
+                // download failed; a poll scans only when this run wrote files.
+                if full || wrote_files {
                     return self.update(Message::ScanAb1Directory);
                 }
             }
@@ -7010,39 +7100,88 @@ impl Application for App {
                 if scan_path.is_empty() {
                     return Task::none();
                 }
-                if self.ab1_scan_running {
-                    // Run once more when this scan completes, so files that arrived meanwhile
-                    // are picked up.
-                    self.ab1_scan_queued = true;
+                // A running scan reruns once it completes, so files that arrived meanwhile are
+                // picked up.
+                let Some(generation) = self.ab1_scan.try_start("AB1 scan") else {
                     return Task::none();
-                }
-                self.ab1_scan_running = true;
-                // The files on disk now are the ones this scan reports as new.
+                };
+                // The files on disk now are the ones this scan reports as new. Files a sync
+                // wrote to a previous `ab1_scan_path` aren't in this directory.
                 #[cfg(feature = "russh")]
-                self.scanning_new_ab1.append(&mut self.pending_new_ab1);
+                {
+                    let root = std::path::Path::new(&scan_path);
+                    let (here, elsewhere): (Vec<_>, Vec<_>) =
+                        std::mem::take(&mut self.pending_new_ab1)
+                            .into_iter()
+                            .partition(|p| p.starts_with(root));
+                    if !elsewhere.is_empty() {
+                        log::info!(
+                            "new Microsynth files: {} file(s) outside {scan_path} not reported",
+                            elsewhere.len()
+                        );
+                    }
+                    self.scanning_new_ab1.extend(here);
+                }
                 let ab1_cache_path = self.config.tb_config.ab1_cache_path.clone();
                 let max_age_days = self.config.tb_config.report_max_age_days;
                 return Task::future(async move {
+                    let dir = std::path::PathBuf::from(&scan_path);
                     let records = tokio::task::spawn_blocking(move || {
                         let cache_path = crate::sequencing::batch::scan_cache_file(
                             &ab1_cache_path,
                             crate::sequencing::batch::SCAN_CACHE_FILE_NAME,
                         );
                         crate::sequencing::batch::scan_ab1_directory(
-                            std::path::PathBuf::from(scan_path),
+                            dir,
                             Some(cache_path),
                             max_age_days,
                         )
                     })
                     .await
-                    .unwrap_or_default();
-                    cosmic::action::app(Message::Ab1ScanComplete(records))
+                    .inspect_err(|e| log::warn!("AB1 scan task failed: {e}"))
+                    .ok();
+                    cosmic::action::app(Message::Ab1ScanComplete {
+                        generation,
+                        scan_path,
+                        records,
+                    })
                 });
             }
-            Message::Ab1ScanComplete(records) => {
-                self.ab1_scan_running = false;
+            Message::Ab1ScanComplete {
+                generation,
+                scan_path,
+                records,
+            } => {
+                if !self.ab1_scan.finish(generation) {
+                    log::warn!("AB1 scan of {scan_path} finished after it was abandoned; ignored");
+                    return Task::none();
+                }
+                let rescan = self.ab1_scan.take_queued();
+                let Some(records) = records else {
+                    log::warn!("AB1 scan of {scan_path} failed; reports left unchanged");
+                    // Report this scan's new files after the next one.
+                    #[cfg(feature = "russh")]
+                    {
+                        let mut later = std::mem::take(&mut self.scanning_new_ab1);
+                        later.append(&mut self.pending_new_ab1);
+                        self.pending_new_ab1 = later;
+                    }
+                    return if rescan {
+                        self.update(Message::ScanAb1Directory)
+                    } else {
+                        Task::none()
+                    };
+                };
+                if scan_path != self.config.tb_config.ab1_scan_path {
+                    log::info!(
+                        "AB1 scan: ab1_scan_path changed while {scan_path} was scanned; \
+                         results discarded, rescanning"
+                    );
+                    #[cfg(feature = "russh")]
+                    self.scanning_new_ab1.clear();
+                    return self.update(Message::ScanAb1Directory);
+                }
                 let ab1_out_dir_csv = self.config.tb_config.ab1_out_dir_csv.clone();
-                let scan_path = self.config.tb_config.ab1_scan_path.clone();
                 let out_path = if !ab1_out_dir_csv.is_empty() {
                     let p = std::path::PathBuf::from(&ab1_out_dir_csv);
                     if p.is_dir() {
@@ -7115,7 +7254,7 @@ impl Application for App {
                     self.report_new_files(&records, dir);
                 }
                 let refresh = self.refresh_ab1_items();
-                if std::mem::take(&mut self.ab1_scan_queued) {
+                if rescan {
                     return Task::batch([refresh, self.update(Message::ScanAb1Directory)]);
                 }
                 return refresh;
@@ -7147,28 +7286,62 @@ impl Application for App {
                 if scan_path.is_empty() {
                     return Task::none();
                 }
+                let Some(generation) = self.ab1_scan_2.try_start("AB1 scan 2") else {
+                    return Task::none();
+                };
                 let ab1_cache_path = self.config.tb_config.ab1_cache_path_2.clone();
                 let max_age_days = self.config.tb_config.report_max_age_days_2;
                 return Task::future(async move {
+                    let dir = std::path::PathBuf::from(&scan_path);
                     let records = tokio::task::spawn_blocking(move || {
                         let cache_path = crate::sequencing::batch::scan_cache_file(
                             &ab1_cache_path,
                             crate::sequencing::batch::SCAN_CACHE_FILE_NAME_2,
                         );
                         crate::sequencing::batch::scan_ab1_directory(
-                            std::path::PathBuf::from(scan_path),
+                            dir,
                             Some(cache_path),
                             max_age_days,
                         )
                     })
                     .await
-                    .unwrap_or_default();
-                    cosmic::action::app(Message::Ab1ScanComplete2(records))
+                    .inspect_err(|e| log::warn!("AB1 scan 2 task failed: {e}"))
+                    .ok();
+                    cosmic::action::app(Message::Ab1ScanComplete2 {
+                        generation,
+                        scan_path,
+                        records,
+                    })
                 });
             }
-            Message::Ab1ScanComplete2(records) => {
+            Message::Ab1ScanComplete2 {
+                generation,
+                scan_path,
+                records,
+            } => {
+                if !self.ab1_scan_2.finish(generation) {
+                    log::warn!(
+                        "AB1 scan 2 of {scan_path} finished after it was abandoned; ignored"
+                    );
+                    return Task::none();
+                }
+                let rescan = self.ab1_scan_2.take_queued();
+                let Some(records) = records else {
+                    log::warn!("AB1 scan 2 of {scan_path} failed; reports left unchanged");
+                    return if rescan {
+                        self.update(Message::ScanAb1Directory2)
+                    } else {
+                        Task::none()
+                    };
+                };
+                if scan_path != self.config.tb_config.ab1_scan_path_2 {
+                    log::info!(
+                        "AB1 scan 2: ab1_scan_path_2 changed while {scan_path} was scanned; \
+                         results discarded, rescanning"
+                    );
+                    return self.update(Message::ScanAb1Directory2);
+                }
                 let ab1_out_dir_csv = self.config.tb_config.ab1_out_dir_csv_2.clone();
-                let scan_path = self.config.tb_config.ab1_scan_path_2.clone();
                 let out_path = if !ab1_out_dir_csv.is_empty() {
                     let p = std::path::PathBuf::from(&ab1_out_dir_csv);
                     if p.is_dir() {
@@ -7236,7 +7409,11 @@ impl Application for App {
                         }
                     });
                 }
-                return self.refresh_ab1_items();
+                let refresh = self.refresh_ab1_items();
+                if rescan {
+                    return Task::batch([refresh, self.update(Message::ScanAb1Directory2)]);
+                }
+                return refresh;
             }
         }
 
@@ -9210,6 +9387,36 @@ impl Application for App {
 // Utilities to build a temporary file hierarchy for tests.
 //
 // Ideally, tests would use the cap-std crate which limits path traversal.
+#[cfg(test)]
+mod ab1_scan_slot_tests {
+    use super::{AB1_SCAN_STALL_TIMEOUT, Ab1ScanSlot};
+
+    #[test]
+    fn second_request_queues_one_rerun() {
+        let mut slot = Ab1ScanSlot::default();
+        let generation = slot.try_start("t").unwrap();
+        assert_eq!(slot.try_start("t"), None);
+        assert_eq!(slot.try_start("t"), None);
+        assert!(slot.finish(generation));
+        assert!(slot.take_queued());
+        assert!(!slot.take_queued());
+        assert!(slot.try_start("t").is_some());
+    }
+
+    #[test]
+    fn stalled_scan_is_replaced_and_its_result_ignored() {
+        let mut slot = Ab1ScanSlot::default();
+        let stalled = slot.try_start("t").unwrap();
+        slot.started = std::time::Instant::now().checked_sub(AB1_SCAN_STALL_TIMEOUT);
+        let fresh = slot.try_start("t").unwrap();
+        assert_ne!(stalled, fresh);
+        assert!(!slot.finish(stalled));
+        assert!(slot.started.is_some());
+        assert!(slot.finish(fresh));
+        assert!(!slot.finish(fresh));
+    }
+}
+
 #[cfg(test)]
 pub(crate) mod test_utils {
     use std::cmp::Ordering;
