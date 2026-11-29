@@ -1,0 +1,165 @@
+# Reference sequences: NCBI and GTDB
+
+Which sequences a read is compared with, where they come from, how to update them and how a
+species name is made from the hits.
+
+For background on the NCBI databases and type material, see [NCBI.md](NCBI.md). For the
+constants that embed these files, see
+[SEQUENCING_CONSTANTS.md](SEQUENCING_CONSTANTS.md#6-embedded-reference-data).
+
+## 1. Two sources
+
+Every hit is tagged with its source (`RefSource::Ncbi` or `RefSource::Gtdb`). The two sources are
+never merged. Each is deduplicated, ranked, cut to its top 10 and turned into its own species
+call.
+
+| | NCBI | GTDB |
+|---|---|---|
+| Content | Gene sequences from NCBI records and ntm-db genomes | In-silico PCR amplicons of GTDB species-representative genomes |
+| Files | `res/sequences/myco_*.fasta`, `erm41/`, `pnca/`, `rpob/`, `rrs/`, `rrl/` | `res/sequences/references/` |
+| In git | `myco_*.fasta`: no (fetched at build time); the single-strain files: yes | yes (committed) |
+| Updated by | `build.rs` | `scripts/sync_cosmic_seq.py`, run by hand |
+| Length | Mostly longer, partly full genes | Short, only the region between the primers |
+| Used for | Species calls and resistance calls | Species calls |
+| Taxonomy | Names as in the record; split genera such as *Mycobacteroides* occur | GTDB names; *Mycobacterium* includes *Mycobacteroides* and *Mycolicibacterium* |
+
+### Why both are needed
+
+- **Resistance calls need NCBI.** Catalogue positions refer to full-length ntm-db sequences
+  (their accession contains `:`). GTDB amplicons are too short and numbered differently.
+- **Some species exist only in GTDB.** For *M. persicum*, *M. pseudokansasii*, *M. ostraviense*,
+  *M. innocens* and *M. attenuatum*, the amplicons are the only references. Reads from a primer
+  pair without an amplicon file can't be identified as these species.
+- **The two calls can differ**, because the reference sets and species boundaries differ. Both
+  are shown; the module does not choose between them. Records store them as `species` /
+  `identity` (NCBI) and `species_gtdb` / `identity_gtdb`.
+
+## 2. Which target uses which references
+
+| Target | NCBI | GTDB amplicon files |
+|---|---|---|
+| 16S (5′ part) | `myco_rrs.fasta` | `16S_IMMF_IMMR2`, `16S_Mbak283f_Mbak259r`, `16S_Mbak283f_Mbak264r` |
+| 16S 3′ end | `myco_rrs.fasta` | `16S_Bact1098s_Bact1525a` |
+| rrs, Mtb complex (#289/#261) | `myco_rrs.fasta`; calls on the H37Rv rrs reference (`rrs/`) | `rrs_289_261` |
+| rrl (23S), NTM | `myco_rrl.fasta` | `23S_MCLR19F_MCLR21R` |
+| rrl, Mtb complex (SP1/SP2) | `myco_rrl.fasta`; calls on the H37Rv rrl reference (`rrl/`) | `23S_SP1F_SP2Rmod` |
+| rpoB, NTM region | `myco_rpob.fasta` (entries ≥ 400 bp) | `rpoB_2573f_3337r` (entries ≥ 400 bp) |
+| rpoB, Mtb RRDR | none; calls on the H37Rv rpoB CDS (`rpob/`) | `rpoB_TR1_TR2b` |
+| rpoB, Mtb 5′ region | none; calls on the H37Rv rpoB CDS | `rpoB_Tb176f_Tb176r` |
+| rpoB, Mtb Xpert region | none; calls on the H37Rv rpoB CDS | `rpoB_Xpert_F1_R`, `_F2_R`, `_F2_R2` |
+| hsp65 | `myco_hsp65.fasta` (type material + ntm-db groEL2) | `hsp65_TB11_TB12`, `hsp65_TB11_TB12w` |
+| erm(41) | three subspecies references (*abscessus*, *bolletii*, *massiliense*) | none; the GTDB call repeats the NCBI call from the same three references |
+| pncA | H37Rv, *M. bovis*, *M. canettii* (CDS + 50 bp promoter, ≥ 500 bp) | none |
+
+`references/` holds many more amplicon files than these (embB, gyrA, katG, …). Only the files
+named in a `REF_AMPLICON_*` constant in [mod.rs](../src/sequencing/mod.rs) are used.
+`myco_erm41.fasta` is generated but not used, and neither are the erm41 amplicon files
+(`erm41_f_r`, `erm41_f2_r2`, `erm41prom_for_rev`).
+
+### Filters applied when a pool is built
+
+`ref_pool` builds each pool when it is first used:
+
+- **Placeholder species are left out** of both sources: GTDB `sp<digits>` names and NCBI
+  "Genus sp." records (`is_placeholder_species`).
+- **Duplicates are removed per source**: a reference that is a substring of another with the
+  same species name is dropped (`dedup_substring_same_desc`). An entry is never dropped because
+  of an entry in the other source.
+- **Length limits** apply to the NCBI rpoB NTM pool (≥ 400 bp) and to pncA (≥ 500 bp).
+
+## 3. How the NCBI references are built
+
+[build.rs](../build.rs) assembles `myco_*.fasta` in three steps:
+
+1. **Bulk queries** per gene over `Mycobacteriales[Organism]`. The rpoB, hsp65, 16S and 23S
+   queries are limited to type material and by sequence length.
+2. **Single entries** listed in `res/sequences/sequences.toml`: a whole accession, a locus tag or
+   a coordinate range. This provides the erm(41), pncA, H37Rv rpoB, rrs and rrl references, among
+   others.
+3. **ntm-db genomes**: genes are cut out of the genomes in the `res/sequences/ntm-db` git
+   submodule, using their GFF annotation, and appended to the pooled files. For hsp65, groEL1 is
+   left out (`is_hsp65_paralog2`).
+
+The queries and the pitfalls are described in detail in [NCBI.md](NCBI.md#4-how-the-ncbi-references-are-fetched).
+Things to know:
+
+- The `NCBI_API_KEY` environment variable must be set, or the build stops.
+- The submodule must be checked out (`git submodule update --init`).
+- A file is downloaded only when it is missing or empty. After changing a query, delete the file
+  and rebuild. Two machines can therefore hold different NCBI reference sets.
+- The build fails if `myco_rrl.fasta` or `myco_rrs.fasta` lacks an ntm-db entry for
+  *M. abscessus*, *M. avium* or *M. intracellulare*.
+
+## 4. How the GTDB references are built
+
+The [cosmic-seq](https://github.com/michaelmeuli/cosmic-seq) pipeline:
+
+1. takes one representative genome per GTDB species of the family Mycobacteriaceae (release
+   r232; 1,812 genomes, 850 of them *Mycobacterium*);
+2. runs the lab's primer pairs on each genome in silico (up to 3 mismatches per primer, IUPAC
+   codes honoured, both strands, product ≤ 3,000 bp, primers included);
+3. writes one FASTA file per amplicon, with headers
+   `>accession|amplicon|N species [length=.. mismatches=f+r copies=..]`;
+4. writes `species_groups.tsv`, which maps species to complex names (section 5).
+
+A GTDB species representative is chosen mainly by assembly quality. It is often, but not
+always, the type strain.
+
+### Updating them
+
+Do not edit or copy the files in `references/` by hand. Do a dry run first:
+
+```powershell
+uv run --no-project python scripts/sync_cosmic_seq.py --dry-run --remote USER@cluster.s3it.uzh.ch:/shares/sander.imm.uzh/MM/kansasii/output/cosmic-seq/results/cosmic_files
+```
+
+Then run it again without `--dry-run` (or use `--from <dir>` for a local copy). The script
+mirrors the bundle, reports changed record counts and refuses to drop a file that a `REF_*`
+constant embeds. Then rebuild, run `cargo test -- sequencing`, review the diff and commit.
+`references/MANIFEST.txt` records which cosmic-seq commit produced the files. `build.rs` never
+touches this folder.
+
+## 5. From hits to a species name
+
+| Target | Species call (per source) |
+|---|---|
+| 16S (5′ part) | Hits within 0.1 % of the best (`TIE_IDENTITY`) are tied. Tied species with a group get the group name; a tie across groups lists each. Ties without a group are joined by epithet. |
+| 16S 3′ end | Only *M. marinum* or *M. ulcerans*; otherwise empty. |
+| rpoB | Description of the best hit; no grouping, no tie joining. *M. abscessus* subspecies are named like erm(41) (`DESC_*`). |
+| all others | Description of the best hit. |
+
+When two hits have equal identity, every gene except erm(41), hsp65 and pncA ranks the longer
+alignment first (`sort_hits_by_identity`), so a full gene beats a short amplicon.
+
+### Species groups (16S only)
+
+16S does not separate the members of a complex, so tied 16S hits are named by their group from
+`references/species_groups.tsv`. Examples of labels:
+
+| Group | Label | Defined by |
+|---|---|---|
+| *M. kansasii* complex | "M. kansasii complex" | curated list in cosmic-seq |
+| *M. chelonae* / *M. abscessus* | "M. chelonae/abscessus complex" | NCBI genus *Mycobacteroides* (taxid 670516) |
+| *M. fortuitum* complex | "M. fortuitum complex" | NCBI subgenus *Mycolicibacterium* (taxid 1866885) |
+| *Corynebacterium*, *Nocardia* | genus name | NCBI genus (taxid 1716, 1817) |
+| other complexes | e.g. "M. avium complex (MAC)" | NCBI species groups |
+
+Rules:
+
+- If any tied hit has a group, tied species without one are left out.
+- A tie across groups lists each: "M. avium complex (MAC) / M. simiae complex".
+- Ties without any group are joined by epithet: "Mycobacterium szulgai/malmoense".
+- The lookup reads NCBI's split genera (`MYCOBACTERIUM_SYNONYMS`: *Mycobacteroides*,
+  *Mycolicibacterium*, …) and bracketed `[Mycobacterium]` as GTDB's *Mycobacterium*.
+- GCF_003284975.1 (GTDB's *M. europaeum_A*) counts as ungrouped (`UNGROUPED_16S_ACCESSIONS`):
+  the stripped suffix would put it in the simiae complex although its 16S matches MAC.
+
+Groups are edited in cosmic-seq (`species_groups.tsv` at its repository root), not here.
+
+### Which hit carries the resistance calls
+
+For rrl, rrs and the 16S 3′ end, `best_snp_hit` takes the species of the best NCBI hit and uses
+the best hit of that species that carries catalogue calls (an ntm-db entry). Genus synonyms and
+subspecies are ignored for this, and *M. massiliense* and *M. bolletii* count as
+*M. abscessus*. The other genes take their calls from the top hit. See
+[RESISTANCE.md](RESISTANCE.md).

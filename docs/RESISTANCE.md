@@ -1,0 +1,165 @@
+# Resistance calls and verdicts
+
+How each gene module turns an alignment into resistance calls, and how the calls become one
+verdict per read. The thresholds and sequences mentioned here are listed in
+[SEQUENCING_CONSTANTS.md](SEQUENCING_CONSTANTS.md).
+
+A verdict has three values: **susceptible** (`Some(true)`), **resistant** (`Some(false)`) and
+**none** (`None`, undetermined). "None" is not "susceptible": several genes never give a
+susceptible verdict.
+
+## 1. Two kinds of call
+
+- **Anchor calls** find a fixed left and right flanking sequence (`*_ANCHOR_L` / `*_ANCHOR_R` in
+  [mod.rs](../src/sequencing/mod.rs)) in the read and read the base or bases between them. If
+  the read as given has no match, its reverse complement is tried. One mismatch in a flank means
+  no call.
+- **Catalogue calls** read every catalogued position through the alignment (`base_at_ref_pos`).
+  A position outside the aligned region, or on a gap, gives no call.
+
+The rrl, rrs and 16S 3′-end catalogue calls are made only on ntm-db full-gene references
+(accession contains `:`), whose coordinates the catalogue uses. The Mtb modules (rrs Mtb,
+rrl Mtb, rpoB, pncA) align the read to an H37Rv reference and use its numbering.
+
+## 2. Per gene
+
+| Gene | Module | Catalogue | What is called | Possible verdicts |
+|---|---|---|---|---|
+| erm(41) | [erm41.rs](../src/sequencing/erm41.rs) | ntm-db *M. abscessus* `variants.csv` | Position 28 (anchor) and loss-of-function SNPs | susceptible, resistant (inducible), none |
+| rrl, NTM | [rrl.rs](../src/sequencing/rrl.rs) | ntm-db `variants.csv` (*abscessus*, *avium*, *intracellulare*) | *E. coli* 2058/2059 (anchor) and catalogue SNPs | susceptible, resistant, none |
+| rrl, Mtb | [rrl_mtb.rs](../src/sequencing/rrl_mtb.rs) | WHO catalogue and protocol 32.43604 | Linezolid positions on H37Rv rrl | resistant, none |
+| rrs (16S 5′) | [rrs.rs](../src/sequencing/rrs.rs) | ntm-db `variants.csv` | Aminoglycoside SNPs, e.g. `n.1401A>G` | resistant, none |
+| 16S 3′ end | [rrs3end.rs](../src/sequencing/rrs3end.rs) | ntm-db `variants.csv` | Same SNPs; plus position 1248 (anchor), which is a species marker | resistant, none |
+| rrs, Mtb | [rrs_mtb.rs](../src/sequencing/rrs_mtb.rs) | WHO catalogue | H37Rv rrs 1401, 1402, 1403, 1483, 1484 | resistant, none |
+| pncA | [pnca.rs](../src/sequencing/pnca.rs) | WHO catalogue (`tbprofiler/mutations.csv`) | Every listed site, plus indels | susceptible, resistant, none |
+| rpoB, Mtb regions | [rpob.rs](../src/sequencing/rpob.rs) | WHO catalogue | RRDR codons 426–452, V170F, I491F, RRDR indels | susceptible, resistant, none |
+| hsp65, rpoB NTM | — | — | nothing | none |
+
+### erm(41): inducible macrolide resistance
+
+1. The primers are trimmed (`ERM41_FWD_START` / `_END`).
+2. **Position 28** is read between its anchors: C, G or A = susceptible; **T28 = inducible
+   resistance**.
+3. **Loss-of-function SNPs** from ntm-db are called. Any observed LOF allele overrides position
+   28 and gives **susceptible**.
+4. *M. abscessus* subsp. *massiliense* (top hit with the description `DESC_MASSILIENSE`) is always
+   **susceptible**, because its erm(41) is non-functional.
+
+### rrl (NTM): macrolides
+
+- Position 2058/2059: A/A = wild type (susceptible); any other pair of A/C/G/T = resistant. An
+  `N` or IUPAC ambiguity code gives no call.
+- Catalogue SNPs: any resistance allele gives **resistant**, even when 2058/2059 is wild type or
+  not called.
+- A wild-type 2058/2059 together with a resistance SNP elsewhere is a **rare** mutation
+  (`is_susceptible_rare == Some(false)`) and goes to `rare_mutations.csv`.
+
+### rrl (Mtb): linezolid
+
+WHO-catalogue alleles, `n.2269_2270insT`, and the single and double mutations named in protocol
+32.43604 are called on the top hit (`rrl_mtb_snp_calls`). Each resistance call names its source.
+Wild type gives **no verdict**, by decision. No macrolide call is made. rplC (protocol 32.43617)
+is not assessed.
+
+### rrs and the 16S 3′ end: aminoglycosides
+
+Catalogue SNPs only. A resistance allele gives **resistant**; otherwise there is no verdict.
+For the 5′ (Mbak) reads, positions the read doesn't cover are left out; with none covered, the
+pane says resistance is not assessed.
+
+Position **1248** on the 3′ end separates *M. marinum* (A) from *M. ulcerans* (G). It is a
+species marker, not a resistance call. The pane names one of the two only if the sample's 16S
+read points to that pair.
+
+### rrs (Mtb): aminoglycosides and capreomycin
+
+The bases at H37Rv 1401, 1402, 1403, 1483 and 1484 are read on the top hit
+(`rrs_mtb_snp_calls`). A WHO-associated mutation gives **resistant**; wild type gives **no
+verdict**, by decision.
+
+### pncA: pyrazinamide
+
+The WHO catalogue is parsed into nucleotide maps (`c.-N` promoter, `c.N`) and codon maps
+(`p.Xxx123Yyy`). Every listed site is called, plus every insertion or deletion inside the
+alignment. An indel is named in HGVS notation (frameshift: first changed codon; in frame: from
+the translated sequence; promoter: 3′-most position) and looked up among the catalogue's
+specific indel rows. The generic `frameshift_variant` and ablation rows are not applied.
+
+- **Resistant** if any site carries a catalogued allele with confidence rank < 2 ("Assoc w R" or
+  "Assoc w R - Interim"). A listed indel counts like a listed substitution.
+- **Susceptible** only if every site is covered and wild type, and the read has no indel and no
+  amino-acid or promoter change at an unlisted position (synonymous changes don't count).
+- Otherwise **none**: a site is uncovered, a variant is not in the catalogue, the read has an
+  unlisted indel, or the evidence is weak. Unlisted changes are shown as untested; a premature
+  stop, a frameshift or a codon with an unresolved base as "check read".
+
+### rpoB (Mtb regions): rifampicin
+
+The read is aligned to the H37Rv rpoB CDS (Rv0667). The read must be at least 80 % identical to
+it (`MIN_H37RV_IDENTITY`), or no call is made.
+
+- **Resistant** if a catalogued alt at rank < 2 is seen (e.g. S450L, V170F, I491F), if any
+  missense change hits an RRDR codon (catalogue rule `missense_variant_p.426_452`), or if there
+  is an in-frame indel in the RRDR (c.1276–1356).
+- **Susceptible** only if all 27 RRDR codons are covered and wild type (synonymous changes
+  allowed) and nothing unclear was seen.
+- Otherwise **none**: the RRDR isn't fully covered (e.g. a Tb176 5′-region read), a frameshift or
+  stop codon (probable read error), or an uncatalogued change outside the RRDR.
+
+### Species check for the Mtb calls
+
+The Mtb modules call any read that aligns well enough to H37Rv, including NTM reads. Their
+`species_validated` flag is `false` when the best species hit isn't in the *M. tuberculosis*
+complex (for rpoB: isn't *M. tuberculosis*). The calls are still made, but flagged in the
+preview, in the CSV (`*_species_validated`) and in the "Calls" column.
+
+### Confidence ranks
+
+`confidence_rank` ([tb_data.rs](../src/sequencing/tb_data.rs)) turns a WHO label into a number;
+lower is stronger. pncA and rpoB treat rank < 2 as resistance.
+
+| Rank | Label |
+|---|---|
+| 0 | `Assoc w R` |
+| 1 | `Assoc w R - Interim` |
+| 2 | `Uncertain significance` |
+| 3 | `Not assoc w R - Interim` |
+| 4 | `Not assoc w R` |
+| 5 | any other text |
+
+## 3. The combined verdict
+
+`susceptibility_from_hits` ([batch.rs](../src/sequencing/batch.rs)) computes all per-gene calls
+from the hits and then takes **the first gene whose verdict is not none**, in this order:
+
+```mermaid
+flowchart LR
+    E["erm(41)"] --> RL["rrl"] --> RS["rrs"] --> R3["16S 3′ end"] --> RSM["rrs Mtb"] --> RLM["rrl Mtb"] --> P["pncA"] --> RB["rpoB"]
+```
+
+Each file holds one amplicon, so usually only one gene contributes. The result is
+`SampleSusceptibilityRecord::is_susceptible` and the CSV's `overall_susceptible`.
+
+The scan and the preview (`item::ab1_susceptibility`) both call this function, so a pane's
+verdict sentence and the report agree, including these overrides:
+
+| Gene | Override | Result |
+|---|---|---|
+| erm(41) | *M. abscessus* subsp. *massiliense* | susceptible, even with T28 |
+| erm(41) | a loss-of-function SNP | susceptible, even with T28 |
+| rrl | a catalogued resistance SNP | resistant, even when 2058/2059 is wild type or not called |
+
+One difference can remain: **the preview may work from fewer hits.** The scan computes its calls
+from the unfiltered top 10 per source, while a preview pane recomputes them from the cached hits
+(identity ≥ 96 %). When the hit that carries the catalogue calls is below 96 %, the pane can
+differ from the report. **Show alignments below 96% identity** recomputes the pane from the
+unfiltered hits.
+
+## 4. Where the evidence is shown
+
+`SusceptibilityCalls` keeps the full evidence for each gene, not only the verdict. Its `Display`
+output is the "Calls" column of the PDF; the CSV has one column per gene and field (see
+[REPORTS.md](REPORTS.md)).
+
+Changing any rule here changes cached results, so raise `ANALYSIS_VERSION` (see
+[MAINTENANCE.md](MAINTENANCE.md)).

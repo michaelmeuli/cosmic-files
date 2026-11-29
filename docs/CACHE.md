@@ -1,4 +1,9 @@
-# Sequencing Cache Architecture
+# Sequencing cache architecture
+
+How analysed AB1 files are cached so that alignment never runs on the UI thread and unchanged
+files are not aligned twice. For when caches are written and read, see
+[SCAN_SCHEDULING.md](SCAN_SCHEDULING.md#4-when-results-are-cached); for cache file locations,
+see [CONFIGURATION.md](CONFIGURATION.md#2-files-the-module-writes).
 
 ## Layer 1 — Disk cache (SQLite)
 
