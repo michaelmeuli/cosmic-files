@@ -12,7 +12,7 @@ use crate::location::Location;
 use crate::sequencing::batch::{Ab1Gene, RpoBRegion, parse_ab1_filename};
 use crate::sequencing::erm41::{Erm41SusceptibilityCalls, is_susceptible_erm41_by_lof_snps};
 use crate::sequencing::rrl::{RrlPosition2058_2059, RrlSusceptibilityCalls};
-use crate::sequencing::rrl_mtb::{RrlMtbSnpCall, rrl_mtb_findings};
+use crate::sequencing::rrl_mtb::rrl_mtb_statement;
 use crate::sequencing::rrs_mtb::rrs_mtb_statement;
 use crate::sequencing::rrs3end::Rrs3EndPosition1248;
 use crate::sequencing::{
@@ -192,23 +192,6 @@ fn erm41_verdict_text(
         }
         false => ("Predicted inducible macrolide resistance.", None),
     })
-}
-
-/// Resistance statement of the Mtb 23S preview. Never "susceptible": a wild-type read only says
-/// that no resistance mutation was found.
-fn rrl_mtb_statement(calls: &[RrlMtbSnpCall]) -> String {
-    if calls.is_empty() {
-        return "Read does not align to M. tuberculosis rrl; resistance not assessed.".to_string();
-    }
-    let findings = rrl_mtb_findings(calls);
-    if !findings.is_empty() {
-        format!("Predicted linezolid resistance: {}.", findings.join("; "))
-    } else if calls.iter().any(|c| c.query_base.is_none()) {
-        "Not all listed positions are covered; resistance not assessed.".to_string()
-    } else {
-        "No resistance mutation found at the listed positions. No susceptibility verdict."
-            .to_string()
-    }
 }
 
 /// Verdict sentence of the rrl preview, from the combined rrl call (positions 2058/2059 and

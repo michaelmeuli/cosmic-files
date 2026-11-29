@@ -73,6 +73,20 @@ WHO-catalogue alleles, `n.2269_2270insT`, and the single and double mutations na
 Wild type gives **no verdict**, by decision. No macrolide call is made. rplC (protocol 32.43617)
 is not assessed.
 
+- Every WHO rrl linezolid resistance allele is graded "Assoc w R - Interim"; calls name the
+  source as `WHO interim`.
+- A mixed basecall that includes a resistance allele (e.g. `K` = G/T at 2814) also gives
+  **resistant**, tagged `G2814K (mixed G/T; …)`. For a double mutation, each half may be mixed.
+- A listed site counts as read only with an A/C/G/T base or such a mixed call. Not covered, a
+  deletion (tagged `del`), an `N` or another ambiguous base gives "… not read; resistance not
+  assessed", naming the sites.
+- Other catalogued linezolid alleles the read carries (all "Uncertain significance") are added
+  as calls without an *E. coli* name, and the pane lists them, together with a single half of a
+  double mutation or an uncatalogued base at a site, as "other variants" instead of saying no
+  mutation was found.
+- Catalogue rows whose wild-type base doesn't match H37Rv, or that aren't A/C/G/T
+  substitutions, are skipped with a warning in the log.
+
 ### rrs and the 16S 3′ end: aminoglycosides
 
 Catalogue SNPs only. A resistance allele gives **resistant**; otherwise there is no verdict.

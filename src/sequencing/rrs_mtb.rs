@@ -12,7 +12,7 @@ use super::pnca::MutationRow;
 use super::tb_data::confidence_rank;
 use super::{
     REF_AMPLICON_RRS_MTB, REF_MYCO_RRS, REF_RRS_H37RV, RefPool, SeqIdHit, align_to_ref,
-    base_at_ref_pos, canonical_binomial, iupac_bases, parse_fasta_seq, ref_pool,
+    base_at_ref_pos, canonical_binomial, iupac_bases, listed_alt, parse_fasta_seq, ref_pool,
     reverse_complement, sort_hits_by_identity, trim_alignment_ends,
 };
 use serde::{Deserialize, Serialize};
@@ -73,19 +73,6 @@ pub struct RrsMtbSnpCall {
     /// Not one of the protocol's [`SITES`]: a catalogued allele elsewhere that the read carries.
     #[serde(default)]
     pub outside_protocol: bool,
-}
-
-/// The listed alt a query base shows: the base itself, or for a mixed basecall (IUPAC code such
-/// as `R` = A/G) the first listed alt it includes.
-fn listed_alt(base: u8, listed: impl Fn(u8) -> bool) -> Option<u8> {
-    if listed(base) {
-        return Some(base);
-    }
-    let bases = iupac_bases(base);
-    if bases.len() < 2 {
-        return None;
-    }
-    bases.iter().copied().find(|&b| listed(b))
 }
 
 impl RrsMtbSnpCall {

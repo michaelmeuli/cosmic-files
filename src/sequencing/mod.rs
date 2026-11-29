@@ -1035,6 +1035,19 @@ pub(crate) fn iupac_bases(code: u8) -> &'static [u8] {
     }
 }
 
+/// The listed allele a read base shows: the base itself, or for a mixed basecall (IUPAC code
+/// such as `R` = A/G) the first allele it includes for which `listed` holds.
+pub(crate) fn listed_alt(base: u8, listed: impl Fn(u8) -> bool) -> Option<u8> {
+    if listed(base) {
+        return Some(base);
+    }
+    let bases = iupac_bases(base);
+    if bases.len() < 2 {
+        return None;
+    }
+    bases.iter().copied().find(|&b| listed(b))
+}
+
 /// Return the query base at a given reference position, or `None` if the position is outside
 /// the aligned region or the query has a deletion (`'-'`) there.
 pub fn base_at_ref_pos(
