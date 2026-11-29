@@ -30,6 +30,15 @@ const KEYRING_SERVICE: &str = "cosmic-files-microsynth";
 /// How often the app polls the server for new orders between the 2-hour full runs. A poll
 /// that writes no `.ab1` files doesn't start a scan.
 pub const POLL_INTERVAL: Duration = Duration::from_secs(15 * 60);
+/// Limit for logging in and opening the SFTP session.
+const CONNECT_TIMEOUT: Duration = Duration::from_secs(60);
+/// Limit for listing the remote order folders.
+const LIST_TIMEOUT: Duration = Duration::from_secs(5 * 60);
+/// Limit for downloading one remote file. A download that exceeds it ends the sync (the
+/// connection is presumed dead), keeping the files written so far.
+const FETCH_TIMEOUT: Duration = Duration::from_secs(10 * 60);
+/// Limit for closing the SFTP session and the connection.
+const CLOSE_TIMEOUT: Duration = Duration::from_secs(10);
 /// File in `dest` recording which remote archives were already extracted.
 const MANIFEST_NAME: &str = ".microsynth_sync.json";
 
@@ -45,6 +54,57 @@ pub struct SyncSummary {
     /// Remote files skipped because they were already synced or too old.
     pub skipped: usize,
     pub failed: usize,
+}
+
+/// Why a [`sync_ab1`] run failed.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SyncError {
+    pub message: String,
+    /// The login was rejected (or no password is stored): retrying won't help until the
+    /// credentials change.
+    pub auth_failed: bool,
+}
+
+impl SyncError {
+    /// No password for the user in the keyring.
+    pub fn no_password() -> Self {
+        Self {
+            message: "no Microsynth password in keyring".to_string(),
+            auth_failed: true,
+        }
+    }
+}
+
+impl From<anyhow::Error> for SyncError {
+    fn from(e: anyhow::Error) -> Self {
+        let auth_failed = e.chain().any(|c| {
+            matches!(
+                c.downcast_ref::<async_ssh2_tokio::Error>(),
+                Some(async_ssh2_tokio::Error::PasswordWrong)
+            )
+        });
+        Self {
+            message: format!("{e:#}"),
+            auth_failed,
+        }
+    }
+}
+
+impl std::fmt::Display for SyncError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(&self.message)
+    }
+}
+
+/// Runs `fut`, failing with "`what` timed out" after `limit`.
+async fn within<T>(
+    limit: Duration,
+    what: &str,
+    fut: impl std::future::Future<Output = anyhow::Result<T>>,
+) -> anyhow::Result<T> {
+    tokio::time::timeout(limit, fut)
+        .await
+        .unwrap_or_else(|_| Err(anyhow::anyhow!("{what} timed out after {limit:?}")))
 }
 
 /// Reads the Microsynth password for `username` from the OS keyring.
@@ -274,6 +334,25 @@ async fn fetch(sftp: &SftpSession, file: &RemoteFile) -> anyhow::Result<Vec<u8>>
     Ok(buf)
 }
 
+/// A download exceeded [`FETCH_TIMEOUT`].
+#[derive(Debug)]
+struct FetchTimedOut;
+
+impl std::fmt::Display for FetchTimedOut {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "download timed out after {FETCH_TIMEOUT:?}")
+    }
+}
+
+impl std::error::Error for FetchTimedOut {}
+
+/// [`fetch`] limited to [`FETCH_TIMEOUT`]; a timeout is a [`FetchTimedOut`] error.
+async fn fetch_within(sftp: &SftpSession, file: &RemoteFile) -> anyhow::Result<Vec<u8>> {
+    tokio::time::timeout(FETCH_TIMEOUT, fetch(sftp, file))
+        .await
+        .unwrap_or_else(|_| Err(anyhow::Error::new(FetchTimedOut)))
+}
+
 /// Writes `data` to `local` via a `.part` file and sets its mtime (when non-zero).
 fn write_file(local: &Path, data: &[u8], mtime: u64) -> anyhow::Result<()> {
     if let Some(parent) = local.parent() {
@@ -371,10 +450,20 @@ pub async fn sync_ab1(
     dest: &Path,
     max_age_days: u32,
 ) -> anyhow::Result<SyncSummary> {
-    let (client, sftp) = connect(username, password).await?;
+    let (client, sftp) = within(
+        CONNECT_TIMEOUT,
+        "connecting to Microsynth",
+        connect(username, password),
+    )
+    .await?;
 
     let now = SystemTime::now();
-    let mut files = list_remote(&sftp, max_age_days, now).await?;
+    let mut files = within(
+        LIST_TIMEOUT,
+        "listing Microsynth orders",
+        list_remote(&sftp, max_age_days, now),
+    )
+    .await?;
     // Newest first, so recent results are available even if a long first sync is cut short.
     files.sort_by_key(|f| std::cmp::Reverse(f.mtime));
 
@@ -392,7 +481,7 @@ pub async fn sync_ab1(
                     continue;
                 }
                 let out_dir = dest.to_path_buf();
-                match fetch(&sftp, file).await {
+                match fetch_within(&sftp, file).await {
                     Ok(data) => {
                         summary.downloaded += 1;
                         let mtime = file.mtime;
@@ -419,7 +508,7 @@ pub async fn sync_ab1(
                     summary.skipped += 1;
                     continue;
                 }
-                match fetch(&sftp, file).await {
+                match fetch_within(&sftp, file).await {
                     Ok(data) => {
                         summary.downloaded += 1;
                         write_file(&local, &data, file.mtime).map(|()| vec![local.clone()])
@@ -441,13 +530,17 @@ pub async fn sync_ab1(
             Err(e) => {
                 log::warn!("microsynth: {} failed: {e:#}", file.remote);
                 summary.failed += 1;
+                if e.is::<FetchTimedOut>() {
+                    log::warn!("microsynth: download stalled, ending this sync");
+                    break;
+                }
             }
         }
     }
     save_manifest(dest, &manifest);
 
-    let _ = sftp.close().await;
-    let _ = client.disconnect().await;
+    let _ = tokio::time::timeout(CLOSE_TIMEOUT, sftp.close()).await;
+    let _ = tokio::time::timeout(CLOSE_TIMEOUT, client.disconnect()).await;
     log::info!(
         "microsynth: sync done ({} downloaded, {} .ab1 written, {} skipped, {} failed)",
         summary.downloaded,
@@ -462,6 +555,16 @@ pub async fn sync_ab1(
 mod tests {
     use super::*;
     use std::io::Write;
+
+    #[test]
+    fn sync_error_detects_rejected_login() {
+        let wrong = anyhow::Error::new(async_ssh2_tokio::Error::PasswordWrong)
+            .context("connecting to Microsynth SFTP");
+        assert!(SyncError::from(wrong).auth_failed);
+        let network = anyhow::anyhow!("connecting to Microsynth timed out after 60s");
+        assert!(!SyncError::from(network).auth_failed);
+        assert!(SyncError::no_password().auth_failed);
+    }
 
     /// Live check against the real server: logs in with `MICROSYNTH_USER` and the
     /// keyring password, lists order folders newer than `MICROSYNTH_MAX_AGE` days
