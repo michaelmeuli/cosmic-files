@@ -27,44 +27,18 @@ static HSP65_REFS: LazyLock<RefPool> =
 pub fn trim_hsp65_primers(seq: &[u8]) -> Vec<u8> {
     const FWD_START: &[&[u8]] = &[b"ATGGTGTGTCCATCGCCAAG", b"GAGGACCCGTACGAGAAGATCGGCGCTGA"];
     const FWD_END: &[&[u8]] = &[b"GAGCTCACCGAGGGTATGCG", b"CGCTGTCCACCCTGGTCGTC"];
-
-    // On an RC-strand query the start primers appear as RC(end primers) and vice versa,
-    // so we search both orientations for each boundary.
-    let rc_start: Vec<Vec<u8>> = FWD_END.iter().map(|p| reverse_complement(p)).collect();
-    let rc_end: Vec<Vec<u8>> = FWD_START.iter().map(|p| reverse_complement(p)).collect();
-
-    let find_start = |p: &[u8]| seq.windows(p.len()).position(|w| w.eq_ignore_ascii_case(p));
-    let find_end = |p: &[u8]| {
-        seq.windows(p.len())
-            .rposition(|w| w.eq_ignore_ascii_case(p))
-            .map(|pos| pos + p.len())
-    };
-
-    let start = FWD_START
-        .iter()
-        .map(|p| p as &[u8])
-        .chain(rc_start.iter().map(|p| p.as_slice()))
-        .filter_map(find_start)
-        .min()
-        .unwrap_or(0);
-
-    let end = FWD_END
-        .iter()
-        .map(|p| p as &[u8])
-        .chain(rc_end.iter().map(|p| p.as_slice()))
-        .filter_map(find_end)
-        .max()
-        .unwrap_or(seq.len());
-
-    seq[start..end.min(seq.len())].to_vec()
+    // On an RC-strand query the start primers appear as RC(end primers) and vice versa;
+    // `trim_between_primers` searches both orientations for each boundary.
+    super::trim_between_primers(seq, FWD_START, FWD_END).to_vec()
 }
 
 /// Identifies the closest-matching mycobacterial species for an hsp65 read.
 ///
 /// Trims amplification primers, aligns both strands of `query` against every reference in
-/// [`HSP65_REFS`], and returns one [`SeqIdHit`] per reference sorted by descending identity so
-/// the caller can inspect the best match (and runners-up/ties). All `SeqIdHit` SNP fields are
-/// left empty.
+/// [`HSP65_REFS`], and returns one [`SeqIdHit`] per reference sorted by descending identity
+/// (ties: longer aligned reference first, [`sort_hits_by_identity`](super::sort_hits_by_identity))
+/// so the caller can inspect the best match (and runners-up/ties). Accessions are kept as the
+/// references write them. All `SeqIdHit` SNP fields are left empty.
 pub fn identify_sequence_hsp65(query: &[u8]) -> Vec<SeqIdHit> {
     let query = trim_hsp65_primers(query);
     let query = query.as_slice();
@@ -72,11 +46,7 @@ pub fn identify_sequence_hsp65(query: &[u8]) -> Vec<SeqIdHit> {
 
     let mut hits: Vec<SeqIdHit> = HSP65_REFS
         .iter()
-        .map(|(source, raw_acc, description, refseq)| {
-            let accession = raw_acc
-                .rsplit_once('.')
-                .map(|(base, _)| base.to_string())
-                .unwrap_or_else(|| raw_acc.clone());
+        .map(|(source, accession, description, refseq)| {
             let fwd = align_to_ref(query, refseq);
             let rev = align_to_ref(&rc, refseq);
             let (ga, is_reverse) = if rev.identity > fwd.identity {
@@ -86,7 +56,7 @@ pub fn identify_sequence_hsp65(query: &[u8]) -> Vec<SeqIdHit> {
             };
             let ga = trim_alignment_ends(ga);
             SeqIdHit {
-                accession,
+                accession: accession.clone(),
                 description: description.clone(),
                 source: *source,
                 identity: ga.identity,
@@ -109,11 +79,7 @@ pub fn identify_sequence_hsp65(query: &[u8]) -> Vec<SeqIdHit> {
         })
         .collect();
 
-    hits.sort_by(|a, b| {
-        b.identity
-            .partial_cmp(&a.identity)
-            .unwrap_or(std::cmp::Ordering::Equal)
-    });
+    super::sort_hits_by_identity(&mut hits);
     hits
 }
 
@@ -190,7 +156,107 @@ mod tests {
                 top.description,
                 top.accession
             );
-            assert!(top.identity > 0.99, "top identity {}", top.identity);
+            assert!(top.identity > 99.0, "top identity {}", top.identity);
+        }
+    }
+
+    const TELENTI_F: &[u8] = b"ATGGTGTGTCCATCGCCAAG";
+    const TELENTI_R: &[u8] = b"GAGCTCACCGAGGGTATGCG";
+    const PATEL_F: &[u8] = b"GAGGACCCGTACGAGAAGATCGGCGCTGA";
+    const PATEL_R: &[u8] = b"CGCTGTCCACCCTGGTCGTC";
+
+    fn amplicon(fwd: &[u8], insert: &[u8], rev: &[u8]) -> Vec<u8> {
+        [fwd, insert, rev].concat()
+    }
+
+    #[test]
+    fn primers_are_trimmed_for_both_pairs_and_strands() {
+        let insert = b"ACGTTGCAACGTTGCAACGTTGCA";
+        for (f, r) in [(TELENTI_F, TELENTI_R), (PATEL_F, PATEL_R)] {
+            let core = amplicon(f, insert, r);
+            let read = [b"NNNNTTTT".as_slice(), &core, b"GGGGNNNN"].concat();
+            assert_eq!(trim_hsp65_primers(&read), core);
+            let rc = reverse_complement(&read);
+            assert_eq!(trim_hsp65_primers(&rc), reverse_complement(&core));
+        }
+        // Lowercase primers are found too.
+        let core = amplicon(TELENTI_F, insert, TELENTI_R);
+        let read = [b"nnnn".as_slice(), &core.to_ascii_lowercase()].concat();
+        assert_eq!(trim_hsp65_primers(&read), core.to_ascii_lowercase());
+    }
+
+    #[test]
+    fn missing_primers_leave_that_side_untrimmed() {
+        let read = b"TTTTACGTACGTACGTACGTAAAA".to_vec();
+        assert_eq!(trim_hsp65_primers(&read), read);
+        let with_fwd = [b"NNNN".as_slice(), TELENTI_F, b"ACGTACGT"].concat();
+        assert_eq!(trim_hsp65_primers(&with_fwd), with_fwd[4..].to_vec());
+        let with_rev = [b"ACGTACGT".as_slice(), TELENTI_R, b"NNNN"].concat();
+        assert_eq!(
+            trim_hsp65_primers(&with_rev),
+            with_rev[..with_rev.len() - 4].to_vec()
+        );
+    }
+
+    /// An end primer found only before the start primer (a primer dimer or chimeric read) used
+    /// to make the slice range inverted and panic.
+    #[test]
+    fn end_primer_before_start_primer_does_not_panic() {
+        let read = [
+            TELENTI_R,
+            b"ACGTACGTACGT".as_slice(),
+            TELENTI_F,
+            b"TTTTGGGG",
+        ]
+        .concat();
+        let start = TELENTI_R.len() + 12;
+        assert_eq!(trim_hsp65_primers(&read), read[start..].to_vec());
+        // The same for the single-pair trimming of erm(41) and pncA.
+        let trimmed = crate::sequencing::trim_start_end(&read, TELENTI_F, TELENTI_R);
+        assert_eq!(trimmed, &read[start..]);
+    }
+
+    /// Accessions are kept whole: the version of a GTDB or NCBI accession, and the coordinates
+    /// of an ntm-db extract (cutting at the last `.` used to turn `CP000479.1:4835762-4837387`
+    /// into `CP000479`).
+    #[test]
+    fn accessions_are_kept_as_written() {
+        let (_, accession, _, extract) = HSP65_REFS
+            .iter()
+            .find(|(source, acc, _, _)| *source == RefSource::Ncbi && acc.contains(".1:"))
+            .cloned()
+            .expect("an ntm-db groEL2 extract");
+        let hits = identify_sequence_hsp65(&extract);
+        assert!(
+            hits.iter().any(|h| h.accession == accession),
+            "{accession} missing"
+        );
+        let pool: std::collections::HashSet<&str> =
+            HSP65_REFS.iter().map(|(_, a, _, _)| a.as_str()).collect();
+        assert!(hits.iter().all(|h| pool.contains(h.accession.as_str())));
+        assert!(
+            hits.iter()
+                .any(|h| h.source == RefSource::Gtdb && h.accession.contains('.'))
+        );
+    }
+
+    /// Ties on identity go to the longer aligned reference.
+    #[test]
+    fn identity_ties_prefer_the_longer_reference() {
+        let (_, _, _, kansasii) = HSP65_REFS
+            .iter()
+            .find(|(source, _, desc, _)| {
+                *source == RefSource::Ncbi && desc == "Mycobacterium kansasii"
+            })
+            .cloned()
+            .expect("no NCBI M. kansasii hsp65 reference");
+        let hits = identify_sequence_hsp65(&kansasii);
+        let span = |h: &SeqIdHit| h.aligned_ref.iter().filter(|&&b| b != b'-').count();
+        for pair in hits.windows(2) {
+            assert!(pair[0].identity >= pair[1].identity);
+            if pair[0].identity == pair[1].identity {
+                assert!(span(&pair[0]) >= span(&pair[1]));
+            }
         }
     }
 }
