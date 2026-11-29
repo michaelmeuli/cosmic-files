@@ -1949,6 +1949,8 @@ mod tests {
             query_base: Some(if lof { b'T' } else { b'C' }),
             wt_base: b'C',
             lof_alts: [(b'T', ("lof".to_string(), None))].into(),
+            is_lof: lof,
+            in_primer: false,
         }];
         Erm41SusceptibilityCalls {
             is_susceptible: is_susceptible_erm41(Some(&position_28), &lof_snp_calls),
