@@ -20,15 +20,43 @@ use std::sync::LazyLock;
 /// `(drugs, E.coli nomenclature)`.
 type RrlSnpMap = BTreeMap<usize, (u8, BTreeMap<u8, (Vec<String>, String)>)>;
 
+/// The bases an IUPAC nucleotide code stands for (`A`/`C`/`G`/`T` stand for themselves). A
+/// two- or three-base code is a mixed basecall, e.g. `R` = A/G in a heteroresistant population.
+/// `N` and unknown bytes give no bases: no information.
+fn iupac_bases(code: u8) -> &'static [u8] {
+    match code.to_ascii_uppercase() {
+        b'A' => b"A",
+        b'C' => b"C",
+        b'G' => b"G",
+        b'T' => b"T",
+        b'R' => b"AG",
+        b'Y' => b"CT",
+        b'S' => b"CG",
+        b'W' => b"AT",
+        b'K' => b"GT",
+        b'M' => b"AC",
+        b'B' => b"CGT",
+        b'D' => b"AGT",
+        b'H' => b"ACT",
+        b'V' => b"ACG",
+        _ => b"",
+    }
+}
+
+/// *E. coli* positions of the two diagnostic bases read between the anchors.
+const ECOLI_2058_2059: [u32; 2] = [2058, 2059];
+
 /// The call at rrl positions 2058/2059 (*E. coli* numbering), the two best-characterized
 /// macrolide resistance sites in 23S rRNA.
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 pub enum RrlPosition2058_2059 {
     /// Both positions match wildtype (A2058 and A2059) — susceptible.
     SusceptibleWildtype,
-    /// Either position carries a non-wildtype base — resistance-conferring.
+    /// Either position carries a non-wildtype base, or a mixed basecall that includes one
+    /// (e.g. `R` = A/G, a heteroresistant population) — resistance-conferring.
     ResistanceConferringMutation,
-    /// Anchor sequence not found in the read, so the bases couldn't be located.
+    /// Both anchors were found but a base between them is unresolved (`N`) and the other is
+    /// wildtype. Item metadata also shows a missing call (anchors not found) as `Undetermined`.
     Undetermined,
 }
 
@@ -37,7 +65,7 @@ impl std::fmt::Display for RrlPosition2058_2059 {
         match self {
             Self::SusceptibleWildtype => write!(f, "A2058/A2059 wildtype"),
             Self::ResistanceConferringMutation => write!(f, "Mutation 2058/2059"),
-            Self::Undetermined => write!(f, "Undetermined"),
+            Self::Undetermined => write!(f, "2058/2059 undetermined"),
         }
     }
 }
@@ -74,25 +102,33 @@ impl RrlPosition2058_2059 {
         Some((base2058, base2059))
     }
 
-    /// A/A is wildtype, any other pair of called bases a mutation. A non-ACGT byte (`N` or an
-    /// IUPAC ambiguity code from the basecaller) gives no call, like an unfound anchor.
-    fn from_bases(bases: Option<(u8, u8)>) -> Option<Self> {
-        let is_called = |b: u8| matches!(b, b'A' | b'C' | b'G' | b'T');
-        match bases {
-            Some((b'A', b'A')) => Some(Self::SusceptibleWildtype),
-            Some((a, b)) if is_called(a) && is_called(b) => {
-                Some(Self::ResistanceConferringMutation)
-            }
-            _ => None,
+    /// A/A is wildtype. A non-A base, or an IUPAC ambiguity code that includes one (a mixed
+    /// population), at either position is a mutation. Otherwise (an `N`) the call is
+    /// [`Undetermined`](Self::Undetermined).
+    fn from_bases((b2058, b2059): (u8, u8)) -> Self {
+        let carries_mutation = |b: u8| iupac_bases(b).iter().any(|&x| x != b'A');
+        if carries_mutation(b2058) || carries_mutation(b2059) {
+            Self::ResistanceConferringMutation
+        } else if (b2058, b2059) == (b'A', b'A') {
+            Self::SusceptibleWildtype
+        } else {
+            Self::Undetermined
         }
     }
 
+    /// Calls positions 2058/2059 from a single read, in the forward orientation and in the
+    /// reverse complement; a definite call in either wins over an undetermined one. Returns
+    /// `None` if the anchors are not found in either orientation.
     pub fn from_single_read(read: &[u8]) -> Option<Self> {
-        if let Some(call) = Self::from_bases(Self::call_position_2058_2059(read)) {
-            return Some(call);
+        let fwd = Self::call_position_2058_2059(read).map(Self::from_bases);
+        if fwd.is_some_and(|c| c != Self::Undetermined) {
+            return fwd;
         }
-        let rc = reverse_complement(read);
-        Self::from_bases(Self::call_position_2058_2059(&rc))
+        let rc = Self::call_position_2058_2059(&reverse_complement(read)).map(Self::from_bases);
+        match rc {
+            Some(c) if c != Self::Undetermined => Some(c),
+            _ => fwd.or(rc),
+        }
     }
 }
 
@@ -100,52 +136,63 @@ impl RrlPosition2058_2059 {
 /// mutation, and `None` when the call is undetermined.
 ///
 /// If any `snp_calls` entry shows a resistance-conferring alt base, returns `Some(false)`
-/// regardless of `pos_opt`. Otherwise delegates to the position-based call.
-/// `pos_opt: None` (anchor not found) still allows SNP calls to return `Some(false)`.
+/// regardless of `pos_opt`. Otherwise delegates to the position-based call. When that gives no
+/// call (anchors not found, e.g. after one sequencing error in an anchor, or an `N`), the
+/// alignment decides: wildtype bases at the catalogue's 2058 and 2059 sites give `Some(true)`.
 pub fn is_susceptible_rrl(
     pos_opt: Option<&RrlPosition2058_2059>,
     snp_calls: &[RrlSnpCall],
 ) -> Option<bool> {
-    let has_resistance = snp_calls.iter().any(|c| {
-        c.query_base
-            .is_some_and(|b| c.resistance_bases.contains_key(&b))
-    });
-    if has_resistance {
-        Some(false)
-    } else {
-        pos_opt.and_then(|p| p.is_susceptible())
-    }
+    is_susceptible_rrl_by_snp_calls(snp_calls)
+        .or_else(|| pos_opt.and_then(|p| p.is_susceptible()))
+        .or_else(|| wildtype_2058_2059_by_snp_calls(snp_calls))
 }
 
-/// Returns susceptibility based on position 2058/2059 alone, without considering SNP calls.
-pub fn is_susceptible_rrl_by_position(pos: &RrlPosition2058_2059) -> Option<bool> {
-    pos.is_susceptible()
-}
-
-/// Returns `Some(false)` if any observed SNP base is a resistance-conferring alt, or `None` if
-/// no resistance alt is observed.
+/// Returns `Some(false)` if any observed SNP base is a resistance-conferring alt (or a mixed
+/// basecall including one), or `None` if no resistance alt is observed.
 pub fn is_susceptible_rrl_by_snp_calls(snp_calls: &[RrlSnpCall]) -> Option<bool> {
-    if snp_calls.iter().any(|c| {
-        c.query_base
-            .is_some_and(|b| c.resistance_bases.contains_key(&b))
-    }) {
-        Some(false)
-    } else {
-        None
-    }
+    snp_calls
+        .iter()
+        .any(|c| c.resistance_alt().is_some())
+        .then_some(false)
 }
 
-/// Returns `Some(false)` only when position 2058/2059 is wildtype (`Some(true)`) **and** a
-/// resistance-conferring SNP alt is observed elsewhere; otherwise returns `None`.
-/// This captures rare mutations where resistance is not due to 2058/2059.
+/// `Some(true)` when the alignment covers the catalogue's *E. coli* 2058 and 2059 sites and
+/// both carry the wildtype base; `None` otherwise.
+fn wildtype_2058_2059_by_snp_calls(snp_calls: &[RrlSnpCall]) -> Option<bool> {
+    let wildtype_at = |pos: u32| {
+        let mut at_pos = snp_calls
+            .iter()
+            .filter(|c| c.ecoli_position() == Some(pos))
+            .peekable();
+        at_pos.peek().is_some() && at_pos.all(|c| c.query_base == Some(c.wt_base))
+    };
+    ECOLI_2058_2059.into_iter().all(wildtype_at).then_some(true)
+}
+
+/// Returns `Some(false)` only when positions 2058/2059 are wildtype (by the anchor call, or by
+/// the alignment when the anchors give no call) **and** a resistance-conferring SNP is observed
+/// at another catalogue site; otherwise returns `None`. This captures rare mutations where
+/// resistance is not due to 2058/2059.
 pub fn is_susceptible_rrl_by_snp_calls_rare(
     pos_opt: Option<&RrlPosition2058_2059>,
     snp_calls: &[RrlSnpCall],
 ) -> Option<bool> {
-    if is_susceptible_rrl_by_position(pos_opt?) != Some(true) {
+    let wildtype = pos_opt
+        .and_then(|p| p.is_susceptible())
+        .or_else(|| wildtype_2058_2059_by_snp_calls(snp_calls));
+    if wildtype != Some(true) {
         return None;
     }
-    is_susceptible_rrl_by_snp_calls(snp_calls)
+    snp_calls
+        .iter()
+        .any(|c| {
+            c.resistance_alt().is_some()
+                && !c
+                    .ecoli_position()
+                    .is_some_and(|p| ECOLI_2058_2059.contains(&p))
+        })
+        .then_some(false)
 }
 
 /// All rrl susceptibility evidence for one sample, ready for UI display.
@@ -275,10 +322,40 @@ pub struct RrlSnpCall {
 }
 
 impl RrlSnpCall {
+    /// The catalogued resistance alt the read shows here: the base itself, or for a mixed
+    /// basecall (IUPAC code such as `R`) the first resistance alt it includes.
+    pub fn resistance_alt(&self) -> Option<u8> {
+        let b = self.query_base?;
+        if self.resistance_bases.contains_key(&b) {
+            return Some(b);
+        }
+        let bases = iupac_bases(b);
+        if bases.len() < 2 {
+            return None;
+        }
+        bases
+            .iter()
+            .copied()
+            .find(|alt| self.resistance_bases.contains_key(alt))
+    }
+
+    /// The *E. coli* position of this site, from the catalogue's nomenclature (e.g. `A2059G`
+    /// → 2059).
+    pub fn ecoli_position(&self) -> Option<u32> {
+        let (_, nom) = self.resistance_bases.values().next()?;
+        let digits: String = nom
+            .chars()
+            .skip_while(|c| !c.is_ascii_digit())
+            .take_while(char::is_ascii_digit)
+            .collect();
+        digits.parse().ok()
+    }
+
     /// Human-readable tag, e.g. `A2059G (clarithromycin, E.coli: A2059G)` for a resistance alt,
-    /// or `A2059A (E.coli: A2059A)`/`A2059?` otherwise — always includes the *E. coli*-numbered
-    /// equivalent when known, since that's the numbering most macrolide-resistance literature
-    /// uses.
+    /// `A2059R (mixed A/G; clarithromycin, E.coli: A2059G)` for a mixed basecall, or
+    /// `A2059A (E.coli: A2059A)` otherwise — always includes the *E. coli*-numbered equivalent
+    /// when known, since that's the numbering most macrolide-resistance literature uses. Empty
+    /// when the read doesn't cover the site, so reports leave it out.
     pub fn call_tag(&self) -> String {
         // E.coli position prefix shared by all alts at this position (e.g. "A2059").
         let ecoli_prefix: Option<&str> = self
@@ -288,9 +365,7 @@ impl RrlSnpCall {
             .map(|(_, nom)| &nom[..nom.len().saturating_sub(1)]);
 
         match self.query_base {
-            None => {
-                format!("{}{}{}", self.wt_base as char, self.ref_pos + 1, "?")
-            }
+            None => String::new(),
             Some(b) if b == self.wt_base => match ecoli_prefix {
                 Some(p) => format!(
                     "{}{}{} (E.coli: {}{})",
@@ -309,6 +384,23 @@ impl RrlSnpCall {
                     self.wt_base as char,
                     self.ref_pos + 1,
                     b as char,
+                    drugs.join(", "),
+                    ecoli
+                )
+            }
+            Some(b) if self.resistance_alt().is_some() => {
+                let alt = self.resistance_alt().unwrap_or(b);
+                let (drugs, ecoli) = &self.resistance_bases[&alt];
+                let mixed: Vec<String> = iupac_bases(b)
+                    .iter()
+                    .map(|&x| (x as char).to_string())
+                    .collect();
+                format!(
+                    "{}{}{} (mixed {}; {}, E.coli: {})",
+                    self.wt_base as char,
+                    self.ref_pos + 1,
+                    b as char,
+                    mixed.join("/"),
                     drugs.join(", "),
                     ecoli
                 )
@@ -365,11 +457,12 @@ fn call_rrl_snps(snps: &RrlSnpMap, ga: &GappedAlignment) -> Vec<RrlSnpCall> {
 ///    `false`.
 ///
 /// 2. **Reverse-complement** — searches `bases` for the reverse complement of
-///    `RRL_ANCHOR_R`.  If found, the SNP position is again the base
-///    immediately after that match (which corresponds to the SNP on the
-///    complementary strand).  The left/right margins are swapped (10 left, 9
-///    right) so the displayed window covers the same biological region.
-///    `is_reverse_complement` is set to `true`.
+///    `RRL_ANCHOR_R`.  If found, the base immediately after that match is the
+///    complement of 2059 and the next one that of 2058, so the returned index
+///    is again the first of the two diagnostic bases in read order. The same
+///    margins (9 left, 10 right of that index) leave 9 bases on each side of
+///    the pair, as in the forward orientation. `is_reverse_complement` is set
+///    to `true`.
 ///
 /// The forward orientation is tried first; the reverse-complement is only
 /// attempted if the forward search fails.
@@ -398,7 +491,7 @@ pub(super) fn find_rrl_ntm_display_window(
         .position(|w| w.eq_ignore_ascii_case(&rc_anchor_r))
     {
         let snp_pos_comp = hit + rc_anchor_r.len();
-        if let Some(window) = super::scan_window(snp_pos_comp, RIGHT, LEFT, peak_locs) {
+        if let Some(window) = super::scan_window(snp_pos_comp, LEFT, RIGHT, peak_locs) {
             return Some((window.0, window.1, true, snp_pos_comp as u16));
         }
     }
@@ -491,9 +584,104 @@ mod tests {
             RrlPosition2058_2059::from_single_read(&reverse_complement(&read(b'A', b'C'))),
             Some(ResistanceConferringMutation)
         );
-        // An unresolved basecall is no call, not resistance.
-        assert_eq!(call(b'N', b'A'), None);
-        assert_eq!(call(b'A', b'R'), None);
+        // An unresolved basecall is undetermined, not resistance.
+        assert_eq!(call(b'N', b'A'), Some(RrlPosition2058_2059::Undetermined));
         assert_eq!(is_susceptible_rrl(call(b'N', b'A').as_ref(), &[]), None);
+        // A mixed basecall including a non-A base is a (heteroresistant) mutation.
+        assert_eq!(call(b'A', b'R'), Some(ResistanceConferringMutation));
+        assert_eq!(call(b'N', b'R'), Some(ResistanceConferringMutation));
+        assert_eq!(RrlPosition2058_2059::from_single_read(b"ACGTACGT"), None);
+    }
+
+    /// An *M. abscessus*-style catalogue call at `ecoli` (e.g. `"A2059"`), wildtype A,
+    /// resistance alts C/G/T.
+    fn snp(ref_pos: usize, ecoli: &str, query_base: Option<u8>) -> RrlSnpCall {
+        RrlSnpCall {
+            ref_pos,
+            query_base,
+            wt_base: b'A',
+            resistance_bases: b"CGT"
+                .iter()
+                .map(|&alt| {
+                    (
+                        alt,
+                        (
+                            vec!["macrolides".to_string()],
+                            format!("{ecoli}{}", alt as char),
+                        ),
+                    )
+                })
+                .collect(),
+        }
+    }
+
+    #[test]
+    fn alignment_decides_when_anchors_fail() {
+        let wildtype = [
+            snp(2269, "A2058", Some(b'A')),
+            snp(2270, "A2059", Some(b'A')),
+            snp(2292, "A2082", None),
+        ];
+        assert_eq!(is_susceptible_rrl(None, &wildtype), Some(true));
+        assert_eq!(
+            is_susceptible_rrl(Some(&RrlPosition2058_2059::Undetermined), &wildtype),
+            Some(true)
+        );
+        // 2059 not covered: no verdict.
+        let partial = [snp(2269, "A2058", Some(b'A')), snp(2270, "A2059", None)];
+        assert_eq!(is_susceptible_rrl(None, &partial), None);
+        assert_eq!(partial[1].call_tag(), "");
+    }
+
+    #[test]
+    fn mixed_basecall_is_resistant() {
+        let calls = [
+            snp(2269, "A2058", Some(b'R')),
+            snp(2270, "A2059", Some(b'A')),
+        ];
+        assert_eq!(calls[0].resistance_alt(), Some(b'G'));
+        assert_eq!(is_susceptible_rrl(None, &calls), Some(false));
+        assert_eq!(
+            calls[0].call_tag(),
+            "A2270R (mixed A/G; macrolides, E.coli: A2058G)"
+        );
+        // N carries no information.
+        let n = snp(2269, "A2058", Some(b'N'));
+        assert_eq!(n.resistance_alt(), None);
+    }
+
+    #[test]
+    fn rare_excludes_2058_2059() {
+        let wt = RrlPosition2058_2059::SusceptibleWildtype;
+        let at_2059 = [
+            snp(2269, "A2058", Some(b'A')),
+            snp(2270, "A2059", Some(b'G')),
+        ];
+        assert_eq!(
+            is_susceptible_rrl_by_snp_calls_rare(Some(&wt), &at_2059),
+            None
+        );
+        assert_eq!(is_susceptible_rrl(Some(&wt), &at_2059), Some(false));
+        let at_2082 = [
+            snp(2270, "A2059", Some(b'A')),
+            snp(2292, "A2082", Some(b'G')),
+        ];
+        assert_eq!(
+            is_susceptible_rrl_by_snp_calls_rare(Some(&wt), &at_2082),
+            Some(false)
+        );
+    }
+
+    #[test]
+    fn display_window_is_symmetric_on_both_strands() {
+        let fwd = [b"CCCCCCCCCC".as_slice(), &read(b'A', b'A'), b"CCCCCCCCCC"].concat();
+        let rev = reverse_complement(&fwd);
+        let peaks: Vec<u16> = (0..fwd.len() as u16).map(|i| i * 10).collect();
+        let (fs, fe, f_rev, f_idx) = find_rrl_ntm_display_window(&fwd, &peaks).unwrap();
+        let (rs, re, r_rev, r_idx) = find_rrl_ntm_display_window(&rev, &peaks).unwrap();
+        assert!(!f_rev && r_rev);
+        let margins = |s: u16, e: u16, idx: u16| (idx - s / 10, e / 10 - (idx + 1));
+        assert_eq!(margins(fs, fe, f_idx), (9, 9));
+        assert_eq!(margins(rs, re, r_idx), (9, 9));
     }
 }

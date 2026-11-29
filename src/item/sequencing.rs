@@ -1443,8 +1443,13 @@ impl Item {
                     "(Using commit: {} of ntm-db repository)",
                     env!("NTM_DB_COMMIT")
                 )));
-                for snp in &snp_hit.rrl_snp_calls {
-                    details = details.push(widget::text::body(snp.call_tag().to_string()));
+                for tag in snp_hit
+                    .rrl_snp_calls
+                    .iter()
+                    .map(|snp| snp.call_tag())
+                    .filter(|tag| !tag.is_empty())
+                {
+                    details = details.push(widget::text::body(tag));
                 }
             }
             if let Some(chrom) = self

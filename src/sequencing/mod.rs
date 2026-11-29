@@ -354,9 +354,13 @@ impl std::fmt::Display for SusceptibilityCalls {
         if let Some(pos) = &self.rrl.position_2058_2059 {
             rrl.push(pos.to_string());
         }
-        for c in &self.rrl.snp_calls {
-            rrl.push(c.call_tag());
-        }
+        rrl.extend(
+            self.rrl
+                .snp_calls
+                .iter()
+                .map(|c| c.call_tag())
+                .filter(|t| !t.is_empty()),
+        );
         if !rrl.is_empty() {
             parts.push(rrl.join(", ").to_string());
         }
