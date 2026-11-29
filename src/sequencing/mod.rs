@@ -1004,6 +1004,14 @@ fn trim_alignment_ends(ga: GappedAlignment) -> GappedAlignment {
     }
 }
 
+/// The *E. coli* site of a nomenclature such as `T1406A`: everything but the last character
+/// (`T1406`). `None` when nothing is left.
+pub(crate) fn ecoli_prefix(nomenclature: &str) -> Option<&str> {
+    let nom = nomenclature.trim();
+    let (last, _) = nom.char_indices().next_back()?;
+    Some(&nom[..last]).filter(|p| !p.is_empty())
+}
+
 /// The bases an IUPAC nucleotide code stands for (`A`/`C`/`G`/`T` stand for themselves). A
 /// two- or three-base code is a mixed basecall, e.g. `R` = A/G in a heteroresistant population.
 /// `N` and unknown bytes give no bases: no information.
@@ -1664,6 +1672,17 @@ fn pdf_days_to_ymd(days: u32) -> (u32, u32, u32) {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn ecoli_prefix_is_safe() {
+        use super::ecoli_prefix;
+        assert_eq!(ecoli_prefix("T1406A"), Some("T1406"));
+        assert_eq!(ecoli_prefix(" A2059G "), Some("A2059"));
+        assert_eq!(ecoli_prefix(""), None);
+        assert_eq!(ecoli_prefix("T"), None);
+        // A multi-byte last character is cut on its boundary, not mid-character.
+        assert_eq!(ecoli_prefix("T1406\u{2032}"), Some("T1406"));
+    }
+
     /// A minimal ABIF file: a 34-byte header whose root entry points at a directory with one
     /// 28-byte entry per `(name, number, data)`, followed by the data (inline if ≤ 4 bytes).
     fn abif(entries: &[(&[u8; 4], i32, &[u8])]) -> Vec<u8> {
