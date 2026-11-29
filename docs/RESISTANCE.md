@@ -52,12 +52,19 @@ rrl Mtb, rpoB, pncA) align the read to an H37Rv reference and use its numbering.
 
 ### rrl (NTM): macrolides
 
-- Position 2058/2059: A/A = wild type (susceptible); any other pair of A/C/G/T = resistant. An
-  `N` or IUPAC ambiguity code gives no call.
+- Position 2058/2059 (read between the anchors): A/A = wild type (susceptible); a non-A base
+  at either position = resistant. A mixed basecall that includes a non-A base (IUPAC code such
+  as `R` = A/G, a heteroresistant population) also counts as resistant. An `N` gives
+  `Undetermined`.
 - Catalogue SNPs: any resistance allele gives **resistant**, even when 2058/2059 is wild type or
-  not called.
-- A wild-type 2058/2059 together with a resistance SNP elsewhere is a **rare** mutation
-  (`is_susceptible_rare == Some(false)`) and goes to `rare_mutations.csv`.
+  not called. This includes a mixed basecall containing one, tagged e.g.
+  `A2270R (mixed A/G; …)`. Sites the read doesn't cover are left out of the tags.
+- When the anchors give no call (for example one sequencing error inside an anchor), the
+  alignment decides: wild-type bases at the catalogue's *E. coli* 2058 and 2059 sites give
+  **susceptible**.
+- A wild-type 2058/2059 together with a resistance SNP at another catalogue site (not 2058/2059)
+  is a **rare** mutation (`is_susceptible_rare == Some(false)`) and goes to
+  `rare_mutations.csv`.
 
 ### rrl (Mtb): linezolid
 
