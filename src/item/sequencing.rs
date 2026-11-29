@@ -13,7 +13,7 @@ use crate::sequencing::batch::{Ab1Gene, RpoBRegion, parse_ab1_filename};
 use crate::sequencing::erm41::{Erm41SusceptibilityCalls, is_susceptible_erm41_by_lof_snps};
 use crate::sequencing::rrl::{RrlPosition2058_2059, RrlSusceptibilityCalls};
 use crate::sequencing::rrl_mtb::{RrlMtbSnpCall, rrl_mtb_findings};
-use crate::sequencing::rrs_mtb::RrsMtbSnpCall;
+use crate::sequencing::rrs_mtb::rrs_mtb_statement;
 use crate::sequencing::rrs3end::Rrs3EndPosition1248;
 use crate::sequencing::{
     Ab1Channels, Ab1Read, MAX_HITS_PER_SOURCE, MIN_SEQ_ID_IDENTITY, MoreHits, RefSource, SeqData,
@@ -192,33 +192,6 @@ fn erm41_verdict_text(
         }
         false => ("Predicted inducible macrolide resistance.", None),
     })
-}
-
-/// Resistance statement of the Mtb rrs preview. Never "susceptible": a wild-type read only says
-/// that no resistance mutation was found.
-fn rrs_mtb_statement(calls: &[RrsMtbSnpCall]) -> String {
-    if calls.is_empty() {
-        return "Read does not align to M. tuberculosis rrs; resistance not assessed.".to_string();
-    }
-    let mut drugs: Vec<&str> = calls
-        .iter()
-        .filter_map(|c| c.resistance_bases.get(&c.query_base?))
-        .flat_map(|drugs| drugs.iter().map(String::as_str))
-        .collect();
-    drugs.sort_unstable();
-    drugs.dedup();
-    if !drugs.is_empty() {
-        return format!("Predicted {} resistance.", drugs.join("/"));
-    }
-    // The sites with a resistance allele are the ones that must be covered.
-    if calls
-        .iter()
-        .any(|c| !c.resistance_bases.is_empty() && c.query_base.is_none())
-    {
-        "Not all of 1401, 1402, 1484 are covered; resistance not assessed.".to_string()
-    } else {
-        "No resistance mutation found at 1401, 1402, 1484. No susceptibility verdict.".to_string()
-    }
 }
 
 /// Resistance statement of the Mtb 23S preview. Never "susceptible": a wild-type read only says

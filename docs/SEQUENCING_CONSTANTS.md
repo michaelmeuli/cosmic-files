@@ -164,7 +164,7 @@ can silently change calls.
 
 | Name | Value | Defined in | Meaning |
 |---|---|---|---|
-| `ANALYSIS_VERSION` | 37 | [batch.rs](../src/sequencing/batch.rs) | Version of the analysis stored with cached records (see §1). |
+| `ANALYSIS_VERSION` | 38 | [batch.rs](../src/sequencing/batch.rs) | Version of the analysis stored with cached records (see §1). |
 | `SCHEMA_VERSION` | 1 | [disk_cache.rs](../src/sequencing/disk_cache.rs) | SQLite table layout. A database with another `user_version` is recreated. |
 | `BATCH_COMMIT_EVERY` | 20 | [disk_cache.rs](../src/sequencing/disk_cache.rs) | Upserts per transaction during a scan. |
 | *(literal)* busy timeout | 5 s | [disk_cache.rs](../src/sequencing/disk_cache.rs) | How long SQLite waits for a lock. |

@@ -104,6 +104,19 @@ The bases at H37Rv 1401, 1402, 1403, 1483 and 1484 are read on the top hit
 (`rrs_mtb_snp_calls`). A WHO-associated mutation gives **resistant**; wild type gives **no
 verdict**, by decision.
 
+- A mixed basecall that includes a resistance allele (e.g. `R` = A/G at 1401) also gives
+  **resistant**, tagged `A1401R (mixed A/G; …)`.
+- A site with a resistance allele (1401, 1402, 1484) counts as read only with an A/C/G/T base or
+  such a mixed call. Not covered, a deletion (tagged `del`), an `N` or another ambiguous base
+  gives "… not read; resistance not assessed".
+- Drugs graded "Assoc w R - Interim" for the allele are marked `(interim)`, e.g. amikacin and
+  kanamycin for C1402T.
+- Other catalogued rrs alleles the read carries (mostly "Uncertain significance", e.g. 1404T>C,
+  1409A>G, 1482A>G, 1489C>T) are added as calls without an *E. coli* name, and the pane lists
+  them ("other variants") instead of saying no mutation was found.
+- Catalogue rows whose wild-type base doesn't match H37Rv, or that aren't A/C/G/T
+  substitutions, are skipped with a warning in the log.
+
 ### pncA: pyrazinamide
 
 The WHO catalogue is parsed into nucleotide maps (`c.-N` promoter, `c.N`) and codon maps

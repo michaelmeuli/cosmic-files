@@ -257,7 +257,7 @@ pub struct SampleSusceptibilityRecord {
 ///     "M. fortuitum complex".
 /// 32: NCBI hsp65 pool (type material + ntm-db groEL2).
 /// 33: one identity threshold (96 %) for reporting and caching (was 80 % / 98 %).
-pub(crate) const ANALYSIS_VERSION: u32 = 37;
+pub(crate) const ANALYSIS_VERSION: u32 = 38;
 
 impl SampleSusceptibilityRecord {
     /// Highest identity over both reference sources; the report filters on this, so targets
@@ -1861,6 +1861,9 @@ mod tests {
             ecoli_pos: 1408,
             resistance_bases: [(b'G', vec!["amikacin".to_string()])].into_iter().collect(),
             uncertain_alts: Vec::new(),
+            interim_drugs: Default::default(),
+            deleted: false,
+            outside_protocol: false,
         }];
         let (verdict, calls) = susceptibility_from_hits(&[h]);
         assert_eq!(verdict, Some(false));
