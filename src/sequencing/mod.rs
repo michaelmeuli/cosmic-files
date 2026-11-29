@@ -1004,6 +1004,29 @@ fn trim_alignment_ends(ga: GappedAlignment) -> GappedAlignment {
     }
 }
 
+/// The bases an IUPAC nucleotide code stands for (`A`/`C`/`G`/`T` stand for themselves). A
+/// two- or three-base code is a mixed basecall, e.g. `R` = A/G in a heteroresistant population.
+/// `N` and unknown bytes give no bases: no information.
+pub(crate) fn iupac_bases(code: u8) -> &'static [u8] {
+    match code.to_ascii_uppercase() {
+        b'A' => b"A",
+        b'C' => b"C",
+        b'G' => b"G",
+        b'T' => b"T",
+        b'R' => b"AG",
+        b'Y' => b"CT",
+        b'S' => b"CG",
+        b'W' => b"AT",
+        b'K' => b"GT",
+        b'M' => b"AC",
+        b'B' => b"CGT",
+        b'D' => b"AGT",
+        b'H' => b"ACT",
+        b'V' => b"ACG",
+        _ => b"",
+    }
+}
+
 /// Return the query base at a given reference position, or `None` if the position is outside
 /// the aligned region or the query has a deletion (`'-'`) there.
 pub fn base_at_ref_pos(
