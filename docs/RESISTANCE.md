@@ -167,6 +167,19 @@ it (`MIN_H37RV_IDENTITY`), or no call is made.
   allowed) and nothing unclear was seen.
 - Otherwise **none**: the RRDR isn't fully covered (e.g. a Tb176 5′-region read), a frameshift or
   stop codon (probable read error), or an uncatalogued change outside the RRDR.
+- A codon with a mixed basecall stands for every amino acid it can encode, shown e.g.
+  `p.Ser450Leu/Ser` and tagged `(mixed; …)`. It is resistant when one of them is (a catalogued
+  alt, or any missense in the RRDR); a mix that encodes wild type either way is wild type. A
+  codon with an `N` is shown as "unresolved codon (check read)" and counts as not read.
+- Indels are called when they touch the RRDR: a deletion overlapping c.1276–1356, or an
+  insertion between c.1275 and c.1357. That includes the catalogued p.Phe425_Gly426del, which
+  starts in codon 425. An in-frame indel is matched by HGVS name against the catalogue's specific
+  indel rows (also as a delins of the whole read) and takes that row's grade, e.g.
+  `p.Phe433dup` "Assoc w R"; otherwise the in-frame RRDR rule applies ("Interim").
+- When there is no verdict, the pane says why: the RRDR codons not read (named), a stop codon or
+  frameshift (check the read), or a change the catalogue doesn't grade as resistance.
+- Catalogue rows whose wild-type amino acid doesn't match H37Rv are skipped with a warning;
+  missing RRDR rule rows are logged.
 
 ### Species check for the Mtb calls
 

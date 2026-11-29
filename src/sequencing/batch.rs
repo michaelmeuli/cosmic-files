@@ -257,7 +257,7 @@ pub struct SampleSusceptibilityRecord {
 ///     "M. fortuitum complex".
 /// 32: NCBI hsp65 pool (type material + ntm-db groEL2).
 /// 33: one identity threshold (96 %) for reporting and caching (was 80 % / 98 %).
-pub(crate) const ANALYSIS_VERSION: u32 = 40;
+pub(crate) const ANALYSIS_VERSION: u32 = 41;
 
 impl SampleSusceptibilityRecord {
     /// Highest identity over both reference sources; the report filters on this, so targets

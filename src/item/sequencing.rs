@@ -880,13 +880,9 @@ impl Item {
                 call.call_tag()
             )));
         }
-        details = details.push(widget::text::heading(match rpob.is_susceptible {
-            Some(true) => "RRDR (codons 426-452) wild type. Predicted rifampicin susceptible.",
-            Some(false) => {
-                "rpoB mutation meets WHO-catalogue resistance confidence. Predicted rifampicin resistance."
-            }
-            None => "No rifampicin verdict: RRDR (codons 426-452) not fully covered or unclear.",
-        }));
+        details = details.push(widget::text::heading(
+            crate::sequencing::rpob::rpob_statement(&rpob.snp_calls),
+        ));
         if !rpob.species_validated {
             details = details.push(widget::text::body(
                 "Warning: best species hit is not M. tuberculosis; the WHO catalogue is validated \
