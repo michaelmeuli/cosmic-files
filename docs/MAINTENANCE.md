@@ -1,0 +1,100 @@
+# Maintenance checklists
+
+Steps for the changes that come up most often. Each list names what is easy to forget.
+
+## Always: cached results and tests
+
+Cached results are not recomputed just because the code changed. **Raise `ANALYSIS_VERSION`**
+([batch.rs](../src/sequencing/batch.rs)) whenever an edit changes hits, species or calls, and add
+a line for the new version to the history in its doc comment. That covers changes to:
+
+- quality or alignment thresholds, anchors, primers;
+- reference files (NCBI or GTDB) or how pools are built;
+- species groups, tie handling, species naming;
+- verdict rules or catalogues;
+- the file name parser, when only `sample_id` changes. A changed gene label invalidates a record
+  by itself.
+
+The first scan after the change re-aligns every file; expect it to take minutes.
+
+Run the tests:
+
+```bash
+cargo test -p cosmic-files -- sequencing
+```
+
+The tests are inline in each module. They cover alignment, trimming, anchor calls, resistance
+verdicts and real file names (`routine_corpus` in `ab1_filename.rs`).
+
+When you change a value, also update [SEQUENCING_CONSTANTS.md](SEQUENCING_CONSTANTS.md).
+
+## Refresh the NCBI references
+
+1. Make sure `NCBI_API_KEY` is set and the ntm-db submodule is checked out.
+2. Delete the `res/sequences/myco_*.fasta` file(s) to refresh. Files are downloaded only when
+   missing or empty.
+3. Rebuild and read the `fetch_myco` warnings. A failed bulk download only prints a warning.
+4. Compare the number of `>` lines with the previous file. A partial download is saved silently.
+5. Raise `ANALYSIS_VERSION`, run the tests.
+
+Background and pitfalls: [NCBI.md](NCBI.md#5-pitfalls).
+
+## Update the GTDB amplicons from cosmic-seq
+
+1. `scripts/sync_cosmic_seq.py --dry-run` (see [REFERENCES.md](REFERENCES.md#updating-them)).
+2. Run it without `--dry-run`.
+3. Check `references/MANIFEST.txt` for the cosmic-seq commit.
+4. Rebuild, raise `ANALYSIS_VERSION`, run the tests, review the diff, commit.
+
+Never edit or copy files in `res/sequences/references/` by hand. Species groups are edited in
+cosmic-seq (`species_groups.tsv`), not here.
+
+## Use another amplicon file for an existing gene
+
+1. Make sure the file is in `references/` (it comes from cosmic-seq).
+2. Add it to the gene's `REF_AMPLICON_*` constant in [mod.rs](../src/sequencing/mod.rs).
+3. Update the tables in [REFERENCES.md](REFERENCES.md#2-which-target-uses-which-references) and
+   [SEQUENCING_CONSTANTS.md](SEQUENCING_CONSTANTS.md#6-embedded-reference-data).
+4. Raise `ANALYSIS_VERSION`.
+
+## Change the file name rules
+
+1. Edit `ab1_filename.rs`. Check the rule order, since an earlier rule hides a later one.
+2. Add real file names to its tests and run `cargo test -p cosmic-files -- ab1_filename`.
+3. If only `sample_id` changes, raise `ANALYSIS_VERSION`.
+4. Update [FILENAME_PARSING.md](FILENAME_PARSING.md) and the table in
+   [PREVIEWS.md](PREVIEWS.md#1-which-pane-is-shown).
+
+## Add a gene or assay
+
+1. `Ab1Gene` variant and its `label()` in `ab1_filename.rs`, plus the file name rule.
+2. A module `src/sequencing/<gene>.rs` with `identify_sequence_<gene>`, its reference pool
+   (`ref_pool`) and any calls. Keep NCBI and GTDB apart.
+3. The `REF_*` constants in `mod.rs`.
+4. The arm in `batch::align_ab1`, and the `species_call` rule if the naming differs.
+5. If it has calls: a field in `SusceptibilityCalls` and `SeqIdHit`, its place in
+   `susceptibility_from_hits`, the CSV columns (append them at the end, so column positions
+   stay stable) and the PDF "Calls" text.
+6. The `Item` predicate and the preview pane in [item/sequencing.rs](../src/item/sequencing.rs),
+   and the branch in `app.rs`.
+7. Raise `ANALYSIS_VERSION`, add tests.
+8. Update [SEQUENCING.md](SEQUENCING.md#2-genes-and-what-they-give), [PREVIEWS.md](PREVIEWS.md),
+   [RESISTANCE.md](RESISTANCE.md), [REFERENCES.md](REFERENCES.md), [REPORTS.md](REPORTS.md) and
+   [SEQUENCING_INTERNALS.md](SEQUENCING_INTERNALS.md#1-module-map).
+
+## Change a resistance rule or catalogue
+
+1. Edit the module (see [RESISTANCE.md](RESISTANCE.md) for which one).
+2. If a `DESC_*` string or species name is involved: those are compared exactly, so check every
+   use.
+3. Raise `ANALYSIS_VERSION`, add a test with the new case.
+4. Update [RESISTANCE.md](RESISTANCE.md).
+
+## Change the cache layout
+
+1. A change to the SQLite table layout needs a higher `SCHEMA_VERSION`
+   ([disk_cache.rs](../src/sequencing/disk_cache.rs)); a database with another version is
+   recreated.
+2. A change to the stored record (`SampleSusceptibilityRecord`, `SeqIdHit`) needs serde defaults
+   for old rows, or a higher `ANALYSIS_VERSION`.
+3. Update [CACHE.md](CACHE.md).

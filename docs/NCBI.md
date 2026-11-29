@@ -1,8 +1,8 @@
 # NCBI databases, type material and the references of this program
 
 This page explains what the NCBI reference sequences of cosmic-files are, where they come from and
-how far they can be trusted. For the module as a whole see [SEQUENCING.md](SEQUENCING.md); for the
-preview panes see [PREVIEWS.md](PREVIEWS.md).
+how far they can be trusted. For the module as a whole see [SEQUENCING.md](SEQUENCING.md); for
+both reference sources and how they are used, see [REFERENCES.md](REFERENCES.md).
 
 ## 1. What this program does
 
@@ -86,7 +86,7 @@ marked, and `type_material[Filter]` restricts a search to them.
 | A smaller, less redundant reference set | Within-species diversity: a clinical isolate may differ from the type strain |
 | | Stability: names are reclassified and sets change |
 
-A GTDB species representative (used by the [GTDB references](SEQUENCING.md#2-reference-sources)) is
+A GTDB species representative (used by the [GTDB references](REFERENCES.md#4-how-the-gtdb-references-are-built)) is
 a different thing: a genome chosen to represent a genome-based species cluster. It is not
 necessarily from the type strain, and GTDB has species without a validly published name
 (`Mycobacterium sp022600695`).
@@ -101,10 +101,11 @@ necessarily from the type strain, and GTDB has species without a validly publish
 |---|---|---|---|
 | `myco_erm41.fasta` | `erm(41)[Gene Name]` | 400–3000 | **no** |
 | `myco_rpob.fasta` | `rpoB[Gene Name]` | 400–4500 | yes |
+| `myco_hsp65.fasta` | `hsp65[Gene Name] OR groEL2[Gene Name]` | 400–3000 | yes |
 | `myco_rrs.fasta` | `16S[Title] OR rrs[Gene Name]` | 1200–3500 | yes |
 | `myco_rrl.fasta` | `23S ribosomal RNA[Title] OR rrl[Gene Name]` | 1200–3500 | yes |
 
-All four are limited to `Mycobacteriales[Organism]`. That order also contains *Corynebacterium*,
+All five are limited to `Mycobacteriales[Organism]`. That order also contains *Corynebacterium*,
 *Nocardia*, *Rhodococcus* and others, so many references are not mycobacteria.
 
 `[Gene Name]` and `[Title]` search what the record's annotation says. A record with a missing or
@@ -127,7 +128,8 @@ reference was made by hand.
 
 Genes are cut out of the genomes of the [ntm-db](https://github.com/pathogen-profiler/ntm-db)
 submodule and appended to the pooled files. Their accessions contain `:`. Resistance positions for
-rrs and rrl are called only on these entries.
+rrs and rrl are called only on these entries. For hsp65 only groEL2 is taken; groEL1, which is
+also annotated as groL, is left out (`is_hsp65_paralog2`).
 
 ### Contents on one machine (2026-11-27)
 
@@ -137,6 +139,7 @@ Classified by accession and header, so approximate for the GenBank group.
 |---|---|---|---|
 | `myco_erm41.fasta` | 40 | 443–2948 | 17 |
 | `myco_rpob.fasta` | 400 | 400–4405 | 9 |
+| `myco_hsp65.fasta` (2026-11-28) | 491 | 400–1648 | not counted |
 | `myco_rrs.fasta` | 2204 | 1220–3104 | 2 |
 | `myco_rrl.fasta` | 45 | 1484–3401 | 1 |
 

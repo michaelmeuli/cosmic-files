@@ -4,7 +4,8 @@ The thresholds, sequences, names and other fixed values used by `src/sequencing/
 changes when you edit them.
 
 For how the module works, see [SEQUENCING_INTERNALS.md](SEQUENCING_INTERNALS.md). For the
-reference databases and previews, see [SEQUENCING.md](SEQUENCING.md).
+reference databases, see [REFERENCES.md](REFERENCES.md); for the calls,
+[RESISTANCE.md](RESISTANCE.md). All pages: [README.md](README.md).
 
 Identity values are percentages (0–100) unless stated otherwise. Constants defined only in
 tests are not listed. Values written inline in the code, without a name, are marked *(literal)*.
@@ -12,10 +13,11 @@ tests are not listed. Values written inline in the code, without a name, are mar
 ## 1. Before you change a value
 
 Cached results are not recomputed just because the code changed. Bump `ANALYSIS_VERSION`
-([batch.rs](../src/sequencing/batch.rs), currently **14**) whenever an edit changes hits, species
+([batch.rs](../src/sequencing/batch.rs), currently **33**) whenever an edit changes hits, species
 or calls: quality or alignment thresholds, anchors, primers, reference files, species groups,
 tie handling or verdict rules. A disk-cached record with another version is re-analysed. Add a
-line for the new version to the history in the constant's doc comment.
+line for the new version to the history in the constant's doc comment. More checklists are in
+[MAINTENANCE.md](MAINTENANCE.md).
 
 ## 2. Read trimming and alignment
 
@@ -32,11 +34,10 @@ line for the new version to the history in the constant's doc comment.
 
 | Name | Value | Defined in | Meaning |
 |---|---|---|---|
-| `MIN_SEQ_ID_IDENTITY` | 80 | [mod.rs](../src/sequencing/mod.rs) | Reportability limit for the CSV and PDF reports; the preview panes use it too. |
-| `CACHE_MIN_IDENTITY` | 98 | [mod.rs](../src/sequencing/mod.rs) | Minimum identity of a hit stored in any AB1 cache. Lower hits are re-aligned on request and never cached. Species and calls of a record come from the unfiltered hits. |
-| `MAX_HITS_PER_SOURCE` | 10 | [mod.rs](../src/sequencing/mod.rs) | Hits kept per reference source (NCBI, GTDB). |
+| `MIN_SEQ_ID_IDENTITY` | 96 | [mod.rs](../src/sequencing/mod.rs) | One threshold for two purposes that must agree. **Reporting:** a read is in the CSV and PDF reports and gets preview calls only if its best hit (NCBI or GTDB) reaches it. **Caching:** only hits reaching it are stored in any AB1 cache (`retain_cacheable`); lower hits are re-aligned on request and never cached. Species and calls of a record come from the unfiltered hits. Until version 33 these were two values (80 and 98). |
+| `MAX_HITS_PER_SOURCE` | 10 | [mod.rs](../src/sequencing/mod.rs) | Hits kept per reference source (NCBI, GTDB), cached or shown. |
 | `TIE_IDENTITY` | 0.1 | [batch.rs](../src/sequencing/batch.rs) | Hits within this many percentage points of the best 16S hit are reported together. |
-| `MIN_H37RV_IDENTITY` | 80 | [rpob.rs](../src/sequencing/rpob.rs) | Minimum identity to the H37Rv rpoB CDS for any rifampicin call. NTM reads align at about 85–92 % and are still called, flagged by `species_validated`. Independent of `MIN_SEQ_ID_IDENTITY`, although both are 80. |
+| `MIN_H37RV_IDENTITY` | 80 | [rpob.rs](../src/sequencing/rpob.rs), [rrl_mtb.rs](../src/sequencing/rrl_mtb.rs), [rrs_mtb.rs](../src/sequencing/rrs_mtb.rs) | Minimum identity to the H37Rv reference for any Mtb call; one constant per module. NTM reads align at about 85–92 % and are still called, flagged by `species_validated`. Independent of `MIN_SEQ_ID_IDENTITY`. |
 | `MIN_RPOB_REF_LEN` | 400 bp | [mod.rs](../src/sequencing/mod.rs) | Minimum length of NTM-region rpoB references. Not applied to the Mtb regions, whose amplicons are shorter by design. |
 | `MIN_PNCA_REF_LEN` | 500 bp | [mod.rs](../src/sequencing/mod.rs) | Minimum length of pncA references. |
 
@@ -154,6 +155,7 @@ without a named constant.
 | `DESC_BOLLETII` | `M. abscessus subsp. bolletii` | [mod.rs](../src/sequencing/mod.rs) | Same. |
 | `DESC_MASSILIENSE` | `M. abscessus subsp. massiliense` | [mod.rs](../src/sequencing/mod.rs) | Same. A top hit with exactly this description is reported susceptible. |
 | `MYCOBACTERIUM_SYNONYMS` | `Mycobacteroides`, `Mycolicibacterium`, `Mycolicibacter`, `Mycolicibacillus` | [mod.rs](../src/sequencing/mod.rs) | Genera read as *Mycobacterium* in the species-group lookup. Keep in sync with cosmic-seq `cosmic_seq/names.py`. |
+| `UNGROUPED_16S_ACCESSIONS` | `GCF_003284975.1` | [batch.rs](../src/sequencing/batch.rs) | References whose 16S calls get no species group (GTDB *M. europaeum_A*, see [REFERENCES.md](REFERENCES.md#species-groups-16s-only)). |
 
 The `DESC_*` strings are compared exactly, in the verdicts and in the preview code. Changing one
 can silently change calls.
@@ -162,7 +164,7 @@ can silently change calls.
 
 | Name | Value | Defined in | Meaning |
 |---|---|---|---|
-| `ANALYSIS_VERSION` | 14 | [batch.rs](../src/sequencing/batch.rs) | Version of the analysis stored with cached records (see §1). |
+| `ANALYSIS_VERSION` | 33 | [batch.rs](../src/sequencing/batch.rs) | Version of the analysis stored with cached records (see §1). |
 | `SCHEMA_VERSION` | 1 | [disk_cache.rs](../src/sequencing/disk_cache.rs) | SQLite table layout. A database with another `user_version` is recreated. |
 | `BATCH_COMMIT_EVERY` | 20 | [disk_cache.rs](../src/sequencing/disk_cache.rs) | Upserts per transaction during a scan. |
 | *(literal)* busy timeout | 5 s | [disk_cache.rs](../src/sequencing/disk_cache.rs) | How long SQLite waits for a lock. |
@@ -172,6 +174,7 @@ can silently change calls.
 | `PREVIEW_CACHE_FILE_NAME` | `ab1_preview_cache.sqlite` | [batch.rs](../src/sequencing/batch.rs) | Cache of files analysed for the preview. |
 | *(literal)* scan threads | half the logical cores, 1–8 | `SCAN_POOL` in [batch.rs](../src/sequencing/batch.rs) | Alignment worker pool shared by both scans. |
 | *(literal)* scan interval | 2 h | [app.rs](../src/app.rs) | Timer for each configured scan directory. |
+| `AB1_SCAN_STALL_TIMEOUT` | 12 h | [app.rs](../src/app.rs) | A scan running longer is presumed stalled; the next request starts a new one. |
 
 ## 9. Network and notification
 
@@ -180,6 +183,10 @@ can silently change calls.
 | `HOST` | `shop.microsynth.com` | [microsynth.rs](../src/sequencing/microsynth.rs) | SFTP server. |
 | `PORT` | 22 | [microsynth.rs](../src/sequencing/microsynth.rs) | SFTP port. |
 | `MANIFEST_NAME` | `.microsynth_sync.json` | [microsynth.rs](../src/sequencing/microsynth.rs) | Records the archives already extracted. |
+| `POLL_INTERVAL` | 15 min | [microsynth.rs](../src/sequencing/microsynth.rs) | Interval of the Microsynth poll between the 2-hour full runs. |
+| `CONNECT_TIMEOUT` | 60 s | [microsynth.rs](../src/sequencing/microsynth.rs) | SSH connect and login. |
+| `LIST_TIMEOUT` | 5 min | [microsynth.rs](../src/sequencing/microsynth.rs) | Listing the order folders. |
+| `FETCH_TIMEOUT` | 10 min | [microsynth.rs](../src/sequencing/microsynth.rs) | Each archive download. |
 | `KEYRING_SERVICE` | `cosmic-files-microsynth` | [microsynth.rs](../src/sequencing/microsynth.rs) | Keyring entry of the webshop password. |
 | `KEYRING_SERVICE` | `cosmic-files-smtp` | [email_notify.rs](../src/sequencing/email_notify.rs) | Keyring entry of the SMTP password. |
 | `SMTPS_PORT` | 465 | [email_notify.rs](../src/sequencing/email_notify.rs) | This port uses implicit TLS; every other port uses STARTTLS. |

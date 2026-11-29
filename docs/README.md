@@ -1,0 +1,76 @@
+# Documentation
+
+This fork of the COSMIC file manager analyses the lab's mycobacterial Sanger reads (`.ab1`
+files). The code is in [`src/sequencing/`](../src/sequencing/), and the preview panes are in
+[`src/item/sequencing.rs`](../src/item/sequencing.rs). Every page here is about that module.
+
+## Where to start
+
+| You want to… | Read |
+|---|---|
+| Understand what the module does | [SEQUENCING.md](SEQUENCING.md) |
+| Set it up, or find where a report was written | [CONFIGURATION.md](CONFIGURATION.md) |
+| Read a preview pane | [PREVIEWS.md](PREVIEWS.md) |
+| Read a CSV or PDF report | [REPORTS.md](REPORTS.md) |
+| Know how a resistance verdict is reached | [RESISTANCE.md](RESISTANCE.md) |
+| Know which references a species call rests on | [REFERENCES.md](REFERENCES.md), [NCBI.md](NCBI.md) |
+| Change the code | [SEQUENCING_INTERNALS.md](SEQUENCING_INTERNALS.md), then [MAINTENANCE.md](MAINTENANCE.md) |
+
+## All pages
+
+**Using the module**
+
+- [SEQUENCING.md](SEQUENCING.md): overview. What happens to a read, the main ideas and the
+  limits.
+- [CONFIGURATION.md](CONFIGURATION.md): the settings, the files the module writes and where they
+  go.
+- [PREVIEWS.md](PREVIEWS.md): which preview pane a file gets and what each pane shows.
+- [REPORTS.md](REPORTS.md): the CSV and PDF reports, the rare-mutation list, the new-files email
+  and the ntfy push.
+
+**Science and data**
+
+- [RESISTANCE.md](RESISTANCE.md): resistance calls per gene and the combined verdict.
+- [REFERENCES.md](REFERENCES.md): the two reference sources (NCBI and GTDB), which target uses
+  which, and how species are named.
+- [NCBI.md](NCBI.md): background on the NCBI databases, type material and the build-time
+  download.
+- [FILENAME_PARSING.md](FILENAME_PARSING.md): how a file name gives the sample ID and the gene.
+
+**Developers**
+
+- [SEQUENCING_INTERNALS.md](SEQUENCING_INTERNALS.md): module map, per-file pipeline, alignment
+  and key types.
+- [SCAN_SCHEDULING.md](SCAN_SCHEDULING.md): when files are downloaded, aligned, cached and
+  reported.
+- [CACHE.md](CACHE.md): the in-memory and SQLite caches.
+- [SEQUENCING_CONSTANTS.md](SEQUENCING_CONSTANTS.md): every threshold, sequence and fixed value,
+  and what changes when you edit it.
+- [MAINTENANCE.md](MAINTENANCE.md): checklists for common changes (new references, new gene,
+  changed calls).
+
+**Reviews**
+
+- [PREVIEW_REVIEW.md](PREVIEW_REVIEW.md): review of the previews against the lab's primers
+  (2026-11-27), with its findings and fixes.
+
+## Glossary
+
+| Term | Meaning here |
+|---|---|
+| **AB1** | The chromatogram file a capillary sequencer writes. It holds basecalls, quality values and the four trace channels. |
+| **Read** | The basecalls of one AB1 file after quality trimming. |
+| **Lab number** / `sample_id` | The sample's 10-digit number (`YYYYNNNNNN`), taken from the file name. It links the reads of one sample. |
+| **Gene** / **target** | The amplicon a read comes from (`Ab1Gene`), chosen from the file name. It decides the references and the calls. |
+| **Amplicon** | The PCR product between two primers. |
+| **Reference pool** | All reference sequences a read of one gene is aligned against. |
+| **NCBI** / **GTDB** source | The two reference sets, kept apart from start to end (`RefSource`). See [REFERENCES.md](REFERENCES.md). |
+| **Hit** | One aligned reference (`SeqIdHit`), with its identity, alignment and any position calls. |
+| **Identity** | Matches ÷ aligned reference span × 100. |
+| **Species call** | The species named from one source's hits. |
+| **Position call** / **anchor call** | The base at one diagnostic position, read between two fixed flanking sequences. |
+| **Catalogue call** | A position from a mutation catalogue (WHO or ntm-db), read through the alignment. |
+| **Verdict** | Susceptible, resistant, or none (undetermined), per gene and combined. |
+| **NTM** | Non-tuberculous mycobacteria. |
+| **Mtb** / **MTBC** | *M. tuberculosis* / the *M. tuberculosis* complex. |
+| **`ANALYSIS_VERSION`** | Version number stored with each cached result. Raising it makes every file be re-analysed. |
