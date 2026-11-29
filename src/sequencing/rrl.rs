@@ -6,12 +6,12 @@
 //! a broader catalogue of resistance-conferring SNPs ([`RrlSnpCall`]) parsed from ntm-db's
 //! per-species `variants.csv`, combined in [`is_susceptible_rrl`].
 
-use super::reverse_complement;
 use super::{
     GappedAlignment, RefPool, SeqIdHit, align_to_ref, base_at_ref_pos, iupac_bases, ref_pool,
     trim_alignment_ends,
 };
 use super::{REF_AMPLICON_RRL, REF_MYCO_RRL, RRL_ANCHOR_L, RRL_ANCHOR_R};
+use super::{ecoli_prefix, reverse_complement};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 use std::sync::LazyLock;
@@ -207,14 +207,18 @@ struct ResistanceVariant {
 /// `variants.csv`, keyed by **0-based nucleotide position** in the rrl reference sequence.
 /// Mutations are expected in `n.<pos><wt>><alt>` HGVS nucleotide notation (e.g. `n.2058A>G`);
 /// rows that don't parse in that form are skipped.
-fn parse_rrl_resistance_snps(csv: &str) -> RrlSnpMap {
+///
+/// The stored *E. coli* name is the catalogue's site plus the row's own alt base, so a
+/// catalogue typo in the alt doesn't mislabel calls; such mismatches are logged (as in
+/// [`rrs`](super::rrs)).
+fn parse_rrl_resistance_snps(csv: &str, species: &str) -> RrlSnpMap {
     let mut rdr = csv::Reader::from_reader(csv.as_bytes());
     let mut map: RrlSnpMap = BTreeMap::new();
     for row in rdr.deserialize::<ResistanceVariant>() {
         let row = match row {
             Ok(row) => row,
             Err(e) => {
-                log::warn!("ntm-db variants.csv: skipping unreadable row: {e}");
+                log::warn!("ntm-db {species} variants.csv: skipping unreadable row: {e}");
                 continue;
             }
         };
@@ -225,7 +229,7 @@ fn parse_rrl_resistance_snps(csv: &str) -> RrlSnpMap {
             continue;
         }
         let drug = row.drug.trim().to_string();
-        let ecoli = row.ecoli_nomenclature.trim().to_string();
+        let nom = row.ecoli_nomenclature.trim();
         let m = row.mutation.trim();
         if let Some(rest) = m.strip_prefix("n.") {
             let digits_end = rest
@@ -244,11 +248,21 @@ fn parse_rrl_resistance_snps(csv: &str) -> RrlSnpMap {
                         .and_then(|s| s.strip_prefix('>'))
                         .and_then(|s| s.bytes().next()),
                 ) {
+                    let ecoli = match ecoli_prefix(nom) {
+                        Some(site) => {
+                            if !nom.ends_with(alt as char) {
+                                log::warn!(
+                                    "ntm-db {species} rrl: {m} has E. coli name {nom:?}; \
+                                     using {site}{}",
+                                    alt as char
+                                );
+                            }
+                            format!("{site}{}", alt as char)
+                        }
+                        None => String::new(),
+                    };
                     let entry = map.entry(pos0).or_insert_with(|| (wt, BTreeMap::new()));
-                    let variant = entry
-                        .1
-                        .entry(alt)
-                        .or_insert_with(|| (Vec::new(), ecoli.clone()));
+                    let variant = entry.1.entry(alt).or_insert_with(|| (Vec::new(), ecoli));
                     if !variant.0.contains(&drug) {
                         variant.0.push(drug);
                     }
@@ -281,7 +295,7 @@ static RRL_RESISTANCE_SNPS: LazyLock<BTreeMap<&'static str, RrlSnpMap>> = LazyLo
         ),
     ]
     .into_iter()
-    .map(|(species, csv)| (species, parse_rrl_resistance_snps(csv)))
+    .map(|(species, csv)| (species, parse_rrl_resistance_snps(csv, species)))
     .collect()
 });
 
@@ -319,13 +333,13 @@ impl RrlSnpCall {
     /// The *E. coli* position of this site, from the catalogue's nomenclature (e.g. `A2059G`
     /// → 2059).
     pub fn ecoli_position(&self) -> Option<u32> {
-        let (_, nom) = self.resistance_bases.values().next()?;
-        let digits: String = nom
-            .chars()
-            .skip_while(|c| !c.is_ascii_digit())
-            .take_while(char::is_ascii_digit)
-            .collect();
-        digits.parse().ok()
+        let site = self
+            .resistance_bases
+            .values()
+            .find_map(|(_, nom)| ecoli_prefix(nom))?;
+        site.trim_start_matches(|c: char| !c.is_ascii_digit())
+            .parse()
+            .ok()
     }
 
     /// Human-readable tag, e.g. `A2059G (clarithromycin, E.coli: A2059G)` for a resistance alt,
@@ -335,15 +349,14 @@ impl RrlSnpCall {
     /// when the read doesn't cover the site, so reports leave it out.
     pub fn call_tag(&self) -> String {
         // E.coli position prefix shared by all alts at this position (e.g. "A2059").
-        let ecoli_prefix: Option<&str> = self
+        let ecoli_site: Option<&str> = self
             .resistance_bases
             .values()
-            .next()
-            .map(|(_, nom)| &nom[..nom.len().saturating_sub(1)]);
+            .find_map(|(_, nom)| ecoli_prefix(nom));
 
         match self.query_base {
             None => String::new(),
-            Some(b) if b == self.wt_base => match ecoli_prefix {
+            Some(b) if b == self.wt_base => match ecoli_site {
                 Some(p) => format!(
                     "{}{}{} (E.coli: {}{})",
                     self.wt_base as char,
@@ -382,7 +395,7 @@ impl RrlSnpCall {
                     ecoli
                 )
             }
-            Some(b) => match ecoli_prefix {
+            Some(b) => match ecoli_site {
                 Some(p) => format!(
                     "{}{}{} (E.coli: {}{})",
                     self.wt_base as char,
@@ -660,5 +673,18 @@ mod tests {
         let margins = |s: u16, e: u16, idx: u16| (idx - s / 10, e / 10 - (idx + 1));
         assert_eq!(margins(fs, fe, f_idx), (9, 9));
         assert_eq!(margins(rs, re, r_idx), (9, 9));
+    }
+
+    #[test]
+    fn catalogue_alt_typo_is_relabelled() {
+        let csv = "Gene,Mutation,type,drug,E.coli-nomenclature\n\
+                   rrl,n.2271A>G,drug_resistance,macrolides,A2059G\n\
+                   rrl,n.2271A>C,drug_resistance,macrolides,A2059G\n\
+                   rrl,n.2272A>T,drug_resistance,macrolides,\n";
+        let map = parse_rrl_resistance_snps(csv, "test");
+        let alts = &map[&2270].1;
+        assert_eq!(alts[&b'G'].1, "A2059G");
+        assert_eq!(alts[&b'C'].1, "A2059C");
+        assert_eq!(map[&2271].1[&b'T'].1, "", "no E. coli name stays empty");
     }
 }

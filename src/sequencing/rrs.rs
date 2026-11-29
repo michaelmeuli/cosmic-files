@@ -9,7 +9,7 @@
 
 use super::{
     GappedAlignment, REF_AMPLICON_RRS, REF_MYCO_RRS, RefPool, SeqIdHit, align_to_ref,
-    base_at_ref_pos, iupac_bases, ref_pool, reverse_complement, trim_alignment_ends,
+    base_at_ref_pos, ecoli_prefix, iupac_bases, ref_pool, reverse_complement, trim_alignment_ends,
 };
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, HashSet};
@@ -32,14 +32,6 @@ struct ResistanceVariant {
     confers: String,
     #[serde(rename = "E.coli-nomenclature", default)]
     ecoli_nomenclature: String,
-}
-
-/// The *E. coli* site of a nomenclature such as `T1406A`: everything but the last character
-/// (`T1406`). `None` when nothing is left.
-fn ecoli_prefix(nomenclature: &str) -> Option<&str> {
-    let nom = nomenclature.trim();
-    let (last, _) = nom.char_indices().next_back()?;
-    Some(&nom[..last]).filter(|p| !p.is_empty())
 }
 
 /// Parses `n.<pos><wt>><alt>` (e.g. `n.1401A>G`) into `(0-based position, wt, alt)`, with `wt`
@@ -467,12 +459,7 @@ mod tests {
     }
 
     #[test]
-    fn label_and_prefix_are_safe() {
-        assert_eq!(ecoli_prefix("T1406A"), Some("T1406"));
-        assert_eq!(ecoli_prefix(""), None);
-        assert_eq!(ecoli_prefix("T"), None);
-        // A multi-byte last character is cut on its boundary, not mid-character.
-        assert_eq!(ecoli_prefix("T1406\u{2032}"), Some("T1406"));
+    fn unlabelled_call_has_no_ecoli_name() {
         let unlabelled = RrsSnpCall {
             resistance_bases: [(b'A', (vec!["amikacin".to_string()], String::new()))].into(),
             ..call(Some(b'T'))
