@@ -976,7 +976,7 @@ fn match_pnca_indel(
     } else {
         mutant.splice(pos..pos, bases.bytes());
     }
-    if bases.len() % 3 != 0 {
+    if !bases.len().is_multiple_of(3) {
         return listed(frameshift_name(reference, &mutant));
     }
     listed(in_frame_name(reference, &mutant)).or_else(|| {
@@ -1114,6 +1114,7 @@ pub fn identify_sequence_pnca(query: &[u8]) -> Vec<SeqIdHit> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::sequencing::iupac_pair;
 
     #[test]
     fn test_translate_codon() {
@@ -1307,9 +1308,19 @@ mod tests {
     /// H37Rv reference (50 bp promoter flank + CDS) and the verdict and non-empty calls of its
     /// best hit after `edit`.
     fn call_edited(edit: impl Fn(&mut Vec<u8>)) -> (Option<bool>, Vec<(String, String)>) {
+        call_read(&edited(edit))
+    }
+
+    /// The H37Rv reference (50 bp promoter flank + CDS) after `edit`.
+    fn edited(edit: impl Fn(&mut Vec<u8>)) -> Vec<u8> {
         let (_, _, mut read) = parse_multi_fasta(REF_PNCA).into_iter().next().unwrap();
         edit(&mut read);
-        let calls = identify_sequence_pnca(&read).swap_remove(0).pnca_snp_calls;
+        read
+    }
+
+    /// The verdict and non-empty calls of `read`'s best hit.
+    fn call_read(read: &[u8]) -> (Option<bool>, Vec<(String, String)>) {
+        let calls = identify_sequence_pnca(read).swap_remove(0).pnca_snp_calls;
         let tagged = calls
             .iter()
             .filter(|c| !c.call_tag().is_empty())
@@ -1623,21 +1634,6 @@ mod tests {
         );
     }
 
-    /// The IUPAC code for two different bases.
-    fn iupac_pair(a: u8, b: u8) -> u8 {
-        let mut pair = [a, b];
-        pair.sort_unstable();
-        match &pair {
-            b"AG" => b'R',
-            b"CT" => b'Y',
-            b"CG" => b'S',
-            b"AT" => b'W',
-            b"GT" => b'K',
-            b"AC" => b'M',
-            _ => panic!("not a pair of bases"),
-        }
-    }
-
     /// A single-base change at a catalogued codon that gives an alt of the wanted confidence
     /// rank: `(reference index, base, alt amino acid)`.
     fn codon_change(want: impl Fn(u8) -> bool) -> (usize, u8, String) {
@@ -1672,12 +1668,15 @@ mod tests {
     fn mixed_basecall_at_a_resistance_codon_is_resistant() {
         let (pos, base, alt) = codon_change(|rank| rank < 2);
         let wt = PNCA_H37RV[pos];
-        let (verdict, tagged) = call_edited(|s| s[pos] = iupac_pair(wt, base));
-        assert_eq!(verdict, Some(false));
-        assert_eq!(tagged.len(), 1, "{tagged:?}");
-        let (label, tag) = &tagged[0];
-        assert!(label.contains(&alt) && label.contains('/'), "{label}");
-        assert!(tag.contains("(mixed; pyrazinamide"), "{tag}");
+        let read = edited(|s| s[pos] = iupac_pair(wt, base));
+        for read in [read.clone(), reverse_complement(&read)] {
+            let (verdict, tagged) = call_read(&read);
+            assert_eq!(verdict, Some(false));
+            assert_eq!(tagged.len(), 1, "{tagged:?}");
+            let (label, tag) = &tagged[0];
+            assert!(label.contains(&alt) && label.contains('/'), "{label}");
+            assert!(tag.contains("(mixed; pyrazinamide"), "{tag}");
+        }
     }
 
     #[test]
@@ -1693,18 +1692,21 @@ mod tests {
             })
             .expect("a catalogued resistance nucleotide");
         let code = iupac_pair(wt, alt);
-        let (verdict, tagged) = call_edited(|s| s[pos] = code);
-        assert_eq!(verdict, Some(false));
-        let tag = &tagged[0].1;
+        let read = edited(|s| s[pos] = code);
         let mut bases = [wt as char, alt as char];
         bases.sort_unstable();
-        assert!(
-            tag.starts_with(&format!(
-                "{} (mixed {}/{}; pyrazinamide",
-                code as char, bases[0], bases[1]
-            )),
-            "{tag}"
-        );
+        for read in [read.clone(), reverse_complement(&read)] {
+            let (verdict, tagged) = call_read(&read);
+            assert_eq!(verdict, Some(false));
+            let tag = &tagged[0].1;
+            assert!(
+                tag.starts_with(&format!(
+                    "{} (mixed {}/{}; pyrazinamide",
+                    code as char, bases[0], bases[1]
+                )),
+                "{tag}"
+            );
+        }
     }
 
     #[test]

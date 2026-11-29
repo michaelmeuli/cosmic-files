@@ -725,16 +725,19 @@ mod tests {
 
     #[test]
     fn mixed_basecall_with_a_resistance_allele_is_resistant() {
-        let calls = call_rrl_mtb(&mutated(&[(2814, b'K')]));
-        assert_eq!(is_susceptible_rrl_mtb(&calls), Some(false));
-        assert_eq!(
-            rrl_mtb_findings(&calls),
-            ["G2814K (mixed G/T; WHO interim, protocol 32.43604)"]
-        );
-        assert_eq!(
-            calls[10].call_tag(),
-            "G2814K (mixed G/T; WHO interim, protocol 32.43604; E.coli: G2576T)"
-        );
+        let read = mutated(&[(2814, b'K')]);
+        for read in [read.clone(), reverse_complement(&read)] {
+            let calls = call_rrl_mtb(&read);
+            assert_eq!(is_susceptible_rrl_mtb(&calls), Some(false));
+            assert_eq!(
+                rrl_mtb_findings(&calls),
+                ["G2814K (mixed G/T; WHO interim, protocol 32.43604)"]
+            );
+            assert_eq!(
+                calls[10].call_tag(),
+                "G2814K (mixed G/T; WHO interim, protocol 32.43604; E.coli: G2576T)"
+            );
+        }
         // Lowercase bases are read the same.
         let lower = mutated(&[(2814, b'T')]).to_ascii_lowercase();
         assert_eq!(is_susceptible_rrl_mtb(&call_rrl_mtb(&lower)), Some(false));
@@ -742,11 +745,13 @@ mod tests {
 
     #[test]
     fn pair_with_a_mixed_half_is_resistant() {
-        let calls = call_rrl_mtb(&mutated(&[(2270, b'R'), (2737, b'A')]));
-        assert_eq!(
-            rrl_mtb_findings(&calls),
-            ["G2270A (mixed R) + C2737A (protocol 32.43604, double mutation)"]
-        );
+        let read = mutated(&[(2270, b'R'), (2737, b'A')]);
+        for read in [read.clone(), reverse_complement(&read)] {
+            assert_eq!(
+                rrl_mtb_findings(&call_rrl_mtb(&read)),
+                ["G2270A (mixed R) + C2737A (protocol 32.43604, double mutation)"]
+            );
+        }
         // One half alone: no verdict, but named as another variant.
         let calls = call_rrl_mtb(&mutated(&[(2270, b'A')]));
         assert_eq!(is_susceptible_rrl_mtb(&calls), None);

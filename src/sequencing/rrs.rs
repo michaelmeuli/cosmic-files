@@ -438,6 +438,40 @@ mod tests {
         assert_eq!(is_susceptible_rrs(&[deleted]), None);
     }
 
+    /// End to end on an ntm-db *M. abscessus* rrs reference: a mixed wild type / alt basecall
+    /// at a catalogue site is resistant on both strands.
+    #[test]
+    fn mixed_basecall_is_resistant_on_both_strands() {
+        let (accession, refseq) = RRS_REFS
+            .iter()
+            .find(|(_, acc, desc, _)| {
+                desc == "Mycobacterium abscessus" && RRS_SNP_REFS.contains(acc)
+            })
+            .map(|(_, acc, _, seq)| (acc.clone(), seq.clone()))
+            .expect("an ntm-db M. abscessus rrs reference");
+        let snps = &RRS_RESISTANCE_SNPS["Mycobacterium abscessus"];
+        let (&pos, (wt, alts)) = snps.iter().next().expect("a catalogue site");
+        let alt = *alts.keys().next().unwrap();
+        let mut read = refseq.clone();
+        assert_eq!(read[pos], *wt, "catalogue wild type matches the reference");
+        read[pos] = crate::sequencing::iupac_pair(*wt, alt);
+        for read in [read.clone(), reverse_complement(&read)] {
+            let hits = identify_sequence_16s(&read);
+            let hit = hits
+                .iter()
+                .find(|h| h.accession == accession)
+                .expect("the reference itself is a hit");
+            assert_eq!(is_susceptible_rrs(&hit.rrs_snp_calls), Some(false));
+            let call = hit
+                .rrs_snp_calls
+                .iter()
+                .find(|c| c.ref_pos == pos)
+                .unwrap();
+            assert_eq!(call.resistance_alt(), Some(alt));
+            assert!(call.call_tag().contains("(mixed "), "{}", call.call_tag());
+        }
+    }
+
     #[test]
     fn deletion_is_told_apart_from_no_coverage() {
         let snps: RrsSnpMap = [(3, (b'A', [(b'G', (vec![], "A4G".to_string()))].into()))].into();

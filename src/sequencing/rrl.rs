@@ -580,6 +580,16 @@ mod tests {
         // A mixed basecall including a non-A base is a (heteroresistant) mutation.
         assert_eq!(call(b'A', b'R'), Some(ResistanceConferringMutation));
         assert_eq!(call(b'N', b'R'), Some(ResistanceConferringMutation));
+        // Also on the reverse strand, where R (A/G) is read as Y (C/T).
+        for (a, b) in [(b'A', b'R'), (b'R', b'A'), (b'N', b'R')] {
+            assert_eq!(
+                RrlPosition2058_2059::from_single_read(&reverse_complement(&read(a, b))),
+                Some(ResistanceConferringMutation),
+                "{}{}",
+                a as char,
+                b as char
+            );
+        }
         assert_eq!(RrlPosition2058_2059::from_single_read(b"ACGTACGT"), None);
     }
 

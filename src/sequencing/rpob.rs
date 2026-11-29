@@ -1006,18 +1006,24 @@ mod tests {
     fn mixed_codon_with_a_resistance_allele_is_resistant() {
         let mut r = read(400, 520);
         set_codon(&mut r, 400, 450, b"TYG"); // TCG/TTG: Ser/Leu
-        let calls = call_rpob_rif(&r);
-        assert_eq!(is_susceptible_rpob(&calls), Some(false));
-        let l = labels(&calls);
-        assert!(
-            l.iter()
-                .any(|s| s.starts_with("p.Ser450Leu/Ser Leu/Ser (mixed; rifampicin, Assoc w R")),
-            "{l:?}"
-        );
+        for r in [r.clone(), reverse_complement(&r)] {
+            let calls = call_rpob_rif(&r);
+            assert_eq!(is_susceptible_rpob(&calls), Some(false));
+            let l = labels(&calls);
+            assert!(
+                l.iter().any(|s| s
+                    .starts_with("p.Ser450Leu/Ser Leu/Ser (mixed; rifampicin, Assoc w R")),
+                "{l:?}"
+            );
+        }
         // A mix that encodes wild type either way is wild type.
         let mut r = read(400, 520);
         set_codon(&mut r, 400, 450, b"TCR"); // TCA/TCG: Ser
         assert_eq!(is_susceptible_rpob(&call_rpob_rif(&r)), Some(true));
+        assert_eq!(
+            is_susceptible_rpob(&call_rpob_rif(&reverse_complement(&r))),
+            Some(true)
+        );
     }
 
     #[test]

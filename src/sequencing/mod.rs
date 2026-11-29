@@ -447,8 +447,7 @@ impl std::fmt::Display for SusceptibilityCalls {
 
 /// Reverse complement of a nucleotide sequence (uppercase). IUPAC ambiguity codes are
 /// complemented too (`R` ↔ `Y`, `K` ↔ `M`, `B` ↔ `V`, `D` ↔ `H`; `S`, `W`, `N` stay), so a
-/// mixed basecall survives on a reverse-strand read. A gap `-` stays a gap; other bytes become
-/// `N`.
+/// mixed basecall survives on a reverse-strand read. Other bytes become `N`.
 pub fn reverse_complement(seq: &[u8]) -> Vec<u8> {
     seq.iter()
         .rev()
@@ -467,7 +466,6 @@ pub fn reverse_complement(seq: &[u8]) -> Vec<u8> {
             b'H' => b'D',
             b'S' => b'S',
             b'W' => b'W',
-            b'-' => b'-',
             _ => b'N',
         })
         .collect()
@@ -1070,6 +1068,22 @@ pub(crate) fn iupac_bases(code: u8) -> &'static [u8] {
         b'H' => b"ACT",
         b'V' => b"ACG",
         _ => b"",
+    }
+}
+
+/// The IUPAC code for two different bases (a two-base mixed basecall), for tests.
+#[cfg(test)]
+pub(crate) fn iupac_pair(a: u8, b: u8) -> u8 {
+    let mut pair = [a.to_ascii_uppercase(), b.to_ascii_uppercase()];
+    pair.sort_unstable();
+    match &pair {
+        b"AG" => b'R',
+        b"CT" => b'Y',
+        b"CG" => b'S',
+        b"AT" => b'W',
+        b"GT" => b'K',
+        b"AC" => b'M',
+        _ => panic!("not a pair of bases"),
     }
 }
 
@@ -1723,6 +1737,19 @@ fn pdf_days_to_ymd(days: u32) -> (u32, u32, u32) {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn reverse_complement_keeps_iupac_codes() {
+        use super::{iupac_bases, reverse_complement};
+        assert_eq!(reverse_complement(b"ACGTRYKMBVDHSWN"), b"NWSDHBVKMRYACGT");
+        assert_eq!(reverse_complement(b"r-x"), b"NNY");
+        // Each code's complement stands for the complements of its bases.
+        for code in *b"ACGTRYKMBVDHSW" {
+            let mut comp: Vec<u8> = reverse_complement(iupac_bases(code));
+            comp.sort_unstable();
+            assert_eq!(iupac_bases(reverse_complement(&[code])[0]), comp.as_slice());
+        }
+    }
+
     #[test]
     fn ecoli_prefix_is_safe() {
         use super::ecoli_prefix;

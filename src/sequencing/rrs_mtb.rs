@@ -608,6 +608,15 @@ mod tests {
     }
 
     #[test]
+    fn reverse_strand_mixed_basecall_is_resistant() {
+        // A/G on the forward strand is read as Y (C/T) on the reverse strand.
+        let calls = call_rrs_mtb(&reverse_complement(&amplicon_with(1401, b'R')));
+        assert_eq!(is_susceptible_rrs_mtb(&calls), Some(false));
+        let tag = calls[0].call_tag();
+        assert!(tag.starts_with("A1401R (mixed A/G; amikacin"), "{tag}");
+    }
+
+    #[test]
     fn deletion_is_tagged_and_not_read() {
         let mut read = amplicon();
         read.remove(1402 - 1324);
