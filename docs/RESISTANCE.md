@@ -140,12 +140,20 @@ the translated sequence; promoter: 3′-most position) and looked up among the c
 specific indel rows. The generic `frameshift_variant` and ablation rows are not applied.
 
 - **Resistant** if any site carries a catalogued allele with confidence rank < 2 ("Assoc w R" or
-  "Assoc w R - Interim"). A listed indel counts like a listed substitution.
-- **Susceptible** only if every site is covered and wild type, and the read has no indel and no
-  amino-acid or promoter change at an unlisted position (synonymous changes don't count).
-- Otherwise **none**: a site is uncovered, a variant is not in the catalogue, the read has an
-  unlisted indel, or the evidence is weak. Unlisted changes are shown as untested; a premature
-  stop, a frameshift or a codon with an unresolved base as "check read".
+  "Assoc w R - Interim"). A listed indel counts like a listed substitution. A mixed basecall
+  counts when one of the alleles it includes is such an allele: a mixed base at a listed
+  nucleotide (tagged e.g. `R (mixed A/G; pyrazinamide, Assoc w R)`), or a codon whose possible
+  translations include a listed amino acid (shown e.g. `p.His57Asp/His`, tagged `(mixed; …)`).
+- **Susceptible** only if every site is covered and wild type or carries a variant WHO grades
+  "Not assoc w R" or "Not assoc w R - Interim" (shown with its grade), and the read has no indel
+  and no amino-acid or promoter change at an unlisted position (synonymous changes don't
+  count).
+- Otherwise **none**: a site is uncovered or unresolved, a variant is not in the catalogue, the
+  read has an unlisted indel, or the evidence is uncertain. Unlisted changes are shown as
+  untested; a premature stop, a frameshift, an `N` base or a codon with an unresolved base as
+  "check read", including at a listed site.
+- Catalogue rows whose wild type doesn't match H37Rv, or whose position lies outside the
+  reference (promoter flank + CDS), are skipped with a warning in the log.
 
 ### rpoB (Mtb regions): rifampicin
 
