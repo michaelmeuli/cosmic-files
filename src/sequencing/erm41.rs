@@ -5,9 +5,15 @@
 //!
 //! - **Position 28** ([`Erm41Position28`]): a single well-known codon whose base alone predicts
 //!   function — C28/G28/A28 are susceptible, T28 is the classic inducible-resistance allele.
-//! - **Loss-of-function SNPs** ([`Erm41LofCall`]): any other SNP in the gene that TBProfiler's
-//!   ntm-db catalogue annotates as knocking erm(41) out (nonsense/frameshift-equivalent amino
-//!   acid changes), which override position 28 and force susceptibility.
+//! - **Loss-of-function SNPs** ([`Erm41LofCall`]): amino-acid substitutions that TBProfiler's
+//!   ntm-db catalogue annotates as knocking erm(41) out (`p.<Wt><pos><Alt>` rows, stop codons
+//!   included), which override position 28 and force susceptibility. A call needs the read's
+//!   whole codon to translate to the catalogued amino acid, not just one matching base.
+//!
+//! Loss-of-function positions are *M. abscessus* (ATCC 19977) reference coordinates, and every
+//! read is checked on its alignment to that reference, whichever subspecies it matches best.
+//! Sites inside a primer binding region can't be tested: the amplicon carries the primer's base
+//! there whatever the genome has.
 
 use super::reverse_complement;
 use super::{ERM41_ANCHOR_L, ERM41_ANCHOR_R, ERM41_FWD_END, ERM41_FWD_START};
@@ -16,11 +22,34 @@ use super::{
 };
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
+use std::ops::Range;
 use std::sync::LazyLock;
 
-/// Maps a reference position to `(wt_base, alts)` where `alts` maps each LoF alt base to
-/// `(mutation_label, drug)`.
-type Erm41LofSnpMap = BTreeMap<usize, (u8, BTreeMap<u8, (String, Option<String>)>)>;
+/// One catalogued loss-of-function amino-acid change reachable from a reference base.
+#[derive(Debug, Clone, PartialEq, Eq)]
+struct LofAlt {
+    /// HGVS protein annotation as written in the catalogue, e.g. `"p.Arg7*"`.
+    label: String,
+    /// The catalogue's `drug` column (a label only; it doesn't affect the verdict).
+    drug: Option<String>,
+    /// One-letter amino acid (or `*`) the codon must translate to.
+    target_aa: u8,
+}
+
+/// One reference base where a single substitution gives a catalogued loss-of-function change.
+#[derive(Debug, Clone, PartialEq, Eq)]
+struct LofSite {
+    wt_base: u8,
+    /// 0-based reference index of the first base of the codon holding this base.
+    codon_start: usize,
+    /// Alt base → the change it gives.
+    alts: BTreeMap<u8, LofAlt>,
+    /// The base lies in a primer binding region, so a read can't show the mutation.
+    in_primer: bool,
+}
+
+/// Loss-of-function sites keyed by 0-based position in the *M. abscessus* erm(41) reference.
+type Erm41LofSnpMap = BTreeMap<usize, LofSite>;
 
 /// The base observed at erm(41) codon position 28, the single site that predicts macrolide
 /// susceptibility on its own (see [module docs](self)).
@@ -34,7 +63,8 @@ pub enum Erm41Position28 {
     G28,
     /// Adenine — susceptible.
     A28,
-    /// Anchor sequence not found in the read, so the base at position 28 couldn't be located.
+    /// Both anchors were found but the base between them is not A, C, G or T (e.g. an `N`
+    /// basecall). Item metadata also shows a missing call (anchors not found) as `Undetermined`.
     Undetermined,
 }
 
@@ -45,47 +75,29 @@ impl std::fmt::Display for Erm41Position28 {
             Self::T28 => write!(f, "T28"),
             Self::G28 => write!(f, "G28"),
             Self::A28 => write!(f, "A28"),
-            Self::Undetermined => write!(f, "Position 28 not found"),
+            Self::Undetermined => write!(f, "Position 28 undetermined"),
         }
     }
 }
 
 /// Returns susceptibility for an erm(41) call given the observed LOF SNP calls.
 ///
-/// Returns `Some(true)` if any observed base is a LOF alt — a single LOF mutation is sufficient
-/// to render erm(41) non-functional, making the organism susceptible. Otherwise delegates to
-/// `pos_opt.is_susceptible()`, preserving `None` for ambiguous, undetermined, or absent positions.
-/// `pos_opt: None` (anchor not found) still allows LOF SNPs to return `Some(true)`.
+/// Returns `Some(true)` if any call is a loss-of-function change ([`Erm41LofCall::is_lof`]) — a
+/// single one is sufficient to render erm(41) non-functional, making the organism susceptible.
+/// Otherwise delegates to `pos_opt.is_susceptible()`, preserving `None` for ambiguous,
+/// undetermined, or absent positions. `pos_opt: None` (anchor not found) still allows LOF SNPs
+/// to return `Some(true)`.
 pub fn is_susceptible_erm41(
     pos_opt: Option<&Erm41Position28>,
     snp_calls: &[Erm41LofCall],
 ) -> Option<bool> {
-    let has_lof = snp_calls
-        .iter()
-        .any(|c| c.query_base.is_some_and(|b| c.lof_alts.contains_key(&b)));
-    if has_lof {
-        Some(true)
-    } else {
-        pos_opt.and_then(|p| p.is_susceptible())
-    }
+    is_susceptible_erm41_by_lof_snps(snp_calls).or_else(|| pos_opt.and_then(|p| p.is_susceptible()))
 }
 
-/// Returns `Some(true)` if any observed SNP base is a known LOF alt (erm(41) inactivated →
-/// susceptible), or `None` if no LOF alt is observed.
+/// Returns `Some(true)` if any call is a loss-of-function change (erm(41) inactivated →
+/// susceptible), or `None` if there is none.
 pub fn is_susceptible_erm41_by_lof_snps(snp_calls: &[Erm41LofCall]) -> Option<bool> {
-    if snp_calls
-        .iter()
-        .any(|c| c.query_base.is_some_and(|b| c.lof_alts.contains_key(&b)))
-    {
-        Some(true)
-    } else {
-        None
-    }
-}
-
-/// Returns susceptibility based on position 28 alone, without considering LOF SNP calls.
-pub fn is_susceptible_erm41_by_position28(pos: &Erm41Position28) -> Option<bool> {
-    pos.is_susceptible()
+    snp_calls.iter().any(|c| c.is_lof).then_some(true)
 }
 
 /// All erm(41) susceptibility evidence for one sample, ready for UI display.
@@ -133,27 +145,32 @@ impl Erm41Position28 {
         Some(base)
     }
 
-    /// Converts a raw nucleotide byte from [`call_position28`](Self::call_position28) into the
-    /// corresponding variant. Returns `None` for any byte that is not `C`, `T`, `G`, or `A`.
-    fn from_base(base: Option<u8>) -> Option<Self> {
+    /// Converts a base found between the anchors by [`call_position28`](Self::call_position28)
+    /// into the corresponding variant; any byte other than `C`, `T`, `G` or `A` is
+    /// [`Undetermined`](Self::Undetermined).
+    fn from_base(base: u8) -> Self {
         match base {
-            Some(b'C') => Some(Self::C28),
-            Some(b'T') => Some(Self::T28),
-            Some(b'G') => Some(Self::G28),
-            Some(b'A') => Some(Self::A28),
-            _ => None,
+            b'C' => Self::C28,
+            b'T' => Self::T28,
+            b'G' => Self::G28,
+            b'A' => Self::A28,
+            _ => Self::Undetermined,
         }
     }
 
-    /// Calls erm41 position 28 from a single read, trying the forward orientation first and
-    /// falling back to the reverse complement. Returns `None` if the anchors are not found in
-    /// either orientation.
+    /// Calls erm41 position 28 from a single read, in the forward orientation and in the
+    /// reverse complement; a definite base in either wins over an ambiguous one. Returns `None`
+    /// if the anchors are not found in either orientation.
     pub fn from_single_read(read: &[u8]) -> Option<Self> {
-        if let Some(call) = Self::from_base(Self::call_position28(read)) {
-            return Some(call);
+        let fwd = Self::call_position28(read).map(Self::from_base);
+        if fwd.is_some_and(|c| c != Self::Undetermined) {
+            return fwd;
         }
-        let rc = reverse_complement(read);
-        Self::from_base(Self::call_position28(&rc))
+        let rc = Self::call_position28(&reverse_complement(read)).map(Self::from_base);
+        match rc {
+            Some(c) if c != Self::Undetermined => Some(c),
+            _ => fwd.or(rc),
+        }
     }
 }
 
@@ -195,7 +212,7 @@ fn translate_codon(codon: &[u8]) -> u8 {
 }
 
 /// Converts a 3-letter amino acid code (e.g. `"Trp"`, case-insensitive) as used in HGVS protein
-/// annotations to its one-letter code. Returns `0` for an unrecognized code.
+/// annotations to its one-letter code (`"Ter"` → `*`). Returns `0` for an unrecognized code.
 fn three_letter_to_one(aa3: &str) -> u8 {
     match aa3.to_ascii_uppercase().as_str() {
         "ALA" => b'A',
@@ -218,6 +235,7 @@ fn three_letter_to_one(aa3: &str) -> u8 {
         "TRP" => b'W',
         "TYR" => b'Y',
         "VAL" => b'V',
+        "TER" => b'*',
         _ => 0,
     }
 }
@@ -241,71 +259,88 @@ struct Erm41LofRow {
     /// Only rows where this is `"loss_of_function"` are relevant here.
     #[serde(rename = "type")]
     variant_type: String,
-    /// `None` means no drug resistance annotated — interpret as susceptible (`Some(true)`).
+    /// The catalogue's drug column. Kept as a label on the call; it doesn't affect any verdict.
     #[serde(rename = "drug", default, deserialize_with = "empty_string_as_none")]
     drug: Option<String>,
 }
 
+/// Parses an HGVS protein substitution such as `p.Trp10Arg`, `p.Arg7*` or `p.Trp10Ter` into
+/// `(protein_position, wt_aa, target_aa)` (one-letter codes, `*` for stop). Returns `None` for
+/// anything else (frameshifts, deletions, nucleotide-level `c.` rows, malformed text).
+fn parse_protein_substitution(mutation: &str) -> Option<(usize, u8, u8)> {
+    let rest = mutation.strip_prefix("p.")?;
+    let wt_aa = three_letter_to_one(rest.get(..3)?);
+    let after_wt = rest.get(3..)?;
+    let digits_end = after_wt
+        .find(|c: char| !c.is_ascii_digit())
+        .unwrap_or(after_wt.len());
+    let prot_pos: usize = after_wt.get(..digits_end)?.parse().ok()?;
+    let target = after_wt.get(digits_end..)?;
+    let target_aa = if target == "*" {
+        b'*'
+    } else if target.len() == 3 {
+        three_letter_to_one(target)
+    } else {
+        return None;
+    };
+    (wt_aa != 0 && target_aa != 0 && prot_pos > 0).then_some((prot_pos, wt_aa, target_aa))
+}
+
+/// Reference ranges (0-based, half-open) where the amplicon's primers bind: the forward
+/// primer `ERM41_FWD_START` and the reverse primer's site `ERM41_FWD_END`.
+fn primer_ranges(refseq: &[u8]) -> Vec<Range<usize>> {
+    [ERM41_FWD_START, ERM41_FWD_END]
+        .into_iter()
+        .filter_map(|primer| {
+            refseq
+                .windows(primer.len())
+                .position(|w| w.eq_ignore_ascii_case(primer))
+                .map(|start| start..start + primer.len())
+        })
+        .collect()
+}
+
 /// Parse loss-of-function SNPs for erm(41) from a ntm-db resistance CSV.
 ///
-/// Returns a map keyed by **0-based nucleotide position** in the erm(41) reference sequence.
-/// Each value is a tuple:
-/// - `.0` — the wild-type base at that position (`u8` ASCII, e.g. `b'A'`)
-/// - `.1` — `lof_alts`: a map from **alternative base** (`u8` ASCII) to a
-///   `(mutation_label, drug)` pair, where `mutation_label` is the HGVS protein annotation
-///   (e.g. `"p.Trp28*"`) and `drug` is the affected drug (`None` if absent in the CSV,
-///   interpreted as susceptible).
-///   Only single-nucleotide substitutions that produce the annotated LoF amino-acid change
-///   (stop codon or annotated replacement) are included; synonymous changes are skipped.
-fn parse_erm41_lof_snps(csv: &str, refseq: &[u8]) -> Erm41LofSnpMap {
+/// Returns a map keyed by **0-based nucleotide position** in `refseq`, holding every base where
+/// a single substitution turns the reference codon into a catalogued loss-of-function amino
+/// acid (synonymous and other changes are skipped). Sites inside `primers` are kept but marked
+/// [`in_primer`](LofSite::in_primer). erm(41) `loss_of_function` rows that aren't a protein
+/// substitution, or whose wild-type amino acid doesn't match the reference codon, are skipped
+/// with a warning.
+fn parse_erm41_lof_snps(csv: &str, refseq: &[u8], primers: &[Range<usize>]) -> Erm41LofSnpMap {
     let mut rdr = csv::Reader::from_reader(csv.as_bytes());
     let mut map: Erm41LofSnpMap = BTreeMap::new();
+    let mut unreadable = 0usize;
     for row in rdr.deserialize::<Erm41LofRow>() {
-        let row = match row {
-            Ok(r) => r,
-            Err(_) => continue,
+        let Ok(row) = row else {
+            unreadable += 1;
+            continue;
         };
         if row.gene.trim() != "erm(41)" || row.variant_type.trim() != "loss_of_function" {
             continue;
         }
         let m = row.mutation.trim();
-        let rest = match m.strip_prefix("p.") {
-            Some(r) if r.len() >= 4 => r,
-            _ => continue,
+        let Some((prot_pos, wt_aa, target_aa)) = parse_protein_substitution(m) else {
+            log::warn!(
+                "erm(41): loss-of-function row {m:?} is not a protein substitution, skipped"
+            );
+            continue;
         };
-        let digits_end = rest[3..]
-            .find(|c: char| !c.is_ascii_digit())
-            .map(|i| i + 3)
-            .unwrap_or(rest.len());
-        if digits_end <= 3 {
+        let codon_start = (prot_pos - 1) * 3;
+        let Some(ref_codon) = refseq.get(codon_start..codon_start + 3) else {
+            log::warn!("erm(41): loss-of-function row {m:?} is past the reference end, skipped");
+            continue;
+        };
+        let ref_codon: [u8; 3] = std::array::from_fn(|i| ref_codon[i].to_ascii_uppercase());
+        if translate_codon(&ref_codon) != wt_aa {
+            log::warn!(
+                "erm(41): loss-of-function row {m:?} doesn't match reference codon {}, skipped",
+                String::from_utf8_lossy(&ref_codon)
+            );
             continue;
         }
-        let prot_pos: usize = match rest[3..digits_end].parse() {
-            Ok(p) => p,
-            Err(_) => continue,
-        };
-        let target_str = &rest[digits_end..];
-        let target_aa = if target_str == "*" {
-            b'*'
-        } else if target_str.len() >= 3 {
-            three_letter_to_one(&target_str[..3])
-        } else {
-            continue;
-        };
-        if target_aa == 0 {
-            continue;
-        }
-        let Some(codon_start) = prot_pos.checked_sub(1).map(|p| p * 3) else {
-            continue;
-        };
-        if codon_start + 3 > refseq.len() {
-            continue;
-        }
-        let ref_codon = [
-            refseq[codon_start].to_ascii_uppercase(),
-            refseq[codon_start + 1].to_ascii_uppercase(),
-            refseq[codon_start + 2].to_ascii_uppercase(),
-        ];
+        let mut reachable = false;
         for codon_pos in 0..3usize {
             let wt_base = ref_codon[codon_pos];
             for &alt in b"ACGT" {
@@ -314,34 +349,50 @@ fn parse_erm41_lof_snps(csv: &str, refseq: &[u8]) -> Erm41LofSnpMap {
                 }
                 let mut alt_codon = ref_codon;
                 alt_codon[codon_pos] = alt;
-                if translate_codon(&alt_codon) == target_aa {
-                    let ref_pos = codon_start + codon_pos;
-                    let entry = map
-                        .entry(ref_pos)
-                        .or_insert_with(|| (wt_base, BTreeMap::new()));
-                    entry
-                        .1
-                        .entry(alt)
-                        .or_insert_with(|| (m.to_string(), row.drug.clone()));
+                if translate_codon(&alt_codon) != target_aa {
+                    continue;
                 }
+                reachable = true;
+                let ref_pos = codon_start + codon_pos;
+                map.entry(ref_pos)
+                    .or_insert_with(|| LofSite {
+                        wt_base,
+                        codon_start,
+                        alts: BTreeMap::new(),
+                        in_primer: primers.iter().any(|r| r.contains(&ref_pos)),
+                    })
+                    .alts
+                    .entry(alt)
+                    .or_insert_with(|| LofAlt {
+                        label: m.to_string(),
+                        drug: row.drug.clone(),
+                        target_aa,
+                    });
             }
         }
+        if !reachable {
+            log::warn!(
+                "erm(41): loss-of-function row {m:?} needs more than one base change, skipped"
+            );
+        }
+    }
+    if unreadable > 0 {
+        log::warn!("erm(41): {unreadable} unreadable row(s) in variants.csv skipped");
     }
     map
 }
 
-/// Loss-of-function SNP maps per subspecies description, parsed once. Currently only
-/// [`super::DESC_ABSCESSUS`] has its own ntm-db `variants.csv`; see the comment in
-/// [`identify_sequence_erm41`] for why bolletii/massiliense reuse it.
-static ERM41_LOF_SNPS: LazyLock<BTreeMap<&'static str, Erm41LofSnpMap>> = LazyLock::new(|| {
-    [(
-        super::DESC_ABSCESSUS,
+/// Loss-of-function sites from the ntm-db *M. abscessus* `variants.csv`, in
+/// [`super::REF_ERM41_ABSCESSUS`] coordinates, parsed once. Only *M. abscessus* has a
+/// catalogue; reads of every subspecies are checked against it (see
+/// [`identify_sequence_erm41`]).
+static ERM41_LOF_SNPS: LazyLock<Erm41LofSnpMap> = LazyLock::new(|| {
+    let refseq = parse_fasta_seq(super::REF_ERM41_ABSCESSUS);
+    parse_erm41_lof_snps(
         include_str!("../../res/sequences/ntm-db/db/Mycobacterium_abscessus/variants.csv"),
-        super::REF_ERM41_ABSCESSUS,
-    )]
-    .into_iter()
-    .map(|(desc, csv, fasta)| (desc, parse_erm41_lof_snps(csv, &parse_fasta_seq(fasta))))
-    .collect()
+        &refseq,
+        &primer_ranges(&refseq),
+    )
 });
 
 /// One known loss-of-function SNP position, with the base observed in the query (if covered).
@@ -356,50 +407,77 @@ pub struct Erm41LofCall {
     /// Maps each loss-of-function alt base to `(mutation_label, drug)`.
     #[serde(with = "super::serde_helpers::u8_btree_map")]
     pub lof_alts: BTreeMap<u8, (String, Option<String>)>,
+    /// The read's codon translates to the catalogued amino acid for `query_base`: erm(41) is
+    /// knocked out. A listed alt base in a codon that translates otherwise is not a call.
+    #[serde(default)]
+    pub is_lof: bool,
+    /// The site lies in a primer binding region, so the read can't show the mutation and
+    /// `query_base` is `None`.
+    #[serde(default)]
+    pub in_primer: bool,
 }
 
 impl Erm41LofCall {
-    /// Human-readable HGVS-ish tag, e.g. `A123T (p.Trp28*: loss of function)` when the observed
-    /// base is a known LOF alt, or plain `A123T`/`A123?` otherwise.
+    /// Human-readable HGVS-ish tag, e.g. `T28C (p.Trp10Arg: loss of function)` for a
+    /// loss-of-function call, `C19? (p.Arg7*: in primer, not testable)` for a site inside a
+    /// primer, or plain `T28C`/`T28?` otherwise.
     pub fn call_tag(&self) -> String {
+        let site = format!("{}{}", self.wt_base as char, self.ref_pos + 1);
+        if self.in_primer {
+            let mut labels: Vec<&str> = self.lof_alts.values().map(|(l, _)| l.as_str()).collect();
+            labels.dedup();
+            return format!("{site}? ({}: in primer, not testable)", labels.join(", "));
+        }
         match self.query_base {
-            None => {
-                format!("{}{}{}", self.wt_base as char, self.ref_pos + 1, "?")
-            }
-            Some(b) if b == self.wt_base => {
-                format!("{}{}{}", self.wt_base as char, self.ref_pos + 1, b as char)
-            }
-            Some(b) if self.lof_alts.contains_key(&b) => {
-                format!(
-                    "{}{}{} ({}: loss of function)",
-                    self.wt_base as char,
-                    self.ref_pos + 1,
-                    b as char,
-                    self.lof_alts[&b].0
-                )
-            }
-            Some(b) => {
-                format!("{}{}{}", self.wt_base as char, self.ref_pos + 1, b as char)
-            }
+            None => format!("{site}?"),
+            Some(b) => match self.lof_alts.get(&b) {
+                Some((label, _)) if self.is_lof => {
+                    format!("{site}{} ({label}: loss of function)", b as char)
+                }
+                Some((label, _)) if b != self.wt_base => {
+                    format!(
+                        "{site}{} (other change in the codon, not {label})",
+                        b as char
+                    )
+                }
+                _ => format!("{site}{}", b as char),
+            },
         }
     }
 }
 
-/// Maps each known loss-of-function SNP position to the base observed in the query sequence,
-/// adjusting for the alignment offset between reference and query coordinates.
-///
-/// `snps` maps each reference position to `(wt_base, lof_alts)`, where `lof_alts` maps each
-/// loss-of-function alternate base to a `(mutation_label, drug)` pair.
+/// Calls each known loss-of-function site on `ga`, the read's alignment to the reference the
+/// sites' positions refer to. A site is a loss-of-function call when the read's base there is a
+/// listed alt and the read's whole codon translates to that alt's catalogued amino acid. Sites
+/// inside a primer get no base.
 fn call_erm41_lof_snps(snps: &Erm41LofSnpMap, ga: &GappedAlignment) -> Vec<Erm41LofCall> {
+    let base_at = |pos| base_at_ref_pos(&ga.gapped_query, &ga.gapped_ref, ga.ref_start, pos);
     snps.iter()
-        .map(|(&ref_pos, (wt_base, lof_alts))| {
-            let query_base =
-                base_at_ref_pos(&ga.gapped_query, &ga.gapped_ref, ga.ref_start, ref_pos);
+        .map(|(&ref_pos, site)| {
+            let query_base = if site.in_primer {
+                None
+            } else {
+                base_at(ref_pos)
+            };
+            let is_lof = query_base
+                .and_then(|b| site.alts.get(&b))
+                .is_some_and(|alt| {
+                    let codon: Option<Vec<u8>> = (site.codon_start..site.codon_start + 3)
+                        .map(base_at)
+                        .collect();
+                    codon.is_some_and(|c| translate_codon(&c) == alt.target_aa)
+                });
             Erm41LofCall {
                 ref_pos,
                 query_base,
-                wt_base: *wt_base,
-                lof_alts: lof_alts.clone(),
+                wt_base: site.wt_base,
+                lof_alts: site
+                    .alts
+                    .iter()
+                    .map(|(&b, alt)| (b, (alt.label.clone(), alt.drug.clone())))
+                    .collect(),
+                is_lof,
+                in_primer: site.in_primer,
             }
         })
         .collect()
@@ -415,7 +493,8 @@ pub(super) fn find_erm41_display_window(
     bases: &[u8],
     peak_locs: &[u16],
 ) -> Option<(u16, u16, bool, u16)> {
-    // Flanking bases to show: 9 before pos28, 11 after (pos28 is the first of the 11)
+    // Flanking bases to show: 9 before position 28 and 11 after it, 21 in all (scan_window's
+    // end index is inclusive). The reverse orientation mirrors this.
     const LEFT: usize = 9;
     const RIGHT: usize = 11;
 
@@ -480,7 +559,7 @@ pub fn identify_sequence_erm41(query: &[u8]) -> Vec<SeqIdHit> {
         ),
     ];
 
-    let mut hits: Vec<SeqIdHit> = refs
+    let aligned: Vec<_> = refs
         .iter()
         .map(|(fasta, accession, description)| {
             let refseq = parse_fasta_seq(fasta);
@@ -491,34 +570,41 @@ pub fn identify_sequence_erm41(query: &[u8]) -> Vec<SeqIdHit> {
             } else {
                 (fwd, false)
             };
-            let ga = trim_alignment_ends(ga);
-            // Abscessus LOF SNP positions apply to all three subspecies — bolletii and
-            // massiliense are sequence-similar enough, and no separate variants.csv exists for them.
-            let erm41_snp_calls = ERM41_LOF_SNPS
-                .get(super::DESC_ABSCESSUS)
-                .map(|snps| call_erm41_lof_snps(snps, &ga))
-                .unwrap_or_default();
-            SeqIdHit {
-                accession: accession.to_string(),
-                description: description.to_string(),
-                source: super::RefSource::Ncbi,
-                identity: ga.identity,
-                is_reverse,
-                rrl_snp_calls: vec![],
-                rrs_snp_calls: vec![],
-                rrs_snp_calls_3end: vec![],
-                rrs_mtb_snp_calls: vec![],
-                rrl_mtb_snp_calls: vec![],
-                erm41_snp_calls,
-                pnca_snp_calls: vec![],
-                rpob_snp_calls: vec![],
-                aligned_query: ga.gapped_query,
-                aligned_ref: ga.gapped_ref,
-                ref_start: ga.ref_start,
-                erm41_position_28_opt,
-                rrs3end_position_1248_opt: None,
-                rrl_position_2058_2059_opt: None,
-            }
+            (accession, description, trim_alignment_ends(ga), is_reverse)
+        })
+        .collect();
+    // Only M. abscessus has a loss-of-function catalogue, in its reference's coordinates. The
+    // sites are therefore read from the alignment to that reference and attached to every hit:
+    // the bolletii and massiliense references differ in length (massiliense lacks a large
+    // stretch), so the same coordinates would point at other bases there.
+    let erm41_snp_calls = aligned
+        .iter()
+        .find(|(_, description, _, _)| **description == super::DESC_ABSCESSUS)
+        .map(|(_, _, ga, _)| call_erm41_lof_snps(&ERM41_LOF_SNPS, ga))
+        .unwrap_or_default();
+
+    let mut hits: Vec<SeqIdHit> = aligned
+        .into_iter()
+        .map(|(accession, description, ga, is_reverse)| SeqIdHit {
+            accession: accession.to_string(),
+            description: description.to_string(),
+            source: super::RefSource::Ncbi,
+            identity: ga.identity,
+            is_reverse,
+            rrl_snp_calls: vec![],
+            rrs_snp_calls: vec![],
+            rrs_snp_calls_3end: vec![],
+            rrs_mtb_snp_calls: vec![],
+            rrl_mtb_snp_calls: vec![],
+            erm41_snp_calls: erm41_snp_calls.clone(),
+            pnca_snp_calls: vec![],
+            rpob_snp_calls: vec![],
+            aligned_query: ga.gapped_query,
+            aligned_ref: ga.gapped_ref,
+            ref_start: ga.ref_start,
+            erm41_position_28_opt,
+            rrs3end_position_1248_opt: None,
+            rrl_position_2058_2059_opt: None,
         })
         .collect();
     hits.sort_by(|a, b| {
@@ -527,4 +613,111 @@ pub fn identify_sequence_erm41(query: &[u8]) -> Vec<SeqIdHit> {
             .unwrap_or(std::cmp::Ordering::Equal)
     });
     hits
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn abscessus_ref() -> Vec<u8> {
+        parse_fasta_seq(super::super::REF_ERM41_ABSCESSUS)
+    }
+
+    /// A gapless alignment of `query` to the abscessus reference from position 0.
+    fn alignment(query: Vec<u8>) -> GappedAlignment {
+        let refseq = abscessus_ref();
+        GappedAlignment {
+            identity: 100.0,
+            gapped_ref: refseq[..query.len()].to_vec(),
+            gapped_query: query,
+            ref_start: 0,
+        }
+    }
+
+    #[test]
+    fn hgvs_parsing() {
+        assert_eq!(
+            parse_protein_substitution("p.Trp10Arg"),
+            Some((10, b'W', b'R'))
+        );
+        assert_eq!(parse_protein_substitution("p.Arg7*"), Some((7, b'R', b'*')));
+        assert_eq!(
+            parse_protein_substitution("p.Trp10Ter"),
+            Some((10, b'W', b'*'))
+        );
+        assert_eq!(parse_protein_substitution("p.Gly50AlafsTer3"), None);
+        assert_eq!(parse_protein_substitution("p.Gly50fs"), None);
+        assert_eq!(parse_protein_substitution("c.28T>C"), None);
+        assert_eq!(parse_protein_substitution("p.Tr\u{2032}10Arg"), None);
+        assert_eq!(parse_protein_substitution("p.Trp\u{2032}Arg"), None);
+    }
+
+    #[test]
+    fn catalogue_sites() {
+        let snps = &*ERM41_LOF_SNPS;
+        // p.Arg7*: CGA → TGA needs C19T, inside the forward primer (positions 1–20).
+        let arg7 = &snps[&18];
+        assert!(arg7.in_primer);
+        assert_eq!(arg7.alts[&b'T'].target_aa, b'*');
+        // p.Trp10Arg: TGG → CGG / AGG at position 28.
+        let trp10 = &snps[&27];
+        assert!(!trp10.in_primer);
+        assert_eq!(
+            trp10.alts.keys().copied().collect::<Vec<_>>(),
+            vec![b'A', b'C']
+        );
+    }
+
+    #[test]
+    fn lof_call_needs_the_whole_codon() {
+        let mut read = abscessus_ref()[..60].to_vec();
+        read[27] = b'C'; // T28C: TGG → CGG (Arg)
+        let calls = call_erm41_lof_snps(&ERM41_LOF_SNPS, &alignment(read.clone()));
+        let c28 = calls.iter().find(|c| c.ref_pos == 27).unwrap();
+        assert!(c28.is_lof);
+        assert_eq!(
+            is_susceptible_erm41(Some(&Erm41Position28::T28), &calls),
+            Some(true)
+        );
+
+        read[28] = b'A'; // G29A as well: CAG (Gln), not the catalogued Arg
+        let calls = call_erm41_lof_snps(&ERM41_LOF_SNPS, &alignment(read));
+        let c28 = calls.iter().find(|c| c.ref_pos == 27).unwrap();
+        assert!(!c28.is_lof);
+        assert!(c28.call_tag().contains("not p.Trp10Arg"));
+        assert_eq!(is_susceptible_erm41_by_lof_snps(&calls), None);
+    }
+
+    #[test]
+    fn primer_site_is_not_read() {
+        let read = abscessus_ref()[..60].to_vec();
+        let calls = call_erm41_lof_snps(&ERM41_LOF_SNPS, &alignment(read));
+        let c19 = calls.iter().find(|c| c.ref_pos == 18).unwrap();
+        assert_eq!(c19.query_base, None);
+        assert!(!c19.is_lof);
+        assert_eq!(c19.call_tag(), "C19? (p.Arg7*: in primer, not testable)");
+    }
+
+    #[test]
+    fn ambiguous_position_28_is_undetermined() {
+        let mut read = ERM41_ANCHOR_L.to_vec();
+        read.push(b'N');
+        read.extend_from_slice(ERM41_ANCHOR_R);
+        assert_eq!(
+            Erm41Position28::from_single_read(&read),
+            Some(Erm41Position28::Undetermined)
+        );
+        let n = ERM41_ANCHOR_L.len();
+        read[n] = b'T';
+        assert_eq!(
+            Erm41Position28::from_single_read(&read),
+            Some(Erm41Position28::T28)
+        );
+        assert_eq!(Erm41Position28::from_single_read(b"ACGTACGT"), None);
+        let rc = reverse_complement(&read);
+        assert_eq!(
+            Erm41Position28::from_single_read(&rc),
+            Some(Erm41Position28::T28)
+        );
+    }
 }
