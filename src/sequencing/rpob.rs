@@ -8,10 +8,15 @@
 //! against the WHO catalogue (`tbprofiler/mutations.csv`, see [`RPOB_RIF_SITES`]): every codon
 //! of the rifampicin-resistance-determining region (RRDR, codons 426–452, where the catalogue
 //! rule `missense_variant_p.426_452` makes any missense change a resistance call), the
-//! catalogued resistance codons outside it (V170F, I491F), and in-frame RRDR indels.
-//! See [`is_susceptible_rpob`] for the verdict.
+//! catalogued resistance codons outside it (V170F, I491F), and in-frame indels in or at the edge
+//! of the RRDR (matched by HGVS name against the catalogue's specific indel rows). A codon with
+//! a mixed basecall stands for every amino acid it can encode. See [`is_susceptible_rpob`] for
+//! the verdict and [`rpob_statement`] for the preview's sentence.
 
-use super::pnca::{AA3, MutationRow, codon_at_ref_pos, translate_codon};
+use super::pnca::{
+    AA3, MutationRow, UNRESOLVED_AA, codon_at_ref_pos, in_frame_name_aa, read_applied,
+    translate_codon, translate_read_codon,
+};
 use super::tb_data::confidence_rank;
 use super::{
     GappedAlignment, REF_AMPLICON_RPOB, REF_AMPLICON_RPOB_5PRIME, REF_AMPLICON_RPOB_RRDR,
@@ -115,21 +120,44 @@ struct RifCatalogue {
     sites: Vec<RifSite>,
     /// Confidence of the in-frame RRDR indel rule rows.
     indel_confidence: String,
+    /// The specific protein-level indel rows at resistance confidence (e.g. `p.Phe433dup`,
+    /// `p.Phe425_Gly426del`): name → strongest confidence.
+    indel_rows: BTreeMap<String, String>,
 }
 
 /// Parse the rpoB rows of the WHO catalogue into the sites to call: every RRDR codon, plus
-/// every codon outside it with a single-substitution row at resistance confidence (rank < 2).
+/// every codon outside it with a single-substitution row at resistance confidence (rank < 2),
+/// and the specific indel rows at that confidence. Rows whose wild-type amino acid doesn't
+/// match H37Rv are skipped with a warning, as are unreadable rows; missing rule rows are
+/// logged.
 fn parse_rpob_catalogue(csv: &str, h37rv: &[u8]) -> RifCatalogue {
     static CODON_RE: LazyLock<Regex> =
         LazyLock::new(|| Regex::new(r"^p\.([A-Za-z]{3})(\d+)([A-Za-z]{3}|\*)$").unwrap());
+    static INDEL_RE: LazyLock<Regex> = LazyLock::new(|| {
+        Regex::new(
+            r"^p\.[A-Z][a-z]{2}\d+(_[A-Z][a-z]{2}\d+)?(dup|del(ins([A-Z][a-z]{2})+)?|ins([A-Z][a-z]{2})+)$",
+        )
+        .unwrap()
+    });
+    let wt_at = |codon: usize| {
+        let i = codon.checked_sub(1)? * 3;
+        h37rv.get(i..i + 3).and_then(translate_codon)
+    };
 
     let mut alts: BTreeMap<usize, AltMap> = BTreeMap::new();
+    let mut indel_rows: BTreeMap<String, String> = BTreeMap::new();
     let mut rule_confidence: Option<String> = None;
     let mut indel_confidence: Option<String> = None;
 
     let mut rdr = csv::Reader::from_reader(csv.as_bytes());
     for row in rdr.deserialize::<MutationRow>() {
-        let Ok(row) = row else { continue };
+        let row = match row {
+            Ok(row) => row,
+            Err(e) => {
+                log::warn!("WHO catalogue: skipping unreadable row: {e}");
+                continue;
+            }
+        };
         if row.gene.trim() != "rpoB" {
             continue;
         }
@@ -146,6 +174,15 @@ fn parse_rpob_catalogue(csv: &str, h37rv: &[u8]) -> RifCatalogue {
             indel_confidence = Some(confidence);
             continue;
         }
+        if INDEL_RE.is_match(m) {
+            let best = indel_rows
+                .entry(m.to_string())
+                .or_insert_with(|| confidence.clone());
+            if confidence_rank(&confidence) < confidence_rank(best) {
+                *best = confidence;
+            }
+            continue;
+        }
         let Some(caps) = CODON_RE.captures(m) else {
             continue;
         };
@@ -156,6 +193,14 @@ fn parse_rpob_catalogue(csv: &str, h37rv: &[u8]) -> RifCatalogue {
         let Some(codon) = caps[2].parse::<usize>().ok().filter(|&c| c > 0) else {
             continue;
         };
+        let ref_aa = wt_at(codon);
+        if ref_aa != Some(&caps[1]) {
+            log::warn!(
+                "WHO catalogue rpoB: {m} doesn't match H37Rv ({}), skipped",
+                ref_aa.unwrap_or("outside the gene")
+            );
+            continue;
+        }
         let drug = row.drug.trim().to_string();
         let variant = alts
             .entry(codon)
@@ -170,15 +215,18 @@ fn parse_rpob_catalogue(csv: &str, h37rv: &[u8]) -> RifCatalogue {
         }
     }
 
-    let rule = rule_confidence.unwrap_or_else(|| RRDR_RULE_FALLBACK.to_string());
-    let wt_at = |codon: usize| {
-        let i = (codon - 1) * 3;
-        h37rv
-            .get(i..i + 3)
-            .and_then(translate_codon)
-            .unwrap_or("?")
-            .to_string()
-    };
+    let rule = rule_confidence.unwrap_or_else(|| {
+        log::warn!(
+            "WHO catalogue rpoB: no missense_variant_p.426_452 rule row; using {RRDR_RULE_FALLBACK}"
+        );
+        RRDR_RULE_FALLBACK.to_string()
+    });
+    if indel_confidence.is_none() {
+        log::warn!(
+            "WHO catalogue rpoB: no conservative_inframe_*_c.1276_1356 rule rows; in-frame RRDR \
+             indels use {rule}"
+        );
+    }
     let mut codons: Vec<usize> = RRDR_CODONS.collect();
     codons.extend(alts.keys().filter(|c| !RRDR_CODONS.contains(c)));
     codons.sort_unstable();
@@ -186,7 +234,7 @@ fn parse_rpob_catalogue(csv: &str, h37rv: &[u8]) -> RifCatalogue {
         .into_iter()
         .map(|codon| RifSite {
             codon,
-            wt_aa: wt_at(codon),
+            wt_aa: wt_at(codon).unwrap_or(UNRESOLVED_AA).to_string(),
             resistance_alts: alts.remove(&codon).unwrap_or_default(),
             rrdr_rule: RRDR_CODONS.contains(&codon).then(|| rule.clone()),
         })
@@ -194,6 +242,7 @@ fn parse_rpob_catalogue(csv: &str, h37rv: &[u8]) -> RifCatalogue {
     RifCatalogue {
         sites,
         indel_confidence: indel_confidence.unwrap_or(rule),
+        indel_rows,
     }
 }
 
@@ -210,19 +259,24 @@ pub enum RpobCallKind {
         codon: usize,
         /// Wild-type amino acid (3-letter code).
         wt_aa: String,
-        /// Amino acid translated from the read, or `None` if the codon isn't fully covered.
+        /// Amino acid translated from the read, or `None` if the codon isn't fully covered. A
+        /// codon with a mixed basecall gives its possible amino acids joined by `/` (e.g.
+        /// `"Leu/Ser"`), an unresolvable one `"?"` (see `pnca::translate_read_codon`).
         query_aa: Option<String>,
         /// `Some(confidence)` for RRDR codons: any missense change there is resistance.
         rrdr_rule: Option<String>,
     },
-    /// An insertion or deletion inside the RRDR (c.1276–c.1356).
+    /// An insertion or deletion in the RRDR (c.1276–c.1356) or overlapping its edge.
     RrdrIndel {
         /// `true` for a deletion (bases missing from the read), `false` for an insertion.
         deletion: bool,
         /// The deleted reference bases, or the inserted read bases.
         bases: String,
-        /// Catalogue confidence for an in-frame RRDR indel.
+        /// Catalogue confidence: of the matched specific row, else of the in-frame RRDR rule.
         confidence: String,
+        /// Name of the specific catalogue row this indel matches (e.g. `p.Phe433dup`), if any.
+        #[serde(default)]
+        catalogue: Option<String>,
     },
 }
 
@@ -278,28 +332,67 @@ impl RpobSnpCall {
         }
     }
 
+    /// The strongest resistance the read shows at a codon: for each amino acid it can encode
+    /// besides wild type, a catalogued alt or, in the RRDR, the missense rule. `None` if none.
+    fn codon_resistance(&self) -> Option<(String, bool)> {
+        let RpobCallKind::Codon {
+            wt_aa,
+            query_aa: Some(aa),
+            rrdr_rule,
+            ..
+        } = &self.kind
+        else {
+            return None;
+        };
+        aa.split('/')
+            .filter(|a| a != wt_aa && *a != "*" && *a != UNRESOLVED_AA)
+            .filter_map(|a| match (self.resistance_alts.get(a), rrdr_rule) {
+                (Some((_, conf)), _) => Some((conf.clone(), false)),
+                (None, Some(conf)) => Some((conf.clone(), true)),
+                (None, None) => None,
+            })
+            .min_by_key(|(conf, _)| confidence_rank(conf))
+    }
+
     /// Annotation for the observed allele: empty for wildtype / uncovered codons.
     pub fn call_tag(&self) -> String {
         match &self.kind {
             RpobCallKind::Codon {
-                wt_aa,
-                query_aa,
-                rrdr_rule,
-                ..
+                wt_aa, query_aa, ..
             } => match query_aa {
                 None => String::new(),
                 Some(aa) if aa == wt_aa => String::new(),
-                Some(aa) if aa == "*" => "stop codon (check read)".to_string(),
-                Some(aa) => match (self.resistance_alts.get(aa), rrdr_rule) {
-                    (Some((drugs, conf)), _) => format!("({}, {conf})", drugs.join(", ")),
-                    (None, Some(conf)) => format!("(rifampicin, {conf}, RRDR rule)"),
-                    (None, None) => format!("{aa} (mutation, untested)"),
-                },
+                Some(aa) if aa == UNRESOLVED_AA => "unresolved codon (check read)".to_string(),
+                Some(aa) => {
+                    let mixed = aa.contains('/');
+                    let resistance = self.codon_resistance().map(|(conf, by_rule)| {
+                        // A catalogued alt names its drugs; the rule is for rifampicin.
+                        let drugs = aa
+                            .split('/')
+                            .find_map(|a| self.resistance_alts.get(a))
+                            .filter(|_| !by_rule)
+                            .map_or("rifampicin".to_string(), |(d, _)| d.join(", "));
+                        let rule = if by_rule { ", RRDR rule" } else { "" };
+                        format!("{drugs}, {conf}{rule}")
+                    });
+                    match (mixed, resistance) {
+                        (true, Some(r)) => format!("{aa} (mixed; {r})"),
+                        (true, None) => format!("{aa} (mixed, untested)"),
+                        (false, Some(r)) => format!("({r})"),
+                        (false, None) if aa == "*" => "stop codon (check read)".to_string(),
+                        (false, None) => format!("{aa} (mutation, untested)"),
+                    }
+                }
             },
             RpobCallKind::RrdrIndel {
-                bases, confidence, ..
+                bases,
+                confidence,
+                catalogue,
+                ..
             } => {
-                if bases.len() % 3 == 0 {
+                if let Some(name) = catalogue {
+                    format!("(rifampicin, {confidence}, catalogue {name})")
+                } else if bases.len() % 3 == 0 {
                     format!("(rifampicin, {confidence}, in-frame RRDR indel)")
                 } else {
                     "frameshift (check read)".to_string()
@@ -312,32 +405,39 @@ impl RpobSnpCall {
     fn evidence(&self) -> Option<RpobEvidence> {
         match &self.kind {
             RpobCallKind::Codon {
-                wt_aa,
-                query_aa,
-                rrdr_rule,
-                ..
+                wt_aa, query_aa, ..
             } => {
                 let aa = query_aa.as_ref()?;
                 Some(if aa == wt_aa {
                     RpobEvidence::Wildtype
-                } else if aa == "*" {
-                    RpobEvidence::Unknown
-                } else if let Some((_, conf)) = self.resistance_alts.get(aa) {
-                    RpobEvidence::Resistant(confidence_rank(conf))
-                } else if let Some(conf) = rrdr_rule {
-                    RpobEvidence::Resistant(confidence_rank(conf))
+                } else if let Some((conf, _)) = self.codon_resistance() {
+                    RpobEvidence::Resistant(confidence_rank(&conf))
+                } else if aa.split('/').all(|a| a == wt_aa) {
+                    RpobEvidence::Wildtype
                 } else {
                     RpobEvidence::Unknown
                 })
             }
             RpobCallKind::RrdrIndel {
-                bases, confidence, ..
-            } => Some(if bases.len() % 3 == 0 {
+                bases,
+                confidence,
+                catalogue,
+                ..
+            } => Some(if catalogue.is_some() || bases.len() % 3 == 0 {
                 RpobEvidence::Resistant(confidence_rank(confidence))
             } else {
                 RpobEvidence::Unknown
             }),
         }
+    }
+
+    /// `true` for a codon the read doesn't tell: not covered, or unresolved (`N`).
+    fn is_unread_codon(&self) -> bool {
+        matches!(
+            &self.kind,
+            RpobCallKind::Codon { query_aa, .. }
+                if query_aa.as_deref().is_none_or(|aa| aa == UNRESOLVED_AA)
+        )
     }
 
     fn is_rrdr_codon(&self) -> bool {
@@ -381,27 +481,136 @@ pub fn is_susceptible_rpob(calls: &[RpobSnpCall]) -> Option<bool> {
     (rrdr_wildtype == RRDR_CODONS.count() && !unknown).then_some(true)
 }
 
-/// Collect indels inside the RRDR from a gapped alignment against the H37Rv rpoB CDS.
-fn rrdr_indels(ga: &GappedAlignment, confidence: &str) -> Vec<RpobSnpCall> {
-    let mut calls: Vec<RpobSnpCall> = Vec::new();
-    let mut ref_pos = ga.ref_start;
-    // (deletion, start ref_pos, bases) of the indel run being built.
-    let mut run: Option<(bool, usize, String)> = None;
-    let flush = |run: &mut Option<(bool, usize, String)>, calls: &mut Vec<RpobSnpCall>| {
-        if let Some((deletion, pos, bases)) = run.take()
-            && RRDR_NT.contains(&pos)
-        {
-            calls.push(RpobSnpCall {
-                ref_pos: pos,
-                kind: RpobCallKind::RrdrIndel {
-                    deletion,
-                    bases,
-                    confidence: confidence.to_string(),
-                },
-                resistance_alts: AltMap::new(),
-            });
+/// `[1, 2, 3, 7]` as `"1-3, 7"`.
+fn ranges(numbers: &[usize]) -> String {
+    let mut parts: Vec<String> = Vec::new();
+    let mut i = 0;
+    while i < numbers.len() {
+        let mut j = i;
+        while j + 1 < numbers.len() && numbers[j + 1] == numbers[j] + 1 {
+            j += 1;
         }
+        parts.push(if i == j {
+            numbers[i].to_string()
+        } else {
+            format!("{}-{}", numbers[i], numbers[j])
+        });
+        i = j + 1;
+    }
+    parts.join(", ")
+}
+
+/// The verdict sentence of the rpoB preview: the [`is_susceptible_rpob`] verdict and, when there
+/// is none, why (RRDR codons not read, a probable read error, or an uncatalogued change).
+pub fn rpob_statement(calls: &[RpobSnpCall]) -> String {
+    if calls.is_empty() {
+        return "Read does not align to the M. tuberculosis rpoB gene.".to_string();
+    }
+    match is_susceptible_rpob(calls) {
+        Some(true) => {
+            return "RRDR (codons 426-452) wild type. Predicted rifampicin susceptible."
+                .to_string();
+        }
+        Some(false) => {
+            return "rpoB mutation meets WHO-catalogue resistance confidence. Predicted rifampicin \
+                    resistance."
+                .to_string();
+        }
+        None => {}
+    }
+    let check_read = calls.iter().any(|c| {
+        let tag = c.call_tag();
+        tag.contains("check read") && !tag.starts_with("unresolved")
+    });
+    if check_read {
+        return "No rifampicin verdict: a stop codon or frameshift was found; check the read."
+            .to_string();
+    }
+    let unread: Vec<usize> = calls
+        .iter()
+        .filter(|c| c.is_rrdr_codon() && c.is_unread_codon())
+        .filter_map(|c| match &c.kind {
+            RpobCallKind::Codon { codon, .. } => Some(*codon),
+            RpobCallKind::RrdrIndel { .. } => None,
+        })
+        .collect();
+    if unread.len() == RRDR_CODONS.count() {
+        "No rifampicin verdict: the RRDR (codons 426-452) is not covered by this read.".to_string()
+    } else if !unread.is_empty() {
+        let (noun, verb) = if unread.len() == 1 {
+            ("codon", "is")
+        } else {
+            ("codons", "are")
+        };
+        format!(
+            "No rifampicin verdict: RRDR {noun} {} {verb} not read (not covered, deleted or \
+             unclear base).",
+            ranges(&unread)
+        )
+    } else {
+        "No rifampicin verdict: a change found is not graded as resistance by the WHO catalogue."
+            .to_string()
+    }
+}
+
+/// `true` if an indel at `pos` (first deleted base, or the base an insertion precedes) of
+/// `len` bases touches the RRDR: a deletion overlapping c.1276–c.1356 (such as the catalogued
+/// p.Phe425_Gly426del, which starts in codon 425), or an insertion between c.1275 and c.1357.
+fn touches_rrdr(deletion: bool, pos: usize, len: usize) -> bool {
+    let (first, last) = (*RRDR_NT.start(), *RRDR_NT.end());
+    if deletion {
+        pos <= last && pos + len > first
+    } else {
+        (first..=last + 1).contains(&pos)
+    }
+}
+
+/// The specific catalogue row an in-frame indel matches, by HGVS protein name: the indel on its
+/// own, or the read as a whole (a delins aligns as a gap plus mismatches).
+fn match_rpob_indel(
+    reference: &[u8],
+    ga: &GappedAlignment,
+    pos: usize,
+    deletion: bool,
+    bases: &str,
+    rows: &BTreeMap<String, String>,
+) -> Option<String> {
+    if !bases.len().is_multiple_of(3) || !bases.bytes().all(|b| b"ACGT".contains(&b)) {
+        return None;
+    }
+    let cds = |seq: &[u8]| -> Vec<&'static str> {
+        seq.chunks_exact(3)
+            .map(|c| translate_codon(c).unwrap_or(UNRESOLVED_AA))
+            .collect()
     };
+    let wt = cds(reference);
+    let listed = |name: Option<String>| name.filter(|n| rows.contains_key(n));
+    let mut mutant = reference.to_vec();
+    if deletion {
+        mutant.drain(pos..(pos + bases.len()).min(reference.len()));
+    } else {
+        mutant.splice(pos..pos, bases.bytes());
+    }
+    listed(in_frame_name_aa(&wt, &cds(&mutant))).or_else(|| {
+        let whole = read_applied(reference, ga)?;
+        if whole.len().abs_diff(reference.len()) % 3 != 0 {
+            return None;
+        }
+        listed(in_frame_name_aa(&wt, &cds(&whole)))
+    })
+}
+
+/// Collect the indels touching the RRDR ([`touches_rrdr`]) from a gapped alignment against the
+/// H37Rv rpoB CDS (`reference`), each matched against the catalogue's specific indel rows.
+fn rrdr_indels(
+    ga: &GappedAlignment,
+    reference: &[u8],
+    catalogue: &RifCatalogue,
+) -> Vec<RpobSnpCall> {
+    // (deletion, start ref_pos, bases) of each run of gap columns.
+    let mut runs: Vec<(bool, usize, String)> = Vec::new();
+    let mut in_run: Option<bool> = None;
+    let mut ref_pos = ga.ref_start;
     for (&q, &r) in ga.gapped_query.iter().zip(&ga.gapped_ref) {
         let col = match (q == b'-', r == b'-') {
             (true, false) => Some((true, r)),
@@ -411,22 +620,40 @@ fn rrdr_indels(ga: &GappedAlignment, confidence: &str) -> Vec<RpobSnpCall> {
         match col {
             Some((deletion, base)) => {
                 let base = base.to_ascii_uppercase() as char;
-                match &mut run {
-                    Some(cur) if cur.0 == deletion => cur.2.push(base),
-                    _ => {
-                        flush(&mut run, &mut calls);
-                        run = Some((deletion, ref_pos, base.to_string()));
-                    }
+                match runs.last_mut() {
+                    Some(run) if in_run == Some(deletion) => run.2.push(base),
+                    _ => runs.push((deletion, ref_pos, base.to_string())),
                 }
+                in_run = Some(deletion);
             }
-            None => flush(&mut run, &mut calls),
+            None => in_run = None,
         }
         if r != b'-' {
             ref_pos += 1;
         }
     }
-    flush(&mut run, &mut calls);
-    calls
+    runs.into_iter()
+        .filter(|(deletion, pos, bases)| touches_rrdr(*deletion, *pos, bases.len()))
+        .map(|(deletion, pos, bases)| {
+            let name =
+                match_rpob_indel(reference, ga, pos, deletion, &bases, &catalogue.indel_rows);
+            let confidence = name
+                .as_ref()
+                .and_then(|n| catalogue.indel_rows.get(n))
+                .unwrap_or(&catalogue.indel_confidence)
+                .clone();
+            RpobSnpCall {
+                ref_pos: pos,
+                kind: RpobCallKind::RrdrIndel {
+                    deletion,
+                    bases,
+                    confidence,
+                    catalogue: name,
+                },
+                resistance_alts: AltMap::new(),
+            }
+        })
+        .collect()
 }
 
 /// Align `query` (either strand) to the H37Rv rpoB CDS and call every rifampicin site.
@@ -451,7 +678,7 @@ pub fn call_rpob_rif(query: &[u8]) -> Vec<RpobSnpCall> {
             let ref_pos = (site.codon - 1) * 3;
             let query_aa =
                 codon_at_ref_pos(&ga.gapped_query, &ga.gapped_ref, ga.ref_start, ref_pos)
-                    .and_then(|bases| translate_codon(&bases).map(str::to_string));
+                    .map(|bases| translate_read_codon(&bases));
             RpobSnpCall {
                 ref_pos,
                 kind: RpobCallKind::Codon {
@@ -464,7 +691,7 @@ pub fn call_rpob_rif(query: &[u8]) -> Vec<RpobSnpCall> {
             }
         })
         .collect();
-    calls.extend(rrdr_indels(&ga, &catalogue.indel_confidence));
+    calls.extend(rrdr_indels(&ga, reference, catalogue));
     calls.sort_by_key(|c| c.ref_pos);
     calls
 }
@@ -773,5 +1000,144 @@ mod tests {
         // The NTM species-ID region gets no rifampicin calls.
         let hits = identify_sequence_rpob(&read(400, 520), RpoBRegion::Ntm);
         assert!(hits[0].rpob_snp_calls.is_empty());
+    }
+
+    #[test]
+    fn mixed_codon_with_a_resistance_allele_is_resistant() {
+        let mut r = read(400, 520);
+        set_codon(&mut r, 400, 450, b"TYG"); // TCG/TTG: Ser/Leu
+        let calls = call_rpob_rif(&r);
+        assert_eq!(is_susceptible_rpob(&calls), Some(false));
+        let l = labels(&calls);
+        assert!(
+            l.iter()
+                .any(|s| s.starts_with("p.Ser450Leu/Ser Leu/Ser (mixed; rifampicin, Assoc w R")),
+            "{l:?}"
+        );
+        // A mix that encodes wild type either way is wild type.
+        let mut r = read(400, 520);
+        set_codon(&mut r, 400, 450, b"TCR"); // TCA/TCG: Ser
+        assert_eq!(is_susceptible_rpob(&call_rpob_rif(&r)), Some(true));
+    }
+
+    #[test]
+    fn unresolved_rrdr_codon_is_shown_and_named() {
+        let mut r = read(400, 520);
+        set_codon(&mut r, 400, 440, b"CNG");
+        let calls = call_rpob_rif(&r);
+        assert_eq!(is_susceptible_rpob(&calls), None);
+        assert_eq!(labels(&calls), ["p.Leu440? unresolved codon (check read)"]);
+        assert_eq!(
+            rpob_statement(&calls),
+            "No rifampicin verdict: RRDR codon 440 is not read (not covered, deleted or unclear \
+             base)."
+        );
+    }
+
+    #[test]
+    fn statements() {
+        assert_eq!(
+            rpob_statement(&[]),
+            "Read does not align to the M. tuberculosis rpoB gene."
+        );
+        assert_eq!(
+            rpob_statement(&call_rpob_rif(&read(400, 520))),
+            "RRDR (codons 426-452) wild type. Predicted rifampicin susceptible."
+        );
+        let mut r = read(400, 520);
+        set_codon(&mut r, 400, 450, b"TTG");
+        assert!(rpob_statement(&call_rpob_rif(&r)).ends_with("Predicted rifampicin resistance."));
+        assert_eq!(
+            rpob_statement(&call_rpob_rif(&read(120, 220))),
+            "No rifampicin verdict: the RRDR (codons 426-452) is not covered by this read."
+        );
+        assert_eq!(
+            rpob_statement(&call_rpob_rif(&read(380, 440))),
+            "No rifampicin verdict: RRDR codons 441-452 are not read (not covered, deleted or \
+             unclear base)."
+        );
+        let mut r = read(400, 520);
+        r.remove((440 - 400) * 3 + 1);
+        assert_eq!(
+            rpob_statement(&call_rpob_rif(&r)),
+            "No rifampicin verdict: a stop codon or frameshift was found; check the read."
+        );
+        assert_eq!(ranges(&[1, 2, 3, 7, 9, 10]), "1-3, 7, 9-10");
+    }
+
+    #[test]
+    fn deletion_starting_before_the_rrdr_is_called() {
+        // p.Phe425_Gly426del can only start in codon 425, before the RRDR.
+        let mut r = read(400, 520);
+        let i = (425 - 400) * 3;
+        r.drain(i..i + 6);
+        let calls = call_rpob_rif(&r);
+        assert_eq!(is_susceptible_rpob(&calls), Some(false));
+        let l = labels(&calls);
+        assert!(
+            l.iter()
+                .any(|s| s
+                    .ends_with("(rifampicin, Assoc w R - Interim, catalogue p.Phe425_Gly426del)")),
+            "{l:?}"
+        );
+    }
+
+    #[test]
+    fn specific_indel_rows_give_their_own_grade() {
+        // p.Phe433dup is "Assoc w R", the in-frame rule only "Interim".
+        let mut r = read(400, 520);
+        let i = (433 - 400) * 3;
+        let codon = wt_codon(433);
+        r.splice(i..i, codon);
+        let calls = call_rpob_rif(&r);
+        assert_eq!(is_susceptible_rpob(&calls), Some(false));
+        let l = labels(&calls);
+        assert!(
+            l.iter()
+                .any(|s| s.ends_with("(rifampicin, Assoc w R, catalogue p.Phe433dup)")),
+            "{l:?}"
+        );
+    }
+
+    #[test]
+    fn indels_at_both_rrdr_edges_count() {
+        let (first, last) = (*RRDR_NT.start(), *RRDR_NT.end());
+        // Insertions before c.1276 and after c.1356 both touch the RRDR.
+        assert!(touches_rrdr(false, first, 3));
+        assert!(touches_rrdr(false, last + 1, 3));
+        assert!(!touches_rrdr(false, first - 1, 3));
+        assert!(!touches_rrdr(false, last + 2, 3));
+        // A deletion ending in the RRDR, or starting in it.
+        assert!(touches_rrdr(true, first - 3, 4));
+        assert!(!touches_rrdr(true, first - 3, 3));
+        assert!(touches_rrdr(true, last, 6));
+        assert!(!touches_rrdr(true, last + 1, 3));
+    }
+
+    #[test]
+    fn catalogue_checks_and_indel_rows() {
+        let cat = &*RPOB_RIF_SITES;
+        assert_eq!(
+            cat.indel_rows.get("p.Phe425_Gly426del").map(String::as_str),
+            Some("Assoc w R - Interim")
+        );
+        assert_eq!(
+            cat.indel_rows.get("p.Phe433dup").map(String::as_str),
+            Some("Assoc w R")
+        );
+        let csv = "Gene,Mutation,type,drug,original_mutation,confidence,source,comment\n\
+                   rpoB,p.Leu450Leu,x,rifampicin,,Assoc w R,,\n\
+                   rpoB,p.Ser450Trp,x,rifampicin,,Assoc w R,,\n\
+                   rpoB,p.Val170Phe,x,rifampicin,,Assoc w R,,\n";
+        let parsed = parse_rpob_catalogue(csv, &RPOB_H37RV);
+        let site = |codon| parsed.sites.iter().find(|s| s.codon == codon).unwrap();
+        assert_eq!(
+            site(450).resistance_alts.keys().collect::<Vec<_>>(),
+            ["Trp"]
+        );
+        assert!(site(170).resistance_alts.contains_key("Phe"));
+        // No rule rows: the fallback grade.
+        assert_eq!(parsed.indel_confidence, RRDR_RULE_FALLBACK);
+        assert_eq!(site(440).rrdr_rule.as_deref(), Some(RRDR_RULE_FALLBACK));
     }
 }

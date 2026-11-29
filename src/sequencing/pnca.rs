@@ -269,13 +269,13 @@ static PNCA_RESISTANCE_INDELS: LazyLock<PncaIndelMap> =
     LazyLock::new(|| parse_pnca_resistance_indels(include_str!("../../tbprofiler/mutations.csv")));
 
 /// [`PncaCallKind::Codon::query_aa`] of a covered codon with an unresolved base.
-const UNRESOLVED_AA: &str = "?";
+pub(super) const UNRESOLVED_AA: &str = "?";
 
 /// The amino acid of a read's codon. A codon with a mixed basecall (IUPAC code such as `M` =
 /// A/C) gives every amino acid it can encode, sorted and joined by `/` (e.g. `"His/Pro"`), or
 /// just one if they all agree; a codon with an `N` or other unresolvable base gives
 /// [`UNRESOLVED_AA`].
-fn translate_read_codon(codon: &[u8]) -> String {
+pub(super) fn translate_read_codon(codon: &[u8]) -> String {
     if let Some(aa) = translate_codon(codon) {
         return aa.to_string();
     }
@@ -316,10 +316,16 @@ fn frameshift_name(reference: &[u8], mutant: &[u8]) -> Option<String> {
 }
 
 /// HGVS protein name of the in-frame change from `reference` to `mutant`, e.g.
-/// `"p.Glu127_Asp129del"` or `"p.Asp63_Ser67delinsGlu"`. Trimming the common start before the
-/// common end places a change inside a repeat at its 3′-most position, as HGVS requires.
+/// `"p.Glu127_Asp129del"` or `"p.Asp63_Ser67delinsGlu"` (see [`in_frame_name_aa`]).
 fn in_frame_name(reference: &[u8], mutant: &[u8]) -> Option<String> {
-    let (wt, new) = (translate_cds(reference), translate_cds(mutant));
+    in_frame_name_aa(&translate_cds(reference), &translate_cds(mutant))
+}
+
+/// HGVS protein name of the in-frame change from the amino acids `wt` to `new` (codon 1 first),
+/// e.g. `"p.Glu127_Asp129del"`, `"p.Asp63_Ser67delinsGlu"`, `"p.Phe433dup"`. Trimming the
+/// common start before the common end places a change inside a repeat at its 3′-most position,
+/// as HGVS requires.
+pub(super) fn in_frame_name_aa(wt: &[&str], new: &[&str]) -> Option<String> {
     let shortest = wt.len().min(new.len());
     let start = (0..shortest).find(|&i| wt[i] != new[i]).unwrap_or(shortest);
     let end = (0..shortest - start)
@@ -930,7 +936,7 @@ fn call_pnca_unlisted(
 
 /// `reference` with the aligned part replaced by the read: every difference the read shows, not
 /// just one indel. A delins aligns as a gap plus mismatches, so only this names it.
-fn read_applied(reference: &[u8], ga: &GappedAlignment) -> Option<Vec<u8>> {
+pub(super) fn read_applied(reference: &[u8], ga: &GappedAlignment) -> Option<Vec<u8>> {
     let paired = |(q, r): (&u8, &u8)| *q != b'-' && *r != b'-';
     let columns = || ga.gapped_query.iter().zip(&ga.gapped_ref);
     let first = columns().position(paired)?;
