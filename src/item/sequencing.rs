@@ -1125,15 +1125,28 @@ impl Item {
 
             if let Some(snp_hit) = best_snp_hit {
                 details = details.push(widget::text::body(""));
-                details = details.push(widget::text::body(
-                    "16S rRNA amikacin resistance SNPs (rrs):",
-                ));
-                details = details.push(widget::text::body(format!(
-                    "(Using commit: {} of ntm-db repository)",
-                    env!("NTM_DB_COMMIT")
-                )));
-                for snp in &snp_hit.rrs_snp_calls_3end {
-                    details = details.push(widget::text::body(snp.call_tag().to_string()));
+                // Uncovered positions have an empty tag.
+                let covered: Vec<String> = snp_hit
+                    .rrs_snp_calls_3end
+                    .iter()
+                    .map(|snp| snp.call_tag())
+                    .filter(|tag| !tag.is_empty())
+                    .collect();
+                if covered.is_empty() {
+                    details = details.push(widget::text::body(
+                        "Amikacin positions (rrs) are not covered by this read; resistance not                          assessed.",
+                    ));
+                } else {
+                    details = details.push(widget::text::body(
+                        "16S rRNA amikacin resistance SNPs (rrs):",
+                    ));
+                    details = details.push(widget::text::body(format!(
+                        "(Using commit: {} of ntm-db repository)",
+                        env!("NTM_DB_COMMIT")
+                    )));
+                    for tag in covered {
+                        details = details.push(widget::text::body(tag));
+                    }
                 }
             }
             if let Some(chrom) = self

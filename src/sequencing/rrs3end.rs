@@ -2,23 +2,18 @@
 //! aminoglycoside resistance SNP calling as [`rrs`](super::rrs).
 //!
 //! Position 1248 discriminates *M. marinum* (A1248) from *M. ulcerans* (G1248) — a pair that
-//! aren't reliably separated by the rest of the 16S gene alone. Otherwise this module mirrors
-//! [`rrs`](super::rrs)'s resistance-SNP machinery exactly (same ntm-db catalogue, same
-//! `variants.csv` parsing); the duplication exists because the two genes' anchor sequences and
-//! [`SeqIdHit`] fields (`rrs_snp_calls` vs `rrs_snp_calls_3end`) are kept independent.
+//! aren't reliably separated by the rest of the 16S gene alone. The resistance SNPs use
+//! [`rrs`](super::rrs)'s catalogue, reference check and calls
+//! ([`rrs_snp_calls_for`](super::rrs::rrs_snp_calls_for)); only the reference pool (with the
+//! Bact1098s/Bact1525a amplicons) and the [`SeqIdHit`] field (`rrs_snp_calls_3end`) differ.
 
+use super::rrs::{RrsSnpCall, is_susceptible_rrs, rrs_snp_calls_for};
 use super::{
-    GappedAlignment, REF_AMPLICON_RRS3END, REF_MYCO_RRS, RRS3END_ANCHOR_L, RRS3END_ANCHOR_R,
-    RefPool, SeqIdHit, align_to_ref, base_at_ref_pos, ref_pool, reverse_complement,
-    trim_alignment_ends,
+    REF_AMPLICON_RRS3END, REF_MYCO_RRS, RRS3END_ANCHOR_L, RRS3END_ANCHOR_R, RefPool, SeqIdHit,
+    align_to_ref, ref_pool, reverse_complement, trim_alignment_ends,
 };
 use serde::{Deserialize, Serialize};
-use std::collections::BTreeMap;
 use std::sync::LazyLock;
-
-/// Maps a reference position to `(wt_base, alts)` where `alts` maps each resistance alt to
-/// `(drugs, E.coli nomenclature)`.
-type RrsSnpMap = BTreeMap<usize, (u8, BTreeMap<u8, (Vec<String>, String)>)>;
 
 /// The base observed at rrs position 1248, which discriminates *M. marinum* from
 /// *M. ulcerans*. It does not identify a species on its own: many others share A1248, so
@@ -31,7 +26,9 @@ pub enum Rrs3EndPosition1248 {
     G1248,
     C1248,
     T1248,
-    /// Anchor sequence not found in the read, so the base at position 1248 couldn't be located.
+    /// Both anchors were found but the base between them is not A/C/G/T (`N` or a mixed
+    /// basecall). [`RrsSusceptibilityCalls3End::position_1248`] is `None` when the anchors
+    /// weren't found; the preview shows either case as "undetermined".
     Undetermined,
 }
 
@@ -42,213 +39,69 @@ impl std::fmt::Display for Rrs3EndPosition1248 {
             Self::G1248 => write!(f, "G1248"),
             Self::C1248 => write!(f, "C1248"),
             Self::T1248 => write!(f, "T1248"),
-            Self::Undetermined => write!(f, "Position 1248 not found"),
+            Self::Undetermined => write!(f, "Position 1248 undetermined"),
         }
     }
+}
+
+/// Index in `read` of the single base between `left` and `right` (case-insensitive, no
+/// mismatches). Every occurrence of `left` is tried, so a stray copy elsewhere doesn't hide the
+/// real site.
+fn base_between(read: &[u8], left: &[u8], right: &[u8]) -> Option<usize> {
+    read.windows(left.len())
+        .enumerate()
+        .filter(|(_, w)| w.eq_ignore_ascii_case(left))
+        .map(|(i, _)| i + left.len())
+        .find(|&pos| {
+            read.get(pos + 1..pos + 1 + right.len())
+                .is_some_and(|r| r.eq_ignore_ascii_case(right))
+        })
+}
+
+/// Index in `read` of position 1248 and whether the read is reverse-complemented there: the
+/// forward anchors `RRS3END_ANCHOR_L` + base + `RRS3END_ANCHOR_R`, else their reverse
+/// complement. The call and the chromatogram window both use this, so they agree.
+fn find_position_1248(read: &[u8]) -> Option<(usize, bool)> {
+    if let Some(pos) = base_between(read, RRS3END_ANCHOR_L, RRS3END_ANCHOR_R) {
+        return Some((pos, false));
+    }
+    let rc_left = reverse_complement(RRS3END_ANCHOR_R);
+    let rc_right = reverse_complement(RRS3END_ANCHOR_L);
+    base_between(read, &rc_left, &rc_right).map(|pos| (pos, true))
 }
 
 impl Rrs3EndPosition1248 {
-    fn call_position_1248(read: &[u8]) -> Option<u8> {
-        let anchor_len = RRS3END_ANCHOR_L.len();
-        let hit = read
-            .windows(anchor_len)
-            .position(|w| w.eq_ignore_ascii_case(RRS3END_ANCHOR_L))?;
-        let pos1248 = hit + anchor_len;
-        let base = read.get(pos1248).copied()?.to_ascii_uppercase();
-        let right_start = pos1248 + 1;
-        let right_end = right_start + RRS3END_ANCHOR_R.len();
-        if right_end > read.len() {
-            return None;
-        }
-        let right_ok = read[right_start..right_end].eq_ignore_ascii_case(RRS3END_ANCHOR_R);
-        if !right_ok {
-            return None;
-        }
-        Some(base)
-    }
-
-    fn from_base(base: Option<u8>) -> Option<Self> {
-        match base {
-            Some(b'A') => Some(Self::A1248),
-            Some(b'G') => Some(Self::G1248),
-            Some(b'C') => Some(Self::C1248),
-            Some(b'T') => Some(Self::T1248),
-            _ => None,
+    fn from_base(base: u8) -> Self {
+        match base.to_ascii_uppercase() {
+            b'A' => Self::A1248,
+            b'G' => Self::G1248,
+            b'C' => Self::C1248,
+            b'T' => Self::T1248,
+            _ => Self::Undetermined,
         }
     }
 
+    /// The position-1248 call of a read in either orientation: `None` when the anchors aren't
+    /// found, [`Undetermined`](Self::Undetermined) when the base between them isn't A/C/G/T.
     pub fn from_single_read(read: &[u8]) -> Option<Self> {
-        if let Some(call) = Self::from_base(Self::call_position_1248(read)) {
-            return Some(call);
-        }
-        let rc = reverse_complement(read);
-        Self::from_base(Self::call_position_1248(&rc))
-    }
-}
-
-/// One row of the ntm-db `variants.csv` resistance catalogue.
-#[derive(Debug, Deserialize, Clone)]
-struct ResistanceVariant {
-    #[serde(rename = "Gene")]
-    gene: String,
-    #[serde(rename = "Mutation")]
-    mutation: String,
-    #[serde(rename = "drug")]
-    drug: String,
-    /// Only rows where this is `"drug_resistance"` are relevant here.
-    #[serde(rename = "type")]
-    confers: String,
-    #[serde(rename = "E.coli-nomenclature", default)]
-    ecoli_nomenclature: String,
-}
-
-/// Parses rrs resistance SNPs (`gene == "rrs"`, `type == "drug_resistance"`) out of an ntm-db
-/// `variants.csv`, keyed by **0-based nucleotide position** in the rrs reference sequence.
-/// Mutations are expected in `n.<pos><wt>><alt>` HGVS nucleotide notation (e.g. `n.1401A>G`);
-/// rows that don't parse in that form are skipped.
-fn parse_rrs_resistance_snps(csv: &str) -> RrsSnpMap {
-    let mut rdr = csv::Reader::from_reader(csv.as_bytes());
-    let mut map: RrsSnpMap = BTreeMap::new();
-    for row in rdr.deserialize::<ResistanceVariant>() {
-        let row = match row {
-            Ok(row) => row,
-            Err(e) => {
-                log::warn!("ntm-db variants.csv: skipping unreadable row: {e}");
-                continue;
-            }
+        let (pos, is_reverse) = find_position_1248(read)?;
+        let base = read[pos];
+        let base = if is_reverse {
+            reverse_complement(&[base])[0]
+        } else {
+            base
         };
-        if row.gene.trim() != "rrs" {
-            continue;
-        }
-        if row.confers.trim() != "drug_resistance" {
-            continue;
-        }
-        let drug = row.drug.trim().to_string();
-        let ecoli = row.ecoli_nomenclature.trim().to_string();
-        let m = row.mutation.trim();
-        if let Some(rest) = m.strip_prefix("n.") {
-            let digits_end = rest
-                .find(|c: char| !c.is_ascii_digit())
-                .unwrap_or(rest.len());
-            if let Some(pos0) = rest[..digits_end]
-                .parse::<usize>()
-                .ok()
-                .and_then(|p| p.checked_sub(1))
-            {
-                let after_pos = &rest[digits_end..];
-                if let (Some(wt), Some(alt)) = (
-                    after_pos.bytes().next(),
-                    after_pos
-                        .strip_prefix(|_: char| true)
-                        .and_then(|s| s.strip_prefix('>'))
-                        .and_then(|s| s.bytes().next()),
-                ) {
-                    let entry = map.entry(pos0).or_insert_with(|| (wt, BTreeMap::new()));
-                    let variant = entry
-                        .1
-                        .entry(alt)
-                        .or_insert_with(|| (Vec::new(), ecoli.clone()));
-                    if !variant.0.contains(&drug) {
-                        variant.0.push(drug);
-                    }
-                }
-            }
-        }
+        Some(Self::from_base(base))
     }
-    map
 }
-
-/// Resistance SNP maps per species description, parsed once from each species' ntm-db
-/// `variants.csv`.
-static RRS_RESISTANCE_SNPS: LazyLock<BTreeMap<&'static str, RrsSnpMap>> = LazyLock::new(|| {
-    [
-        (
-            "Mycobacterium abscessus",
-            include_str!("../../res/sequences/ntm-db/db/Mycobacterium_abscessus/variants.csv"),
-        ),
-        (
-            "Mycobacterium avium",
-            include_str!("../../res/sequences/ntm-db/db/Mycobacterium_avium/variants.csv"),
-        ),
-        (
-            "Mycobacterium intracellulare",
-            include_str!("../../res/sequences/ntm-db/db/Mycobacterium_intracellulare/variants.csv"),
-        ),
-    ]
-    .into_iter()
-    .map(|(species, csv)| (species, parse_rrs_resistance_snps(csv)))
-    .collect()
-});
 
 /// Parsed and substring-deduplicated rrs reference sequences, initialised once.
 static RRS_REFS: LazyLock<RefPool> =
     LazyLock::new(|| ref_pool(&[REF_MYCO_RRS], &[REF_AMPLICON_RRS3END], |_| true));
 
-#[derive(Clone, Debug, Serialize, Deserialize)]
-pub struct RrsSnpCall3End {
-    /// 0-based position in the rrs reference sequence.
-    pub ref_pos: usize,
-    /// Base observed in the query at this position, or `None` if not covered.
-    pub query_base: Option<u8>,
-    /// Wild-type base at this position.
-    pub wt_base: u8,
-    /// Maps each resistance-conferring alt base to `(drugs, E.coli nomenclature)`.
-    #[serde(with = "super::serde_helpers::u8_btree_map")]
-    pub resistance_bases: BTreeMap<u8, (Vec<String>, String)>,
-}
-
-impl RrsSnpCall3End {
-    /// Human-readable tag, e.g. `A1401G (amikacin, E.coli: A1401G)` for a resistance alt, or
-    /// `A1401A (E.coli: A1401A)`/`A1401?` otherwise — always includes the *E. coli*-numbered
-    /// equivalent when known, since that's the numbering most aminoglycoside-resistance
-    /// literature uses.
-    pub fn call_tag(&self) -> String {
-        let ecoli_prefix: Option<&str> = self
-            .resistance_bases
-            .values()
-            .next()
-            .map(|(_, nom)| &nom[..nom.len().saturating_sub(1)]);
-
-        match self.query_base {
-            None => {
-                format!("{}{}{}", self.wt_base as char, self.ref_pos + 1, "?")
-            }
-            Some(b) if b == self.wt_base => match ecoli_prefix {
-                Some(p) => format!(
-                    "{}{}{} (E.coli: {}{})",
-                    self.wt_base as char,
-                    self.ref_pos + 1,
-                    b as char,
-                    p,
-                    b as char
-                ),
-                None => format!("{}{}{}", self.wt_base as char, self.ref_pos + 1, b as char),
-            },
-            Some(b) if self.resistance_bases.contains_key(&b) => {
-                let (drugs, ecoli) = &self.resistance_bases[&b];
-                format!(
-                    "{}{}{} ({}, E.coli: {})",
-                    self.wt_base as char,
-                    self.ref_pos + 1,
-                    b as char,
-                    drugs.join(", "),
-                    ecoli
-                )
-            }
-            Some(b) => match ecoli_prefix {
-                Some(p) => format!(
-                    "{}{}{} (E.coli: {}{})",
-                    self.wt_base as char,
-                    self.ref_pos + 1,
-                    b as char,
-                    p,
-                    b as char
-                ),
-                None => format!("{}{}{}", self.wt_base as char, self.ref_pos + 1, b as char),
-            },
-        }
-    }
-}
+/// A resistance SNP call on the 16S 3' end: the same type as [`rrs`](super::rrs)'s, so tags,
+/// mixed basecalls and deletions are handled the same way.
+pub type RrsSnpCall3End = RrsSnpCall;
 
 /// All rrs 3'-end susceptibility evidence for one sample, ready for UI display.
 ///
@@ -256,7 +109,7 @@ impl RrsSnpCall3End {
 /// no bearing on `is_susceptible`/`is_susceptible_rare`, which come purely from `snp_calls`.
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 pub struct RrsSusceptibilityCalls3End {
-    /// Position 1248 call, or `None` if the anchor wasn't found in any read.
+    /// Position 1248 call, or `None` if the anchors weren't found in the read.
     pub position_1248: Option<Rrs3EndPosition1248>,
     /// Every known resistance-conferring SNP position, with whatever base (if any) was observed.
     pub snp_calls: Vec<RrsSnpCall3End>,
@@ -267,49 +120,25 @@ pub struct RrsSusceptibilityCalls3End {
     pub is_susceptible_rare: Option<bool>,
 }
 
-/// Returns `Some(false)` if any observed SNP base is a resistance-conferring alt, or `None` if
-/// no resistance alt is observed.
+/// Returns `Some(false)` if any observed SNP base is a resistance-conferring alt (or a mixed
+/// basecall including one), or `None` otherwise; see [`is_susceptible_rrs`].
 pub fn is_susceptible_rrs_3end(snp_calls: &[RrsSnpCall3End]) -> Option<bool> {
-    if snp_calls.iter().any(|c| {
-        c.query_base
-            .is_some_and(|b| c.resistance_bases.contains_key(&b))
-    }) {
-        Some(false)
-    } else {
-        None
-    }
+    is_susceptible_rrs(snp_calls)
 }
 
-/// Returns `Some(false)` if any observed SNP base is a resistance-conferring alt, or `None`
-/// otherwise. Parallel to `is_susceptible_rrl_by_snp_calls_rare`: rrs has no position-based
-/// anchor call, so all SNP resistance here is inherently not explained by a position mutation.
+/// Same as [`is_susceptible_rrs_3end`]: the 3' end has no position-based resistance call
+/// (1248 is a species marker), so all SNP resistance here is "rare" in the
+/// `rare_mutations.csv` sense.
 pub fn is_susceptible_rrs_by_snp_calls_rare_3end(snp_calls: &[RrsSnpCall3End]) -> Option<bool> {
     is_susceptible_rrs_3end(snp_calls)
 }
 
-/// Maps each known resistance SNP position to the base observed in the query sequence,
-/// adjusting for the alignment offset between reference and query coordinates.
-fn call_rrs_snps_3end(snps: &RrsSnpMap, ga: &GappedAlignment) -> Vec<RrsSnpCall3End> {
-    snps.iter()
-        .map(|(&ref_pos, (wt_base, alt_to_drugs))| {
-            let query_base =
-                base_at_ref_pos(&ga.gapped_query, &ga.gapped_ref, ga.ref_start, ref_pos);
-            RrsSnpCall3End {
-                ref_pos,
-                query_base,
-                wt_base: *wt_base,
-                resistance_bases: alt_to_drugs.clone(),
-            }
-        })
-        .collect()
-}
-
 /// Locates the chromatogram window to display around rrs position 1248.
 ///
-/// Searches `bases` for `RRS3END_ANCHOR_L` in the forward orientation, then for the reverse
-/// complement of `RRS3END_ANCHOR_R` (i.e. the reverse-complement orientation), and converts the
-/// hit position to a peak-index window via [`super::scan_window`]. Returns
-/// `(start, end, is_reverse, position_1248_index)`, or `None` if neither anchor is found.
+/// Finds the position with [`find_position_1248`] (both anchors, either orientation), the same
+/// search the call uses, and converts it to a peak-index window via [`super::scan_window`].
+/// Returns `(start, end, is_reverse, position_1248_index)`, or `None` if the anchors aren't
+/// found or the window runs off the trace.
 pub(super) fn find_16s3end_display_window(
     bases: &[u8],
     peak_locs: &[u16],
@@ -318,39 +147,23 @@ pub(super) fn find_16s3end_display_window(
     const LEFT: usize = 10;
     const RIGHT: usize = 10;
 
-    let anchor_len: u16 = RRS3END_ANCHOR_L.len() as u16;
-
-    // --- Forward orientation: ANCHOR_L directly in PBAS ---
-    if let Some(hit) = bases
-        .windows(anchor_len as usize)
-        .position(|w| w.eq_ignore_ascii_case(RRS3END_ANCHOR_L))
-    {
-        let pos1248 = hit + anchor_len as usize;
-        if let Some(window) = super::scan_window(pos1248, LEFT, RIGHT, peak_locs) {
-            return Some((window.0, window.1, false, pos1248 as u16));
-        }
-    }
-
-    let rc_anchor_r: Vec<u8> = reverse_complement(RRS3END_ANCHOR_R);
-    if let Some(hit) = bases
-        .windows(rc_anchor_r.len())
-        .position(|w| w.eq_ignore_ascii_case(&rc_anchor_r))
-    {
-        let pos1248_comp = hit + rc_anchor_r.len();
-        if let Some(window) = super::scan_window(pos1248_comp, RIGHT, LEFT, peak_locs) {
-            return Some((window.0, window.1, true, pos1248_comp as u16));
-        }
-    }
-
-    None
+    let (pos1248, is_reverse) = find_position_1248(bases)?;
+    let (left, right) = if is_reverse {
+        (RIGHT, LEFT)
+    } else {
+        (LEFT, RIGHT)
+    };
+    let (start, end) = super::scan_window(pos1248, left, right, peak_locs)?;
+    Some((start, end, is_reverse, u16::try_from(pos1248).ok()?))
 }
 
 /// Align `query` against every Mycobacteriaceae 16S rRNA reference in [`REF_MYCO_RRS`] and
 /// return all hits sorted by identity (highest first).
 ///
-/// Identical alignment/SNP-calling algorithm to
-/// [`identify_sequence_16s`](super::rrs::identify_sequence_16s) (see its docs), plus a
-/// position-1248 call ([`Rrs3EndPosition1248::from_single_read`]) shared across all hits.
+/// Identical alignment and SNP-calling algorithm to
+/// [`identify_sequence_16s`](super::rrs::identify_sequence_16s) (see its docs; SNPs are called
+/// only on references in the catalogue's coordinate frame), plus a position-1248 call
+/// ([`Rrs3EndPosition1248::from_single_read`]) shared across all hits.
 pub fn identify_sequence_16s3end(query: &[u8]) -> Vec<SeqIdHit> {
     let rc = reverse_complement(query);
     let rrs3end_position_1248_opt = Rrs3EndPosition1248::from_single_read(query);
@@ -366,14 +179,7 @@ pub fn identify_sequence_16s3end(query: &[u8]) -> Vec<SeqIdHit> {
                 (fwd, false)
             };
             let ga = trim_alignment_ends(ga);
-            let rrs_snp_calls_3end = if accession.contains(':') {
-                RRS_RESISTANCE_SNPS
-                    .get(description.as_str())
-                    .map(|snps| call_rrs_snps_3end(snps, &ga))
-                    .unwrap_or_default()
-            } else {
-                vec![]
-            };
+            let rrs_snp_calls_3end = rrs_snp_calls_for(accession, description, &ga);
             SeqIdHit {
                 accession: accession.clone(),
                 description: description.clone(),
@@ -399,4 +205,146 @@ pub fn identify_sequence_16s3end(query: &[u8]) -> Vec<SeqIdHit> {
         .collect();
     super::sort_hits_by_identity(&mut hits);
     hits
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// `pad` + left anchor + `base` + right anchor + `pad`.
+    fn read_with(base: u8) -> Vec<u8> {
+        let mut read = b"GATTACAGATTACA".to_vec();
+        read.extend_from_slice(RRS3END_ANCHOR_L);
+        read.push(base);
+        read.extend_from_slice(RRS3END_ANCHOR_R);
+        read.extend_from_slice(b"GATTACAGATTACA");
+        read
+    }
+
+    #[test]
+    fn position_1248_in_both_orientations() {
+        let fwd = read_with(b'A');
+        assert_eq!(
+            Rrs3EndPosition1248::from_single_read(&fwd),
+            Some(Rrs3EndPosition1248::A1248)
+        );
+        let rev = reverse_complement(&read_with(b'G'));
+        assert_eq!(
+            Rrs3EndPosition1248::from_single_read(&rev),
+            Some(Rrs3EndPosition1248::G1248)
+        );
+        let lower = read_with(b'c').to_ascii_lowercase();
+        assert_eq!(
+            Rrs3EndPosition1248::from_single_read(&lower),
+            Some(Rrs3EndPosition1248::C1248)
+        );
+    }
+
+    #[test]
+    fn unclear_base_is_undetermined_and_missing_anchor_is_none() {
+        for base in [b'N', b'R'] {
+            assert_eq!(
+                Rrs3EndPosition1248::from_single_read(&read_with(base)),
+                Some(Rrs3EndPosition1248::Undetermined)
+            );
+            assert_eq!(
+                Rrs3EndPosition1248::from_single_read(&reverse_complement(&read_with(base))),
+                Some(Rrs3EndPosition1248::Undetermined)
+            );
+        }
+        // One mismatch in the right anchor: no call.
+        let mut read = read_with(b'A');
+        let r = 14 + RRS3END_ANCHOR_L.len() + 1;
+        read[r] = if read[r] == b'A' { b'T' } else { b'A' };
+        assert_eq!(Rrs3EndPosition1248::from_single_read(&read), None);
+        // Left anchor only.
+        let mut read = RRS3END_ANCHOR_L.to_vec();
+        read.extend_from_slice(b"AGATTACAGATTACAGATTACA");
+        assert_eq!(Rrs3EndPosition1248::from_single_read(&read), None);
+    }
+
+    #[test]
+    fn a_stray_left_anchor_does_not_hide_the_site() {
+        let mut read = RRS3END_ANCHOR_L.to_vec();
+        read.extend_from_slice(b"TTTTTTTTTT");
+        read.extend_from_slice(&read_with(b'G'));
+        assert_eq!(
+            Rrs3EndPosition1248::from_single_read(&read),
+            Some(Rrs3EndPosition1248::G1248)
+        );
+    }
+
+    #[test]
+    fn display_window_matches_the_call() {
+        let peaks = |n: usize| (0..n).map(|i| (i * 10) as u16).collect::<Vec<u16>>();
+        let fwd = read_with(b'A');
+        let pos = 14 + RRS3END_ANCHOR_L.len();
+        assert_eq!(
+            find_16s3end_display_window(&fwd, &peaks(fwd.len())),
+            Some((
+                ((pos - 10) * 10) as u16,
+                ((pos + 10) * 10) as u16,
+                false,
+                pos as u16
+            ))
+        );
+        let rev = reverse_complement(&fwd);
+        let rev_pos = rev.len() - 1 - pos;
+        assert_eq!(
+            find_16s3end_display_window(&rev, &peaks(rev.len())),
+            Some((
+                ((rev_pos - 10) * 10) as u16,
+                ((rev_pos + 10) * 10) as u16,
+                true,
+                rev_pos as u16
+            ))
+        );
+        // Left anchor only: no call, so no window either.
+        let mut read = RRS3END_ANCHOR_L.to_vec();
+        read.extend_from_slice(b"AGATTACAGATTACAGATTACA");
+        assert_eq!(Rrs3EndPosition1248::from_single_read(&read), None);
+        assert_eq!(find_16s3end_display_window(&read, &peaks(read.len())), None);
+    }
+
+    /// End to end on a 3'-end slice of a catalogue reference: wild type gives no verdict and
+    /// only covered sites get tags; a catalogued alt gives resistant.
+    #[test]
+    fn resistance_snps_are_called_on_the_3_end() {
+        let (accession, refseq) = RRS_REFS
+            .iter()
+            .find(|(_, acc, desc, _)| acc.contains(':') && desc == "Mycobacterium abscessus")
+            .map(|(_, acc, _, seq)| (acc.clone(), seq.clone()))
+            .expect("an ntm-db M. abscessus rrs reference");
+        let start = 1100.min(refseq.len());
+        let wild = refseq[start..].to_vec();
+
+        let hits = identify_sequence_16s3end(&wild);
+        let hit = hits
+            .iter()
+            .find(|h| h.accession == accession)
+            .expect("the reference itself is a hit");
+        assert!(
+            !hit.rrs_snp_calls_3end.is_empty(),
+            "catalogue calls on {accession}"
+        );
+        assert_eq!(is_susceptible_rrs_3end(&hit.rrs_snp_calls_3end), None);
+        for c in &hit.rrs_snp_calls_3end {
+            assert_eq!(c.call_tag().is_empty(), c.ref_pos < start, "{c:?}");
+        }
+
+        let site = hit
+            .rrs_snp_calls_3end
+            .iter()
+            .find(|c| c.ref_pos >= start)
+            .expect("a catalogue site on the 3' end");
+        let alt = *site.resistance_bases.keys().next().unwrap();
+        let mut mutant = wild.clone();
+        mutant[site.ref_pos - start] = alt;
+        let hits = identify_sequence_16s3end(&mutant);
+        let hit = hits.iter().find(|h| h.accession == accession).unwrap();
+        assert_eq!(
+            is_susceptible_rrs_3end(&hit.rrs_snp_calls_3end),
+            Some(false)
+        );
+    }
 }
