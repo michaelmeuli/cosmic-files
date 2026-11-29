@@ -79,6 +79,16 @@ Catalogue SNPs only. A resistance allele gives **resistant**; otherwise there is
 For the 5′ (Mbak) reads, positions the read doesn't cover are left out; with none covered, the
 pane says resistance is not assessed.
 
+- A mixed basecall that includes a resistance allele (IUPAC code such as `R` = A/G) also gives
+  **resistant**, tagged e.g. `A1375R (mixed A/G; …)`. A gap in the read at a catalogue site is
+  tagged `del` (not a catalogued allele) instead of being left out as not covered.
+- SNPs are called only on full-gene references (accession `acc:start-stop`) that carry every
+  catalogue wild-type base at its position. A same-species extract in another coordinate frame
+  gets no SNP calls, and a warning is logged.
+- The *E. coli* name in a tag is the catalogue's site plus the row's own alt base. ntm-db's
+  *M. intracellulare* rows `n.1388T>C` and `n.1388T>G` say `T1406A`; they are shown as `T1406C`
+  and `T1406G`, and the mismatch is logged at startup.
+
 Position **1248** on the 3′ end separates *M. marinum* (A) from *M. ulcerans* (G). It is a
 species marker, not a resistance call. The pane names one of the two only if the sample's 16S
 read points to that pair.

@@ -8,7 +8,7 @@
 
 use super::reverse_complement;
 use super::{
-    GappedAlignment, RefPool, SeqIdHit, align_to_ref, base_at_ref_pos, ref_pool,
+    GappedAlignment, RefPool, SeqIdHit, align_to_ref, base_at_ref_pos, iupac_bases, ref_pool,
     trim_alignment_ends,
 };
 use super::{REF_AMPLICON_RRL, REF_MYCO_RRL, RRL_ANCHOR_L, RRL_ANCHOR_R};
@@ -19,29 +19,6 @@ use std::sync::LazyLock;
 /// Maps a reference position to `(wt_base, alts)` where `alts` maps each resistance alt to
 /// `(drugs, E.coli nomenclature)`.
 type RrlSnpMap = BTreeMap<usize, (u8, BTreeMap<u8, (Vec<String>, String)>)>;
-
-/// The bases an IUPAC nucleotide code stands for (`A`/`C`/`G`/`T` stand for themselves). A
-/// two- or three-base code is a mixed basecall, e.g. `R` = A/G in a heteroresistant population.
-/// `N` and unknown bytes give no bases: no information.
-fn iupac_bases(code: u8) -> &'static [u8] {
-    match code.to_ascii_uppercase() {
-        b'A' => b"A",
-        b'C' => b"C",
-        b'G' => b"G",
-        b'T' => b"T",
-        b'R' => b"AG",
-        b'Y' => b"CT",
-        b'S' => b"CG",
-        b'W' => b"AT",
-        b'K' => b"GT",
-        b'M' => b"AC",
-        b'B' => b"CGT",
-        b'D' => b"AGT",
-        b'H' => b"ACT",
-        b'V' => b"ACG",
-        _ => b"",
-    }
-}
 
 /// *E. coli* positions of the two diagnostic bases read between the anchors.
 const ECOLI_2058_2059: [u32; 2] = [2058, 2059];
