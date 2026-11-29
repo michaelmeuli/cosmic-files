@@ -4,16 +4,18 @@
 //! The read is aligned to the H37Rv rrl gene ([`REF_RRL_H37RV`]) and the bases at [`SITES`] are
 //! read there. A read is resistant for a WHO-catalogue allele at "Assoc w R" or "Assoc w R -
 //! Interim", or for a mutation (single or double) named in the protocol ([`SITES`],
-//! [`PROTOCOL_PAIRS`]); [`rrl_mtb_findings`] lists them with their source. The calls only ever
-//! mean resistant or undetermined: a wild-type read gets no susceptible verdict. Linezolid
-//! resistance through rplC is a separate assay.
+//! [`PROTOCOL_PAIRS`]); [`rrl_mtb_findings`] lists them with their source. A mixed basecall
+//! that includes such an allele counts too. The calls only ever mean resistant or undetermined:
+//! a wild-type read gets no susceptible verdict. Other catalogued linezolid alleles (all
+//! "Uncertain significance") are reported when the read carries one. Linezolid resistance
+//! through rplC is a separate assay.
 
 use super::pnca::MutationRow;
 use super::tb_data::confidence_rank;
 use super::{
     GappedAlignment, REF_AMPLICON_RRL_MTB, REF_MYCO_RRL, REF_RRL_H37RV, RefPool, SeqIdHit,
-    align_to_ref, base_at_ref_pos, parse_fasta_seq, ref_pool, reverse_complement,
-    sort_hits_by_identity, trim_alignment_ends,
+    align_to_ref, base_at_ref_pos, iupac_bases, listed_alt, parse_fasta_seq, ref_pool,
+    reverse_complement, sort_hits_by_identity, trim_alignment_ends,
 };
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
@@ -44,6 +46,9 @@ const PROTOCOL_PAIRS: [[(usize, u8); 2]; 2] =
 /// The catalogued insertion `n.2269_2270insT`: a `T` before this 0-based reference index.
 const INSERTION_BEFORE: usize = 2269;
 
+/// The catalogue name of the insertion at [`INSERTION_BEFORE`].
+const INSERTION_NAME: &str = "n.2269_2270insT";
+
 /// Minimum identity of the read to H37Rv rrl for calls to be made at all.
 const MIN_H37RV_IDENTITY: f32 = 80.0;
 
@@ -52,11 +57,13 @@ const MIN_H37RV_IDENTITY: f32 = 80.0;
 pub struct RrlMtbSnpCall {
     /// 0-based position in H37Rv rrl.
     pub ref_pos: usize,
-    /// Base observed in the query at this position, or `None` if not covered.
+    /// Base observed in the query at this position (uppercase), or `None` if not covered or
+    /// deleted.
     pub query_base: Option<u8>,
     /// H37Rv base at this position.
     pub wt_base: u8,
-    /// The equivalent 1-based *E. coli* position.
+    /// The equivalent 1-based *E. coli* position; `0` for a site outside [`SITES`], whose
+    /// *E. coli* position isn't listed.
     pub ecoli_pos: usize,
     /// Alleles the WHO catalogue associates with linezolid resistance.
     pub who_alts: Vec<u8>,
@@ -66,6 +73,32 @@ pub struct RrlMtbSnpCall {
     pub protocol_alt: Option<u8>,
     /// `true` when the read carries `n.2269_2270insT` (set on the 2270 call only).
     pub insertion_t: bool,
+    /// The `who_alts` graded only "Assoc w R - Interim".
+    #[serde(default)]
+    pub who_interim_alts: Vec<u8>,
+    /// The alignment spans this position but the read has a gap here (a deletion).
+    #[serde(default)]
+    pub deleted: bool,
+    /// Not one of the protocol's [`SITES`]: a catalogued allele elsewhere that the read carries.
+    #[serde(default)]
+    pub outside_protocol: bool,
+}
+
+/// `"WHO interim"` or `"WHO"`.
+fn who_label(interim: bool) -> &'static str {
+    if interim { "WHO interim" } else { "WHO" }
+}
+
+/// `"mixed G/T; "` when `base` is a mixed basecall, else empty.
+fn mixed_note(base: u8, allele: u8) -> String {
+    if base == allele {
+        return String::new();
+    }
+    let bases: Vec<String> = iupac_bases(base)
+        .iter()
+        .map(|&b| (b as char).to_string())
+        .collect();
+    format!("mixed {}; ", bases.join("/"))
 }
 
 impl RrlMtbSnpCall {
@@ -77,49 +110,119 @@ impl RrlMtbSnpCall {
             .any(|&(pos, alt)| pos == self.ref_pos + 1 && alt == base)
     }
 
+    /// `true` when the read shows `allele` here, also through a mixed basecall.
+    fn shows(&self, allele: u8) -> bool {
+        self.query_base
+            .is_some_and(|b| listed_alt(b, |x| x == allele).is_some())
+    }
+
+    /// The resistance allele the read shows here (WHO or protocol), also through a mixed
+    /// basecall.
+    pub fn resistance_alt(&self) -> Option<u8> {
+        listed_alt(self.query_base?, |b| {
+            self.who_alts.contains(&b) || self.protocol_alt == Some(b)
+        })
+    }
+
+    /// The allele the read shows that matters at this site: resistance, then a pair half, then
+    /// uncertain significance.
+    fn listed_alt(&self) -> Option<u8> {
+        let base = self.query_base?;
+        self.resistance_alt()
+            .or_else(|| listed_alt(base, |b| self.is_pair_half(b)))
+            .or_else(|| listed_alt(base, |b| self.uncertain_alts.contains(&b)))
+    }
+
+    /// `true` when the read tells something at this site: an A/C/G/T base, or a mixed basecall
+    /// that includes a resistance allele or a pair half. Uncovered, deleted, `N` and other
+    /// ambiguous bases are not read.
+    pub fn is_read(&self) -> bool {
+        let Some(base) = self.query_base else {
+            return false;
+        };
+        matches!(base, b'A' | b'C' | b'G' | b'T')
+            || self.resistance_alt().is_some()
+            || listed_alt(base, |b| self.is_pair_half(b)).is_some()
+    }
+
+    /// `true` when the read carries something other than wild type here that is no resistance
+    /// call on its own: a pair half, an uncertain-significance or an unlisted base.
+    fn is_other_variant(&self) -> bool {
+        self.is_read() && self.resistance_alt().is_none() && self.query_base != Some(self.wt_base)
+    }
+
+    /// The sources of a resistance allele at this site, e.g. `["WHO interim", "protocol
+    /// 32.43604"]`.
+    fn sources(&self, alt: u8) -> Vec<&'static str> {
+        let mut sources = Vec::new();
+        if self.who_alts.contains(&alt) {
+            sources.push(who_label(self.who_interim_alts.contains(&alt)));
+        }
+        if self.protocol_alt == Some(alt) {
+            sources.push("protocol 32.43604");
+        }
+        sources
+    }
+
     /// Human-readable tag in H37Rv numbering, e.g.
-    /// `G2814T (WHO, protocol 32.43604; E.coli: G2576T)`, or `G2814?` if not covered.
+    /// `G2814T (WHO interim, protocol 32.43604; E.coli: G2576T)`,
+    /// `G2814K (mixed G/T; WHO interim, protocol 32.43604; E.coli: G2576T)`,
+    /// `G2814del (E.coli: G2576del)`, or `G2814?` if not covered. Sites outside the protocol
+    /// have no *E. coli* name.
     pub fn call_tag(&self) -> String {
         let wt = self.wt_base as char;
         let pos = self.ref_pos + 1;
         let insertion = if self.insertion_t {
-            "n.2269_2270insT (WHO), "
+            format!("{INSERTION_NAME} ({}), ", who_label(*INSERTION_INTERIM))
         } else {
-            ""
+            String::new()
+        };
+        let ecoli = |allele: &str| {
+            (!self.outside_protocol).then(|| format!("E.coli: {wt}{}{allele}", self.ecoli_pos))
         };
         let Some(base) = self.query_base else {
-            return format!("{insertion}{wt}{pos}?");
+            if !self.deleted {
+                return format!("{insertion}{wt}{pos}?");
+            }
+            return match ecoli("del") {
+                Some(e) => format!("{insertion}{wt}{pos}del ({e})"),
+                None => format!("{insertion}{wt}{pos}del"),
+            };
         };
+        let alt = self.listed_alt();
+        let mixed = alt.map_or(String::new(), |a| mixed_note(base, a));
         let mut notes: Vec<&str> = Vec::new();
-        if self.who_alts.contains(&base) {
-            notes.push("WHO");
+        if let Some(a) = self.resistance_alt() {
+            notes.extend(self.sources(a));
         }
-        if self.protocol_alt == Some(base) {
-            notes.push("protocol 32.43604");
-        }
-        if self.is_pair_half(base) {
+        if alt.is_some_and(|a| self.is_pair_half(a)) {
             notes.push("part of a double mutation in protocol 32.43604");
         }
-        if notes.is_empty() && self.uncertain_alts.contains(&base) {
+        if notes.is_empty() && alt.is_some_and(|a| self.uncertain_alts.contains(&a)) {
             notes.push("uncertain significance");
         }
-        let note = if notes.is_empty() {
-            String::new()
-        } else {
-            format!("{}; ", notes.join(", "))
-        };
+        let shown = alt.unwrap_or(base) as char;
+        let mut detail = notes.join(", ");
+        if let Some(e) = ecoli(&shown.to_string()) {
+            if !detail.is_empty() {
+                detail.push_str("; ");
+            }
+            detail.push_str(&e);
+        }
         let base = base as char;
-        format!(
-            "{insertion}{wt}{pos}{base} ({note}E.coli: {wt}{}{base})",
-            self.ecoli_pos
-        )
+        if mixed.is_empty() && detail.is_empty() {
+            format!("{insertion}{wt}{pos}{base}")
+        } else {
+            format!("{insertion}{wt}{pos}{base} ({mixed}{detail})")
+        }
     }
 }
 
 /// All *M. tuberculosis* rrl susceptibility evidence for one sample, ready for UI display.
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 pub struct RrlMtbSusceptibilityCalls {
-    /// One call per entry of [`SITES`]; empty for other reads.
+    /// One call per entry of [`SITES`], then any catalogued allele elsewhere that the read
+    /// carries; empty for other reads.
     pub snp_calls: Vec<RrlMtbSnpCall>,
     /// Verdict from [`is_susceptible_rrl_mtb`].
     pub is_susceptible: Option<bool>,
@@ -129,40 +232,46 @@ pub struct RrlMtbSusceptibilityCalls {
 }
 
 /// Every resistance-conferring mutation in `calls`, each with its source, e.g.
-/// `"G2814T (WHO, protocol 32.43604)"`. A single half of a protocol pair is not one.
+/// `"G2814T (WHO interim, protocol 32.43604)"` or, for a mixed basecall,
+/// `"G2814K (mixed G/T; WHO interim, protocol 32.43604)"`. A single half of a protocol pair is
+/// not one.
 pub fn rrl_mtb_findings(calls: &[RrlMtbSnpCall]) -> Vec<String> {
     let mut findings = Vec::new();
     for call in calls {
         if call.insertion_t {
-            findings.push("n.2269_2270insT (WHO)".to_string());
-        }
-        let Some(base) = call.query_base else {
-            continue;
-        };
-        let mut sources = Vec::new();
-        if call.who_alts.contains(&base) {
-            sources.push("WHO");
-        }
-        if call.protocol_alt == Some(base) {
-            sources.push("protocol 32.43604");
-        }
-        if !sources.is_empty() {
             findings.push(format!(
-                "{}{}{} ({})",
-                call.wt_base as char,
-                call.ref_pos + 1,
-                base as char,
-                sources.join(", ")
+                "{INSERTION_NAME} ({})",
+                who_label(*INSERTION_INTERIM)
             ));
         }
+        let (Some(base), Some(alt)) = (call.query_base, call.resistance_alt()) else {
+            continue;
+        };
+        findings.push(format!(
+            "{}{}{} ({}{})",
+            call.wt_base as char,
+            call.ref_pos + 1,
+            base as char,
+            mixed_note(base, alt),
+            call.sources(alt).join(", ")
+        ));
     }
     for pair in PROTOCOL_PAIRS {
         let observed: Vec<String> = pair
             .iter()
             .filter_map(|&(pos, alt)| {
-                let call = calls.iter().find(|c| c.ref_pos + 1 == pos)?;
-                (call.query_base == Some(alt))
-                    .then(|| format!("{}{pos}{}", call.wt_base as char, alt as char))
+                let call = calls
+                    .iter()
+                    .find(|c| !c.outside_protocol && c.ref_pos + 1 == pos)?;
+                let base = call.query_base?;
+                call.shows(alt).then(|| {
+                    let mixed = if base == alt {
+                        String::new()
+                    } else {
+                        format!(" (mixed {})", base as char)
+                    };
+                    format!("{}{pos}{}{mixed}", call.wt_base as char, alt as char)
+                })
             })
             .collect();
         if observed.len() == pair.len() {
@@ -181,6 +290,45 @@ pub fn is_susceptible_rrl_mtb(calls: &[RrlMtbSnpCall]) -> Option<bool> {
     (!rrl_mtb_findings(calls).is_empty()).then_some(false)
 }
 
+/// The resistance statement for the Mtb 23S preview. Never "susceptible": a wild-type read only
+/// says that no resistance mutation was found. A protocol site that isn't read (uncovered,
+/// deleted, `N` or another ambiguous base) is named.
+pub fn rrl_mtb_statement(calls: &[RrlMtbSnpCall]) -> String {
+    if calls.is_empty() {
+        return "Read does not align to M. tuberculosis rrl; resistance not assessed.".to_string();
+    }
+    let findings = rrl_mtb_findings(calls);
+    if !findings.is_empty() {
+        return format!("Predicted linezolid resistance: {}.", findings.join("; "));
+    }
+    let unread: Vec<String> = calls
+        .iter()
+        .filter(|c| !c.outside_protocol && !c.is_read())
+        .map(|c| (c.ref_pos + 1).to_string())
+        .collect();
+    if !unread.is_empty() {
+        return format!(
+            "{} not read (not covered, deleted or unclear base); resistance not assessed.",
+            unread.join(", ")
+        );
+    }
+    let others: Vec<String> = calls
+        .iter()
+        .filter(|c| c.is_other_variant())
+        .map(RrlMtbSnpCall::call_tag)
+        .collect();
+    if others.is_empty() {
+        "No resistance mutation found at the listed positions. No susceptibility verdict."
+            .to_string()
+    } else {
+        format!(
+            "No catalogued resistance mutation at the listed positions; other variants: {}. No \
+             susceptibility verdict.",
+            others.join(", ")
+        )
+    }
+}
+
 /// H37Rv rrl bytes (uppercase).
 static RRL_H37RV: LazyLock<Vec<u8>> = LazyLock::new(|| {
     parse_fasta_seq(REF_RRL_H37RV)
@@ -189,59 +337,121 @@ static RRL_H37RV: LazyLock<Vec<u8>> = LazyLock::new(|| {
         .collect()
 });
 
-/// One uncalled [`RrlMtbSnpCall`] per entry of [`SITES`], with its catalogue alleles.
+/// The embedded WHO catalogue.
+const MUTATIONS_CSV: &str = include_str!("../../tbprofiler/mutations.csv");
+
+/// One uncalled [`RrlMtbSnpCall`] per entry of [`SITES`], then one per other catalogued
+/// linezolid position, with its catalogue alleles.
 static CATALOGUE: LazyLock<Vec<RrlMtbSnpCall>> =
-    LazyLock::new(|| parse_catalogue(include_str!("../../tbprofiler/mutations.csv"), &RRL_H37RV));
+    LazyLock::new(|| parse_catalogue(MUTATIONS_CSV, &RRL_H37RV));
+
+/// Whether the catalogue grades [`INSERTION_NAME`] only "Assoc w R - Interim".
+static INSERTION_INTERIM: LazyLock<bool> = LazyLock::new(|| {
+    linezolid_rows(MUTATIONS_CSV)
+        .filter(|(m, _)| m == INSERTION_NAME)
+        .map(|(_, rank)| rank)
+        .min()
+        == Some(1)
+});
+
+/// The rrl linezolid rows of the catalogue at rank ≤ 2, as `(mutation, rank)`. Unreadable
+/// rows are skipped with a warning.
+fn linezolid_rows(csv: &str) -> impl Iterator<Item = (String, u8)> + '_ {
+    csv::Reader::from_reader(csv.as_bytes())
+        .into_deserialize::<MutationRow>()
+        .filter_map(|row| match row {
+            Ok(row) => Some(row),
+            Err(e) => {
+                log::warn!("WHO catalogue: skipping unreadable row: {e}");
+                None
+            }
+        })
+        .filter_map(|row| {
+            let rank = confidence_rank(row.confidence.trim());
+            (row.gene.trim() == "rrl" && row.drug.trim() == "linezolid" && rank <= 2)
+                .then(|| (row.mutation.trim().to_string(), rank))
+        })
+}
+
+/// Parses `n.<pos><wt>><alt>` into `(1-based position, wt, alt)`; `None` for other notations
+/// (indels, multi-base changes).
+fn parse_substitution(mutation: &str) -> Option<(usize, u8, u8)> {
+    let rest = mutation.strip_prefix("n.")?;
+    let (from, to) = rest.split_once('>')?;
+    let (&wt, digits) = from.as_bytes().split_last()?;
+    let pos = std::str::from_utf8(digits).ok()?.parse().ok()?;
+    let &[alt] = to.as_bytes() else {
+        return None;
+    };
+    Some((pos, wt, alt))
+}
 
 fn parse_catalogue(csv: &str, h37rv: &[u8]) -> Vec<RrlMtbSnpCall> {
-    // `(position, alt)` → whether the catalogue associates it with resistance (else uncertain).
-    let mut alts: BTreeMap<(usize, u8), bool> = BTreeMap::new();
-    let mut rdr = csv::Reader::from_reader(csv.as_bytes());
-    for row in rdr.deserialize::<MutationRow>() {
-        let Ok(row) = row else { continue };
-        let rank = confidence_rank(row.confidence.trim());
-        if row.gene.trim() != "rrl" || row.drug.trim() != "linezolid" || rank > 2 {
+    // `(position, alt)` → best (lowest) rank.
+    let mut alts: BTreeMap<(usize, u8), u8> = BTreeMap::new();
+    for (m, rank) in linezolid_rows(csv) {
+        // Single substitutions only: `n.2814G>T`.
+        let Some((pos, wt, alt)) = parse_substitution(&m) else {
+            continue;
+        };
+        let is_base = |b: u8| matches!(b, b'A' | b'C' | b'G' | b'T');
+        if !is_base(wt) || !is_base(alt) {
+            log::warn!("WHO catalogue rrl: {m} is not an A/C/G/T substitution, skipped");
             continue;
         }
-        // Single substitutions only: `n.2814G>T`.
-        let Some(rest) = row.mutation.trim().strip_prefix("n.") else {
+        let ref_base = pos.checked_sub(1).and_then(|p| h37rv.get(p)).copied();
+        if ref_base != Some(wt) {
+            log::warn!(
+                "WHO catalogue rrl: {m} doesn't match H37Rv ({}), skipped",
+                ref_base.map_or("outside the gene".to_string(), |b| (b as char).to_string())
+            );
             continue;
-        };
-        let Some((from, to)) = rest.split_once('>') else {
-            continue;
-        };
-        let digits = from.len().saturating_sub(1);
-        let (Some(Ok(pos)), &[alt]) = (from.get(..digits).map(str::parse), to.as_bytes()) else {
-            continue;
-        };
-        *alts.entry((pos, alt)).or_default() |= rank < 2;
+        }
+        let best = alts.entry((pos, alt)).or_insert(rank);
+        *best = (*best).min(rank);
     }
 
-    SITES
-        .iter()
-        .filter_map(|&(pos, ecoli_pos, protocol_alt)| {
-            let wt_base = *h37rv.get(pos - 1)?;
-            let mut who_alts = Vec::new();
-            let mut uncertain_alts = Vec::new();
-            for (&(_, alt), &associated) in alts.range((pos, 0)..=(pos, u8::MAX)) {
-                if associated {
+    let site = |pos: usize, ecoli_pos: usize, protocol_alt: Option<u8>, outside: bool| {
+        let mut who_alts = Vec::new();
+        let mut who_interim_alts = Vec::new();
+        let mut uncertain_alts = Vec::new();
+        for (&(_, alt), &rank) in alts.range((pos, 0)..=(pos, u8::MAX)) {
+            match rank {
+                0 => who_alts.push(alt),
+                1 => {
                     who_alts.push(alt);
-                } else {
-                    uncertain_alts.push(alt);
+                    who_interim_alts.push(alt);
                 }
+                _ => uncertain_alts.push(alt),
             }
-            Some(RrlMtbSnpCall {
-                ref_pos: pos - 1,
-                query_base: None,
-                wt_base,
-                ecoli_pos,
-                who_alts,
-                uncertain_alts,
-                protocol_alt,
-                insertion_t: false,
-            })
-        })
-        .collect()
+        }
+        RrlMtbSnpCall {
+            ref_pos: pos - 1,
+            query_base: None,
+            wt_base: h37rv[pos - 1],
+            ecoli_pos,
+            who_alts,
+            uncertain_alts,
+            protocol_alt,
+            insertion_t: false,
+            who_interim_alts,
+            deleted: false,
+            outside_protocol: outside,
+        }
+    };
+    let mut calls: Vec<RrlMtbSnpCall> = SITES
+        .iter()
+        .filter(|&&(pos, _, _)| pos >= 1 && pos <= h37rv.len())
+        .map(|&(pos, ecoli_pos, protocol_alt)| site(pos, ecoli_pos, protocol_alt, false))
+        .collect();
+    let mut others: Vec<usize> = alts
+        .keys()
+        .map(|&(pos, _)| pos)
+        .filter(|pos| !SITES.iter().any(|&(s, _, _)| s == *pos))
+        .collect();
+    others.dedup();
+    calls.extend(others.into_iter().map(|pos| site(pos, 0, None, true)));
+    calls
 }
 
 /// `true` if the alignment has a single inserted `T` equivalent to `n.2269_2270insT`. Inside a
@@ -272,8 +482,9 @@ fn has_insertion_t(ga: &GappedAlignment, reference: &[u8]) -> bool {
     inserted.range(first..=last).any(|(_, bases)| bases == b"T")
 }
 
-/// Align `query` (either strand) to H37Rv rrl and call every site of [`SITES`]. Returns no
-/// calls when the read doesn't align to rrl at [`MIN_H37RV_IDENTITY`].
+/// Align `query` (either strand) to H37Rv rrl and call every site of [`SITES`], plus every
+/// other catalogued position where the read carries a listed allele. Returns no calls when the
+/// read doesn't align to rrl at [`MIN_H37RV_IDENTITY`].
 pub fn call_rrl_mtb(query: &[u8]) -> Vec<RrlMtbSnpCall> {
     let reference = &*RRL_H37RV;
     let fwd = align_to_ref(query, reference);
@@ -287,18 +498,23 @@ pub fn call_rrl_mtb(query: &[u8]) -> Vec<RrlMtbSnpCall> {
         return Vec::new();
     }
     let insertion = has_insertion_t(&ga, reference);
+    let ref_end = ga.ref_start + ga.gapped_ref.iter().filter(|&&b| b != b'-').count();
     CATALOGUE
         .iter()
-        .map(|site| RrlMtbSnpCall {
-            query_base: base_at_ref_pos(
-                &ga.gapped_query,
-                &ga.gapped_ref,
-                ga.ref_start,
-                site.ref_pos,
-            ),
-            insertion_t: insertion && site.ref_pos == INSERTION_BEFORE,
-            ..site.clone()
+        .map(|site| {
+            let query_base =
+                base_at_ref_pos(&ga.gapped_query, &ga.gapped_ref, ga.ref_start, site.ref_pos)
+                    .map(|b| b.to_ascii_uppercase());
+            RrlMtbSnpCall {
+                query_base,
+                deleted: query_base.is_none() && (ga.ref_start..ref_end).contains(&site.ref_pos),
+                insertion_t: insertion
+                    && !site.outside_protocol
+                    && site.ref_pos == INSERTION_BEFORE,
+                ..site.clone()
+            }
         })
+        .filter(|c| !c.outside_protocol || c.listed_alt().is_some())
         .collect()
 }
 
@@ -376,9 +592,11 @@ mod tests {
     #[test]
     fn h37rv_wild_types_and_catalogue_alleles() {
         assert_eq!(RRL_H37RV.len(), 3138);
-        let wt: Vec<u8> = CATALOGUE.iter().map(|c| c.wt_base).collect();
+        let protocol: Vec<&RrlMtbSnpCall> =
+            CATALOGUE.iter().filter(|c| !c.outside_protocol).collect();
+        let wt: Vec<u8> = protocol.iter().map(|c| c.wt_base).collect();
         assert_eq!(wt, b"GCGACATGGAG");
-        let who: Vec<(usize, &[u8])> = CATALOGUE
+        let who: Vec<(usize, &[u8])> = protocol
             .iter()
             .filter(|c| !c.who_alts.is_empty())
             .map(|c| (c.ref_pos + 1, c.who_alts.as_slice()))
@@ -435,7 +653,7 @@ mod tests {
         assert_eq!(verdict, Some(false));
         assert_eq!(
             rrl_mtb_findings(&calls.rrl_mtb.snp_calls),
-            ["G2814T (WHO, protocol 32.43604)"]
+            ["G2814T (WHO interim, protocol 32.43604)"]
         );
     }
 
@@ -464,7 +682,7 @@ mod tests {
         for read in [read.clone(), reverse_complement(&read)] {
             assert_eq!(
                 rrl_mtb_findings(&call_rrl_mtb(&read)),
-                ["n.2269_2270insT (WHO)"]
+                ["n.2269_2270insT (WHO interim)"]
             );
         }
     }
@@ -478,5 +696,126 @@ mod tests {
         let json = serde_json::to_string(&calls).unwrap();
         let back: Vec<RrlMtbSnpCall> = serde_json::from_str(&json).unwrap();
         assert_eq!(back[0].call_tag(), calls[0].call_tag());
+    }
+
+    #[test]
+    fn wild_type_statement() {
+        assert_eq!(
+            rrl_mtb_statement(&call_rrl_mtb(&amplicon())),
+            "No resistance mutation found at the listed positions. No susceptibility verdict."
+        );
+        assert_eq!(
+            rrl_mtb_statement(&[]),
+            "Read does not align to M. tuberculosis rrl; resistance not assessed."
+        );
+    }
+
+    #[test]
+    fn n_at_a_site_is_not_read() {
+        let calls = call_rrl_mtb(&mutated(&[(2814, b'N')]));
+        assert_eq!(is_susceptible_rrl_mtb(&calls), None);
+        assert_eq!(
+            rrl_mtb_statement(&calls),
+            "2814 not read (not covered, deleted or unclear base); resistance not assessed."
+        );
+        // Uncovered sites are named too.
+        let short = call_rrl_mtb(&RRL_H37RV[START..2760]);
+        assert!(rrl_mtb_statement(&short).starts_with("2810, 2814 not read"));
+    }
+
+    #[test]
+    fn mixed_basecall_with_a_resistance_allele_is_resistant() {
+        let calls = call_rrl_mtb(&mutated(&[(2814, b'K')]));
+        assert_eq!(is_susceptible_rrl_mtb(&calls), Some(false));
+        assert_eq!(
+            rrl_mtb_findings(&calls),
+            ["G2814K (mixed G/T; WHO interim, protocol 32.43604)"]
+        );
+        assert_eq!(
+            calls[10].call_tag(),
+            "G2814K (mixed G/T; WHO interim, protocol 32.43604; E.coli: G2576T)"
+        );
+        // Lowercase bases are read the same.
+        let lower = mutated(&[(2814, b'T')]).to_ascii_lowercase();
+        assert_eq!(is_susceptible_rrl_mtb(&call_rrl_mtb(&lower)), Some(false));
+    }
+
+    #[test]
+    fn pair_with_a_mixed_half_is_resistant() {
+        let calls = call_rrl_mtb(&mutated(&[(2270, b'R'), (2737, b'A')]));
+        assert_eq!(
+            rrl_mtb_findings(&calls),
+            ["G2270A (mixed R) + C2737A (protocol 32.43604, double mutation)"]
+        );
+        // One half alone: no verdict, but named as another variant.
+        let calls = call_rrl_mtb(&mutated(&[(2270, b'A')]));
+        assert_eq!(is_susceptible_rrl_mtb(&calls), None);
+        assert_eq!(
+            rrl_mtb_statement(&calls),
+            "No catalogued resistance mutation at the listed positions; other variants: G2270A \
+             (part of a double mutation in protocol 32.43604; E.coli: G2032A). No susceptibility \
+             verdict."
+        );
+    }
+
+    #[test]
+    fn deletion_is_tagged_and_not_read() {
+        let mut read = amplicon();
+        read.remove(2814 - 1 - START);
+        let calls = call_rrl_mtb(&read);
+        assert!(calls[10].deleted, "{:?}", calls[10]);
+        assert_eq!(calls[10].call_tag(), "G2814del (E.coli: G2576del)");
+        assert!(rrl_mtb_statement(&calls).starts_with("2814 not read"));
+        let short = call_rrl_mtb(&RRL_H37RV[START..2760]);
+        assert!(!short[10].deleted);
+        assert_eq!(short[10].call_tag(), "G2814?");
+    }
+
+    #[test]
+    fn other_catalogued_and_unlisted_variants_are_reported() {
+        let extra = CATALOGUE
+            .iter()
+            .find(|c| c.outside_protocol && c.ref_pos > START + 20 && c.ref_pos < 2900)
+            .expect("an uncertain-significance allele inside the amplicon");
+        let alt = extra.uncertain_alts[0];
+        let calls = call_rrl_mtb(&mutated(&[(extra.ref_pos + 1, alt)]));
+        assert_eq!(calls.len(), SITES.len() + 1);
+        let tag = calls[SITES.len()].call_tag();
+        assert_eq!(
+            tag,
+            format!(
+                "{}{}{} (uncertain significance)",
+                extra.wt_base as char,
+                extra.ref_pos + 1,
+                alt as char
+            )
+        );
+        assert_eq!(is_susceptible_rrl_mtb(&calls), None);
+        assert!(rrl_mtb_statement(&calls).contains(&format!("other variants: {tag}")));
+
+        let calls = call_rrl_mtb(&mutated(&[(2814, b'A')]));
+        assert!(
+            rrl_mtb_statement(&calls).contains("other variants: G2814A (E.coli: G2576A)"),
+            "{}",
+            rrl_mtb_statement(&calls)
+        );
+    }
+
+    #[test]
+    fn catalogue_rows_that_do_not_fit_h37rv_are_skipped() {
+        let csv = "Gene,Mutation,type,drug,original_mutation,confidence,source,comment\n\
+                   rrl,n.2814A>T,who_confidence,linezolid,,Assoc w R,,\n\
+                   rrl,n.2299G>N,who_confidence,linezolid,,Assoc w R,,\n\
+                   rrl,n.2746G>A,who_confidence,linezolid,,Assoc w R,,\n\
+                   rrl,n.2689A>T,who_confidence,linezolid,,Assoc w R - Interim,,\n";
+        let cat = parse_catalogue(csv, &RRL_H37RV);
+        assert!(cat[10].who_alts.is_empty(), "wrong wild type");
+        assert!(cat[2].who_alts.is_empty(), "not a base");
+        assert_eq!(cat[8].who_alts, b"A");
+        assert!(cat[8].who_interim_alts.is_empty());
+        assert_eq!(cat[3].who_interim_alts, b"T");
+        assert_eq!(parse_substitution("n.2814G>T"), Some((2814, b'G', b'T')));
+        assert_eq!(parse_substitution("n.2269_2270insT"), None);
+        assert!(*INSERTION_INTERIM);
     }
 }
