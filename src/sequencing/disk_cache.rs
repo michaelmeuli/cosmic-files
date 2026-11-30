@@ -266,13 +266,20 @@ impl DiskCache {
         }
     }
 
-    /// Commits the open batch, if any. Also done on drop.
+    /// Commits the open batch, if any. Also done on drop. A commit that fails but leaves the
+    /// transaction open (a reader holding the database past the busy timeout) keeps the batch,
+    /// so the next [`Self::put`], call or drop retries it.
     pub(crate) fn commit_batch(&mut self) {
-        if self.batch.take().is_some()
-            && let Err(e) = self.conn.execute_batch("COMMIT")
-        {
-            log::warn!("ab1 cache: failed to commit {}: {e}", self.display());
+        if self.batch.is_none() {
+            return;
         }
+        if let Err(e) = self.conn.execute_batch("COMMIT") {
+            log::warn!("ab1 cache: failed to commit {}: {e}", self.display());
+            if !self.conn.is_autocommit() {
+                return;
+            }
+        }
+        self.batch = None;
     }
 
     /// Deletes rows for files under `root` whose key isn't in `keep`, i.e. files a scan of
@@ -443,6 +450,35 @@ mod tests {
                 .get(&format!("f{}", BATCH_COMMIT_EVERY * 2 + 2), 1, 1)
                 .is_some()
         );
+    }
+
+    #[test]
+    fn busy_commit_is_retried() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("c.sqlite");
+        let mut cache = DiskCache::open(&path).unwrap();
+        cache.conn.busy_timeout(Duration::from_millis(50)).unwrap();
+        cache.begin_batch();
+        cache.put("a", 1, 1, &record("a"));
+
+        // A read transaction keeps the shared lock, so the commit can't get the exclusive one.
+        let reader = Connection::open(&path).unwrap();
+        reader.execute_batch("BEGIN").unwrap();
+        let rows: i64 = reader
+            .query_row("SELECT COUNT(*) FROM ab1_record", [], |r| r.get(0))
+            .unwrap();
+        assert_eq!(rows, 0);
+        cache.commit_batch();
+        assert!(cache.batch.is_some(), "batch kept after a busy commit");
+        assert!(!cache.conn.is_autocommit(), "transaction still open");
+        reader.execute_batch("COMMIT").unwrap();
+
+        cache.put("b", 1, 1, &record("b"));
+        drop(cache);
+
+        let cache = DiskCache::open(&path).unwrap();
+        assert!(cache.get("a", 1, 1).is_some());
+        assert!(cache.get("b", 1, 1).is_some());
     }
 
     #[test]
