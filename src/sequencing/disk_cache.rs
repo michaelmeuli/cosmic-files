@@ -9,17 +9,30 @@
 //! readable with the `sqlite3` CLI, and nothing queries inside it.
 
 use super::batch::{ANALYSIS_VERSION, SampleSusceptibilityRecord};
-use rusqlite::{Connection, ErrorCode, OpenFlags, OptionalExtension, params};
+use rusqlite::{
+    Connection, ErrorCode, OpenFlags, OptionalExtension, Transaction, TransactionBehavior, params,
+};
 use std::collections::HashSet;
 use std::path::{Path, PathBuf};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 /// Bumped when the table layout changes; a database with another `user_version` is recreated.
 const SCHEMA_VERSION: i64 = 1;
 
-/// Uncommitted upserts after which a batch is committed, so a long first scan that crashes
-/// keeps most of its progress.
-const BATCH_COMMIT_EVERY: usize = 20;
+/// Queued rows are written each time their number reaches a multiple of this, so a long first
+/// scan that crashes keeps most of its progress.
+const FLUSH_EVERY_ROWS: usize = 20;
+
+/// A queued row also triggers a write once this long has passed since the last attempt.
+const FLUSH_AFTER: Duration = Duration::from_secs(5);
+
+const UPSERT_SQL: &str = "INSERT INTO ab1_record (path, mtime_secs, file_size, version, record)
+     VALUES (?1, ?2, ?3, ?4, ?5)
+     ON CONFLICT(path) DO UPDATE SET
+         mtime_secs = excluded.mtime_secs,
+         file_size  = excluded.file_size,
+         version    = excluded.version,
+         record     = excluded.record";
 
 /// Folder names of cloud-sync clients, where SQLite's lock/journal files can be synced
 /// mid-write and corrupt the database.
@@ -28,8 +41,50 @@ const SYNCED_FOLDER_MARKERS: [&str; 4] = ["OneDrive", "Dropbox", "Google Drive",
 pub(crate) struct DiskCache {
     conn: Connection,
     path: PathBuf,
-    /// `Some(n)` while a batch transaction is open, `n` being its uncommitted upserts.
-    batch: Option<usize>,
+    /// Rows from [`DiskCache::queue`] not yet written.
+    pending: Vec<PendingRow>,
+    /// When [`DiskCache::flush`] last tried to write, or when the cache was opened.
+    last_flush: Instant,
+}
+
+/// A serialised record waiting to be written.
+struct PendingRow {
+    key: String,
+    mtime_secs: u64,
+    file_size: u64,
+    json: String,
+}
+
+impl PendingRow {
+    /// `None`, after logging, if `record` can't be serialised.
+    fn new(
+        key: &str,
+        mtime_secs: u64,
+        file_size: u64,
+        record: &SampleSusceptibilityRecord,
+    ) -> Option<Self> {
+        let json = serde_json::to_string(record)
+            .inspect_err(|e| log::warn!("ab1 cache: failed to serialise record for {key}: {e}"))
+            .ok()?;
+        Some(Self {
+            key: key.to_string(),
+            mtime_secs,
+            file_size,
+            json,
+        })
+    }
+
+    /// Inserts the row, replacing any previous one for its key.
+    fn upsert(&self, conn: &Connection) -> rusqlite::Result<()> {
+        conn.prepare_cached(UPSERT_SQL)?.execute(params![
+            self.key,
+            to_i64(self.mtime_secs),
+            to_i64(self.file_size),
+            ANALYSIS_VERSION,
+            self.json
+        ])?;
+        Ok(())
+    }
 }
 
 impl DiskCache {
@@ -102,11 +157,7 @@ impl DiskCache {
             )?;
             conn.busy_timeout(Duration::from_secs(5))?;
             let version: i64 = conn.pragma_query_value(None, "user_version", |r| r.get(0))?;
-            Ok((version == SCHEMA_VERSION).then(|| Self {
-                conn,
-                path: path.to_path_buf(),
-                batch: None,
-            }))
+            Ok((version == SCHEMA_VERSION).then(|| Self::new(conn, path)))
         };
         open()
             .inspect_err(|e| log::warn!("ab1 cache: failed to read {}: {e}", path.display()))
@@ -136,11 +187,16 @@ impl DiskCache {
             )?;
             conn.pragma_update(None, "user_version", SCHEMA_VERSION)?;
         }
-        Ok(Self {
+        Ok(Self::new(conn, path))
+    }
+
+    fn new(conn: Connection, path: &Path) -> Self {
+        Self {
             conn,
             path: path.to_path_buf(),
-            batch: None,
-        })
+            pending: Vec::new(),
+            last_flush: Instant::now(),
+        }
     }
 
     /// The cached record for `key` if it was stored for this exact `mtime_secs`/`file_size`
@@ -208,8 +264,7 @@ impl DiskCache {
             .collect()
     }
 
-    /// Stores `record` for `key`, replacing any previous row. Inside a batch
-    /// ([`Self::begin_batch`]) it is committed with the batch; otherwise immediately.
+    /// Stores `record` for `key` at once, replacing any previous row.
     pub(crate) fn put(
         &mut self,
         key: &str,
@@ -217,69 +272,65 @@ impl DiskCache {
         file_size: u64,
         record: &SampleSusceptibilityRecord,
     ) {
-        let json = match serde_json::to_string(record) {
-            Ok(json) => json,
-            Err(e) => {
-                log::warn!("ab1 cache: failed to serialise record for {key}: {e}");
-                return;
-            }
+        let Some(row) = PendingRow::new(key, mtime_secs, file_size, record) else {
+            return;
         };
-        if let Err(e) = self.conn.execute(
-            "INSERT INTO ab1_record (path, mtime_secs, file_size, version, record)
-             VALUES (?1, ?2, ?3, ?4, ?5)
-             ON CONFLICT(path) DO UPDATE SET
-                 mtime_secs = excluded.mtime_secs,
-                 file_size  = excluded.file_size,
-                 version    = excluded.version,
-                 record     = excluded.record",
-            params![
-                key,
-                to_i64(mtime_secs),
-                to_i64(file_size),
-                ANALYSIS_VERSION,
-                json
-            ],
-        ) {
+        if let Err(e) = row.upsert(&self.conn) {
             log::warn!(
                 "ab1 cache: failed to write {key} to {}: {e}",
                 self.display()
             );
-            return;
-        }
-        if let Some(pending) = &mut self.batch {
-            *pending += 1;
-            if *pending >= BATCH_COMMIT_EVERY {
-                self.commit_batch();
-                self.begin_batch();
-            }
         }
     }
 
-    /// Starts grouping [`Self::put`]s into transactions of up to [`BATCH_COMMIT_EVERY`] rows.
-    pub(crate) fn begin_batch(&mut self) {
-        if self.batch.is_some() {
+    /// Like [`Self::put`], but buffers the row and writes it together with others
+    /// ([`FLUSH_EVERY_ROWS`], [`FLUSH_AFTER`]), so a scan costs few transactions without holding
+    /// the write lock while it aligns. The time limit is only checked here; call [`Self::flush`]
+    /// after the last row.
+    pub(crate) fn queue(
+        &mut self,
+        key: &str,
+        mtime_secs: u64,
+        file_size: u64,
+        record: &SampleSusceptibilityRecord,
+    ) {
+        let Some(row) = PendingRow::new(key, mtime_secs, file_size, record) else {
             return;
-        }
-        match self.conn.execute_batch("BEGIN") {
-            Ok(()) => self.batch = Some(0),
-            Err(e) => log::warn!("ab1 cache: failed to begin transaction: {e}"),
+        };
+        self.pending.push(row);
+        if self.pending.len().is_multiple_of(FLUSH_EVERY_ROWS)
+            || self.last_flush.elapsed() >= FLUSH_AFTER
+        {
+            self.flush();
         }
     }
 
-    /// Commits the open batch, if any. Also done on drop. A commit that fails but leaves the
-    /// transaction open (a reader holding the database past the busy timeout) keeps the batch,
-    /// so the next [`Self::put`], call or drop retries it.
-    pub(crate) fn commit_batch(&mut self) {
-        if self.batch.is_none() {
+    /// Writes the queued rows in one transaction. Also done on drop. If that fails (another
+    /// connection holding the database past the busy timeout), nothing is written and the rows
+    /// stay queued for the next attempt.
+    pub(crate) fn flush(&mut self) {
+        if self.pending.is_empty() {
             return;
         }
-        if let Err(e) = self.conn.execute_batch("COMMIT") {
-            log::warn!("ab1 cache: failed to commit {}: {e}", self.display());
-            if !self.conn.is_autocommit() {
-                return;
-            }
+        match self.write_pending() {
+            Ok(()) => self.pending.clear(),
+            Err(e) => log::warn!(
+                "ab1 cache: failed to write {} rows to {}: {e}",
+                self.pending.len(),
+                self.display()
+            ),
         }
-        self.batch = None;
+        self.last_flush = Instant::now();
+    }
+
+    /// Rolls back, by dropping the transaction, on any error.
+    fn write_pending(&self) -> rusqlite::Result<()> {
+        // Immediate: takes the write lock up front, where the busy timeout applies.
+        let tx = Transaction::new_unchecked(&self.conn, TransactionBehavior::Immediate)?;
+        for row in &self.pending {
+            row.upsert(&tx)?;
+        }
+        tx.commit()
     }
 
     /// Deletes rows for files under `root` whose key isn't in `keep`, i.e. files a scan of
@@ -327,7 +378,14 @@ impl DiskCache {
 
 impl Drop for DiskCache {
     fn drop(&mut self) {
-        self.commit_batch();
+        self.flush();
+        if !self.pending.is_empty() {
+            log::warn!(
+                "ab1 cache: {} rows were not written to {}",
+                self.pending.len(),
+                self.display()
+            );
+        }
     }
 }
 
@@ -432,34 +490,38 @@ mod tests {
     }
 
     #[test]
-    fn batch_persists_across_reopen() {
+    fn queued_rows_are_written_every_n_rows_and_on_drop() {
         let dir = tempfile::tempdir().unwrap();
         let path = dir.path().join("c.sqlite");
-        {
-            let mut cache = DiskCache::open(&path).unwrap();
-            cache.begin_batch();
-            for i in 0..(BATCH_COMMIT_EVERY * 2 + 3) {
-                cache.put(&format!("f{i}"), 1, 1, &record("x"));
-            }
-            // Dropped with a batch still open: Drop commits it.
+        let mut cache = DiskCache::open(&path).unwrap();
+        for i in 0..(FLUSH_EVERY_ROWS + 3) {
+            cache.queue(&format!("f{i}"), 1, 1, &record("x"));
         }
-        let cache = DiskCache::open(&path).unwrap();
-        assert!(cache.get("f0", 1, 1).is_some());
-        assert!(
-            cache
-                .get(&format!("f{}", BATCH_COMMIT_EVERY * 2 + 2), 1, 1)
-                .is_some()
-        );
+        let reader = DiskCache::open_existing(&path).unwrap();
+        assert_eq!(reader.load_current().len(), FLUSH_EVERY_ROWS);
+
+        drop(cache);
+        assert_eq!(reader.load_current().len(), FLUSH_EVERY_ROWS + 3);
     }
 
     #[test]
-    fn busy_commit_is_retried() {
+    fn queued_row_is_written_after_the_time_limit() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("c.sqlite");
+        let mut cache = DiskCache::open(&path).unwrap();
+        cache.last_flush = Instant::now().checked_sub(FLUSH_AFTER).unwrap();
+        cache.queue("a", 1, 1, &record("a"));
+        assert!(cache.pending.is_empty());
+        assert!(cache.get("a", 1, 1).is_some());
+    }
+
+    #[test]
+    fn busy_flush_is_retried() {
         let dir = tempfile::tempdir().unwrap();
         let path = dir.path().join("c.sqlite");
         let mut cache = DiskCache::open(&path).unwrap();
         cache.conn.busy_timeout(Duration::from_millis(50)).unwrap();
-        cache.begin_batch();
-        cache.put("a", 1, 1, &record("a"));
+        cache.queue("a", 1, 1, &record("a"));
 
         // A read transaction keeps the shared lock, so the commit can't get the exclusive one.
         let reader = Connection::open(&path).unwrap();
@@ -468,17 +530,14 @@ mod tests {
             .query_row("SELECT COUNT(*) FROM ab1_record", [], |r| r.get(0))
             .unwrap();
         assert_eq!(rows, 0);
-        cache.commit_batch();
-        assert!(cache.batch.is_some(), "batch kept after a busy commit");
-        assert!(!cache.conn.is_autocommit(), "transaction still open");
+        cache.flush();
+        assert_eq!(cache.pending.len(), 1, "row kept after a busy commit");
+        assert!(cache.conn.is_autocommit(), "rolled back");
         reader.execute_batch("COMMIT").unwrap();
 
-        cache.put("b", 1, 1, &record("b"));
-        drop(cache);
-
-        let cache = DiskCache::open(&path).unwrap();
+        cache.flush();
+        assert!(cache.pending.is_empty());
         assert!(cache.get("a", 1, 1).is_some());
-        assert!(cache.get("b", 1, 1).is_some());
     }
 
     #[test]
@@ -522,19 +581,35 @@ mod tests {
     }
 
     #[test]
-    fn lookups_do_not_wait_on_an_open_scan_batch() {
+    fn queued_rows_do_not_block_another_writer() {
         let dir = tempfile::tempdir().unwrap();
         let path = dir.path().join("c.sqlite");
         let mut scan = DiskCache::open(&path).unwrap();
-        scan.put("a", 1, 1, &record("a"));
-        // A scan batch with an uncommitted upsert holds the write lock.
-        scan.begin_batch();
-        scan.put("b", 1, 1, &record("b"));
+        scan.queue("a", 1, 1, &record("a"));
 
-        let start = std::time::Instant::now();
+        let mut other = DiskCache::open(&path).unwrap();
+        other.conn.busy_timeout(Duration::ZERO).unwrap();
+        other.put("b", 1, 1, &record("b"));
+        assert!(other.get("b", 1, 1).is_some());
+
+        scan.flush();
+        assert!(other.get("a", 1, 1).is_some());
+    }
+
+    #[test]
+    fn lookups_do_not_wait_on_a_writer() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("c.sqlite");
+        DiskCache::open(&path).unwrap().put("a", 1, 1, &record("a"));
+        // A write transaction with an uncommitted change holds the write lock.
+        let writer = Connection::open(&path).unwrap();
+        writer
+            .execute_batch("BEGIN IMMEDIATE; DELETE FROM ab1_record;")
+            .unwrap();
+
+        let start = Instant::now();
         let reader = DiskCache::open_existing(&path).expect("read-only open");
-        assert!(reader.get("a", 1, 1).is_some());
-        assert!(reader.get("b", 1, 1).is_none(), "uncommitted");
+        assert!(reader.get("a", 1, 1).is_some(), "uncommitted delete");
         // Reopening read-write for the same schema writes nothing either.
         assert!(DiskCache::open(&path).is_some());
         assert!(

@@ -153,14 +153,14 @@ minutes.
 
 | What | Written | Read | Removed |
 |---|---|---|---|
-| Disk scan cache (`ab1_scan_cache.sqlite`, `…_2`) | During a scan, in transactions of 20 upserts | Scan pass 1; startup preload; preview lookups | At scan end: rows under the scan dir that the scan didn't see (deleted, renamed or too old) |
+| Disk scan cache (`ab1_scan_cache.sqlite`, `…_2`) | During a scan, buffered and written in short transactions (20 rows or 5 s) | Scan pass 1; startup preload; preview lookups | At scan end: rows under the scan dir that the scan didn't see (deleted, renamed or too old) |
 | Disk preview cache (`ab1_preview_cache.sqlite`) | After a preview alignment | Preview | Never pruned |
 | In-memory `AB1_SEQ_CACHE` | Preload, every scan hit and miss, preview | UI thread when building file items | Process exit; stale stamps are ignored |
 | `.microsynth_sync.json` | End of every sync | Start of every sync | — |
 
 - **Startup preload** (`PreloadAb1Cache`) runs alongside the first sync. Cached results then
   show in the file list right away, while the startup sync may take a while. It opens the
-  database read-only, so it doesn't wait for the scan's write lock.
+  database read-only, so it never takes the write lock.
 - After **every scan** and the preload, the tabs get `Ab1CacheUpdated` (`refresh_ab1_items`), so
   listed items pick up their new hits.
 - All caches keep only hits with identity ≥ 96 % (`MIN_SEQ_ID_IDENTITY`), at most 10 per source.
