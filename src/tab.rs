@@ -60,6 +60,7 @@ use crate::localize::LANGUAGE_SORTER;
 use crate::location::{EditLocation, Location, SearchLocation};
 use crate::operation::{Controller, OperationError};
 use crate::scan::scan_search;
+use crate::sequencing::ab1_filename::Ab1GeneSet;
 use crate::sequencing::{MoreHits, SeqIdHit};
 use crate::trash::TrashItemSize;
 use crate::{FxOrderMap, fl, format_size, menu, mime_app, mouse_area};
@@ -242,6 +243,21 @@ pub static MODE_NAMES: LazyLock<Vec<String>> = LazyLock::new(|| {
 pub const MODE_SHIFT_USER: u32 = 6;
 pub const MODE_SHIFT_GROUP: u32 = 3;
 pub const MODE_SHIFT_OTHER: u32 = 0;
+
+/// The view filters that selection has to respect, so that file operations never act on an
+/// item these filters hide.
+#[derive(Clone, Copy)]
+struct ViewFilter {
+    show_susceptible: bool,
+    lab_genes: Option<Ab1GeneSet>,
+}
+
+impl ViewFilter {
+    fn hides(self, item: &Item) -> bool {
+        item.filtered_by_lab_genes(self.lab_genes)
+            || (!self.show_susceptible && item.hidden_as_susceptible())
+    }
+}
 
 /// Stores an AB1 item's alignment hits and recomputes its susceptibility calls from them.
 fn set_ab1_hits(item: &mut Item, hits: Vec<SeqIdHit>) {
@@ -757,6 +773,8 @@ impl Tab {
             }
         }
         self.items_opt = Some(items);
+        // A selected item may be filtered out now, e.g. by a new susceptibility verdict
+        self.deselect_filtered();
         if let Some(i) = highlighted
             .zip(self.items_opt.as_mut())
             .and_then(|(h, items)| items.get_mut(h))
@@ -836,10 +854,36 @@ impl Tab {
             .collect()
     }
 
+    /// The genes of the TB Lab gene filter, or `None` while it is off. The desktop is never
+    /// filtered.
+    fn lab_gene_filter(&self) -> Option<Ab1GeneSet> {
+        (self.config.only_lab_genes && !matches!(self.mode, Mode::Desktop))
+            .then_some(self.config.lab_genes)
+    }
+
+    fn view_filter(&self) -> ViewFilter {
+        ViewFilter {
+            show_susceptible: self.config.show_susceptible,
+            lab_genes: self.lab_gene_filter(),
+        }
+    }
+
+    /// Deselects the items the view filters hide. Needed whenever the filters or the
+    /// susceptibility verdicts change.
+    fn deselect_filtered(&mut self) {
+        let filter = self.view_filter();
+        for item in self.items_opt.iter_mut().flatten() {
+            if filter.hides(item) {
+                item.state.selected = false;
+            }
+        }
+    }
+
     pub fn select_all(&mut self) {
+        let filter = self.view_filter();
         if let Some(ref mut items) = self.items_opt {
             for item in items.iter_mut() {
-                if !self.config.show_hidden && item.hidden {
+                if (!self.config.show_hidden && item.hidden) || filter.hides(item) {
                     item.state.selected = false;
                     continue;
                 }
@@ -864,9 +908,10 @@ impl Tab {
 
     pub fn select_name(&mut self, name: &str) {
         self.select_focus = None;
+        let filter = self.view_filter();
         if let Some(ref mut items) = self.items_opt {
             for (i, item) in items.iter_mut().enumerate() {
-                item.state.selected = item.name == name;
+                item.state.selected = item.name == name && !filter.hides(item);
                 if item.state.selected {
                     self.select_focus = Some(i);
                 }
@@ -879,6 +924,7 @@ impl Tab {
     pub fn select_by_prefix(&mut self, prefix: &str) -> bool {
         let prefix_lower = prefix.to_lowercase();
         let focus = self.select_focus.take();
+        let filter = self.view_filter();
 
         if let Some(ref mut items) = self.items_opt {
             // First, deselect all items
@@ -901,6 +947,7 @@ impl Tab {
                 items,
                 start,
                 self.sort_direction,
+                filter,
             );
 
             if self.select_focus.is_some() || single_char {
@@ -926,6 +973,7 @@ impl Tab {
                 items,
                 start,
                 self.sort_direction,
+                filter,
             );
 
             return self.select_focus.is_some();
@@ -946,6 +994,7 @@ impl Tab {
         items: &mut [Item],
         start: usize,
         forward: bool,
+        filter: ViewFilter,
     ) -> Option<usize> {
         // Order the search item so they begin at `start`.
         let Some((until, after)) = items.split_at_mut_checked(start) else {
@@ -962,9 +1011,9 @@ impl Tab {
             .chain(until.iter_mut().enumerate());
 
         if forward {
-            Self::select_first_prefix_match(prefix_lower, search_items)
+            Self::select_first_prefix_match(prefix_lower, search_items, filter)
         } else {
-            Self::select_first_prefix_match(prefix_lower, search_items.rev())
+            Self::select_first_prefix_match(prefix_lower, search_items.rev(), filter)
         }
     }
 
@@ -974,9 +1023,10 @@ impl Tab {
     fn select_first_prefix_match<'a>(
         prefix: &str,
         items: impl Iterator<Item = (usize, &'a mut Item)>,
+        filter: ViewFilter,
     ) -> Option<usize> {
         for (i, item) in items {
-            if item.name.to_lowercase().starts_with(prefix) {
+            if !filter.hides(item) && item.name.to_lowercase().starts_with(prefix) {
                 item.state.selected = true;
                 return Some(i);
             }
@@ -986,11 +1036,13 @@ impl Tab {
 
     pub fn select_paths(&mut self, paths: Vec<PathBuf>) {
         self.select_focus = None;
+        let filter = self.view_filter();
         if let Some(ref mut items) = self.items_opt {
             for (i, item) in items.iter_mut().enumerate() {
                 item.state.selected = false;
                 if let Some(path) = item.path_opt()
                     && paths.contains(path)
+                    && !filter.hides(item)
                 {
                     item.state.selected = true;
                     self.select_focus = Some(i);
@@ -1050,6 +1102,7 @@ impl Tab {
     }
 
     pub fn select_rect(&mut self, rect: Rectangle, mod_ctrl: bool, mod_shift: bool) {
+        let filter = self.view_filter();
         if let Some(ref mut items) = self.items_opt {
             for item in items.iter_mut() {
                 let was_overlapped = item.state.overlaps_drag_rect;
@@ -1068,6 +1121,8 @@ impl Tab {
                 } else {
                     item.state.overlaps_drag_rect
                 };
+                // Toggling must not select an item that was filtered out during the drag
+                item.state.selected &= !filter.hides(item);
             }
         }
     }
@@ -1457,13 +1512,16 @@ impl Tab {
                             let min_real = min.min(max);
                             let max_real = max.max(min);
 
+                            let filter = self.view_filter();
                             if let Some(ref mut items) = self.items_opt {
                                 for index in indices
                                     .into_iter()
                                     .skip(min_real)
                                     .take(max_real - min_real + 1)
                                 {
-                                    if let Some(item) = items.get_mut(index) {
+                                    if let Some(item) = items.get_mut(index)
+                                        && !filter.hides(item)
+                                    {
                                         if item.hidden {
                                             if self.config.show_hidden {
                                                 item.state.selected = true;
@@ -1534,6 +1592,7 @@ impl Tab {
                         Instant::now(),
                     ));
                 }
+                self.deselect_filtered();
                 // Unhighlight all items when config changes
                 if let Some(ref mut items) = self.items_opt {
                     for item in items.iter_mut() {
@@ -2661,6 +2720,7 @@ impl Tab {
                     && item.metadata.ab1_more_hits() != MoreHits::Loaded
                 {
                     set_ab1_hits(item, hits);
+                    self.deselect_filtered();
                 }
             }
             Message::Ab1LoadMoreHits(path) => {
@@ -2698,6 +2758,7 @@ impl Tab {
                 {
                     set_ab1_hits(item, hits);
                     set_ab1_more_hits(item, MoreHits::Loaded);
+                    self.deselect_filtered();
                 }
             }
             Message::Ab1Read(path, read) => {
@@ -2727,6 +2788,7 @@ impl Tab {
                         }
                     }
                 }
+                self.deselect_filtered();
             }
             Message::OpenSeqAlignment(hit) => {
                 commands.push(Command::OpenSeqAlignment(hit));
@@ -3671,7 +3733,12 @@ impl Tab {
         column.into()
     }
 
-    pub fn empty_view(&self, has_hidden: bool, susceptible_hidden: bool) -> Element<'_, Message> {
+    pub fn empty_view(
+        &self,
+        has_hidden: bool,
+        susceptible_hidden: bool,
+        lab_genes_hidden: bool,
+    ) -> Element<'_, Message> {
         let cosmic_theme::Spacing { space_xxs, .. } = theme::spacing();
 
         mouse_area::MouseArea::new(widget::column::with_children([widget::container(
@@ -3681,7 +3748,9 @@ impl Tab {
                         .size(64)
                         .icon()
                         .into(),
-                    widget::text::body(if has_hidden {
+                    widget::text::body(if lab_genes_hidden {
+                        fl!("empty-folder-lab-genes-hidden")
+                    } else if has_hidden {
                         fl!("empty-folder-hidden")
                     } else if susceptible_hidden {
                         fl!("empty-folder-susceptible-hidden")
@@ -3797,6 +3866,8 @@ impl Tab {
             let mut page_row = 0;
             let mut hidden = 0;
             let mut susceptible_hidden = 0;
+            let mut lab_genes_hidden = 0;
+            let lab_genes = self.lab_gene_filter();
             let mut grid_elements = Vec::new();
             for &(i, item) in &items {
                 if !show_hidden && item.hidden {
@@ -3805,11 +3876,14 @@ impl Tab {
                     hidden += 1;
                     continue;
                 }
+                if item.filtered_by_lab_genes(lab_genes) {
+                    item.state.pos_opt.set(None);
+                    item.state.rect_opt.set(None);
+                    lab_genes_hidden += 1;
+                    continue;
+                }
                 // A susceptible file with a mixed-read warning stays visible.
-                if matches!(item.metadata.is_susceptible(), Some(true))
-                    && !show_susceptible
-                    && !item.metadata.has_susceptibility_warning()
-                {
+                if !show_susceptible && item.hidden_as_susceptible() {
                     item.state.pos_opt.set(None);
                     item.state.rect_opt.set(None);
                     susceptible_hidden += 1;
@@ -3964,7 +4038,7 @@ impl Tab {
             if count == 0 {
                 return (
                     None,
-                    self.empty_view(hidden > 0, susceptible_hidden > 0),
+                    self.empty_view(hidden > 0, susceptible_hidden > 0, lab_genes_hidden > 0),
                     false,
                 );
             }
@@ -4139,6 +4213,8 @@ impl Tab {
             let mut count = 0;
             let mut hidden = 0;
             let mut susceptible_hidden = 0;
+            let mut lab_genes_hidden = 0;
+            let lab_genes = self.lab_gene_filter();
             for (i, item) in items {
                 if item.hidden && !show_hidden {
                     item.state.pos_opt.set(None);
@@ -4146,11 +4222,14 @@ impl Tab {
                     hidden += 1;
                     continue;
                 }
+                if item.filtered_by_lab_genes(lab_genes) {
+                    item.state.pos_opt.set(None);
+                    item.state.rect_opt.set(None);
+                    lab_genes_hidden += 1;
+                    continue;
+                }
                 // A susceptible file with a mixed-read warning stays visible.
-                if matches!(item.metadata.is_susceptible(), Some(true))
-                    && !show_susceptible
-                    && !item.metadata.has_susceptibility_warning()
-                {
+                if !show_susceptible && item.hidden_as_susceptible() {
                     item.state.pos_opt.set(None);
                     item.state.rect_opt.set(None);
                     susceptible_hidden += 1;
@@ -4502,7 +4581,7 @@ impl Tab {
             if count == 0 {
                 return (
                     None,
-                    self.empty_view(hidden > 0, susceptible_hidden > 0),
+                    self.empty_view(hidden > 0, susceptible_hidden > 0, lab_genes_hidden > 0),
                     false,
                 );
             }
@@ -5882,6 +5961,7 @@ mod tests {
     use crate::config::{IconSizes, TBConfig, TabConfig, ThumbCfg};
     use crate::scan::scan_path;
     use crate::sequencing::SusceptibilityCalls;
+    use crate::sequencing::ab1_filename::Ab1Gene;
 
     // Boilerplate for tab tests. Checks if simulated clicks selected items.
     fn tab_selects_item(
@@ -6298,6 +6378,136 @@ mod tests {
                 }
             }
         }
+    }
+
+    #[test]
+    fn lab_gene_filter_hides_and_deselects() -> io::Result<()> {
+        let dir = TempDir::new()?;
+        let pnca = "2025500100 pncA-Ber-fw.ab1";
+        let rrl = "2025500100 MCLR 21R.AB1";
+        let files = [
+            pnca,
+            rrl,
+            "2026125196 Hp Mak_Hpy_23S_fw.ab1",
+            "2025500100 pncA.pdf",
+        ];
+        for name in files {
+            fs::File::create(dir.path().join(name))?;
+        }
+        fs::create_dir(dir.path().join("folder"))?;
+
+        let mut tab = Tab::new(
+            Location::Path(dir.path().into()),
+            TabConfig::default(),
+            TBConfig::default(),
+            ThumbCfg::default(),
+            None,
+            widget::Id::unique(),
+            None,
+        );
+        tab.set_items(scan_path(&dir.path().to_path_buf(), IconSizes::default()));
+
+        let selected = |tab: &Tab| {
+            let mut names: Vec<String> = tab
+                .items_opt()
+                .into_iter()
+                .flatten()
+                .filter(|item| item.state.selected)
+                .map(|item| item.name.clone())
+                .collect();
+            names.sort();
+            names
+        };
+
+        tab.select_all();
+        assert_eq!(selected(&tab).len(), files.len() + 1, "filter off");
+
+        // Turning the filter on deselects what it hides.
+        let mut config = TabConfig {
+            only_lab_genes: true,
+            ..TabConfig::default()
+        };
+        tab.update(Message::Config(config), Modifiers::empty());
+        assert_eq!(selected(&tab), [rrl, pnca, "folder"]);
+
+        config.lab_genes.toggle(Ab1Gene::Rrl);
+        tab.update(Message::Config(config), Modifiers::empty());
+        assert_eq!(selected(&tab), [pnca, "folder"]);
+
+        tab.select_none();
+        tab.select_all();
+        assert_eq!(selected(&tab), [pnca, "folder"]);
+
+        tab.select_name(rrl);
+        assert!(selected(&tab).is_empty());
+        assert!(!tab.select_by_prefix("2026"));
+        Ok(())
+    }
+
+    #[test]
+    fn susceptible_filter_deselects() -> io::Result<()> {
+        let dir = TempDir::new()?;
+        for name in ["resistant.ab1", "susceptible.ab1"] {
+            fs::File::create(dir.path().join(name))?;
+        }
+        let scan = || {
+            let mut items = scan_path(&dir.path().to_path_buf(), IconSizes::default());
+            for item in &mut items {
+                let susceptible = item.name == "susceptible.ab1";
+                if let ItemMetadata::Path { is_susceptible, .. } = &mut item.metadata {
+                    *is_susceptible = Some(susceptible);
+                }
+            }
+            items
+        };
+
+        let mut tab = Tab::new(
+            Location::Path(dir.path().into()),
+            TabConfig::default(),
+            TBConfig::default(),
+            ThumbCfg::default(),
+            None,
+            widget::Id::unique(),
+            None,
+        );
+        tab.set_items(scan());
+        tab.select_all();
+        assert_eq!(tab.selected_locations().len(), 2, "susceptible shown");
+
+        // Hiding susceptible samples deselects them.
+        let config = TabConfig {
+            show_susceptible: false,
+            ..TabConfig::default()
+        };
+        tab.update(Message::Config(config), Modifiers::empty());
+        assert_eq!(
+            tab.selected_delete_paths(),
+            [dir.path().join("resistant.ab1")]
+        );
+
+        tab.select_none();
+        tab.select_all();
+        assert_eq!(
+            tab.selected_delete_paths(),
+            [dir.path().join("resistant.ab1")]
+        );
+
+        tab.select_name("susceptible.ab1");
+        assert!(tab.selected_locations().is_empty());
+        assert!(!tab.select_by_prefix("sus"));
+        tab.select_paths(vec![dir.path().join("susceptible.ab1")]);
+        assert!(tab.selected_locations().is_empty());
+
+        // A rescan keeps the selection, except for items that are filtered out by then.
+        tab.config.show_susceptible = true;
+        tab.select_all();
+        tab.config.show_susceptible = false;
+        tab.set_items(scan());
+        assert_eq!(
+            tab.selected_delete_paths(),
+            [dir.path().join("resistant.ab1")]
+        );
+        Ok(())
     }
 
     #[test]

@@ -9,6 +9,7 @@ use std::path::Path;
 use super::{Item, ItemMetadata};
 use crate::fl;
 use crate::location::Location;
+use crate::sequencing::ab1_filename::Ab1GeneSet;
 use crate::sequencing::batch::{Ab1Gene, RpoBRegion, parse_ab1_filename};
 use crate::sequencing::erm41::{Erm41SusceptibilityCalls, is_susceptible_erm41_by_lof_snps};
 use crate::sequencing::rrl::{RrlPosition2058_2059, RrlSusceptibilityCalls};
@@ -294,6 +295,33 @@ impl Item {
         } else {
             None
         }
+    }
+
+    /// `true` if the TB Lab gene filter hides this item: with a selection (the filter is on),
+    /// everything except folders and AB1 files of a selected gene. Goes by the file name only,
+    /// so it also covers remote and trashed files.
+    pub fn filtered_by_lab_genes(&self, selection: Option<Ab1GeneSet>) -> bool {
+        let Some(selection) = selection else {
+            return false;
+        };
+        if self.metadata.is_dir() {
+            return false;
+        }
+        let gene = *self.state.name_gene.get_or_init(|| {
+            Path::new(&self.name)
+                .extension()
+                .is_some_and(|e| e.eq_ignore_ascii_case("ab1"))
+                .then(|| parse_ab1_filename(&self.name).1)
+                .flatten()
+        });
+        gene.is_none_or(|gene| !selection.contains(gene))
+    }
+
+    /// `true` if "Show susceptible samples" being off hides this item: a susceptible verdict
+    /// without a mixed-read warning.
+    pub fn hidden_as_susceptible(&self) -> bool {
+        matches!(self.metadata.is_susceptible(), Some(true))
+            && !self.metadata.has_susceptibility_warning()
     }
 
     pub fn is_erm41(&self) -> bool {
