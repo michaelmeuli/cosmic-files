@@ -497,11 +497,7 @@ mod tests {
                 .find(|h| h.accession == accession)
                 .expect("the reference itself is a hit");
             assert_eq!(is_susceptible_rrs(&hit.rrs_snp_calls), Some(false));
-            let call = hit
-                .rrs_snp_calls
-                .iter()
-                .find(|c| c.ref_pos == pos)
-                .unwrap();
+            let call = hit.rrs_snp_calls.iter().find(|c| c.ref_pos == pos).unwrap();
             assert_eq!(call.resistance_alt(), Some(alt));
             assert!(call.call_tag().contains("(mixed "), "{}", call.call_tag());
         }
