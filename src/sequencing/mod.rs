@@ -80,6 +80,11 @@ use rrs3end::{Rrs3EndPosition1248, RrsSnpCall3End, RrsSusceptibilityCalls3End};
 /// One constant for both, so the cached preview shows exactly what the reports use.
 pub const MIN_SEQ_ID_IDENTITY: f32 = 96.0;
 
+/// Without a 16S read of the sample, the reports name a 16S 3'-end read *M. marinum* /
+/// *M. ulcerans* only if a hit of that pair has an identity (percent) above this
+/// ([`batch::SampleSusceptibilityRecord::species`]).
+pub const MIN_RRS3END_SPECIES_IDENTITY: f32 = 99.0;
+
 /// Maximum number of hits per [`RefSource`] kept after an alignment, cached or shown.
 pub const MAX_HITS_PER_SOURCE: usize = 10;
 
@@ -658,7 +663,7 @@ fn parse_multi_fasta(fasta: &str) -> Vec<(String, String, Vec<u8>)> {
 
 /// Origin of a species-identification reference. Each reference pool is split by source: hits
 /// are deduplicated, truncated and turned into species calls separately per source.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub enum RefSource {
     /// NCBI-derived references: bulk `type_material` fetches, `sequences.toml` entries and the
     /// ntm-db genome extracts (`res/sequences/myco_*.fasta`, single-gene FASTAs).
