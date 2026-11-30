@@ -621,9 +621,6 @@ pub fn scan_ab1_directory(
     );
 
     let mut disk_cache = cache_path.as_deref().and_then(DiskCache::open);
-    if let Some(cache) = &mut disk_cache {
-        cache.begin_batch();
-    }
     // Keys (canonical paths) of every file seen, for pruning the cache afterwards.
     let mut seen: HashSet<String> = HashSet::new();
 
@@ -702,12 +699,12 @@ pub fn scan_ab1_directory(
 
     // Cache misses — run the full alignment pipeline on the bounded worker pool. Workers send
     // finished records back here; this thread alone owns the (non-`Sync`) disk cache, so rows
-    // are still upserted in batches as they arrive and an interrupted scan keeps its progress.
+    // are still written in groups as they arrive and an interrupted scan keeps its progress.
     let started = std::time::Instant::now();
     let n_misses = misses.len();
     let mut store = |key: String, mtime_secs: u64, file_size: u64, record| {
         if let Some(cache) = &mut disk_cache {
-            cache.put(&key, mtime_secs, file_size, &record);
+            cache.queue(&key, mtime_secs, file_size, &record);
         }
         records.push(record);
     };
@@ -760,7 +757,7 @@ pub fn scan_ab1_directory(
     }
 
     if let Some(cache) = &mut disk_cache {
-        cache.commit_batch();
+        cache.flush();
         let root = scan_path
             .canonicalize()
             .unwrap_or_else(|_| scan_path.clone());

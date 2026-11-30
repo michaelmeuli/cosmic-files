@@ -169,7 +169,8 @@ can silently change calls.
 |---|---|---|---|
 | `ANALYSIS_VERSION` | 46 | [batch.rs](../src/sequencing/batch.rs) | Version of the analysis stored with cached records (see §1). |
 | `SCHEMA_VERSION` | 1 | [disk_cache.rs](../src/sequencing/disk_cache.rs) | SQLite table layout. A database with another `user_version` is recreated. |
-| `BATCH_COMMIT_EVERY` | 20 | [disk_cache.rs](../src/sequencing/disk_cache.rs) | Upserts per transaction during a scan. |
+| `FLUSH_EVERY_ROWS` | 20 | [disk_cache.rs](../src/sequencing/disk_cache.rs) | Buffered scan rows that trigger a write. |
+| `FLUSH_AFTER` | 5 s | [disk_cache.rs](../src/sequencing/disk_cache.rs) | A row arriving this long after the last write attempt triggers a write. |
 | *(literal)* busy timeout | 5 s | [disk_cache.rs](../src/sequencing/disk_cache.rs) | How long SQLite waits for a lock. |
 | `SYNCED_FOLDER_MARKERS` | `OneDrive`, `Dropbox`, `Google Drive`, `iCloud` | [disk_cache.rs](../src/sequencing/disk_cache.rs) | A cache path containing one of these logs a warning. |
 | `SCAN_CACHE_FILE_NAME` | `ab1_scan_cache.sqlite` | [batch.rs](../src/sequencing/batch.rs) | Cache of the first scan directory. |
