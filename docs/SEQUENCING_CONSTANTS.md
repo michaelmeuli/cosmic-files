@@ -35,6 +35,7 @@ line for the new version to the history in the constant's doc comment. More chec
 | Name | Value | Defined in | Meaning |
 |---|---|---|---|
 | `MIN_SEQ_ID_IDENTITY` | 96 | [mod.rs](../src/sequencing/mod.rs) | One threshold for two purposes that must agree. **Reporting:** a read is in the CSV and PDF reports and gets preview calls only if its best hit (NCBI or GTDB) reaches it. **Caching:** only hits reaching it are stored in any AB1 cache (`retain_cacheable`); lower hits are re-aligned on request and never cached. Species and calls of a record come from the unfiltered hits. Until version 33 these were two values (80 and 98). |
+| `MIN_RRS3END_SPECIES_IDENTITY` | 99 | [mod.rs](../src/sequencing/mod.rs) | Report species of a 16S 3′-end read whose sample has no 16S read: a *M. marinum* / *M. ulcerans* hit must be above it. |
 | `MAX_HITS_PER_SOURCE` | 10 | [mod.rs](../src/sequencing/mod.rs) | Hits kept per reference source (NCBI, GTDB), cached or shown. |
 | `TIE_IDENTITY` | 0.1 | [batch.rs](../src/sequencing/batch.rs) | Hits within this many percentage points of the best 16S hit are reported together. |
 | `MIN_H37RV_IDENTITY` | 80 | [rpob.rs](../src/sequencing/rpob.rs), [rrl_mtb.rs](../src/sequencing/rrl_mtb.rs), [rrs_mtb.rs](../src/sequencing/rrs_mtb.rs) | Minimum identity to the H37Rv reference for any Mtb call; one constant per module. NTM reads align at about 85–92 % and are still called, flagged by `species_validated`. Independent of `MIN_SEQ_ID_IDENTITY`. |
@@ -220,11 +221,13 @@ Millimetres unless stated. These affect appearance only, except the alignment-ca
 | `PDF_PAGE_W` × `PDF_PAGE_H` | 297 × 210 (A4 landscape) |
 | `PDF_MARGIN_L` / `_T` / `_B` | 10 / 8 / 12 |
 | `PDF_ROW_H` | 5.5 |
-| `PDF_COL_X` | 0, 24, 39, 89, 139, 157, 217 (offsets from the left margin) |
+| `PDF_LINE_H` | 3.5 (between the wrapped lines of one row) |
+| `PDF_COL_X` | 0, 60, 75, 125, 175, 193 (offsets from the left margin) |
 | `PDF_TABLE_W` | 277 |
-| `PDF_COL_HEADERS` | 7 column titles |
+| `PDF_COL_HEADERS` | 6 column titles |
+| `PDF_COL_CHARS` | 42, 10, 33, 33, 12, 60 (characters per line before a cell wraps) |
 
-`PDF_COL_X` and `PDF_COL_HEADERS` must have the same number of entries.
+`PDF_COL_X`, `PDF_COL_HEADERS` and `PDF_COL_CHARS` must have the same number of entries.
 
 ### *M. kansasii* complex alignment ([kansasii_align_pdf.rs](../src/sequencing/kansasii_align_pdf.rs))
 
