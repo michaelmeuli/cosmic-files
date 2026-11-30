@@ -141,6 +141,7 @@ rebuild. Paths are relative to `res/sequences/`.
 | `REF_AMPLICON_RRL` | `references/23S_MCLR19F_MCLR21R.fasta` | GTDB |
 | `REF_AMPLICON_RRL_MTB` | `references/23S_SP1F_SP2Rmod.fasta` | GTDB |
 | `REF_RRL_H37RV` | `rrl/rrl_h37rv.fasta` | NCBI, via `sequences.toml` |
+| `REF_AMPLICON_PNCA` | `references/pncA_Ber.fasta` | GTDB; only the *M. tuberculosis* complex entries are used |
 | `REF_SPECIES_GROUPS` | `references/species_groups.tsv` | species → complex label |
 
 The `references/` folder is synced from cosmic-seq with `scripts/sync_cosmic_seq.py`; do not edit
@@ -167,7 +168,7 @@ can silently change calls.
 
 | Name | Value | Defined in | Meaning |
 |---|---|---|---|
-| `ANALYSIS_VERSION` | 46 | [batch.rs](../src/sequencing/batch.rs) | Version of the analysis stored with cached records (see §1). |
+| `ANALYSIS_VERSION` | 47 | [batch.rs](../src/sequencing/batch.rs) | Version of the analysis stored with cached records (see §1). |
 | `SCHEMA_VERSION` | 1 | [disk_cache.rs](../src/sequencing/disk_cache.rs) | SQLite table layout. A database with another `user_version` is recreated. |
 | `FLUSH_EVERY_ROWS` | 20 | [disk_cache.rs](../src/sequencing/disk_cache.rs) | Buffered scan rows that trigger a write. |
 | `FLUSH_AFTER` | 5 s | [disk_cache.rs](../src/sequencing/disk_cache.rs) | A row arriving this long after the last write attempt triggers a write. |

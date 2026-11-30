@@ -181,6 +181,9 @@ const REF_AMPLICON_RRL: &str =
 /// mod primers), merged into the [`rrl_mtb`] pool.
 const REF_AMPLICON_RRL_MTB: &str =
     include_str!("../../res/sequences/references/23S_SP1F_SP2Rmod.fasta");
+/// Amplicon-level pncA references (pncA-Ber primers). Only the *M. tuberculosis* complex entries
+/// join the [`pnca`] pool.
+const REF_AMPLICON_PNCA: &str = include_str!("../../res/sequences/references/pncA_Ber.fasta");
 /// Species → species group (complex) lookup from cosmic-seq (`scripts/04_ncbi_species_groups.py`:
 /// NCBI species groups, NCBI genus Mycobacteroides as the chelonae-abscessus complex, NCBI genus
 /// Corynebacterium (label "Corynebacterium"), NCBI genus Nocardia (label "Nocardia"), NCBI

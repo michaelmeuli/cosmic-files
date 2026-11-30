@@ -13,11 +13,12 @@
 //! are listed too, as untested; synonymous ones are not. See [`is_susceptible_pnca`] for how
 //! those calls are combined into one verdict.
 
+use super::rrs_mtb::is_mtbc;
 use super::tb_data::confidence_rank;
 use super::{
-    GappedAlignment, REF_PNCA, ResistanceEvidence, SeqIdHit, align_to_ref, base_at_ref_pos,
-    iupac_bases, mixed_resistance_warning, parse_multi_fasta, reverse_complement,
-    trim_alignment_ends,
+    GappedAlignment, REF_AMPLICON_PNCA, REF_PNCA, RefPool, RefSource, ResistanceEvidence, SeqIdHit,
+    align_to_ref, base_at_ref_pos, iupac_bases, mixed_resistance_warning, parse_multi_fasta,
+    ref_pool, reverse_complement, trim_alignment_ends,
 };
 use regex::Regex;
 use serde::{Deserialize, Serialize};
@@ -1084,31 +1085,40 @@ fn call_pnca_indels(reference: &[u8], ga: &GappedAlignment) -> Vec<PncaSnpCall> 
     calls
 }
 
-/// Database is `REF_PNCA`: the pncA CDS plus a 50bp upstream promoter flank for each
-/// *M. tuberculosis* complex member with a distinct sequence (H37Rv `Rv2043c`, bovis AF2122/97,
-/// canettii — see `res/sequences/sequences.toml` for the rest, including the bovis BCG
+/// NCBI pncA references ([`REF_PNCA`]) plus the *M. tuberculosis* complex entries of the GTDB
+/// pncA-Ber amplicons. The other entries of that file (off-target products of other genera) are
+/// left out: the assay and its catalogue apply to the complex only.
+static PNCA_REFS: LazyLock<RefPool> = LazyLock::new(|| {
+    let mut pool = ref_pool(&[REF_PNCA], &[REF_AMPLICON_PNCA], |seq| {
+        seq.len() >= super::MIN_PNCA_REF_LEN
+    });
+    pool.retain(|(source, _, description, _)| *source == RefSource::Ncbi || is_mtbc(description));
+    pool
+});
+
+/// The NCBI part of the database is `REF_PNCA`: the pncA CDS plus a 50bp upstream promoter flank
+/// for each *M. tuberculosis* complex member with a distinct sequence (H37Rv `Rv2043c`, bovis
+/// AF2122/97, canettii — see `res/sequences/sequences.toml` for the rest, including the bovis BCG
 /// Pasteur/africanum/mungi/orygis references that were tried and dropped as exact duplicates
 /// of one of these three), fetched from NCBI at build time (via `fetch_sequences_from_toml()`
-/// in build.rs).
+/// in build.rs). The GTDB part is described at [`PNCA_REFS`].
 ///
 /// Like [`super::rrl::identify_sequence_rrl_ntm`], this aligns the query against every reference
 /// in the database (forward and reverse-complement) and returns one [`SeqIdHit`] per reference,
-/// sorted by identity descending, so the caller can compare how well the read matches each
-/// member of the complex rather than assuming it's H37Rv.
+/// so the caller can compare how well the read matches each member of the complex rather than
+/// assuming it's H37Rv. The NCBI hits come first, then the GTDB hits, each sorted by identity
+/// descending. Only NCBI hits carry resistance calls, since those need the coordinates of the
+/// flank + CDS references, and callers read the calls from the first hit.
 pub fn identify_sequence_pnca(query: &[u8]) -> Vec<SeqIdHit> {
     let query = super::trim_start_end(query, super::PNCA_FWD_START, super::PNCA_FWD_END);
     let rc = reverse_complement(query);
     let (nt_map, aa_map) = &*PNCA_RESISTANCE_SNPS;
-    let references = parse_multi_fasta(REF_PNCA);
-    // H37Rv, the first entry: the sequence the catalogue's wildtype refers to.
-    let h37rv = references.first().map(|r| r.2.clone()).unwrap_or_default();
 
-    let mut hits: Vec<SeqIdHit> = references
-        .into_iter()
-        .filter(|(_, _, refseq)| refseq.len() >= super::MIN_PNCA_REF_LEN)
-        .map(|(accession, description, refseq)| {
-            let fwd = align_to_ref(query, &refseq);
-            let rev = align_to_ref(&rc, &refseq);
+    let mut hits: Vec<SeqIdHit> = PNCA_REFS
+        .iter()
+        .map(|(source, accession, description, refseq)| {
+            let fwd = align_to_ref(query, refseq);
+            let rev = align_to_ref(&rc, refseq);
             let (ga, is_reverse) = if rev.identity > fwd.identity {
                 (rev, true)
             } else {
@@ -1116,16 +1126,19 @@ pub fn identify_sequence_pnca(query: &[u8]) -> Vec<SeqIdHit> {
             };
             let ga = trim_alignment_ends(ga);
 
-            let mut pnca_snp_calls = call_pnca_nt_snps(nt_map, &ga);
-            pnca_snp_calls.extend(call_pnca_aa_snps(aa_map, &ga));
-            pnca_snp_calls.extend(call_pnca_indels(&refseq, &ga));
-            pnca_snp_calls.extend(call_pnca_unlisted(&h37rv, nt_map, aa_map, &ga));
-            pnca_snp_calls.sort_by_key(|c| c.ref_pos);
+            let mut pnca_snp_calls = Vec::new();
+            if *source == RefSource::Ncbi {
+                pnca_snp_calls.extend(call_pnca_nt_snps(nt_map, &ga));
+                pnca_snp_calls.extend(call_pnca_aa_snps(aa_map, &ga));
+                pnca_snp_calls.extend(call_pnca_indels(refseq, &ga));
+                pnca_snp_calls.extend(call_pnca_unlisted(&PNCA_H37RV, nt_map, aa_map, &ga));
+                pnca_snp_calls.sort_by_key(|c| c.ref_pos);
+            }
 
             SeqIdHit {
-                accession,
-                description,
-                source: super::RefSource::Ncbi,
+                accession: accession.clone(),
+                description: description.clone(),
+                source: *source,
                 identity: ga.identity,
                 is_reverse,
                 rrl_snp_calls: vec![],
@@ -1147,10 +1160,11 @@ pub fn identify_sequence_pnca(query: &[u8]) -> Vec<SeqIdHit> {
         })
         .collect();
 
+    // Stable, so equally good references keep the pool order (H37Rv first among NCBI ties).
     hits.sort_by(|a, b| {
-        b.identity
-            .partial_cmp(&a.identity)
-            .unwrap_or(std::cmp::Ordering::Equal)
+        (a.source != RefSource::Ncbi)
+            .cmp(&(b.source != RefSource::Ncbi))
+            .then_with(|| b.identity.total_cmp(&a.identity))
     });
     hits
 }
@@ -1339,14 +1353,24 @@ mod tests {
     #[test]
     fn test_identify_sequence_pnca_perfect_match() {
         // Aligning the H37Rv reference against the whole database should return one hit per
-        // reference (H37Rv, bovis AF2122/97, canettii), with H37Rv itself sorted first at 100%
-        // identity and the start/stop codons translated correctly.
+        // reference (NCBI H37Rv, bovis AF2122/97, canettii and the GTDB M. tuberculosis
+        // amplicon), with NCBI H37Rv itself sorted first at 100% identity.
         let (_, _, refseq) = parse_multi_fasta(REF_PNCA).into_iter().next().unwrap();
         let hits = identify_sequence_pnca(&refseq);
-        assert_eq!(hits.len(), 3);
+        assert_eq!(hits.len(), 4);
         let hit = &hits[0];
+        assert_eq!(hit.source, RefSource::Ncbi);
+        assert_eq!(hit.accession, "NC_000962.3:c2289291-2288681");
         assert!(hit.identity > 99.0);
         assert!(!hit.is_reverse);
+        assert!(!hit.pnca_snp_calls.is_empty());
+
+        let gtdb = &hits[3];
+        assert_eq!(gtdb.source, RefSource::Gtdb);
+        assert_eq!(gtdb.accession, "GCF_000195955.2");
+        assert_eq!(gtdb.description, "Mycobacterium tuberculosis");
+        assert!(gtdb.identity > 99.0);
+        assert!(gtdb.pnca_snp_calls.is_empty());
     }
 
     /// H37Rv reference (50 bp promoter flank + CDS) and the verdict and non-empty calls of its
