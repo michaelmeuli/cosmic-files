@@ -13,6 +13,7 @@ use serde::{Deserialize, Serialize};
 use crate::FxOrderMap;
 use crate::app::App;
 use crate::location::Location;
+use crate::sequencing::ab1_filename::Ab1GeneSet;
 use crate::tab::{HeadingOptions, View};
 
 pub use crate::context_action::{ContextActionPreset, ContextActionSelection};
@@ -345,6 +346,8 @@ impl Config {
             view: self.dialog.view,
             show_as_samples: false,
             show_susceptible: self.dialog.show_susceptible,
+            only_lab_genes: false,
+            lab_genes: Ab1GeneSet::ALL,
         }
     }
 
@@ -482,6 +485,10 @@ pub struct TabConfig {
     pub show_as_samples: bool,
     /// Show susceptible samples
     pub show_susceptible: bool,
+    /// Show only folders and the AB1 files of the genes in `lab_genes`
+    pub only_lab_genes: bool,
+    /// Genes selected for `only_lab_genes`
+    pub lab_genes: Ab1GeneSet,
 }
 
 impl Default for TabConfig {
@@ -495,6 +502,8 @@ impl Default for TabConfig {
             view: View::List,
             show_as_samples: false,
             show_susceptible: true,
+            only_lab_genes: false,
+            lab_genes: Ab1GeneSet::ALL,
         }
     }
 }

@@ -15,6 +15,8 @@
 use std::ops::Range;
 use std::path::Path;
 
+use serde::{Deserialize, Serialize};
+
 pub use super::rpob::RpoBRegion;
 
 /// Gene/amplicon an AB1 read was sequenced for, i.e. which `identify_sequence_*` analysis it gets.
@@ -41,6 +43,42 @@ pub enum Ab1Gene {
 }
 
 impl Ab1Gene {
+    /// Every analyzed gene/amplicon, in menu order.
+    pub const ALL: [Self; 12] = [
+        Self::Erm41,
+        Self::Hsp65,
+        Self::RpoB(RpoBRegion::Ntm),
+        Self::RpoB(RpoBRegion::MtbRrdr),
+        Self::RpoB(RpoBRegion::Mtb5Prime),
+        Self::RpoB(RpoBRegion::MtbXpert),
+        Self::Rrs16S,
+        Self::Rrs3End,
+        Self::RrsMtb,
+        Self::Rrl,
+        Self::RrlMtb,
+        Self::PncA,
+    ];
+
+    /// Bit of this gene in an [`Ab1GeneSet`]. The values are saved in the config, so an
+    /// existing one must not change.
+    const fn bit(self) -> u16 {
+        let index = match self {
+            Self::Erm41 => 0,
+            Self::Hsp65 => 1,
+            Self::RpoB(RpoBRegion::Ntm) => 2,
+            Self::RpoB(RpoBRegion::MtbRrdr) => 3,
+            Self::RpoB(RpoBRegion::Mtb5Prime) => 4,
+            Self::RpoB(RpoBRegion::MtbXpert) => 5,
+            Self::Rrs16S => 6,
+            Self::Rrs3End => 7,
+            Self::RrsMtb => 8,
+            Self::Rrl => 9,
+            Self::RrlMtb => 10,
+            Self::PncA => 11,
+        };
+        1 << index
+    }
+
     /// The gene label stored in [`SampleSusceptibilityRecord::gene`](super::batch::SampleSusceptibilityRecord)
     /// (and therefore in the disk cache and CSV exports).
     pub fn label(self) -> &'static str {
@@ -55,6 +93,25 @@ impl Ab1Gene {
             Self::RrlMtb => "rrl Mtb",
             Self::PncA => "pncA",
         }
+    }
+}
+
+/// A selection of [`Ab1Gene`]s. It stores the deselected genes, so the default selects every
+/// gene, including ones added after the config was saved.
+#[derive(Clone, Copy, Debug, Default, Eq, Hash, PartialEq, Deserialize, Serialize)]
+pub struct Ab1GeneSet {
+    deselected: u16,
+}
+
+impl Ab1GeneSet {
+    pub const ALL: Self = Self { deselected: 0 };
+
+    pub const fn contains(self, gene: Ab1Gene) -> bool {
+        self.deselected & gene.bit() == 0
+    }
+
+    pub const fn toggle(&mut self, gene: Ab1Gene) {
+        self.deselected ^= gene.bit();
     }
 }
 
@@ -329,6 +386,27 @@ mod tests {
         let (got_id, got_gene) = parse_ab1_filename(name);
         assert_eq!(got_id, id, "sample id of {name:?}");
         assert_eq!(got_gene, gene, "gene of {name:?}");
+    }
+
+    #[test]
+    fn gene_set() {
+        let mut set = Ab1GeneSet::default();
+        assert!(Ab1Gene::ALL.iter().all(|&gene| set.contains(gene)));
+
+        // Each gene has its own bit.
+        for gene in Ab1Gene::ALL {
+            let mut set = Ab1GeneSet::ALL;
+            set.toggle(gene);
+            for other in Ab1Gene::ALL {
+                assert_eq!(set.contains(other), other != gene, "{gene:?} / {other:?}");
+            }
+        }
+
+        set.toggle(PncA);
+        let json = serde_json::to_string(&set).unwrap();
+        assert_eq!(serde_json::from_str::<Ab1GeneSet>(&json).unwrap(), set);
+        set.toggle(PncA);
+        assert_eq!(set, Ab1GeneSet::ALL);
     }
 
     #[test]
