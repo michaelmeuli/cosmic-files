@@ -8,8 +8,9 @@
 //! (position 1248).
 
 use super::{
-    GappedAlignment, REF_AMPLICON_RRS, REF_MYCO_RRS, RefPool, SeqIdHit, align_to_ref,
-    base_at_ref_pos, ecoli_prefix, iupac_bases, ref_pool, reverse_complement, trim_alignment_ends,
+    GappedAlignment, REF_AMPLICON_RRS, REF_MYCO_RRS, RefPool, ResistanceEvidence, SeqIdHit,
+    align_to_ref, base_at_ref_pos, ecoli_prefix, iupac_bases, mixed_resistance_warning,
+    mixed_with_susceptible, ref_pool, reverse_complement, trim_alignment_ends,
 };
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, HashSet};
@@ -276,6 +277,26 @@ pub struct RrsSusceptibilityCalls {
     pub is_susceptible_rare: Option<bool>,
 }
 
+impl RrsSusceptibilityCalls {
+    /// Warns when the resistant verdict rests only on mixed basecalls.
+    pub fn warning(&self) -> Option<String> {
+        rrs_mixed_warning(&self.snp_calls)
+    }
+}
+
+/// The mixed-read warning of rrs catalogue calls, shared with the 16S 3' end.
+pub(super) fn rrs_mixed_warning(snp_calls: &[RrsSnpCall]) -> Option<String> {
+    mixed_resistance_warning(snp_calls.iter().filter_map(|c| {
+        c.resistance_alt()?;
+        let listed = |b| c.resistance_bases.contains_key(&b);
+        Some(if mixed_with_susceptible(c.query_base?, listed) {
+            ResistanceEvidence::Mixed(c.call_tag())
+        } else {
+            ResistanceEvidence::Clear
+        })
+    }))
+}
+
 /// Returns `Some(false)` if any observed SNP base is a resistance-conferring alt (or a mixed
 /// basecall including one), or `None` if no resistance alt is observed.
 pub fn is_susceptible_rrs(snp_calls: &[RrsSnpCall]) -> Option<bool> {
@@ -381,6 +402,7 @@ pub fn identify_sequence_16s(query: &[u8]) -> Vec<SeqIdHit> {
                 erm41_position_28_opt: None,
                 rrs3end_position_1248_opt: None,
                 rrl_position_2058_2059_opt: None,
+                rrl_hidden_peak_opt: None,
             }
         })
         .collect();
@@ -415,6 +437,19 @@ mod tests {
         let mut calls = crate::sequencing::SusceptibilityCalls::default();
         calls.rrs.snp_calls = vec![call(None)];
         assert_eq!(calls.to_string(), "");
+    }
+
+    #[test]
+    fn warning_only_when_resistance_rests_on_a_mix() {
+        let warning = |calls: &[Option<u8>]| {
+            rrs_mixed_warning(&calls.iter().map(|&b| call(b)).collect::<Vec<_>>())
+        };
+        let text = warning(&[Some(b'W')]).expect("A/T with wild type T");
+        assert!(text.contains("T1373W (mixed A/T"), "{text}");
+        assert_eq!(warning(&[Some(b'A')]), None);
+        assert_eq!(warning(&[Some(b'T')]), None);
+        // Unambiguous evidence besides the mixed call: nothing to warn about.
+        assert_eq!(warning(&[Some(b'W'), Some(b'A')]), None);
     }
 
     #[test]

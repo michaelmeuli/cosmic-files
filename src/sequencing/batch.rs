@@ -20,8 +20,9 @@ use walkdir::WalkDir;
 
 pub use super::ab1_filename::{Ab1Gene, RpoBRegion, parse_ab1_filename};
 use super::{
-    DESC_MASSILIENSE, MAX_HITS_PER_SOURCE, MIN_RRS3END_SPECIES_IDENTITY, MIN_SEQ_ID_IDENTITY,
-    RefSource, SeqIdHit, SusceptibilityCalls, best_snp_hit, canonical_binomial,
+    Ab1Channels, DESC_MASSILIENSE, MAX_HITS_PER_SOURCE, MIN_RRS3END_SPECIES_IDENTITY,
+    MIN_SEQ_ID_IDENTITY, RefSource, SeqIdHit, SusceptibilityCalls, best_snp_hit,
+    canonical_binomial,
     disk_cache::DiskCache,
     erm41::{Erm41SusceptibilityCalls, identify_sequence_erm41, is_susceptible_erm41},
     hits_from,
@@ -32,7 +33,7 @@ use super::{
     rpob::{RpobSusceptibilityCalls, identify_sequence_rpob, is_susceptible_rpob},
     rrl::{
         RrlSusceptibilityCalls, identify_sequence_rrl_ntm, is_susceptible_rrl,
-        is_susceptible_rrl_by_snp_calls_rare,
+        is_susceptible_rrl_by_snp_calls_rare, secondary_peak_2058_2059,
     },
     rrl_mtb::{RrlMtbSusceptibilityCalls, identify_sequence_rrl_mtb, is_susceptible_rrl_mtb},
     rrs::{
@@ -296,7 +297,9 @@ pub struct SampleSusceptibilityRecord {
 /// 44: a 16S 3'-end read is named *M. marinum* / *M. ulcerans* from position 1248, supported by
 ///     the sample's 16S read (or a hit above 99 %), else "not diagnostic (top: …)" instead of
 ///     an empty species.
-pub(crate) const ANALYSIS_VERSION: u32 = 44;
+/// 46: mixed-read warnings: rrl second peaks at 2058/2059 are read from the trace, and mixed
+///     bases at rrl 2058/2059 and erm(41) position 28 have their own position calls.
+pub(crate) const ANALYSIS_VERSION: u32 = 46;
 
 impl SampleSusceptibilityRecord {
     /// Highest identity over both reference sources; the report filters on this, so targets
@@ -393,6 +396,7 @@ pub fn susceptibility_from_hits(hits: &[SeqIdHit]) -> (Option<bool>, Susceptibil
                 rrl_pos,
                 &rrl_hit.rrl_snp_calls,
             ),
+            hidden_peak: hit.rrl_hidden_peak_opt,
         },
         rrs: RrsSusceptibilityCalls {
             snp_calls: rrs_hit.rrs_snp_calls.clone(),
@@ -806,6 +810,12 @@ fn align_ab1(path: &Path) -> Option<(String, Option<Ab1Gene>, String, Vec<SeqIdH
     let ab1_seq = parse_ab1_sequence(&bytes);
     let ab1_qual = parse_ab1_quality(&bytes);
 
+    // Only the trace can show a mixed position that the basecaller wrote as a single base.
+    let rrl_hidden_peak = matches!(gene, Some(Ab1Gene::Rrl))
+        .then(|| Ab1Channels::from_bytes(&bytes))
+        .flatten()
+        .and_then(|chrom| secondary_peak_2058_2059(&chrom));
+
     let mut seq_id_hits = match (ab1_seq.as_ref(), gene) {
         (Some(seq), Some(gene)) => {
             let trimmed: &[u8] = match &ab1_qual {
@@ -835,6 +845,9 @@ fn align_ab1(path: &Path) -> Option<(String, Option<Ab1Gene>, String, Vec<SeqIdH
     // in the preview's `ab1_susceptibility` — so drop them from the rest.
     for hit in seq_id_hits.iter_mut().skip(1) {
         hit.pnca_snp_calls = Vec::new();
+    }
+    for hit in &mut seq_id_hits {
+        hit.rrl_hidden_peak_opt = rrl_hidden_peak;
     }
     Some((sample_id, gene, file_name, seq_id_hits))
 }
@@ -1066,7 +1079,7 @@ pub(crate) fn within_report_age(
 /// rrs3end_snp_calls, rrs3end_susceptible, pnca_snp_calls, pnca_susceptible, file_created,
 /// rpob_snp_calls, rpob_susceptible, rpob_species_validated, species_gtdb, identity_gtdb_pct,
 /// rrs_mtb_snp_calls, rrs_mtb_susceptible, rrs_mtb_species_validated, rrl_mtb_snp_calls,
-/// rrl_mtb_susceptible, rrl_mtb_species_validated`.
+/// rrl_mtb_susceptible, rrl_mtb_species_validated, warning`.
 /// `species`/`identity_pct` are the NCBI call; later additions (rpoB, GTDB, Mtb rrs) are
 /// appended so existing column positions stay stable.
 pub fn write_ab1_csv(
@@ -1112,6 +1125,7 @@ pub fn write_ab1_csv(
         "rrl_mtb_snp_calls",
         "rrl_mtb_susceptible",
         "rrl_mtb_species_validated",
+        "warning",
     ])?;
 
     for rec in records {
@@ -1255,6 +1269,7 @@ pub fn write_ab1_csv(
             rrl_mtb_snps.as_str(),
             rrl_mtb_sus.as_str(),
             rrl_mtb_validated,
+            rec.susceptibility_calls.warnings().join(" ").as_str(),
         ])?;
     }
 
@@ -1333,6 +1348,7 @@ pub fn write_rare_mutations_csv(
         "rrl_mtb_snp_calls",
         "rrl_mtb_susceptible",
         "rrl_mtb_species_validated",
+        "warning",
     ])?;
 
     for rec in &rare {
@@ -1443,6 +1459,7 @@ pub fn write_rare_mutations_csv(
             rrl_mtb_snps.as_str(),
             rrl_mtb_sus.as_str(),
             rrl_mtb_validated,
+            rec.susceptibility_calls.warnings().join(" ").as_str(),
         ])?;
     }
 
@@ -1619,6 +1636,7 @@ mod tests {
             erm41_position_28_opt: None,
             rrs3end_position_1248_opt: None,
             rrl_position_2058_2059_opt: None,
+            rrl_hidden_peak_opt: None,
         }
     }
 
@@ -1993,6 +2011,7 @@ mod tests {
                 erm41_position_28_opt: None,
                 rrs3end_position_1248_opt: None,
                 rrl_position_2058_2059_opt: None,
+                rrl_hidden_peak_opt: None,
             }],
             analysis_version: ANALYSIS_VERSION,
         }

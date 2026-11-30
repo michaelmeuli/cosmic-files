@@ -39,7 +39,9 @@ rrl Mtb, rpoB, pncA) align the read to an H37Rv reference and use its numbering.
 
 1. The primers are trimmed (`ERM41_FWD_START` / `_END`).
 2. **Position 28** is read between its anchors: C, G or A = susceptible; **T28 = inducible
-   resistance**. Any other base there (such as `N`) is `Undetermined` and gives no verdict.
+   resistance**. A mixed basecall that includes T (e.g. `Y` = C/T) is `MixedT28`: no verdict,
+   but a [mixed-read warning](#4-mixed-read-warnings). Any other base there (such as `N`) is
+   `Undetermined` and gives no verdict.
 3. **Loss-of-function SNPs** from ntm-db (`p.<Wt><pos><Alt>` rows, stops written `*` or `Ter`)
    are called on the read's alignment to the *M. abscessus* reference, whichever subspecies it
    matches best, since the catalogue uses that reference's coordinates. A call needs the read's
@@ -54,8 +56,11 @@ rrl Mtb, rpoB, pncA) align the read to an H37Rv reference and use its numbering.
 
 - Position 2058/2059 (read between the anchors): A/A = wild type (susceptible); a non-A base
   at either position = resistant. A mixed basecall that includes a non-A base (IUPAC code such
-  as `R` = A/G, a heteroresistant population) also counts as resistant. An `N` gives
-  `Undetermined`.
+  as `R` = A/G, a heteroresistant population) also counts as resistant; it is shown as
+  `Mutation 2058/2059 (mixed basecall)` unless the other position is mutated without A. An `N`
+  gives `Undetermined`.
+- A base called A at 2058/2059 can hide a second peak in the trace. That is read from the AB1
+  channels and gives a [mixed-read warning](#4-mixed-read-warnings), not another verdict.
 - Catalogue SNPs: any resistance allele gives **resistant**, even when 2058/2059 is wild type or
   not called. This includes a mixed basecall containing one, tagged e.g.
   `A2270R (mixed A/G; …)`. Sites the read doesn't cover are left out of the tags.
@@ -242,7 +247,36 @@ from the unfiltered top 10 per source, while a preview pane recomputes them from
 differ from the report. **Show alignments below 96% identity** recomputes the pane from the
 unfiltered hits.
 
-## 4. Where the evidence is shown
+## 4. Mixed-read warnings
+
+A warning marks a verdict that rests on, or may be hiding, a mixed population. It **never
+changes a verdict**. `SusceptibilityCalls::warnings` collects one text per gene.
+
+| Case | Genes | Condition |
+|---|---|---|
+| Mixed resistance | rrl, rrs, 16S 3′ end, rrs Mtb, rrl Mtb, pncA, rpoB | The gene is resistant and **all** its resistance evidence is a mixed call that includes a non-resistance allele (wild type or not graded as resistance) |
+| Hidden second peak | rrl (NTM) only | The gene is susceptible, a base at *E. coli* 2058/2059 is called A, and another channel has a local peak at least 0.25 times the stronger of the two signals (`RRL_SECONDARY_PEAK_RATIO`) |
+| Mixed position 28 | erm(41) | Position 28 is a mixed basecall including T and the gene has no verdict |
+
+No mixed-resistance warning is given when any resistance evidence is unambiguous: a single
+resistance base, a mix of resistance alleles only (e.g. C/T at 2058), a listed indel, the rrl
+insertion, or a protocol double mutation with two single bases.
+
+Limits of the hidden-peak check:
+
+- Only rrl 2058/2059 is checked. Other genes and sites can report `S` over a second peak without
+  a warning.
+- It needs one of the two flanks in the basecalls (`find_rrl_ntm_display_window`). A susceptible
+  verdict taken from the alignment alone is not checked.
+- Only true local maxima within 3 scans of the called peak count, so shoulders do not.
+- The ratio was set on only six local reads (hidden peak 0.60, clean sites up to 0.02, one
+  resistant read 0.25). The absence of a warning does not prove a pure population.
+
+Warnings appear in the preview pane in front of the verdict (in the destructive theme colour), in
+the PDF (`(!)` in "Susceptible", the text first in "Calls", both red) and in the CSV column
+`warning`. A susceptible file with a warning stays listed when susceptible files are hidden.
+
+## 5. Where the evidence is shown
 
 `SusceptibilityCalls` keeps the full evidence for each gene, not only the verdict. Its `Display`
 output is the "Calls" column of the PDF; the CSV has one column per gene and field (see
