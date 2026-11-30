@@ -167,6 +167,7 @@ Positions outside the aligned region, or on a gap, give no call.
 
 Hits are sorted by identity. On equal identity, every gene except erm(41), hsp65 and pncA puts
 the longer alignment first (`sort_hits_by_identity`), so a full gene beats a short amplicon.
+pncA lists all NCBI hits before the GTDB hits, since only the NCBI hits carry calls.
 `truncate_per_source` keeps the top 10 per source.
 
 ---
@@ -183,7 +184,7 @@ the longer alignment first (`sort_hits_by_identity`), so a full gene beats a sho
 | rrs_mtb | `myco_rrs.fasta` + `rrs_289_261`; calls on H37Rv rrs | WHO catalogue |
 | hsp65 | `myco_hsp65.fasta` + `hsp65_TB11_TB12`, `hsp65_TB11_TB12w` | none |
 | rpob | per region (see `RpoBRegion`); calls on H37Rv rpoB CDS | rifampicin, Mtb regions only |
-| pnca | H37Rv, *M. bovis*, *M. canettii* | WHO catalogue, indels |
+| pnca | H37Rv, *M. bovis*, *M. canettii* + `pncA_Ber` (*M. tuberculosis* complex entries) | WHO catalogue, indels |
 
 Details: [REFERENCES.md](REFERENCES.md#2-which-target-uses-which-references) and
 [RESISTANCE.md](RESISTANCE.md#2-per-gene).
