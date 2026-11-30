@@ -49,7 +49,7 @@ call.
 | rpoB, Mtb Xpert region | none; calls on the H37Rv rpoB CDS | `rpoB_Xpert_F1_R`, `_F2_R`, `_F2_R2` |
 | hsp65 | `myco_hsp65.fasta` (type material + ntm-db groEL2) | `hsp65_TB11_TB12`, `hsp65_TB11_TB12w` |
 | erm(41) | three subspecies references (*abscessus*, *bolletii*, *massiliense*) | none; the GTDB call repeats the NCBI call from the same three references |
-| pncA | H37Rv, *M. bovis*, *M. canettii* (CDS + 50 bp promoter, ≥ 500 bp) | none |
+| pncA | H37Rv, *M. bovis*, *M. canettii* (CDS + 50 bp promoter, ≥ 500 bp) | `pncA_Ber`, *M. tuberculosis* complex entries only (species call; no resistance calls) |
 
 `references/` holds many more amplicon files than these (embB, gyrA, katG, …). Only the files
 named in a `REF_AMPLICON_*` constant in [mod.rs](../src/sequencing/mod.rs) are used.
