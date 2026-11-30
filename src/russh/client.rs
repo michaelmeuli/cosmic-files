@@ -897,6 +897,19 @@ pub async fn run_tbprofiler(
         first_parent.to_string_lossy().into_owned()
     };
 
+    // Unquoted like in the sbatch command, so both expand the path the same way.
+    let res = client
+        .execute(&format!("mkdir -p {}", tb_config.out_dir))
+        .await?;
+    if res.exit_status != 0 {
+        return Err(anyhow::anyhow!(
+            "Failed to create output directory {} (exit {}):\nstderr:\n{}",
+            tb_config.out_dir,
+            res.exit_status,
+            res.stderr
+        ));
+    }
+
     let command_run_tbprofiler = format!(
         "sbatch --parsable --array 0-{} {} \"{}\" {} {} {}",
         array_end,
