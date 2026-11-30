@@ -2991,7 +2991,7 @@ impl App {
                 .add_maybe(self.microsynth_settings_password())
                 .extend(self.email_settings())
                 .add(
-                    widget::settings::item::builder("AB1 cache file").control(
+                    widget::settings::item::builder("AB1 cache dir").control(
                         widget::text_input("", &self.config.tb_config.ab1_cache_path)
                             .on_input(Message::SetTbAb1CachePath),
                     ),
@@ -3025,7 +3025,7 @@ impl App {
                         ),
                 )
                 .add(
-                    widget::settings::item::builder("AB1 cache file 2").control(
+                    widget::settings::item::builder("AB1 cache dir 2").control(
                         widget::text_input("", &self.config.tb_config.ab1_cache_path_2)
                             .on_input(Message::SetTbAb1CachePath2),
                     ),
