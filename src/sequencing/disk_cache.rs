@@ -10,7 +10,8 @@
 
 use super::batch::{ANALYSIS_VERSION, SampleSusceptibilityRecord};
 use rusqlite::{
-    Connection, ErrorCode, OpenFlags, OptionalExtension, Transaction, TransactionBehavior, params,
+    Connection, ErrorCode, OpenFlags, OptionalExtension, Transaction, TransactionBehavior, ffi,
+    params,
 };
 use std::collections::HashSet;
 use std::path::{Path, PathBuf};
@@ -88,9 +89,10 @@ impl PendingRow {
 }
 
 impl DiskCache {
-    /// Opens (or creates) the cache at `path`. A file that isn't a usable SQLite database is
-    /// renamed to `<name>.corrupt` and replaced by a fresh one. Returns `None`, after logging,
-    /// if the cache can't be opened at all; callers then run uncached.
+    /// Opens (or creates) the cache at `path`. A file that isn't a usable SQLite database, or
+    /// fails [`check_integrity`], gets the extension `.corrupt` and is replaced by a fresh one.
+    /// Returns `None`, after logging, if the cache can't be opened at all; callers then run
+    /// uncached.
     pub(crate) fn open(path: &Path) -> Option<Self> {
         if let Some(parent) = path.parent()
             && !parent.as_os_str().is_empty()
@@ -121,7 +123,8 @@ impl DiskCache {
             Err(e) if is_corruption(&e) => {
                 let corrupt = path.with_extension("corrupt");
                 log::warn!(
-                    "ab1 cache: {} is unreadable ({e}); moving it to {} and starting afresh",
+                    "ab1 cache: {} is unreadable or damaged ({e}); moving it to {} and starting \
+                     afresh",
                     path.display(),
                     corrupt.display()
                 );
@@ -171,6 +174,7 @@ impl DiskCache {
         // Rollback journal rather than WAL: no long-lived -wal/-shm side files, which matters
         // when the cache sits on a network share. A no-op (no write) when already set.
         conn.pragma_update(None, "journal_mode", "DELETE")?;
+        check_integrity(&conn)?;
         let version: i64 = conn.pragma_query_value(None, "user_version", |r| r.get(0))?;
         // Only touch the schema when it differs (a new file has version 0): writing it on
         // every open would wait on, and fail behind, a scan holding the write lock.
@@ -389,6 +393,22 @@ impl Drop for DiskCache {
     }
 }
 
+/// Checks the structure of every page (`PRAGMA quick_check`, which reads the whole database):
+/// damage past the header otherwise only shows as failing queries, scan after scan. Reported
+/// damage is returned as [`ErrorCode::DatabaseCorrupt`].
+fn check_integrity(conn: &Connection) -> rusqlite::Result<()> {
+    // One finding is enough; a sound database gives the single row "ok".
+    let report: String = conn.query_row("PRAGMA quick_check(1)", [], |r| r.get(0))?;
+    if report == "ok" {
+        Ok(())
+    } else {
+        Err(rusqlite::Error::SqliteFailure(
+            ffi::Error::new(ffi::SQLITE_CORRUPT),
+            Some(report),
+        ))
+    }
+}
+
 /// `true` for errors meaning the file exists but isn't a usable SQLite database.
 fn is_corruption(e: &rusqlite::Error) -> bool {
     matches!(
@@ -578,6 +598,35 @@ mod tests {
         cache.put("a", 1, 1, &record("a"));
         assert!(cache.get("a", 1, 1).is_some());
         assert!(path.with_extension("corrupt").is_file());
+    }
+
+    #[test]
+    fn damaged_page_is_detected_and_rebuilt() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("c.sqlite");
+        {
+            let mut cache = DiskCache::open(&path).unwrap();
+            let large = record(&"x".repeat(2_000));
+            for i in 0..20 {
+                cache.put(&format!("f{i}"), 1, 1, &large);
+            }
+        }
+        // Keep the first two pages (header, schema, table root) and damage all that follow.
+        let page_size: i64 = Connection::open(&path)
+            .unwrap()
+            .pragma_query_value(None, "page_size", |r| r.get(0))
+            .unwrap();
+        let intact = 2 * usize::try_from(page_size).unwrap();
+        let mut bytes = std::fs::read(&path).unwrap();
+        assert!(bytes.len() > 4 * intact, "too few pages to damage");
+        bytes[intact..].fill(0xA5);
+        std::fs::write(&path, &bytes).unwrap();
+
+        let mut cache = DiskCache::open(&path).expect("recreated");
+        assert!(path.with_extension("corrupt").is_file());
+        assert!(cache.get("f0", 1, 1).is_none());
+        cache.put("a", 1, 1, &record("a"));
+        assert!(cache.get("a", 1, 1).is_some());
     }
 
     #[test]

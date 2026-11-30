@@ -55,7 +55,7 @@ files.
 | [rpob.rs](../src/sequencing/rpob.rs) | 18 | Reference pools, H37Rv coordinates, RRDR codons and indels, susceptible only with full coverage, species flag |
 | [rrs_mtb.rs](../src/sequencing/rrs_mtb.rs) | 15 | Mtb rrs positions, both strands, mixed calls, deletions, interim and uncertain variants |
 | [rrl_mtb.rs](../src/sequencing/rrl_mtb.rs) | 13 | Linezolid alleles, protocol double mutations, insertions, deletions, uncovered sites |
-| [disk_cache.rs](../src/sequencing/disk_cache.rs) | 8 | Round trip, staleness, analysis version, pruning, corrupt file, reading during a scan |
+| [disk_cache.rs](../src/sequencing/disk_cache.rs) | 12 | Round trip, staleness, analysis version, pruning, corrupt file and damaged page, buffered writes, busy database, reading during a write |
 | [hsp65.rs](../src/sequencing/hsp65.rs) | 8 | Species identification, primer trimming, accessions, ties |
 | [microsynth.rs](../src/sequencing/microsynth.rs) | 8 (1 ignored) | Login error detection, file filters, overwrite rules, zip extraction |
 | [rrs.rs](../src/sequencing/rrs.rs) | 7 | Aminoglycoside SNP calls, coverage and deletions, catalogue integrity |
