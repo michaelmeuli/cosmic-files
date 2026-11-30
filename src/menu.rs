@@ -19,6 +19,7 @@ use crate::config::{Config, ContextActionPreset, TBConfig};
 use crate::fl;
 use crate::item::ItemMetadata;
 use crate::location::{Location, SearchLocation};
+use crate::sequencing::ab1_filename::Ab1Gene;
 use crate::tab::{self, HeadingOptions, LocationMenuAction, Tab};
 use crate::trash::{Trash, TrashExt};
 
@@ -666,6 +667,25 @@ pub fn menu_bar<'a>(
         (fl!("move-to-trash"), Action::Delete)
     };
 
+    let only_lab_genes = tab_opt.is_some_and(|tab| tab.config.only_lab_genes);
+    let mut lab_gene_items = vec![
+        menu::Item::CheckBox(
+            fl!("only-show-selected-genes"),
+            None,
+            only_lab_genes,
+            Action::ToggleOnlyLabGenes,
+        ),
+        menu::Item::Divider,
+    ];
+    lab_gene_items.extend(Ab1Gene::ALL.map(|gene| {
+        menu::Item::CheckBox(
+            gene.label().to_string(),
+            None,
+            tab_opt.is_some_and(|tab| tab.config.lab_genes.contains(gene)),
+            Action::ToggleLabGene(gene),
+        )
+    }));
+
     responsive_menu_bar()
         .item_height(ItemHeight::Dynamic(40))
         .item_width(ItemWidth::Uniform(360))
@@ -761,6 +781,7 @@ pub fn menu_bar<'a>(
                             tab_opt.is_some_and(|tab| tab.config.show_susceptible),
                             Action::ToggleShowSusceptible,
                         ),
+                        menu::Item::Folder(fl!("tb-lab-genes"), lab_gene_items),
                         menu::Item::CheckBox(
                             fl!("list-directories-first"),
                             None,

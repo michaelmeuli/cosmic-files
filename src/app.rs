@@ -82,6 +82,7 @@ use crate::operation::{
 use crate::russh::{
     CLIENTS, ClientAuth, ClientItem, ClientItems, ClientKey, ClientMessage, SlurmJobId, same_uri,
 };
+use crate::sequencing::ab1_filename::Ab1Gene;
 use crate::spawn_detached::spawn_detached;
 use crate::tab::{self, HOVER_DURATION, HeadingOptions, SORT_OPTION_FALLBACK, Tab};
 use crate::trash::{Trash, TrashExt};
@@ -202,6 +203,8 @@ pub enum Action {
     TabViewGrid,
     TabViewList,
     ToggleFoldersFirst,
+    ToggleLabGene(Ab1Gene),
+    ToggleOnlyLabGenes,
     ToggleShowHidden,
     ToggleShowSusceptible,
     ToggleSort(HeadingOptions),
@@ -288,6 +291,8 @@ impl Action {
             Self::TabViewGrid => Message::TabView(entity_opt, tab::View::Grid),
             Self::TabViewList => Message::TabView(entity_opt, tab::View::List),
             Self::ToggleFoldersFirst => Message::ToggleFoldersFirst,
+            Self::ToggleLabGene(gene) => Message::ToggleLabGene(*gene),
+            Self::ToggleOnlyLabGenes => Message::ToggleOnlyLabGenes,
             Self::ToggleShowHidden => Message::ToggleShowHidden,
             Self::ToggleShowSusceptible => Message::ToggleShowSusceptible,
             Self::ToggleSort(sort) => {
@@ -499,6 +504,8 @@ pub enum Message {
     TimeConfigChange(TimeConfig),
     ToggleContextPage(ContextPage),
     ToggleFoldersFirst,
+    ToggleLabGene(Ab1Gene),
+    ToggleOnlyLabGenes,
     ToggleShowHidden,
     ToggleShowSusceptible,
     ToggleShowAsSamples,
@@ -5779,6 +5786,16 @@ impl Application for App {
             Message::ToggleFoldersFirst => {
                 let mut config = self.config.tab;
                 config.folders_first = !config.folders_first;
+                return self.update(Message::TabConfig(config));
+            }
+            Message::ToggleLabGene(gene) => {
+                let mut config = self.config.tab;
+                config.lab_genes.toggle(gene);
+                return self.update(Message::TabConfig(config));
+            }
+            Message::ToggleOnlyLabGenes => {
+                let mut config = self.config.tab;
+                config.only_lab_genes = !config.only_lab_genes;
                 return self.update(Message::TabConfig(config));
             }
             Message::ToggleShowHidden => {
