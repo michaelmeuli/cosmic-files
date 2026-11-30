@@ -123,7 +123,7 @@ touches this folder.
 
 | Target | Species call (per source) |
 |---|---|
-| 16S (5′ part) | Hits within 0.1 % of the best (`TIE_IDENTITY`) are tied. Tied species with a group get the group name; a tie across groups lists each. Ties without a group are joined by epithet. |
+| 16S (5′ part) | Hits within 0.1 % of the best (`TIE_IDENTITY`) are tied. Tied species with a group get the group name; a tie across groups reads "Mycobacterium sp.". Ties without a group are joined by epithet. |
 | 16S 3′ end | Only *M. marinum* or *M. ulcerans*; otherwise empty. |
 | rpoB | Description of the best hit; no grouping, no tie joining. *M. abscessus* subspecies are named like erm(41) (`DESC_*`). |
 | all others | Description of the best hit. |
@@ -147,7 +147,7 @@ alignment first (`sort_hits_by_identity`), so a full gene beats a short amplicon
 Rules:
 
 - If any tied hit has a group, tied species without one are left out.
-- A tie across groups lists each: "M. avium complex (MAC) / M. simiae complex".
+- A tie across groups names none of them: "Mycobacterium sp.".
 - Ties without any group are joined by epithet: "Mycobacterium szulgai/malmoense".
 - The lookup reads NCBI's split genera (`MYCOBACTERIUM_SYNONYMS`: *Mycobacteroides*,
   *Mycolicibacterium*, …) and bracketed `[Mycobacterium]` as GTDB's *Mycobacterium*.

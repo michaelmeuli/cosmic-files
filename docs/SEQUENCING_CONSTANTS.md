@@ -36,6 +36,8 @@ line for the new version to the history in the constant's doc comment. More chec
 |---|---|---|---|
 | `MIN_SEQ_ID_IDENTITY` | 96 | [mod.rs](../src/sequencing/mod.rs) | One threshold for two purposes that must agree. **Reporting:** a read is in the CSV and PDF reports and gets preview calls only if its best hit (NCBI or GTDB) reaches it. **Caching:** only hits reaching it are stored in any AB1 cache (`retain_cacheable`); lower hits are re-aligned on request and never cached. Species and calls of a record come from the unfiltered hits. Until version 33 these were two values (80 and 98). |
 | `MIN_RRS3END_SPECIES_IDENTITY` | 99 | [mod.rs](../src/sequencing/mod.rs) | Report species of a 16S 3′-end read whose sample has no 16S read: a *M. marinum* / *M. ulcerans* hit must be above it. |
+| `RRL_SECONDARY_PEAK_RATIO` | 0.25 | [rrl.rs](../src/sequencing/rrl.rs) | A second trace peak at rrl 2058/2059 of at least this fraction of the stronger signal gives a mixed-read warning. Set on few reads. |
+| `PEAK_SEARCH_SCANS` | 3 scans | [rrl.rs](../src/sequencing/rrl.rs) | Scans on either side of a called peak searched for each channel's local maximum. |
 | `MAX_HITS_PER_SOURCE` | 10 | [mod.rs](../src/sequencing/mod.rs) | Hits kept per reference source (NCBI, GTDB), cached or shown. |
 | `TIE_IDENTITY` | 0.1 | [batch.rs](../src/sequencing/batch.rs) | Hits within this many percentage points of the best 16S hit are reported together. |
 | `MIN_H37RV_IDENTITY` | 80 | [rpob.rs](../src/sequencing/rpob.rs), [rrl_mtb.rs](../src/sequencing/rrl_mtb.rs), [rrs_mtb.rs](../src/sequencing/rrs_mtb.rs) | Minimum identity to the H37Rv reference for any Mtb call; one constant per module. NTM reads align at about 85–92 % and are still called, flagged by `species_validated`. Independent of `MIN_SEQ_ID_IDENTITY`. |
@@ -165,7 +167,7 @@ can silently change calls.
 
 | Name | Value | Defined in | Meaning |
 |---|---|---|---|
-| `ANALYSIS_VERSION` | 42 | [batch.rs](../src/sequencing/batch.rs) | Version of the analysis stored with cached records (see §1). |
+| `ANALYSIS_VERSION` | 46 | [batch.rs](../src/sequencing/batch.rs) | Version of the analysis stored with cached records (see §1). |
 | `SCHEMA_VERSION` | 1 | [disk_cache.rs](../src/sequencing/disk_cache.rs) | SQLite table layout. A database with another `user_version` is recreated. |
 | `BATCH_COMMIT_EVERY` | 20 | [disk_cache.rs](../src/sequencing/disk_cache.rs) | Upserts per transaction during a scan. |
 | *(literal)* busy timeout | 5 s | [disk_cache.rs](../src/sequencing/disk_cache.rs) | How long SQLite waits for a lock. |

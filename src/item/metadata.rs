@@ -421,6 +421,18 @@ impl ItemMetadata {
         }
     }
 
+    /// `true` if a verdict of this file rests on, or may be hiding, a mixed population
+    /// ([`SusceptibilityCalls::warnings`]).
+    pub fn has_susceptibility_warning(&self) -> bool {
+        match self {
+            Self::Path {
+                susceptibility_calls,
+                ..
+            } => !susceptibility_calls.warnings().is_empty(),
+            _ => false,
+        }
+    }
+
     pub fn susceptibility_calls(&self) -> SusceptibilityCalls {
         match self {
             Self::Path {

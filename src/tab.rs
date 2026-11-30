@@ -3805,7 +3805,11 @@ impl Tab {
                     hidden += 1;
                     continue;
                 }
-                if matches!(item.metadata.is_susceptible(), Some(true)) && !show_susceptible {
+                // A susceptible file with a mixed-read warning stays visible.
+                if matches!(item.metadata.is_susceptible(), Some(true))
+                    && !show_susceptible
+                    && !item.metadata.has_susceptibility_warning()
+                {
                     item.state.pos_opt.set(None);
                     item.state.rect_opt.set(None);
                     susceptible_hidden += 1;
@@ -4142,7 +4146,11 @@ impl Tab {
                     hidden += 1;
                     continue;
                 }
-                if matches!(item.metadata.is_susceptible(), Some(true)) && !show_susceptible {
+                // A susceptible file with a mixed-read warning stays visible.
+                if matches!(item.metadata.is_susceptible(), Some(true))
+                    && !show_susceptible
+                    && !item.metadata.has_susceptibility_warning()
+                {
                     item.state.pos_opt.set(None);
                     item.state.rect_opt.set(None);
                     susceptible_hidden += 1;

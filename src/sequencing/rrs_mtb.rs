@@ -11,8 +11,9 @@
 use super::pnca::MutationRow;
 use super::tb_data::confidence_rank;
 use super::{
-    REF_AMPLICON_RRS_MTB, REF_MYCO_RRS, REF_RRS_H37RV, RefPool, SeqIdHit, align_to_ref,
-    base_at_ref_pos, canonical_binomial, iupac_bases, listed_alt, parse_fasta_seq, ref_pool,
+    REF_AMPLICON_RRS_MTB, REF_MYCO_RRS, REF_RRS_H37RV, RefPool, ResistanceEvidence, SeqIdHit,
+    align_to_ref, base_at_ref_pos, canonical_binomial, iupac_bases, listed_alt,
+    mixed_resistance_warning, mixed_with_susceptible, parse_fasta_seq, ref_pool,
     reverse_complement, sort_hits_by_identity, trim_alignment_ends,
 };
 use serde::{Deserialize, Serialize};
@@ -257,6 +258,21 @@ pub struct RrsMtbSusceptibilityCalls {
     pub species_validated: bool,
 }
 
+impl RrsMtbSusceptibilityCalls {
+    /// Warns when the resistant verdict rests only on mixed basecalls.
+    pub fn warning(&self) -> Option<String> {
+        mixed_resistance_warning(self.snp_calls.iter().filter_map(|c| {
+            c.resistance_alt()?;
+            let listed = |b| c.resistance_bases.contains_key(&b);
+            Some(if mixed_with_susceptible(c.query_base?, listed) {
+                ResistanceEvidence::Mixed(c.call_tag())
+            } else {
+                ResistanceEvidence::Clear
+            })
+        }))
+    }
+}
+
 /// Returns `Some(false)` if any observed base is a resistance-conferring alt (or a mixed
 /// basecall including one), or `None` otherwise: a wild-type read gets no susceptible verdict.
 pub fn is_susceptible_rrs_mtb(snp_calls: &[RrsMtbSnpCall]) -> Option<bool> {
@@ -451,6 +467,7 @@ pub fn identify_sequence_rrs_mtb(query: &[u8]) -> Vec<SeqIdHit> {
                 erm41_position_28_opt: None,
                 rrs3end_position_1248_opt: None,
                 rrl_position_2058_2059_opt: None,
+                rrl_hidden_peak_opt: None,
             }
         })
         .collect();
@@ -605,6 +622,15 @@ mod tests {
         assert!(tag.starts_with("A1401R (mixed A/G; amikacin"), "{tag}");
         assert!(tag.ends_with("E.coli: A1408G)"), "{tag}");
         assert!(rrs_mtb_statement(&calls).starts_with("Predicted amikacin"));
+        let warning = |read: &[u8]| {
+            RrsMtbSusceptibilityCalls {
+                snp_calls: call_rrs_mtb(read),
+                ..Default::default()
+            }
+            .warning()
+        };
+        assert!(warning(&amplicon_with(1401, b'R')).is_some());
+        assert_eq!(warning(&amplicon_with(1401, b'G')), None);
     }
 
     #[test]
