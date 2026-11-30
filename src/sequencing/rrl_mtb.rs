@@ -13,8 +13,9 @@
 use super::pnca::MutationRow;
 use super::tb_data::confidence_rank;
 use super::{
-    GappedAlignment, REF_AMPLICON_RRL_MTB, REF_MYCO_RRL, REF_RRL_H37RV, RefPool, SeqIdHit,
-    align_to_ref, base_at_ref_pos, iupac_bases, listed_alt, parse_fasta_seq, ref_pool,
+    GappedAlignment, REF_AMPLICON_RRL_MTB, REF_MYCO_RRL, REF_RRL_H37RV, RefPool,
+    ResistanceEvidence, SeqIdHit, align_to_ref, base_at_ref_pos, iupac_bases, listed_alt,
+    mixed_resistance_warning, mixed_with_susceptible, parse_fasta_seq, ref_pool,
     reverse_complement, sort_hits_by_identity, trim_alignment_ends,
 };
 use serde::{Deserialize, Serialize};
@@ -229,6 +230,50 @@ pub struct RrlMtbSusceptibilityCalls {
     /// Whether a top hit is of the *M. tuberculosis* complex, the only one the catalogue and
     /// protocol apply to. `false` when there are no calls.
     pub species_validated: bool,
+}
+
+impl RrlMtbSusceptibilityCalls {
+    /// Warns when the resistant verdict rests only on mixed basecalls. A protocol double
+    /// mutation is unambiguous only when both halves are single bases.
+    pub fn warning(&self) -> Option<String> {
+        let mut evidence = Vec::new();
+        for call in &self.snp_calls {
+            if call.insertion_t {
+                evidence.push(ResistanceEvidence::Clear);
+            }
+            let (Some(base), Some(_)) = (call.query_base, call.resistance_alt()) else {
+                continue;
+            };
+            let listed = |b| call.who_alts.contains(&b) || call.protocol_alt == Some(b);
+            evidence.push(if mixed_with_susceptible(base, listed) {
+                ResistanceEvidence::Mixed(call.call_tag())
+            } else {
+                ResistanceEvidence::Clear
+            });
+        }
+        for pair in PROTOCOL_PAIRS {
+            let halves: Vec<(&RrlMtbSnpCall, u8)> = pair
+                .iter()
+                .filter_map(|&(pos, alt)| {
+                    self.snp_calls
+                        .iter()
+                        .find(|c| !c.outside_protocol && c.ref_pos + 1 == pos && c.shows(alt))
+                        .map(|c| (c, alt))
+                })
+                .collect();
+            if halves.len() == pair.len() {
+                evidence.push(
+                    if halves.iter().all(|&(c, alt)| c.query_base == Some(alt)) {
+                        ResistanceEvidence::Clear
+                    } else {
+                        let tags: Vec<String> = halves.iter().map(|(c, _)| c.call_tag()).collect();
+                        ResistanceEvidence::Mixed(tags.join(" + "))
+                    },
+                );
+            }
+        }
+        mixed_resistance_warning(evidence)
+    }
 }
 
 /// Every resistance-conferring mutation in `calls`, each with its source, e.g.
@@ -557,6 +602,7 @@ pub fn identify_sequence_rrl_mtb(query: &[u8]) -> Vec<SeqIdHit> {
                 erm41_position_28_opt: None,
                 rrs3end_position_1248_opt: None,
                 rrl_position_2058_2059_opt: None,
+                rrl_hidden_peak_opt: None,
             }
         })
         .collect();
@@ -738,6 +784,18 @@ mod tests {
                 "G2814K (mixed G/T; WHO interim, protocol 32.43604; E.coli: G2576T)"
             );
         }
+        let warning = |changes: &[(usize, u8)]| {
+            RrlMtbSusceptibilityCalls {
+                snp_calls: call_rrl_mtb(&mutated(changes)),
+                ..Default::default()
+            }
+            .warning()
+        };
+        assert!(warning(&[(2814, b'K')]).is_some());
+        assert_eq!(warning(&[(2814, b'T')]), None);
+        // A double mutation warns when a half is mixed, not when both are single bases.
+        assert!(warning(&[(2270, b'R'), (2737, b'A')]).is_some());
+        assert_eq!(warning(&[(2270, b'A'), (2737, b'A')]), None);
         // Lowercase bases are read the same.
         let lower = mutated(&[(2814, b'T')]).to_ascii_lowercase();
         assert_eq!(is_susceptible_rrl_mtb(&call_rrl_mtb(&lower)), Some(false));

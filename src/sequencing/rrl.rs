@@ -7,7 +7,8 @@
 //! per-species `variants.csv`, combined in [`is_susceptible_rrl`].
 
 use super::{
-    GappedAlignment, RefPool, SeqIdHit, align_to_ref, base_at_ref_pos, iupac_bases, ref_pool,
+    Ab1Channels, GappedAlignment, RefPool, ResistanceEvidence, SeqIdHit, align_to_ref,
+    base_at_ref_pos, iupac_bases, mixed_resistance_warning, mixed_with_susceptible, ref_pool,
     trim_alignment_ends,
 };
 use super::{REF_AMPLICON_RRL, REF_MYCO_RRL, RRL_ANCHOR_L, RRL_ANCHOR_R};
@@ -23,6 +24,89 @@ type RrlSnpMap = BTreeMap<usize, (u8, BTreeMap<u8, (Vec<String>, String)>)>;
 /// *E. coli* positions of the two diagnostic bases read between the anchors.
 const ECOLI_2058_2059: [u32; 2] = [2058, 2059];
 
+/// A second trace peak counts as a possible mixed population when it reaches this fraction of
+/// the stronger of the two signals.
+const RRL_SECONDARY_PEAK_RATIO: f32 = 0.25;
+
+/// Scans on either side of a called peak that are searched for a channel's local maximum.
+const PEAK_SEARCH_SCANS: usize = 3;
+
+/// A second peak at *E. coli* 2058 or 2059 that the basecall (wild-type A) doesn't show.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+pub struct RrlHiddenPeak {
+    /// *E. coli* position, 2058 or 2059.
+    pub ecoli: u32,
+    /// Base of the second peak, on the forward (rRNA) strand.
+    pub base: u8,
+    /// Trace height of the second peak.
+    pub second_height: i16,
+    /// Trace height of the called base.
+    pub called_height: i16,
+}
+
+/// The strongest second peak at *E. coli* 2058/2059 among the sites called A, if it reaches
+/// [`RRL_SECONDARY_PEAK_RATIO`]. Basecallers can write a single base for a mixed position, even
+/// the weaker one. Only true local maxima count, so the shoulder of a neighbouring peak doesn't.
+/// `None` also when the site isn't found in the basecalls.
+pub(crate) fn secondary_peak_2058_2059(chrom: &Ab1Channels) -> Option<RrlHiddenPeak> {
+    let (_, _, is_reverse, first) = find_rrl_ntm_display_window(&chrom.bases, &chrom.peak_locs)?;
+    // In read order: 2058, 2059 forward; the complements of 2059, 2058 on a reverse read.
+    let (positions, wildtype) = if is_reverse {
+        ([2059, 2058], b'T')
+    } else {
+        (ECOLI_2058_2059, b'A')
+    };
+    let mut found: Option<(f32, RrlHiddenPeak)> = None;
+    for (offset, ecoli) in positions.into_iter().enumerate() {
+        let i = usize::from(first) + offset;
+        let (Some(&base), Some(&scan)) = (chrom.bases.get(i), chrom.peak_locs.get(i)) else {
+            continue;
+        };
+        if !base.eq_ignore_ascii_case(&wildtype) {
+            continue;
+        }
+        let peak = |b: u8| {
+            chrom
+                .channel_for_base(b)
+                .and_then(|c| local_peak(&chrom.channels[c], usize::from(scan)))
+        };
+        let called = peak(wildtype).unwrap_or(0);
+        let Some((second, other)) = b"ACGT"
+            .iter()
+            .filter(|&&b| b != wildtype)
+            .filter_map(|&b| peak(b).map(|height| (height, b)))
+            .max_by_key(|&(height, _)| height)
+        else {
+            continue;
+        };
+        let ratio = f32::from(second) / f32::from(second.max(called).max(1));
+        if ratio >= RRL_SECONDARY_PEAK_RATIO && found.is_none_or(|(r, _)| ratio > r) {
+            let base = if is_reverse {
+                reverse_complement(&[other])[0]
+            } else {
+                other
+            };
+            let hidden = RrlHiddenPeak {
+                ecoli,
+                base,
+                second_height: second,
+                called_height: called,
+            };
+            found = Some((ratio, hidden));
+        }
+    }
+    found.map(|(_, hidden)| hidden)
+}
+
+/// The highest local maximum of `trace` within [`PEAK_SEARCH_SCANS`] of `scan`.
+fn local_peak(trace: &[i16], scan: usize) -> Option<i16> {
+    (scan.saturating_sub(PEAK_SEARCH_SCANS).max(1)..=scan + PEAK_SEARCH_SCANS)
+        .filter(|&i| i + 1 < trace.len())
+        .filter(|&i| trace[i] > 0 && trace[i] >= trace[i - 1] && trace[i] >= trace[i + 1])
+        .map(|i| trace[i])
+        .max()
+}
+
 /// The call at rrl positions 2058/2059 (*E. coli* numbering), the two best-characterized
 /// macrolide resistance sites in 23S rRNA.
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
@@ -35,6 +119,9 @@ pub enum RrlPosition2058_2059 {
     /// Both anchors were found but a base between them is unresolved (`N`) and the other is
     /// wildtype. Item metadata also shows a missing call (anchors not found) as `Undetermined`.
     Undetermined,
+    /// Resistance-conferring only through a mixed basecall that also includes wild-type A
+    /// (e.g. `R` = A/G); resistant, with a warning.
+    MixedMutation,
 }
 
 impl std::fmt::Display for RrlPosition2058_2059 {
@@ -43,6 +130,7 @@ impl std::fmt::Display for RrlPosition2058_2059 {
             Self::SusceptibleWildtype => write!(f, "A2058/A2059 wildtype"),
             Self::ResistanceConferringMutation => write!(f, "Mutation 2058/2059"),
             Self::Undetermined => write!(f, "2058/2059 undetermined"),
+            Self::MixedMutation => write!(f, "Mutation 2058/2059 (mixed basecall)"),
         }
     }
 }
@@ -53,7 +141,7 @@ impl RrlPosition2058_2059 {
     pub fn is_susceptible(&self) -> Option<bool> {
         match self {
             Self::SusceptibleWildtype => Some(true),
-            Self::ResistanceConferringMutation => Some(false),
+            Self::ResistanceConferringMutation | Self::MixedMutation => Some(false),
             Self::Undetermined => None,
         }
     }
@@ -79,13 +167,17 @@ impl RrlPosition2058_2059 {
         Some((base2058, base2059))
     }
 
-    /// A/A is wildtype. A non-A base, or an IUPAC ambiguity code that includes one (a mixed
-    /// population), at either position is a mutation. Otherwise (an `N`) the call is
+    /// A/A is wildtype. A base or IUPAC code without A at either position is a mutation; else
+    /// a code that includes A and another base (a mixed population) is a
+    /// [`MixedMutation`](Self::MixedMutation). Otherwise (an `N`) the call is
     /// [`Undetermined`](Self::Undetermined).
     fn from_bases((b2058, b2059): (u8, u8)) -> Self {
         let carries_mutation = |b: u8| iupac_bases(b).iter().any(|&x| x != b'A');
-        if carries_mutation(b2058) || carries_mutation(b2059) {
+        let only_mutation = |b: u8| carries_mutation(b) && !iupac_bases(b).contains(&b'A');
+        if only_mutation(b2058) || only_mutation(b2059) {
             Self::ResistanceConferringMutation
+        } else if carries_mutation(b2058) || carries_mutation(b2059) {
+            Self::MixedMutation
         } else if (b2058, b2059) == (b'A', b'A') {
             Self::SusceptibleWildtype
         } else {
@@ -185,6 +277,54 @@ pub struct RrlSusceptibilityCalls {
     /// Verdict from [`is_susceptible_rrl_by_snp_calls_rare`]: catches resistance mutations
     /// outside 2058/2059 even when that position itself is wildtype.
     pub is_susceptible_rare: Option<bool>,
+    /// A second trace peak at 2058/2059 that the basecall doesn't show
+    /// ([`secondary_peak_2058_2059`]).
+    #[serde(default)]
+    pub hidden_peak: Option<RrlHiddenPeak>,
+}
+
+impl RrlSusceptibilityCalls {
+    /// Warns when a resistant verdict rests only on mixed basecalls, or when a susceptible one
+    /// has a second peak at 2058/2059.
+    pub fn warning(&self) -> Option<String> {
+        match self.is_susceptible? {
+            true => self.hidden_peak.map(|p| {
+                format!(
+                    "WARNING possible mixed read: second peak {} at E. coli {} on the forward \
+                     strand ({} vs called A {}) is not in the basecall. Do not rely on S. Check \
+                     the chromatogram.",
+                    p.base as char, p.ecoli, p.second_height, p.called_height
+                )
+            }),
+            false => {
+                let mut evidence: Vec<ResistanceEvidence> = self
+                    .snp_calls
+                    .iter()
+                    .filter_map(|c| {
+                        c.resistance_alt()?;
+                        let base = c.query_base?;
+                        let listed = |b| c.resistance_bases.contains_key(&b);
+                        Some(if mixed_with_susceptible(base, listed) {
+                            ResistanceEvidence::Mixed(c.call_tag())
+                        } else {
+                            ResistanceEvidence::Clear
+                        })
+                    })
+                    .collect();
+                match self.position_2058_2059 {
+                    Some(RrlPosition2058_2059::ResistanceConferringMutation) => {
+                        evidence.push(ResistanceEvidence::Clear);
+                    }
+                    // Name the position only where no catalogue call names the site.
+                    Some(RrlPosition2058_2059::MixedMutation) if evidence.is_empty() => {
+                        evidence.push(ResistanceEvidence::Mixed("E. coli 2058/2059".to_string()));
+                    }
+                    _ => {}
+                }
+                mixed_resistance_warning(evidence)
+            }
+        }
+    }
 }
 
 /// One row of the ntm-db `variants.csv` resistance catalogue.
@@ -545,6 +685,7 @@ pub fn identify_sequence_rrl_ntm(query: &[u8]) -> Vec<SeqIdHit> {
                 erm41_position_28_opt: None,
                 rrs3end_position_1248_opt: None,
                 rrl_position_2058_2059_opt,
+                rrl_hidden_peak_opt: None,
             }
         })
         .collect();
@@ -577,14 +718,18 @@ mod tests {
         // An unresolved basecall is undetermined, not resistance.
         assert_eq!(call(b'N', b'A'), Some(RrlPosition2058_2059::Undetermined));
         assert_eq!(is_susceptible_rrl(call(b'N', b'A').as_ref(), &[]), None);
-        // A mixed basecall including a non-A base is a (heteroresistant) mutation.
-        assert_eq!(call(b'A', b'R'), Some(ResistanceConferringMutation));
-        assert_eq!(call(b'N', b'R'), Some(ResistanceConferringMutation));
+        // A mixed basecall including A and a non-A base is a (heteroresistant) mutation.
+        use RrlPosition2058_2059::MixedMutation;
+        assert_eq!(call(b'A', b'R'), Some(MixedMutation));
+        assert_eq!(call(b'N', b'R'), Some(MixedMutation));
+        // A mix without A, or an unambiguous mutation at the other position, is not.
+        assert_eq!(call(b'S', b'A'), Some(ResistanceConferringMutation));
+        assert_eq!(call(b'R', b'G'), Some(ResistanceConferringMutation));
         // Also on the reverse strand, where R (A/G) is read as Y (C/T).
         for (a, b) in [(b'A', b'R'), (b'R', b'A'), (b'N', b'R')] {
             assert_eq!(
                 RrlPosition2058_2059::from_single_read(&reverse_complement(&read(a, b))),
-                Some(ResistanceConferringMutation),
+                Some(MixedMutation),
                 "{}{}",
                 a as char,
                 b as char
@@ -648,6 +793,103 @@ mod tests {
         // N carries no information.
         let n = snp(2269, "A2058", Some(b'N'));
         assert_eq!(n.resistance_alt(), None);
+    }
+
+    #[test]
+    fn warning_for_mixed_resistance_only() {
+        let warning = |bases: &[u8], position| {
+            let snp_calls: Vec<RrlSnpCall> = bases
+                .iter()
+                .enumerate()
+                .map(|(i, &b)| snp(2269 + i, "A2058", Some(b)))
+                .collect();
+            RrlSusceptibilityCalls {
+                is_susceptible: is_susceptible_rrl(position, &snp_calls),
+                position_2058_2059: position.copied(),
+                snp_calls,
+                ..Default::default()
+            }
+            .warning()
+        };
+        let mixed = RrlPosition2058_2059::MixedMutation;
+        let pure = RrlPosition2058_2059::ResistanceConferringMutation;
+        let text = warning(b"RA", Some(&mixed)).expect("A/G includes wild type");
+        assert!(text.contains("A2270R (mixed A/G"), "{text}");
+        // No catalogue calls (other species): the position names the site.
+        let text = warning(b"", Some(&mixed)).expect("mixed position");
+        assert!(text.contains("E. coli 2058/2059"), "{text}");
+        // C/G: both resistant.
+        assert_eq!(warning(b"SA", Some(&pure)), None);
+        assert_eq!(warning(b"GA", Some(&pure)), None);
+        assert_eq!(warning(b"RG", Some(&pure)), None);
+        assert_eq!(warning(b"AA", None), None);
+    }
+
+    /// A trace with a clean peak of the called base every 10 scans, plus `extra` samples
+    /// `(base, scan, height)`.
+    fn trace(bases: &[u8], extra: &[(u8, usize, i16)]) -> Ab1Channels {
+        let scans = bases.len() * 10 + 10;
+        let mut channels: [Vec<i16>; 4] = std::array::from_fn(|_| vec![0; scans]);
+        let channel = |b: u8| b"ACGT".iter().position(|&x| x == b).unwrap();
+        for (i, &b) in bases.iter().enumerate() {
+            let scan = i * 10 + 5;
+            let c = &mut channels[channel(b)];
+            c[scan - 1] = 500;
+            c[scan] = 1000;
+            c[scan + 1] = 500;
+        }
+        for &(b, scan, height) in extra {
+            channels[channel(b)][scan] = height;
+        }
+        Ab1Channels {
+            channels,
+            bases: bases.to_vec(),
+            peak_locs: (0..bases.len()).map(|i| (i * 10 + 5) as u16).collect(),
+            base_order: *b"ACGT",
+            erm41_view_state_opt: None,
+            rrs3end_view_state_opt: None,
+            rrl_ntm_view_state_opt: None,
+        }
+    }
+
+    #[test]
+    fn hidden_second_peak_on_both_strands() {
+        let fwd = [b"CCCCCCCCCC".as_slice(), &read(b'A', b'A'), b"CCCCCCCCCC"].concat();
+        let first = 10 + RRL_ANCHOR_L.len();
+        let scan = first * 10 + 5;
+        assert_eq!(secondary_peak_2058_2059(&trace(&fwd, &[])), None);
+        let found = secondary_peak_2058_2059(&trace(&fwd, &[(b'G', scan, 600)])).unwrap();
+        assert_eq!((found.ecoli, found.base), (2058, b'G'));
+        assert_eq!((found.second_height, found.called_height), (600, 1000));
+        // Below the ratio.
+        assert_eq!(
+            secondary_peak_2058_2059(&trace(&fwd, &[(b'G', scan, 200)])),
+            None
+        );
+        // A shoulder rising towards a peak outside the search window is no peak.
+        let shoulder: Vec<(u8, usize, i16)> = (0..=5)
+            .map(|i| (b'G', scan + i, 300 + 100 * i as i16))
+            .collect();
+        assert_eq!(secondary_peak_2058_2059(&trace(&fwd, &shoulder)), None);
+
+        // Reverse read: the first site is the complement of 2059, the second of 2058; a C
+        // peak there is a G on the forward strand, even when higher than the called T.
+        let rev = reverse_complement(&fwd);
+        let first = rev
+            .windows(RRL_ANCHOR_R.len())
+            .position(|w| w == reverse_complement(RRL_ANCHOR_R))
+            .unwrap()
+            + RRL_ANCHOR_R.len();
+        let scan = (first + 1) * 10 + 5;
+        let found = secondary_peak_2058_2059(&trace(&rev, &[(b'C', scan, 1700)])).unwrap();
+        assert_eq!((found.ecoli, found.base), (2058, b'G'));
+        let calls = RrlSusceptibilityCalls {
+            is_susceptible: Some(true),
+            hidden_peak: Some(found),
+            ..Default::default()
+        };
+        let text = calls.warning().unwrap();
+        assert!(text.contains("second peak G at E. coli 2058"), "{text}");
     }
 
     #[test]

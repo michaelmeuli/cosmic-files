@@ -206,10 +206,23 @@ fn rrl_verdict_text(calls: &RrlSusceptibilityCalls) -> Option<&'static str> {
             "A2058 and A2059 are wt, but a catalogued resistance mutation was found. \
              Predicted macrolide resistance."
         }
+        (false, Some(RrlPosition2058_2059::MixedMutation)) => {
+            "Mixed basecall in E. coli A2058 and/or A2059. Predicted macrolide resistance."
+        }
         (false, Some(RrlPosition2058_2059::Undetermined) | None) => {
             "Catalogued resistance mutation found. Predicted macrolide resistance."
         }
     })
+}
+
+/// Pushes a gene's mixed-read warning, if any, as a heading in the theme's destructive colour.
+/// Goes directly in front of the verdict it qualifies.
+fn push_mixed_warning<'a>(details: Details<'a>, warning: Option<String>) -> Details<'a> {
+    let Some(warning) = warning else {
+        return details;
+    };
+    let color = Color::from(theme::active().cosmic().destructive_text_color());
+    details.push(widget::text::heading(warning).class(theme::Text::Color(color)))
 }
 
 impl Item {
@@ -672,6 +685,10 @@ impl Item {
                 )));
                 details = details.push(widget::text::body(""));
             }
+            details = push_mixed_warning(
+                details,
+                self.metadata.susceptibility_calls().erm41.warning(),
+            );
             if let Some((verdict, reason)) = erm41_verdict_text(
                 &self.metadata.susceptibility_calls().erm41,
                 self.metadata.is_massiliense_seq_id(),
@@ -880,6 +897,7 @@ impl Item {
                 call.call_tag()
             )));
         }
+        details = push_mixed_warning(details, rpob.warning());
         details = details.push(widget::text::heading(
             crate::sequencing::rpob::rpob_statement(&rpob.snp_calls),
         ));
@@ -988,6 +1006,8 @@ impl Item {
                     }
                 }
             }
+            details =
+                push_mixed_warning(details, self.metadata.susceptibility_calls().rrs.warning());
             details = push_source_section(details, &hits, RefSource::Gtdb, "16S");
         }
 
@@ -1139,6 +1159,10 @@ impl Item {
                 details = details.push(widget::text::body(""));
             }
 
+            details = push_mixed_warning(
+                details,
+                self.metadata.susceptibility_calls().rrs3end.warning(),
+            );
             // The base only: many species share A1248, so a species is named above, and only
             // when the sample's 16S read supports it (`is_marinum` / `is_ulcerans`).
             let base_1248 = match self.metadata.rrs3endposition_call() {
@@ -1224,6 +1248,7 @@ impl Item {
             for call in &rrs.snp_calls {
                 details = details.push(widget::text::body(format!("    {}", call.call_tag())));
             }
+            details = push_mixed_warning(details, rrs.warning());
             details = details.push(widget::text::heading(rrs_mtb_statement(&rrs.snp_calls)));
             details = details.push(widget::text::body(
                 "Streptomycin positions are not covered by this assay.",
@@ -1308,6 +1333,7 @@ impl Item {
             for call in &rrl.snp_calls {
                 details = details.push(widget::text::body(format!("    {}", call.call_tag())));
             }
+            details = push_mixed_warning(details, rrl.warning());
             details = details.push(widget::text::heading(rrl_mtb_statement(&rrl.snp_calls)));
             details = details.push(widget::text::body(
                 "rplC (linezolid, protocol 32.43617) is not assessed here.",
@@ -1455,6 +1481,8 @@ impl Item {
                 )));
                 details = details.push(widget::text::body(""));
             }
+            details =
+                push_mixed_warning(details, self.metadata.susceptibility_calls().rrl.warning());
             if let Some(verdict) = rrl_verdict_text(&self.metadata.susceptibility_calls().rrl) {
                 details = details.push(widget::text::heading(verdict));
             }
@@ -1561,6 +1589,7 @@ impl Item {
                     )));
                 }
             }
+            details = push_mixed_warning(details, pnca.warning());
             match pnca.is_susceptible {
                 Some(true) => {
                     details = details.push(widget::text::heading(

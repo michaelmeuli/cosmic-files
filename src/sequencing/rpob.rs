@@ -20,8 +20,9 @@ use super::pnca::{
 use super::tb_data::confidence_rank;
 use super::{
     GappedAlignment, REF_AMPLICON_RPOB, REF_AMPLICON_RPOB_5PRIME, REF_AMPLICON_RPOB_RRDR,
-    REF_AMPLICON_RPOB_XPERT, REF_MYCO_RPOB, REF_RPOB_H37RV, RefPool, SeqIdHit, align_to_ref,
-    parse_fasta_seq, ref_pool, reverse_complement, sort_hits_by_identity, trim_alignment_ends,
+    REF_AMPLICON_RPOB_XPERT, REF_MYCO_RPOB, REF_RPOB_H37RV, RefPool, ResistanceEvidence, SeqIdHit,
+    align_to_ref, mixed_resistance_warning, parse_fasta_seq, ref_pool, reverse_complement,
+    sort_hits_by_identity, trim_alignment_ends,
 };
 use regex::Regex;
 use serde::{Deserialize, Serialize};
@@ -401,6 +402,40 @@ impl RpobSnpCall {
         }
     }
 
+    /// This call's part in a resistant verdict, if any: [`ResistanceEvidence::Mixed`] when it
+    /// is a mixed codon that can also encode an amino acid that isn't resistant.
+    fn resistance_evidence(&self) -> Option<ResistanceEvidence> {
+        if !matches!(self.evidence(), Some(RpobEvidence::Resistant(rank)) if rank < 2) {
+            return None;
+        }
+        let RpobCallKind::Codon {
+            wt_aa,
+            query_aa: Some(aa),
+            rrdr_rule,
+            ..
+        } = &self.kind
+        else {
+            return Some(ResistanceEvidence::Clear);
+        };
+        // As in `codon_resistance`: a catalogued alt's grade wins over the RRDR rule.
+        let resistant = |a: &str| {
+            a != wt_aa
+                && a != "*"
+                && a != UNRESOLVED_AA
+                && self
+                    .resistance_alts
+                    .get(a)
+                    .map(|(_, conf)| conf)
+                    .or(rrdr_rule.as_ref())
+                    .is_some_and(|conf| confidence_rank(conf) < 2)
+        };
+        Some(if aa.contains('/') && !aa.split('/').all(resistant) {
+            ResistanceEvidence::Mixed(format!("{} {}", self.site_label(), self.call_tag()))
+        } else {
+            ResistanceEvidence::Clear
+        })
+    }
+
     /// `None` when the read doesn't cover this codon.
     fn evidence(&self) -> Option<RpobEvidence> {
         match &self.kind {
@@ -461,6 +496,17 @@ pub struct RpobSusceptibilityCalls {
     /// `false` when the read's best species hit isn't *M. tuberculosis*: the WHO catalogue
     /// applies only to the *M. tuberculosis* complex, so the calls are indicative only.
     pub species_validated: bool,
+}
+
+impl RpobSusceptibilityCalls {
+    /// Warns when the resistant verdict rests only on mixed codons.
+    pub fn warning(&self) -> Option<String> {
+        mixed_resistance_warning(
+            self.snp_calls
+                .iter()
+                .filter_map(RpobSnpCall::resistance_evidence),
+        )
+    }
 }
 
 /// `Some(false)` when any site shows resistance at confidence rank < 2 (a catalogued alt, any
@@ -761,6 +807,7 @@ pub fn identify_sequence_rpob(query: &[u8], region: RpoBRegion) -> Vec<SeqIdHit>
                 erm41_position_28_opt: None,
                 rrs3end_position_1248_opt: None,
                 rrl_position_2058_2059_opt: None,
+                rrl_hidden_peak_opt: None,
             }
         })
         .collect();
@@ -1016,6 +1063,17 @@ mod tests {
                 "{l:?}"
             );
         }
+        let warning = |codon: &[u8; 3]| {
+            let mut r = read(400, 520);
+            set_codon(&mut r, 400, 450, codon);
+            RpobSusceptibilityCalls {
+                snp_calls: call_rpob_rif(&r),
+                ..Default::default()
+            }
+            .warning()
+        };
+        assert!(warning(b"TYG").is_some());
+        assert_eq!(warning(b"TTG"), None);
         // A mix that encodes wild type either way is wild type.
         let mut r = read(400, 520);
         set_codon(&mut r, 400, 450, b"TCR"); // TCA/TCG: Ser

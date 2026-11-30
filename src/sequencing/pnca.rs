@@ -15,8 +15,9 @@
 
 use super::tb_data::confidence_rank;
 use super::{
-    GappedAlignment, REF_PNCA, SeqIdHit, align_to_ref, base_at_ref_pos, iupac_bases,
-    parse_multi_fasta, reverse_complement, trim_alignment_ends,
+    GappedAlignment, REF_PNCA, ResistanceEvidence, SeqIdHit, align_to_ref, base_at_ref_pos,
+    iupac_bases, mixed_resistance_warning, parse_multi_fasta, reverse_complement,
+    trim_alignment_ends,
 };
 use regex::Regex;
 use serde::{Deserialize, Serialize};
@@ -597,6 +598,37 @@ impl PncaSnpCall {
         }
     }
 
+    /// This call's part in a resistant verdict, if any: [`ResistanceEvidence::Mixed`] when it
+    /// is a mixed call whose alleles (wild type included) aren't all resistant ones.
+    fn resistance_evidence(&self) -> Option<ResistanceEvidence> {
+        if !matches!(self.evidence(), Some(PncaEvidence::Catalogued(rank)) if rank < 2) {
+            return None;
+        }
+        let alleles: Vec<String> = match &self.kind {
+            PncaCallKind::Nucleotide {
+                query_base: Some(b),
+                ..
+            } => iupac_bases(*b)
+                .iter()
+                .map(|&x| (x as char).to_string())
+                .collect(),
+            PncaCallKind::Codon {
+                query_aa: Some(aa), ..
+            } => aa.split('/').map(str::to_string).collect(),
+            _ => Vec::new(),
+        };
+        let resistant = |a: &String| {
+            self.resistance_alts
+                .get(a)
+                .is_some_and(|(_, conf)| confidence_rank(conf) < 2)
+        };
+        Some(if self.is_mixed() && !alleles.iter().all(resistant) {
+            ResistanceEvidence::Mixed(format!("{} {}", self.site_label(), self.call_tag()))
+        } else {
+            ResistanceEvidence::Clear
+        })
+    }
+
     /// `true` for a mixed basecall or a codon that can encode more than one amino acid.
     fn is_mixed(&self) -> bool {
         match &self.kind {
@@ -765,6 +797,17 @@ pub struct PncaSusceptibilityCalls {
     pub snp_calls: Vec<PncaSnpCall>,
     /// Verdict from [`is_susceptible_pnca`].
     pub is_susceptible: Option<bool>,
+}
+
+impl PncaSusceptibilityCalls {
+    /// Warns when the resistant verdict rests only on mixed calls.
+    pub fn warning(&self) -> Option<String> {
+        mixed_resistance_warning(
+            self.snp_calls
+                .iter()
+                .filter_map(PncaSnpCall::resistance_evidence),
+        )
+    }
 }
 
 /// Returns `Some(false)` when any covered site's allele matches a catalogued resistance-
@@ -1099,6 +1142,7 @@ pub fn identify_sequence_pnca(query: &[u8]) -> Vec<SeqIdHit> {
                 erm41_position_28_opt: None,
                 rrs3end_position_1248_opt: None,
                 rrl_position_2058_2059_opt: None,
+                rrl_hidden_peak_opt: None,
             }
         })
         .collect();
@@ -1675,6 +1719,11 @@ mod tests {
             assert_eq!(tagged.len(), 1, "{tagged:?}");
             let (label, tag) = &tagged[0];
             assert!(label.contains(&alt) && label.contains('/'), "{label}");
+            let calls = PncaSusceptibilityCalls {
+                snp_calls: identify_sequence_pnca(&read)[0].pnca_snp_calls.clone(),
+                is_susceptible: verdict,
+            };
+            assert!(calls.warning().is_some());
             assert!(tag.contains("(mixed; pyrazinamide"), "{tag}");
         }
     }
