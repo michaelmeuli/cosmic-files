@@ -7127,6 +7127,9 @@ impl Application for App {
                 return Task::future(async move {
                     let dir = std::path::PathBuf::from(&scan_path);
                     let records = tokio::task::spawn_blocking(move || {
+                        if let Err(e) = crate::sequencing::batch::create_dir(&dir) {
+                            log::warn!("AB1 scan: {e}");
+                        }
                         let cache_path = crate::sequencing::batch::scan_cache_file(
                             &ab1_cache_path,
                             crate::sequencing::batch::SCAN_CACHE_FILE_NAME,
@@ -7183,12 +7186,11 @@ impl Application for App {
                 }
                 let ab1_out_dir_csv = self.config.tb_config.ab1_out_dir_csv.clone();
                 let out_path = if !ab1_out_dir_csv.is_empty() {
-                    let p = std::path::PathBuf::from(&ab1_out_dir_csv);
-                    if p.is_dir() {
-                        p.join("ab1_susceptibility_report.csv")
-                    } else {
-                        p
-                    }
+                    crate::sequencing::batch::configured_output_file(
+                        &ab1_out_dir_csv,
+                        "ab1_susceptibility_report.csv",
+                        &["csv"],
+                    )
                 } else {
                     std::path::PathBuf::from(&scan_path).join("ab1_susceptibility_report.csv")
                 };
@@ -7222,16 +7224,17 @@ impl Application for App {
                 );
                 let ab1_out_dir_pdf = self.config.tb_config.ab1_out_dir_pdf.clone();
                 let pdf_path = if !ab1_out_dir_pdf.is_empty() {
-                    let p = std::path::PathBuf::from(&ab1_out_dir_pdf);
-                    if p.is_dir() {
-                        p.join("ab1_susceptibility_report.pdf")
-                    } else {
-                        p
-                    }
+                    crate::sequencing::batch::configured_output_file(
+                        &ab1_out_dir_pdf,
+                        "ab1_susceptibility_report.pdf",
+                        &["pdf"],
+                    )
                 } else {
                     out_path.with_file_name("ab1_susceptibility_report.pdf")
                 };
-                if let Err(e) = std::fs::write(&pdf_path, &pdf_bytes) {
+                if let Err(e) = crate::sequencing::batch::create_parent_dir(&pdf_path)
+                    .and_then(|()| std::fs::write(&pdf_path, &pdf_bytes))
+                {
                     log::warn!("PDF write failed: {e}");
                 } else {
                     log::info!("PDF report → {}", pdf_path.display());
@@ -7294,6 +7297,9 @@ impl Application for App {
                 return Task::future(async move {
                     let dir = std::path::PathBuf::from(&scan_path);
                     let records = tokio::task::spawn_blocking(move || {
+                        if let Err(e) = crate::sequencing::batch::create_dir(&dir) {
+                            log::warn!("AB1 scan: {e}");
+                        }
                         let cache_path = crate::sequencing::batch::scan_cache_file(
                             &ab1_cache_path,
                             crate::sequencing::batch::SCAN_CACHE_FILE_NAME_2,
@@ -7343,12 +7349,11 @@ impl Application for App {
                 }
                 let ab1_out_dir_csv = self.config.tb_config.ab1_out_dir_csv_2.clone();
                 let out_path = if !ab1_out_dir_csv.is_empty() {
-                    let p = std::path::PathBuf::from(&ab1_out_dir_csv);
-                    if p.is_dir() {
-                        p.join("ab1_susceptibility_report_2.csv")
-                    } else {
-                        p
-                    }
+                    crate::sequencing::batch::configured_output_file(
+                        &ab1_out_dir_csv,
+                        "ab1_susceptibility_report_2.csv",
+                        &["csv"],
+                    )
                 } else {
                     std::path::PathBuf::from(&scan_path).join("ab1_susceptibility_report_2.csv")
                 };
@@ -7382,16 +7387,17 @@ impl Application for App {
                 );
                 let ab1_out_dir_pdf_2 = self.config.tb_config.ab1_out_dir_pdf_2.clone();
                 let pdf_path_2 = if !ab1_out_dir_pdf_2.is_empty() {
-                    let p = std::path::PathBuf::from(&ab1_out_dir_pdf_2);
-                    if p.is_dir() {
-                        p.join("ab1_susceptibility_report_2.pdf")
-                    } else {
-                        p
-                    }
+                    crate::sequencing::batch::configured_output_file(
+                        &ab1_out_dir_pdf_2,
+                        "ab1_susceptibility_report_2.pdf",
+                        &["pdf"],
+                    )
                 } else {
                     out_path.with_file_name("ab1_susceptibility_report_2.pdf")
                 };
-                if let Err(e) = std::fs::write(&pdf_path_2, &pdf_bytes) {
+                if let Err(e) = crate::sequencing::batch::create_parent_dir(&pdf_path_2)
+                    .and_then(|()| std::fs::write(&pdf_path_2, &pdf_bytes))
+                {
                     log::warn!("PDF write failed: {e}");
                 } else {
                     log::info!("PDF report → {}", pdf_path_2.display());

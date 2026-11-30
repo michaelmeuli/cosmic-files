@@ -12,10 +12,15 @@ are `TBConfig` in [config.rs](../src/config.rs) and appear in the app's settings
 |---|---|---|---|
 | AB1 scan directory | `ab1_scan_path` | empty | Folder scanned every 2 hours, recursively. Empty = no scan. Microsynth downloads go here. |
 | Report max sample age (days, 0 = no limit) | `report_max_age_days` | 60 | Limits which files are scanned and reported, and which Microsynth orders are listed. |
-| AB1 cache file | `ab1_cache_path` | empty | Folder or file of the scan cache. Empty = user cache folder. |
+| AB1 cache file | `ab1_cache_path` | empty | Folder or file (`.sqlite`, `.sqlite3`, `.db`, `.json`) of the scan cache. Empty = user cache folder. |
 | AB1 CSV output directory | `ab1_out_dir_csv` | empty | Where the CSV reports go. Empty = the scan directory. |
 | AB1 PDF output directory | `ab1_out_dir_pdf` | empty | Where the PDF reports go. Empty = next to the CSV. |
 | … 2 | `ab1_scan_path_2`, `report_max_age_days_2`, `ab1_cache_path_2`, `ab1_out_dir_csv_2`, `ab1_out_dir_pdf_2` | as above | A second, independent scan directory, without Microsynth sync or email. |
+
+Missing folders, including their parents, are created when they are used: the scan directory
+before a scan, the cache and report folders before writing. A cache path is a file only with one
+of the extensions above, a CSV or PDF output path only if it ends in `.csv` or `.pdf`; any other
+path is a folder. The remote TB Profiler output directory is created before a job is submitted.
 
 A new scan path is first scanned at the next 2-hour tick or at the next launch, not right away.
 

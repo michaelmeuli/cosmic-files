@@ -119,18 +119,53 @@ fn default_cache_dir() -> PathBuf {
         .join("cosmic-files")
 }
 
+/// File extensions by which an `ab1_cache_path` setting names a cache file, not a directory.
+const CACHE_FILE_EXTENSIONS: [&str; 4] = ["sqlite", "sqlite3", "db", "json"];
+
+/// Output file for a configured path that names either a file, recognised by one of
+/// `file_extensions`, or a directory (the output is `file_name` inside it). A path with any
+/// other or no extension is a directory even while it doesn't exist yet, so that writing the
+/// output creates it (see [`create_parent_dir`]) instead of a file of that name.
+pub fn configured_output_file(setting: &str, file_name: &str, file_extensions: &[&str]) -> PathBuf {
+    let p = PathBuf::from(setting);
+    let names_file = p
+        .extension()
+        .is_some_and(|ext| file_extensions.iter().any(|e| ext.eq_ignore_ascii_case(e)));
+    if names_file && !p.is_dir() {
+        p
+    } else {
+        p.join(file_name)
+    }
+}
+
+/// Creates `dir` and its missing parents. The error names the directory.
+pub fn create_dir(dir: &Path) -> std::io::Result<()> {
+    std::fs::create_dir_all(dir).map_err(|e| {
+        std::io::Error::new(
+            e.kind(),
+            format!("cannot create directory {}: {e}", dir.display()),
+        )
+    })
+}
+
+/// Creates the missing directories above the output file `path`.
+pub fn create_parent_dir(path: &Path) -> std::io::Result<()> {
+    match path.parent() {
+        Some(parent) if !parent.as_os_str().is_empty() => create_dir(parent),
+        _ => Ok(()),
+    }
+}
+
 /// Location of a scan's disk cache for the `ab1_cache_path` setting, which may name a
-/// directory (the cache is `file_name` inside it) or a cache file. A legacy `.json` cache file
-/// name maps to the same name with `.sqlite`. Empty → [`default_cache_dir`].
+/// directory (the cache is `file_name` inside it) or a cache file ([`configured_output_file`]).
+/// A legacy `.json` cache file name maps to the same name with `.sqlite`. Empty →
+/// [`default_cache_dir`]. [`DiskCache::open`] creates missing directories.
 pub fn scan_cache_file(ab1_cache_path: &str, file_name: &str) -> PathBuf {
     if ab1_cache_path.is_empty() {
         return default_cache_dir().join(file_name);
     }
-    let p = PathBuf::from(ab1_cache_path);
-    if p.is_dir() {
-        p.join(file_name)
-    } else if p
-        .extension()
+    let p = configured_output_file(ab1_cache_path, file_name, &CACHE_FILE_EXTENSIONS);
+    if p.extension()
         .is_some_and(|e| e.eq_ignore_ascii_case("json"))
     {
         p.with_extension("sqlite")
@@ -896,15 +931,8 @@ fn insert_16s_hits(sample_id: &str, hits: &[SeqIdHit]) {
 /// may name either a directory or a cache file; in the latter case its directory is used.
 /// Falls back to the user cache directory when the setting is empty.
 pub(crate) fn preview_cache_file(ab1_cache_path: &str) -> PathBuf {
-    if ab1_cache_path.is_empty() {
-        return default_cache_dir().join(PREVIEW_CACHE_FILE_NAME);
-    }
-    let p = PathBuf::from(ab1_cache_path);
-    if p.is_dir() {
-        p.join(PREVIEW_CACHE_FILE_NAME)
-    } else {
-        p.with_file_name(PREVIEW_CACHE_FILE_NAME)
-    }
+    // Inside a configured directory, or next to a configured cache file.
+    scan_cache_file(ab1_cache_path, PREVIEW_CACHE_FILE_NAME).with_file_name(PREVIEW_CACHE_FILE_NAME)
 }
 
 /// Loads every still-current row of the scan cache at `cache_file` into [`AB1_SEQ_CACHE`] (and
@@ -1048,6 +1076,7 @@ pub fn write_ab1_csv(
 ) -> Result<(), Box<dyn std::error::Error>> {
     let now = SystemTime::now();
 
+    create_parent_dir(out_path)?;
     let file = std::fs::File::create(out_path)?;
     let mut wtr = csv::Writer::from_writer(file);
 
@@ -1273,6 +1302,7 @@ pub fn write_rare_mutations_csv(
         };
     }
 
+    create_parent_dir(out_path)?;
     let file = std::fs::File::create(out_path)?;
     let mut wtr = csv::Writer::from_writer(file);
 
@@ -1502,6 +1532,46 @@ fn days_to_ymd(days: u32) -> (u32, u32, u32) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn missing_configured_directories_are_created() {
+        let tmp = tempfile::tempdir().unwrap();
+        let dir = tmp.path().join("missing").join("cache-dir");
+        let setting = dir.to_string_lossy();
+
+        let cache = scan_cache_file(&setting, SCAN_CACHE_FILE_NAME);
+        assert_eq!(cache, dir.join(SCAN_CACHE_FILE_NAME));
+        assert_eq!(
+            preview_cache_file(&setting),
+            dir.join(PREVIEW_CACHE_FILE_NAME)
+        );
+        assert!(DiskCache::open(&cache).is_some());
+        assert!(dir.is_dir());
+
+        let csv_dir = tmp.path().join("reports").join("csv");
+        let csv = configured_output_file(&csv_dir.to_string_lossy(), "r.csv", &["csv"]);
+        assert_eq!(csv, csv_dir.join("r.csv"));
+        write_ab1_csv(&[], &csv, 0).unwrap();
+        assert!(csv.is_file());
+    }
+
+    #[test]
+    fn configured_path_with_a_file_extension_names_the_file() {
+        let tmp = tempfile::tempdir().unwrap();
+        let file = tmp.path().join("sub").join("my.SQLite");
+        let setting = file.to_string_lossy();
+
+        assert_eq!(scan_cache_file(&setting, SCAN_CACHE_FILE_NAME), file);
+        assert_eq!(
+            preview_cache_file(&setting),
+            file.with_file_name(PREVIEW_CACHE_FILE_NAME)
+        );
+        let json = tmp.path().join("old.json");
+        assert_eq!(
+            scan_cache_file(&json.to_string_lossy(), SCAN_CACHE_FILE_NAME),
+            tmp.path().join("old.sqlite")
+        );
+    }
 
     #[test]
     fn erm41_gtdb_call_mirrors_ref_erm41_hits() {
