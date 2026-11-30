@@ -218,7 +218,7 @@ sort, so files without a lab number are ordered by their stem.
 |---|---|---|---|
 | Susceptibility CSV | `write_ab1_csv` | known gene, identity threshold, report age | `file_name`, `sample_id`, `gene` columns |
 | Rare mutations CSV | `write_rare_mutations_csv` | as above, plus a flagged mutation | same |
-| PDF report | `build_report_pdf` | same filter as the susceptibility CSV | Sample ID, Gene, Filename columns |
+| PDF report | `build_report_pdf` | same filter as the susceptibility CSV | Filename, Gene columns |
 | New-files PDF | `build_new_files_report_pdf` | known gene and identity threshold | same |
 | *M. kansasii* complex alignment PDF | `build_kansasii_alignment_pdf` | records with GTDB hits in the complex | `sample_id` labels the read |
 

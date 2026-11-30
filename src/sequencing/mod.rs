@@ -1556,17 +1556,20 @@ const PDF_MARGIN_T: f32 = 8.0;
 const PDF_ROW_H: f32 = 5.5;
 
 // Column x-offsets from PDF_MARGIN_L (mm)
-const PDF_COL_X: [f32; 7] = [0.0, 24.0, 39.0, 89.0, 139.0, 157.0, 217.0];
+const PDF_COL_X: [f32; 6] = [0.0, 60.0, 75.0, 125.0, 175.0, 193.0];
 const PDF_TABLE_W: f32 = 277.0; // right edge of last column relative to PDF_MARGIN_L
-const PDF_COL_HEADERS: [&str; 7] = [
-    "Sample ID",
+const PDF_COL_HEADERS: [&str; 6] = [
+    "Filename",
     "Gene",
     "Species (NCBI)",
     "Species (GTDB)",
     "Susceptible",
     "Calls",
-    "Filename",
 ];
+/// Baseline distance between the wrapped lines of one table row (mm).
+const PDF_LINE_H: f32 = 3.5;
+/// Characters per line of each column; longer text wraps onto the next line of the row.
+const PDF_COL_CHARS: [usize; 6] = [42, 10, 33, 33, 12, 60];
 
 /// Build a landscape A4 PDF report from AB1 scan records. Filtered to gene-identified
 /// records with identity ≥ `MIN_SEQ_ID_IDENTITY`, same as the CSV output, and to
@@ -1629,35 +1632,60 @@ fn build_report_pdf_inner(filtered: &[&batch::SampleSusceptibilityRecord], title
 
     let mut layer_n = 2usize;
 
+    // Baseline of the first table row on every page after the first.
+    let page_first_row_y = PDF_PAGE_H - PDF_MARGIN_T - PDF_ROW_H * 2.5;
+
     for rec in filtered {
-        if y < PDF_MARGIN_B {
-            let (new_page, new_layer) =
-                doc.add_page(Mm(PDF_PAGE_W), Mm(PDF_PAGE_H), format!("Layer {layer_n}"));
-            layer_n += 1;
-            layer = doc.get_page(new_page).get_layer(new_layer);
-            y = PDF_PAGE_H - PDF_MARGIN_T - PDF_ROW_H * 1.5;
-            pdf_hline(&layer, y + 4.0);
-            pdf_write_row(&layer, &font_bold, 7.5_f32, y, &PDF_COL_HEADERS);
-            y -= PDF_ROW_H;
-            pdf_hline(&layer, y + 4.0);
-        }
-
-        let species_ncbi = pdf_truncate(rec.species.as_deref().unwrap_or(""), 32);
-        let species_gtdb = pdf_truncate(rec.species_gtdb.as_deref().unwrap_or(""), 32);
-        let calls_str = rec.susceptibility_calls.to_string();
-        let calls_trunc = pdf_truncate(&calls_str, 42);
-        let fname_trunc = pdf_truncate(&rec.file_name, 42);
-
-        let cells: [&str; 7] = [
-            rec.sample_id.as_str(),
+        let calls = rec.susceptibility_calls.to_string();
+        let texts: [&str; 6] = [
+            &rec.file_name,
             rec.gene.as_deref().unwrap_or(""),
-            &species_ncbi,
-            &species_gtdb,
+            rec.species.as_deref().unwrap_or(""),
+            rec.species_gtdb.as_deref().unwrap_or(""),
             pdf_sus(rec.is_susceptible),
-            &calls_trunc,
-            &fname_trunc,
+            &calls,
         ];
-        pdf_write_row(&layer, &font, 7.0_f32, y, &cells);
+        // Cells are wrapped, never cut: no resistance call may go missing.
+        let columns: [Vec<String>; 6] =
+            std::array::from_fn(|col| pdf_wrap(texts[col], PDF_COL_CHARS[col]));
+        let line_count = columns.iter().map(Vec::len).max().unwrap_or(0).max(1);
+        let extra_h = (line_count - 1) as f32 * PDF_LINE_H;
+        // Keep a row on one page unless it is taller than a whole page.
+        let keep_together = page_first_row_y - extra_h >= PDF_MARGIN_B;
+
+        for i in 0..line_count {
+            let needed_h = if i == 0 && keep_together {
+                extra_h
+            } else {
+                0.0
+            };
+            let new_page_needed = y - needed_h < PDF_MARGIN_B;
+            if new_page_needed {
+                let (new_page, new_layer) =
+                    doc.add_page(Mm(PDF_PAGE_W), Mm(PDF_PAGE_H), format!("Layer {layer_n}"));
+                layer_n += 1;
+                layer = doc.get_page(new_page).get_layer(new_layer);
+                y = PDF_PAGE_H - PDF_MARGIN_T - PDF_ROW_H * 1.5;
+                pdf_hline(&layer, y + 4.0);
+                pdf_write_row(&layer, &font_bold, 7.5_f32, y, &PDF_COL_HEADERS);
+                y -= PDF_ROW_H;
+                pdf_hline(&layer, y + 4.0);
+            }
+
+            let cells: [&str; 6] = std::array::from_fn(|col| {
+                // A row continued on a new page repeats the start of its filename.
+                let line = if col == 0 && new_page_needed && i >= columns[col].len() {
+                    0
+                } else {
+                    i
+                };
+                columns[col].get(line).map_or("", String::as_str)
+            });
+            pdf_write_row(&layer, &font, 7.0_f32, y, &cells);
+            if i + 1 < line_count {
+                y -= PDF_LINE_H;
+            }
+        }
         y -= PDF_ROW_H;
         pdf_hline(&layer, y + 4.0);
     }
@@ -1699,13 +1727,40 @@ fn pdf_hline(layer: &printpdf::PdfLayerReference, y: f32) {
     ]));
 }
 
-/// Truncates `s` to `max_chars` characters, appending `".."` if it was cut. Counts characters,
-/// not bytes, so a non-ASCII filename (e.g. with `ü`) can't split a character and panic.
-fn pdf_truncate(s: &str, max_chars: usize) -> String {
-    match s.char_indices().nth(max_chars) {
-        Some((cut, _)) => format!("{}..", &s[..cut]),
-        None => s.to_string(),
+/// Splits `s` into lines of at most `max_chars` characters (`max_chars` > 0), breaking at
+/// whitespace; a longer word is split across lines. No text is dropped. Empty for blank `s`.
+fn pdf_wrap(s: &str, max_chars: usize) -> Vec<String> {
+    let mut lines = Vec::new();
+    let mut line = String::new();
+    let mut line_len = 0;
+    for word in s.split_whitespace() {
+        let mut word_len = word.chars().count();
+        if line_len > 0 {
+            if line_len + 1 + word_len <= max_chars {
+                line.push(' ');
+                line_len += 1;
+            } else {
+                lines.push(std::mem::take(&mut line));
+                line_len = 0;
+            }
+        }
+        let mut rest = word;
+        while line_len == 0 && word_len > max_chars {
+            let cut = rest
+                .char_indices()
+                .nth(max_chars)
+                .map_or(rest.len(), |(i, _)| i);
+            lines.push(rest[..cut].to_string());
+            rest = &rest[cut..];
+            word_len -= max_chars;
+        }
+        line.push_str(rest);
+        line_len += word_len;
     }
+    if !line.is_empty() {
+        lines.push(line);
+    }
+    lines
 }
 
 /// Today's date as `YYYY-MM-DD`, for the report header.
@@ -1844,12 +1899,14 @@ mod tests {
     }
 
     #[test]
-    fn pdf_truncate_counts_characters() {
-        assert_eq!(super::pdf_truncate("abc", 3), "abc");
-        assert_eq!(super::pdf_truncate("abcd", 3), "abc..");
-        // A multi-byte character straddling the old byte cut no longer panics.
-        assert_eq!(super::pdf_truncate("aüb", 2), "aü..");
-        assert_eq!(super::pdf_truncate("Probe_Müller_rrl.ab1", 8), "Probe_Mü..");
+    fn pdf_wrap_keeps_all_text() {
+        use super::pdf_wrap;
+        assert!(pdf_wrap("", 5).is_empty());
+        assert_eq!(pdf_wrap("ab cd", 5), ["ab cd"]);
+        assert_eq!(pdf_wrap("ab cde fg", 5), ["ab", "cde", "fg"]);
+        // A word longer than a line is split, on character boundaries.
+        assert_eq!(pdf_wrap("a bcdefghijk l", 5), ["a", "bcdef", "ghijk", "l"]);
+        assert_eq!(pdf_wrap("aüöäb", 2), ["aü", "öä", "b"]);
     }
 
     #[test]

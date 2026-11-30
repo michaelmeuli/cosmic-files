@@ -57,6 +57,10 @@ One row per file. Column order is stable: later additions were appended at the e
 
 A verdict cell reads `susceptible`, `resistant` or is empty (none).
 
+For 16S 3′-end reads, both species columns name *M. marinum*, *M. ulcerans* or
+`not diagnostic (top: M. …)`; see
+[RESISTANCE.md](RESISTANCE.md#rrs-and-the-16s-3-end-aminoglycosides).
+
 ## 4. `rare_mutations.csv`
 
 Lists the records that need a second look:
@@ -73,8 +77,10 @@ record qualifies, an existing file is deleted, so it never shows an earlier scan
 ## 5. `ab1_susceptibility_report.pdf`
 
 A4 landscape table (`build_report_pdf` in [mod.rs](../src/sequencing/mod.rs)) with the columns
-Sample ID, Gene, Species (NCBI), Species (GTDB), Susceptible, Calls and Filename. "Calls" is the
-`Display` text of the record's `SusceptibilityCalls`.
+Filename, Gene, Species (NCBI), Species (GTDB), Susceptible and Calls. "Calls" is the
+`Display` text of the record's `SusceptibilityCalls`. Long text wraps onto further lines within
+its cell, so nothing is cut off. A row moves to the next page as a whole unless it is taller
+than a page.
 
 ## 6. New Microsynth files
 
