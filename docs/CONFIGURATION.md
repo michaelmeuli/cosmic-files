@@ -74,7 +74,8 @@ The user cache folder is `dirs::cache_dir()/cosmic-files`, for example
   longer read and can be deleted.
 - **Keep caches out of cloud-synced folders** (OneDrive, Dropbox, Google Drive, iCloud). Syncing
   an SQLite file mid-write can corrupt it; opening one there logs a warning.
-- An unreadable database is moved to `*.corrupt` and rebuilt.
+- An unreadable or damaged database is moved to `*.corrupt` and rebuilt. This is checked each
+  time the cache is opened for writing.
 - Deleting a cache file is safe. The next scan re-aligns every file, which can take minutes.
 
 ## 3. Build-time configuration
