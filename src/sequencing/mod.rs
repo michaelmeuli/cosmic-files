@@ -1087,6 +1087,47 @@ pub(crate) fn iupac_pair(a: u8, b: u8) -> u8 {
     }
 }
 
+/// A minimal ABIF file: a 34-byte header whose root entry points at a directory with one
+/// 28-byte entry per `(name, number, data)`, followed by the data (inline if ≤ 4 bytes).
+/// `data` is the big-endian payload; DATA and PLOC elements are 2 bytes wide, all others 1.
+#[cfg(test)]
+pub(crate) fn abif(entries: &[(&[u8; 4], i32, &[u8])]) -> Vec<u8> {
+    let be = |v: usize| i32::try_from(v).unwrap().to_be_bytes();
+    let dir_offset = 34;
+    let mut data_offset = dir_offset + 28 * entries.len();
+    let mut file = b"ABIF\x00\x65".to_vec();
+    file.extend([0u8; 12]); // root entry: name, number, type, element size
+    file.extend(be(entries.len())); // num_elements (byte 18)
+    file.extend(be(28 * entries.len())); // data_size
+    file.extend(be(dir_offset)); // data_offset (byte 26)
+    file.extend([0u8; 4]);
+    let mut tail: Vec<u8> = Vec::new();
+    for (name, number, data) in entries {
+        file.extend(*name);
+        file.extend(number.to_be_bytes());
+        file.extend([0u8; 4]); // type, element size
+        let width = if matches!(*name, b"DATA" | b"PLOC") {
+            2
+        } else {
+            1
+        };
+        file.extend(be(data.len() / width)); // num_elements
+        file.extend(be(data.len())); // data_size
+        if data.len() <= 4 {
+            let mut inline = data.to_vec();
+            inline.resize(4, 0);
+            file.extend(inline);
+        } else {
+            file.extend(be(data_offset));
+            data_offset += data.len();
+            tail.extend(*data);
+        }
+        file.extend([0u8; 4]); // handle
+    }
+    file.extend(tail);
+    file
+}
+
 /// The listed allele a read base shows: the base itself, or for a mixed basecall (IUPAC code
 /// such as `R` = A/G) the first allele it includes for which `listed` holds.
 pub(crate) fn listed_alt(base: u8, listed: impl Fn(u8) -> bool) -> Option<u8> {
@@ -1816,39 +1857,7 @@ mod tests {
         assert_eq!(ecoli_prefix("T1406\u{2032}"), Some("T1406"));
     }
 
-    /// A minimal ABIF file: a 34-byte header whose root entry points at a directory with one
-    /// 28-byte entry per `(name, number, data)`, followed by the data (inline if ≤ 4 bytes).
-    fn abif(entries: &[(&[u8; 4], i32, &[u8])]) -> Vec<u8> {
-        let be = |v: usize| i32::try_from(v).unwrap().to_be_bytes();
-        let dir_offset = 34;
-        let mut data_offset = dir_offset + 28 * entries.len();
-        let mut file = b"ABIF\x00\x65".to_vec();
-        file.extend([0u8; 12]); // root entry: name, number, type, element size
-        file.extend(be(entries.len())); // num_elements (byte 18)
-        file.extend(be(28 * entries.len())); // data_size
-        file.extend(be(dir_offset)); // data_offset (byte 26)
-        file.extend([0u8; 4]);
-        let mut tail: Vec<u8> = Vec::new();
-        for (name, number, data) in entries {
-            file.extend(*name);
-            file.extend(number.to_be_bytes());
-            file.extend([0u8; 4]); // type, element size
-            file.extend(be(data.len())); // num_elements (= bytes for PBAS/PCON)
-            file.extend(be(data.len())); // data_size
-            if data.len() <= 4 {
-                let mut inline = data.to_vec();
-                inline.resize(4, 0);
-                file.extend(inline);
-            } else {
-                file.extend(be(data_offset));
-                data_offset += data.len();
-                tail.extend(*data);
-            }
-            file.extend([0u8; 4]); // handle
-        }
-        file.extend(tail);
-        file
-    }
+    use super::abif;
 
     #[test]
     fn abif_tags_prefer_edited_and_read_inline_data() {

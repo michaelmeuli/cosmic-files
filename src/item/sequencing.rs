@@ -1826,21 +1826,42 @@ mod tests {
     use crate::sequencing::erm41::{
         Erm41LofCall, Erm41Position28, identify_sequence_erm41, is_susceptible_erm41,
     };
-    use crate::sequencing::{DESC_ABSCESSUS, DESC_BOLLETII, DESC_MASSILIENSE};
+    use crate::sequencing::{DESC_ABSCESSUS, DESC_BOLLETII, DESC_MASSILIENSE, abif};
 
     #[test]
     fn read_ab1_parses_lengths_and_chromatogram() {
-        // Generated locally under target/ (not committed); skip when absent.
-        let path = Path::new(env!("CARGO_MANIFEST_DIR"))
-            .join("target/synthetic_ab1/2026999001_hsp65_gastri_synthetic.ab1");
-        let Ok(bytes) = std::fs::read(&path) else {
-            eprintln!("skipping: {} not found", path.display());
-            return;
-        };
-        let read = read_ab1(&path, &bytes);
-        assert!(read.length > 0);
-        assert!(read.trimmed_length <= read.length);
-        assert!(read.chromatogram_opt.is_some());
+        // 60 bases: 10 of quality 5, 40 of quality 40, 10 of quality 5.
+        let bases = b"ACGT".repeat(15);
+        let qual = [[5u8; 10].as_slice(), &[40; 40], &[5; 10]].concat();
+        let peaks: Vec<u16> = (0..60).map(|i| 5 + 10 * i).collect();
+        let be =
+            |values: &[u16]| -> Vec<u8> { values.iter().flat_map(|v| v.to_be_bytes()).collect() };
+        let peak_bytes = be(&peaks);
+        // One distinct trace per channel, so a swapped channel shows.
+        let traces: [Vec<u8>; 4] = [1, 2, 3, 4].map(|level| be(&[level; 600]));
+        let file = abif(&[
+            (b"DATA", 9, &traces[0]),
+            (b"DATA", 10, &traces[1]),
+            (b"DATA", 11, &traces[2]),
+            (b"DATA", 12, &traces[3]),
+            (b"PBAS", 2, &bases),
+            (b"PCON", 2, &qual),
+            (b"PLOC", 2, &peak_bytes),
+            (b"FWO_", 1, b"GATC"),
+        ]);
+
+        let read = read_ab1(Path::new("x.ab1"), &file);
+        // The 15-base window at Q20 keeps two low-quality bases on each side.
+        assert_eq!((read.length, read.trimmed_length), (60, 56));
+        assert_eq!(read.trimmed_avg_quality_opt, Some(30.0));
+        let chromatogram = read.chromatogram_opt.expect("chromatogram");
+        assert_eq!(chromatogram.bases, bases);
+        assert_eq!(chromatogram.peak_locs, peaks);
+        assert_eq!(chromatogram.base_order, *b"GATC");
+        assert_eq!(
+            chromatogram.channels,
+            [1, 2, 3, 4].map(|level| vec![level; 600])
+        );
     }
 
     #[test]

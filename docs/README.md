@@ -15,6 +15,7 @@ files). The code is in [`src/sequencing/`](../src/sequencing/), and the preview 
 | Know how a resistance verdict is reached | [RESISTANCE.md](RESISTANCE.md) |
 | Know which references a species call rests on | [REFERENCES.md](REFERENCES.md), [NCBI.md](NCBI.md) |
 | Change the code | [SEQUENCING_INTERNALS.md](SEQUENCING_INTERNALS.md), then [MAINTENANCE.md](MAINTENANCE.md) |
+| Run or write tests | [SEQUENCING_TESTING.md](SEQUENCING_TESTING.md) |
 
 ## All pages
 
@@ -48,6 +49,8 @@ files). The code is in [`src/sequencing/`](../src/sequencing/), and the preview 
   and what changes when you edit it.
 - [MAINTENANCE.md](MAINTENANCE.md): checklists for common changes (new references, new gene,
   changed calls).
+- [SEQUENCING_TESTING.md](SEQUENCING_TESTING.md): the automated tests, the live tests, the manual
+  preview check with synthetic reads and CI.
 
 **Reviews**
 
