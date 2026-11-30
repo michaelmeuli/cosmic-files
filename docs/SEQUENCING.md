@@ -41,7 +41,7 @@ flowchart LR
 | Gene (file name) | Species ID | Resistance call |
 |---|---|---|
 | 16S rRNA, 5′ part (Mbak) | yes, named by complex | aminoglycosides (rrs catalogue SNPs, where covered) |
-| 16S rRNA, 3′ end (Bact-1098s / 1525a) | only *M. marinum* / *M. ulcerans* | aminoglycosides (rrs catalogue SNPs) |
+| 16S rRNA, 3′ end (Bact-1098s / 1525a) | only *M. marinum* / *M. ulcerans*, else "not diagnostic" | aminoglycosides (rrs catalogue SNPs) |
 | rrs, *M. tuberculosis* complex (#289 / #261) | hits only | aminoglycosides / capreomycin (WHO catalogue) |
 | 23S rRNA, NTM (MCLR) | yes | macrolides (2058/2059 and catalogue SNPs) |
 | 23S rRNA, *M. tuberculosis* complex (SP1 / SP2) | hits only | linezolid (WHO catalogue and protocol) |
