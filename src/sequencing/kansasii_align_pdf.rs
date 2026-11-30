@@ -42,6 +42,9 @@ const FONT_PT: f32 = 6.5;
 const CHAR_W: f32 = FONT_PT * 0.6 * 0.352_778;
 const LINE_H: f32 = 3.0;
 const LABEL_CHARS: usize = 36;
+/// Outline of a difference-matrix field.
+const BORDER_PT: f32 = 0.25;
+const BORDER_RGB: (f32, f32, f32) = (0.45, 0.45, 0.45);
 
 /// One row of the alignment: a reference strain laid over the read.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -342,7 +345,21 @@ impl Pdf {
             .use_text(s, size, Mm(x), Mm(PAGE_H - y_top - size * 0.352_778), font);
     }
 
+    /// Filled rectangle without an outline.
     fn rect(&self, x: f32, y_top: f32, w: f32, h: f32, rgb: (f32, f32, f32)) {
+        self.polygon(x, y_top, w, h, rgb, PaintMode::Fill);
+    }
+
+    /// Filled rectangle with a fine border.
+    fn cell(&self, x: f32, y_top: f32, w: f32, h: f32, rgb: (f32, f32, f32)) {
+        let (r, g, b) = BORDER_RGB;
+        self.layer
+            .set_outline_color(Color::Rgb(Rgb::new(r, g, b, None)));
+        self.layer.set_outline_thickness(BORDER_PT);
+        self.polygon(x, y_top, w, h, rgb, PaintMode::FillStroke);
+    }
+
+    fn polygon(&self, x: f32, y_top: f32, w: f32, h: f32, rgb: (f32, f32, f32), mode: PaintMode) {
         self.set_fill(rgb);
         let y0 = PAGE_H - y_top - h;
         let pts = vec![
@@ -353,7 +370,7 @@ impl Pdf {
         ];
         self.layer.add_polygon(Polygon {
             rings: vec![pts],
-            mode: PaintMode::Fill,
+            mode,
             winding_order: WindingOrder::NonZero,
         });
     }
@@ -436,7 +453,7 @@ fn draw_section(pdf: &mut Pdf, rec: &SampleSusceptibilityRecord, aln: &ReadAlign
         }
     }
     for j in 0..n {
-        pdf.rect(
+        pdf.cell(
             mx + j as f32 * cell_w,
             pdf.y,
             cell_w - 0.6,
@@ -462,10 +479,9 @@ fn draw_section(pdf: &mut Pdf, rec: &SampleSusceptibilityRecord, aln: &ReadAlign
             if bold { &pdf.sans_bold } else { &pdf.sans },
         );
         for (j, &(d, m)) in dmat[i].iter().enumerate() {
-            if i == j {
-                continue;
-            }
-            let (rgb, txt) = if j > i {
+            let (rgb, txt) = if i == j {
+                ((1.0, 1.0, 1.0), String::new())
+            } else if j > i {
                 let a = d as f32 / vmax as f32;
                 ((1.0, 1.0 - 0.55 * a, 1.0 - 0.55 * a), d.to_string())
             } else if m > 0 {
@@ -475,7 +491,7 @@ fn draw_section(pdf: &mut Pdf, rec: &SampleSusceptibilityRecord, aln: &ReadAlign
             } else {
                 ((1.0, 1.0, 1.0), String::new())
             };
-            pdf.rect(
+            pdf.cell(
                 mx + j as f32 * cell_w,
                 pdf.y,
                 cell_w - 0.6,
