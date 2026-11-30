@@ -12,7 +12,7 @@ are `TBConfig` in [config.rs](../src/config.rs) and appear in the app's settings
 |---|---|---|---|
 | AB1 scan directory | `ab1_scan_path` | empty | Folder scanned every 2 hours, recursively. Empty = no scan. Microsynth downloads go here. |
 | Report max sample age (days, 0 = no limit) | `report_max_age_days` | 60 | Limits which files are scanned and reported, and which Microsynth orders are listed. |
-| AB1 cache file | `ab1_cache_path` | empty | Folder or file (`.sqlite`, `.sqlite3`, `.db`, `.json`) of the scan cache. Empty = user cache folder. |
+| AB1 cache dir | `ab1_cache_path` | empty | Folder or file (`.sqlite`, `.sqlite3`, `.db`, `.json`) of the scan cache. Empty = user cache folder. |
 | AB1 CSV output directory | `ab1_out_dir_csv` | empty | Where the CSV reports go. Empty = the scan directory. |
 | AB1 PDF output directory | `ab1_out_dir_pdf` | empty | Where the PDF reports go. Empty = next to the CSV. |
 | … 2 | `ab1_scan_path_2`, `report_max_age_days_2`, `ab1_cache_path_2`, `ab1_out_dir_csv_2`, `ab1_out_dir_pdf_2` | as above | A second, independent scan directory, without Microsynth sync or email. |
