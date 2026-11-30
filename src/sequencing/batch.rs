@@ -300,7 +300,8 @@ pub struct SampleSusceptibilityRecord {
 /// 45: a 16S tie across several species groups reads "Mycobacterium sp.".
 /// 46: mixed-read warnings: rrl second peaks at 2058/2059 are read from the trace, and mixed
 ///     bases at rrl 2058/2059 and erm(41) position 28 have their own position calls.
-pub(crate) const ANALYSIS_VERSION: u32 = 46;
+/// 47: pncA reads have a GTDB species call (*M. tuberculosis* complex pncA-Ber amplicons).
+pub(crate) const ANALYSIS_VERSION: u32 = 47;
 
 impl SampleSusceptibilityRecord {
     /// Highest identity over both reference sources; the report filters on this, so targets
