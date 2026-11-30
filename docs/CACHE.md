@@ -20,7 +20,7 @@ see [CONFIGURATION.md](CONFIGURATION.md#2-files-the-module-writes).
 
 **On hit:** loads the stored record directly, without running alignment.
 
-**On miss or stale:** runs the full pipeline (AB1 parse → quality trim → alignment → resistance calls), then upserts the row. During a scan, upserts are committed in transactions of 20, so an interrupted first scan keeps most of its progress. Each transaction holds the database's write lock from its first upsert until its commit, so it spans the alignment of up to 20 files. Lookups don't need that lock: `DiskCache::open_existing` opens the database read-only, and `DiskCache::open` writes only when the schema version differs (a new or outdated file), so neither waits on a running scan.
+**On miss or stale:** runs the full pipeline (AB1 parse → quality trim → alignment → resistance calls), then upserts the row. During a scan, rows are buffered (`DiskCache::queue`) and written in one short transaction when 20 have collected, or when a row arrives 5 s or more after the last write attempt, and once more at the end of the scan. An interrupted first scan therefore keeps most of its progress, and the write lock is held only while rows are written, never during alignment. A write that fails because the database is busy leaves its rows buffered for the next attempt. `DiskCache::open_existing` opens the database read-only, and `DiskCache::open` writes only when the schema version differs (a new or outdated file), so neither needs the write lock.
 
 A record has no hits when the file name has no gene keyword, or when no alignment reached 96 % identity (see *What is stored*). An unreadable file stores no record, so it is a miss on every scan.
 
@@ -58,8 +58,8 @@ preload_disk_cache()  (startup, background thread)
 
 scan_ab1_directory()  (background thread)
   ├─ pass 1: disk cache hit?  → populate AB1_SEQ_CACHE, return record
-  ├─ pass 2: misses           → align → populate AB1_SEQ_CACHE → upsert row
-  └─ end                      → commit, prune unseen rows; tabs get Ab1CacheUpdated
+  ├─ pass 2: misses           → align → populate AB1_SEQ_CACHE → queue row
+  └─ end                      → flush, prune unseen rows; tabs get Ab1CacheUpdated
 
 analyse_ab1_for_preview()  (selected AB1 item without stored hits)
   └─ AB1_SEQ_CACHE → scan cache(s) → preview cache → align (stored in preview cache)
