@@ -112,6 +112,18 @@ orientation); the chromatogram window uses the same search. Anchors found with a
 basecall between them give `Position 1248 undetermined`; anchors not found give no 1248 call
 (an empty CSV cell).
 
+In the CSV and PDF reports, the species of a 3′-end read is decided per reference source:
+
+1. If the sample has a 16S read, one of its top tied hits must be *M. marinum* or *M. ulcerans*.
+2. If it has none, a *marinum* or *ulcerans* hit of the 3′-end read must be above 99 %
+   identity (`MIN_RRS3END_SPECIES_IDENTITY`).
+3. If so, position 1248 gives the name: A is *M. marinum*, G is *M. ulcerans*.
+4. Otherwise, or without an A or G at 1248, the report says `not diagnostic (top: M. …)`,
+   naming the 3′-end read's top hit.
+
+A 16S read counts as missing if it has no hit of that source at 96 % or more, or if the scan
+skipped it as too old (unless the other scan directory holds it).
+
 ### rrs (Mtb): aminoglycosides and capreomycin
 
 The bases at H37Rv 1401, 1402, 1403, 1483 and 1484 are read on the top hit

@@ -20,8 +20,8 @@ use walkdir::WalkDir;
 
 pub use super::ab1_filename::{Ab1Gene, RpoBRegion, parse_ab1_filename};
 use super::{
-    DESC_MASSILIENSE, MAX_HITS_PER_SOURCE, MIN_SEQ_ID_IDENTITY, RefSource, SeqIdHit,
-    SusceptibilityCalls, best_snp_hit,
+    DESC_MASSILIENSE, MAX_HITS_PER_SOURCE, MIN_RRS3END_SPECIES_IDENTITY, MIN_SEQ_ID_IDENTITY,
+    RefSource, SeqIdHit, SusceptibilityCalls, best_snp_hit, canonical_binomial,
     disk_cache::DiskCache,
     erm41::{Erm41SusceptibilityCalls, identify_sequence_erm41, is_susceptible_erm41},
     hits_from,
@@ -43,8 +43,8 @@ use super::{
         RrsMtbSusceptibilityCalls, identify_sequence_rrs_mtb, is_mtbc, is_susceptible_rrs_mtb,
     },
     rrs3end::{
-        RrsSusceptibilityCalls3End, identify_sequence_16s3end, is_susceptible_rrs_3end,
-        is_susceptible_rrs_by_snp_calls_rare_3end,
+        Rrs3EndPosition1248, RrsSusceptibilityCalls3End, identify_sequence_16s3end,
+        is_susceptible_rrs_3end, is_susceptible_rrs_by_snp_calls_rare_3end,
     },
     species_group, trim_to_min_quality, truncate_per_source,
 };
@@ -258,7 +258,10 @@ pub struct SampleSusceptibilityRecord {
 /// 32: NCBI hsp65 pool (type material + ntm-db groEL2).
 /// 33: one identity threshold (96 %) for reporting and caching (was 80 % / 98 %).
 /// 43: `reverse_complement` keeps IUPAC codes, so reverse-strand mixed basecalls are called.
-pub(crate) const ANALYSIS_VERSION: u32 = 43;
+/// 44: a 16S 3'-end read is named *M. marinum* / *M. ulcerans* from position 1248, supported by
+///     the sample's 16S read (or a hit above 99 %), else "not diagnostic (top: …)" instead of
+///     an empty species.
+pub(crate) const ANALYSIS_VERSION: u32 = 44;
 
 impl SampleSusceptibilityRecord {
     /// Highest identity over both reference sources; the report filters on this, so targets
@@ -276,7 +279,8 @@ impl SampleSusceptibilityRecord {
 fn species_call(gene: Option<Ab1Gene>, hits: &[&SeqIdHit]) -> Option<String> {
     match gene {
         Some(Ab1Gene::Rrs16S) => species_from_16s_hits(hits),
-        Some(Ab1Gene::Rrs3End) => species_from_16s3end(hits),
+        // Without the sample's 16S read; `resolve_rrs3end_species` adds it after the scan.
+        Some(Ab1Gene::Rrs3End) => species_from_16s3end(hits, &[]),
         Some(Ab1Gene::RpoB(_)) => species_from_rpob_hits(hits),
         _ => hits.first().map(|h| h.description.clone()),
     }
@@ -466,17 +470,85 @@ pub(crate) fn species_from_16s_hits(hits: &[&SeqIdHit]) -> Option<String> {
     }
 }
 
-/// For 16S 3'-end hits, only *M. marinum*/*M. ulcerans* (the pair position 1248 discriminates)
-/// gets a species description; other species return an empty string since this amplicon isn't
-/// diagnostic for them.
-fn species_from_16s3end(hits: &[&SeqIdHit]) -> Option<String> {
+/// `true` for a hit of the *M. marinum* / *M. ulcerans* pair.
+fn is_marinum_or_ulcerans(hit: &SeqIdHit) -> bool {
+    matches!(
+        canonical_binomial(&hit.description).as_deref(),
+        Some("Mycobacterium marinum" | "Mycobacterium ulcerans")
+    )
+}
+
+/// Species call of a 16S 3'-end read from the hits of one reference source; `sibling` are the
+/// hits of the same source of the sample's 16S read (empty: there is none).
+///
+/// The amplicon only separates *M. marinum* (A1248) from *M. ulcerans* (G1248), so one of the
+/// two is named, by position 1248, if the pair is supported: by a top tied hit of the 16S read,
+/// or, without a 16S read, by a hit of this read above [`MIN_RRS3END_SPECIES_IDENTITY`].
+/// Otherwise the call says that the read is not diagnostic and names its top hit. `None`
+/// without hits.
+fn species_from_16s3end(hits: &[&SeqIdHit], sibling: &[&SeqIdHit]) -> Option<String> {
     let first = hits.first()?;
-    if !first.description.starts_with("Mycobacterium ulcerans")
-        && !first.description.starts_with("Mycobacterium marinum")
-    {
-        return Some(String::new());
+    let supported = if sibling.is_empty() {
+        hits.iter()
+            .any(|h| h.identity > MIN_RRS3END_SPECIES_IDENTITY && is_marinum_or_ulcerans(h))
+    } else {
+        tied_hits(sibling).into_iter().any(is_marinum_or_ulcerans)
+    };
+    let name = match first.rrs3end_position_1248_opt {
+        Some(Rrs3EndPosition1248::A1248) if supported => "Mycobacterium marinum",
+        Some(Rrs3EndPosition1248::G1248) if supported => "Mycobacterium ulcerans",
+        _ => {
+            let top = first.description.replacen("Mycobacterium ", "M. ", 1);
+            return Some(format!("not diagnostic (top: {top})"));
+        }
+    };
+    Some(name.to_string())
+}
+
+/// Redoes the species calls of the 16S 3'-end records with the 16S read of their sample
+/// ([`species_from_16s3end`]). That read is taken from `records` (several: per source the one
+/// with the best hit), else from [`SIXTEEN_S_HITS_CACHE`] (another scan directory). Run on the
+/// complete scan result, since files are analysed in any order and a 16S read can arrive after
+/// the 3'-end record was cached.
+fn resolve_rrs3end_species(records: &mut [SampleSusceptibilityRecord]) {
+    let mut siblings: HashMap<(String, RefSource), Vec<SeqIdHit>> = HashMap::new();
+    for record in records.iter() {
+        if record.gene.as_deref() != Some(Ab1Gene::Rrs16S.label()) {
+            continue;
+        }
+        for source in RefSource::ALL {
+            let hits: Vec<SeqIdHit> = hits_from(&record.seq_id_hits, source)
+                .into_iter()
+                .cloned()
+                .collect();
+            let Some(identity) = hits.first().map(|h| h.identity) else {
+                continue;
+            };
+            let best = siblings
+                .entry((record.sample_id.clone(), source))
+                .or_default();
+            if best.first().is_none_or(|h| identity > h.identity) {
+                *best = hits;
+            }
+        }
     }
-    Some(first.description.clone())
+
+    for record in records {
+        if record.gene.as_deref() != Some(Ab1Gene::Rrs3End.label()) {
+            continue;
+        }
+        let cached = sixteen_s_hits_for_sample(&record.sample_id).unwrap_or_default();
+        let call = |source| {
+            let sibling = siblings
+                .get(&(record.sample_id.clone(), source))
+                .map_or_else(|| hits_from(&cached, source), |hits| hits.iter().collect());
+            species_from_16s3end(&hits_from(&record.seq_id_hits, source), &sibling)
+        };
+        let (ncbi, gtdb) = (call(RefSource::Ncbi), call(RefSource::Gtdb));
+        // A source without cached hits (all below the identity filter) keeps its call.
+        record.species = ncbi.or_else(|| record.species.take());
+        record.species_gtdb = gtdb.or_else(|| record.species_gtdb.take());
+    }
 }
 
 /// For rpoB hits, the best hit's description as the reference writes it: rpoB resolves species
@@ -665,6 +737,8 @@ pub fn scan_ab1_directory(
         records.len(),
         mem_cache_size
     );
+
+    resolve_rrs3end_species(&mut records);
 
     // Reverse-alphabetical by sample_id (highest first)
     records.sort_by(|a, b| b.sample_id.cmp(&a.sample_id));
@@ -1698,6 +1772,120 @@ mod tests {
             Some("Gordonia abscessus".to_string())
         );
         assert_eq!(call_16s(&[]), None);
+    }
+
+    /// A 3'-end hit with the given position-1248 call.
+    fn hit_3end(description: &str, identity: f32, position_1248: Rrs3EndPosition1248) -> SeqIdHit {
+        let mut h = hit(description, identity);
+        h.rrs3end_position_1248_opt = Some(position_1248);
+        h
+    }
+
+    fn call_3end(hits: &[SeqIdHit], sibling: &[SeqIdHit]) -> Option<String> {
+        species_from_16s3end(
+            &hits.iter().collect::<Vec<_>>(),
+            &sibling.iter().collect::<Vec<_>>(),
+        )
+    }
+
+    #[test]
+    fn species_16s3end_supported_by_16s_read() {
+        use Rrs3EndPosition1248::{A1248, G1248, Undetermined};
+        let read = |pos| {
+            [
+                hit_3end("Mycobacterium decipiens", 99.7, pos),
+                hit_3end("Mycobacterium marinum", 99.5, pos),
+            ]
+        };
+        // marinum or ulcerans among the tied 16S hits; position 1248 picks the name.
+        let sibling = [
+            hit("Mycobacterium pseudoshottsii", 99.9),
+            hit("Mycobacterium ulcerans", 99.85),
+        ];
+        assert_eq!(
+            call_3end(&read(A1248), &sibling).as_deref(),
+            Some("Mycobacterium marinum")
+        );
+        assert_eq!(
+            call_3end(&read(G1248), &sibling).as_deref(),
+            Some("Mycobacterium ulcerans")
+        );
+        let not_diagnostic = Some("not diagnostic (top: M. decipiens)");
+        assert_eq!(
+            call_3end(&read(Undetermined), &sibling).as_deref(),
+            not_diagnostic
+        );
+        // The 16S read decides, even though a marinum hit of this read is above 99 %.
+        let other = [
+            hit("Mycobacterium szulgai", 100.0),
+            hit("Mycobacterium marinum", 99.0),
+        ];
+        assert_eq!(call_3end(&read(A1248), &other).as_deref(), not_diagnostic);
+    }
+
+    #[test]
+    fn species_16s3end_without_16s_read() {
+        use Rrs3EndPosition1248::A1248;
+        let read = |marinum| {
+            [
+                hit_3end("Mycobacterium decipiens", 99.7, A1248),
+                hit_3end("Mycobacterium marinum", marinum, A1248),
+            ]
+        };
+        assert_eq!(
+            call_3end(&read(99.5), &[]).as_deref(),
+            Some("Mycobacterium marinum")
+        );
+        // The identity must be above the threshold.
+        assert_eq!(
+            call_3end(&read(MIN_RRS3END_SPECIES_IDENTITY), &[]).as_deref(),
+            Some("not diagnostic (top: M. decipiens)")
+        );
+        assert_eq!(call_3end(&[], &[]), None);
+    }
+
+    #[test]
+    fn rrs3end_species_resolved_per_source_in_any_order() {
+        use Rrs3EndPosition1248::A1248;
+        let record = |name: &str, hits: Vec<SeqIdHit>| {
+            let mut r = cached_record(Path::new(name));
+            r.seq_id_hits = hits;
+            r
+        };
+        let from = |source, mut h: SeqIdHit| {
+            h.source = source;
+            h
+        };
+        let end = || {
+            record(
+                "2099000044 16S_Bact-1098s.ab1",
+                RefSource::ALL
+                    .map(|s| from(s, hit_3end("Mycobacterium marinum", 98.0, A1248)))
+                    .to_vec(),
+            )
+        };
+        // Only the NCBI hits of the 16S read show marinum; GTDB's show another species.
+        let five_prime = || {
+            record(
+                "2099000044 a_Mbak14.ab1",
+                vec![
+                    from(RefSource::Ncbi, hit("Mycobacterium marinum", 100.0)),
+                    from(RefSource::Gtdb, hit("Mycobacterium szulgai", 100.0)),
+                ],
+            )
+        };
+        for mut records in [[end(), five_prime()], [five_prime(), end()]] {
+            resolve_rrs3end_species(&mut records);
+            let resolved = records
+                .iter()
+                .find(|r| r.gene.as_deref() == Some(Ab1Gene::Rrs3End.label()))
+                .unwrap();
+            assert_eq!(resolved.species.as_deref(), Some("Mycobacterium marinum"));
+            assert_eq!(
+                resolved.species_gtdb.as_deref(),
+                Some("not diagnostic (top: M. marinum)")
+            );
+        }
     }
 
     fn cached_record(path: &Path) -> SampleSusceptibilityRecord {
