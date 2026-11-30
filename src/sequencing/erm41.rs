@@ -15,11 +15,11 @@
 //! Sites inside a primer binding region can't be tested: the amplicon carries the primer's base
 //! there whatever the genome has.
 
-use super::reverse_complement;
 use super::{ERM41_ANCHOR_L, ERM41_ANCHOR_R, ERM41_FWD_END, ERM41_FWD_START};
 use super::{
     GappedAlignment, SeqIdHit, align_to_ref, base_at_ref_pos, parse_fasta_seq, trim_alignment_ends,
 };
+use super::{iupac_bases, reverse_complement};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 use std::ops::Range;
@@ -66,6 +66,8 @@ pub enum Erm41Position28 {
     /// Both anchors were found but the base between them is not A, C, G or T (e.g. an `N`
     /// basecall). Item metadata also shows a missing call (anchors not found) as `Undetermined`.
     Undetermined,
+    /// A mixed basecall that includes T (e.g. `Y` = C/T): no verdict, but a warning.
+    MixedT28,
 }
 
 impl std::fmt::Display for Erm41Position28 {
@@ -76,6 +78,7 @@ impl std::fmt::Display for Erm41Position28 {
             Self::G28 => write!(f, "G28"),
             Self::A28 => write!(f, "A28"),
             Self::Undetermined => write!(f, "Position 28 undetermined"),
+            Self::MixedT28 => write!(f, "Position 28 mixed, includes T"),
         }
     }
 }
@@ -112,6 +115,20 @@ pub struct Erm41SusceptibilityCalls {
     pub is_susceptible: Option<bool>,
 }
 
+impl Erm41SusceptibilityCalls {
+    /// Warns when position 28 is a mixed basecall including T and nothing else (a
+    /// loss-of-function call, *massiliense*) gives a verdict.
+    pub fn warning(&self) -> Option<String> {
+        (self.is_susceptible.is_none() && self.position_28 == Some(Erm41Position28::MixedT28)).then(
+            || {
+                "WARNING mixed read: erm(41) position 28 is a mixed basecall that includes T \
+                 (inducible resistance). Check the chromatogram."
+                    .to_string()
+            },
+        )
+    }
+}
+
 impl Erm41Position28 {
     /// Returns `Some(true)` for susceptible alleles (C28, G28, A28), `Some(false)` for T28
     /// (inducible resistance), and `None` when the call is ambiguous or undetermined.
@@ -119,7 +136,7 @@ impl Erm41Position28 {
         match self {
             Self::C28 | Self::G28 | Self::A28 => Some(true),
             Self::T28 => Some(false),
-            Self::Undetermined => None,
+            Self::Undetermined | Self::MixedT28 => None,
         }
     }
 
@@ -146,7 +163,8 @@ impl Erm41Position28 {
     }
 
     /// Converts a base found between the anchors by [`call_position28`](Self::call_position28)
-    /// into the corresponding variant; any byte other than `C`, `T`, `G` or `A` is
+    /// into the corresponding variant; a mixed basecall including T is
+    /// [`MixedT28`](Self::MixedT28), any other byte besides `C`, `T`, `G` or `A` is
     /// [`Undetermined`](Self::Undetermined).
     fn from_base(base: u8) -> Self {
         match base {
@@ -154,6 +172,7 @@ impl Erm41Position28 {
             b'T' => Self::T28,
             b'G' => Self::G28,
             b'A' => Self::A28,
+            _ if iupac_bases(base).contains(&b'T') => Self::MixedT28,
             _ => Self::Undetermined,
         }
     }
@@ -163,12 +182,14 @@ impl Erm41Position28 {
     /// if the anchors are not found in either orientation.
     pub fn from_single_read(read: &[u8]) -> Option<Self> {
         let fwd = Self::call_position28(read).map(Self::from_base);
-        if fwd.is_some_and(|c| c != Self::Undetermined) {
+        if fwd.is_some_and(|c| c.is_susceptible().is_some()) {
             return fwd;
         }
         let rc = Self::call_position28(&reverse_complement(read)).map(Self::from_base);
         match rc {
-            Some(c) if c != Self::Undetermined => Some(c),
+            Some(c) if c.is_susceptible().is_some() => Some(c),
+            // Without a definite call, a mixed one says more than an undetermined one.
+            Some(Self::MixedT28) => rc,
             _ => fwd.or(rc),
         }
     }
@@ -605,6 +626,7 @@ pub fn identify_sequence_erm41(query: &[u8]) -> Vec<SeqIdHit> {
             erm41_position_28_opt,
             rrs3end_position_1248_opt: None,
             rrl_position_2058_2059_opt: None,
+            rrl_hidden_peak_opt: None,
         })
         .collect();
     hits.sort_by(|a, b| {
@@ -618,6 +640,32 @@ pub fn identify_sequence_erm41(query: &[u8]) -> Vec<SeqIdHit> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn mixed_position_28_warns_without_a_verdict() {
+        let read = |b: u8| [ERM41_ANCHOR_L, &[b], ERM41_ANCHOR_R].concat();
+        for r in [read(b'Y'), reverse_complement(&read(b'Y'))] {
+            let position = Erm41Position28::from_single_read(&r);
+            assert_eq!(position, Some(Erm41Position28::MixedT28));
+            let calls = Erm41SusceptibilityCalls {
+                position_28: position,
+                ..Default::default()
+            };
+            assert_eq!(position.unwrap().is_susceptible(), None);
+            assert!(calls.warning().is_some());
+            // A loss-of-function or massiliense verdict leaves nothing to warn about.
+            let decided = Erm41SusceptibilityCalls {
+                is_susceptible: Some(true),
+                ..calls
+            };
+            assert_eq!(decided.warning(), None);
+        }
+        // C/G has no T.
+        assert_eq!(
+            Erm41Position28::from_single_read(&read(b'S')),
+            Some(Erm41Position28::Undetermined)
+        );
+    }
 
     fn abscessus_ref() -> Vec<u8> {
         parse_fasta_seq(super::super::REF_ERM41_ABSCESSUS)

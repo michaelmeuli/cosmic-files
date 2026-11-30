@@ -321,6 +321,42 @@ const REF_RRS_H37RV: &str = include_str!("../../res/sequences/rrs/rrs_h37rv.fast
 /// rrl nucleotide numbering is relative to this sequence.
 const REF_RRL_H37RV: &str = include_str!("../../res/sequences/rrl/rrl_h37rv.fasta");
 
+/// `true` for a mixed basecall (IUPAC code such as `R` = A/G) that includes at least one allele
+/// for which `is_resistance` doesn't hold, i.e. the read could also be susceptible there.
+pub(crate) fn mixed_with_susceptible(base: u8, is_resistance: impl Fn(u8) -> bool) -> bool {
+    let bases = iupac_bases(base);
+    bases.len() > 1 && !bases.iter().all(|&b| is_resistance(b))
+}
+
+/// One piece of a gene's resistance evidence, for [`mixed_resistance_warning`].
+pub(crate) enum ResistanceEvidence {
+    /// Rests on a mixed call that could also be susceptible; names the site.
+    Mixed(String),
+    /// Resistant whatever the mixture holds.
+    Clear,
+}
+
+/// The mixed-read warning of a resistant gene verdict: `Some` only when there is resistance
+/// evidence and **all** of it rests on mixed calls that could also be susceptible.
+pub(crate) fn mixed_resistance_warning(
+    evidence: impl IntoIterator<Item = ResistanceEvidence>,
+) -> Option<String> {
+    let mut sites = Vec::new();
+    for e in evidence {
+        match e {
+            ResistanceEvidence::Mixed(site) => sites.push(site),
+            ResistanceEvidence::Clear => return None,
+        }
+    }
+    (!sites.is_empty()).then(|| {
+        format!(
+            "WARNING mixed read: resistance rests on a mixed basecall that also contains a \
+             susceptible allele ({}). Check the chromatogram.",
+            sites.join(", ")
+        )
+    })
+}
+
 /// Susceptibility calls derived from AB1 capillary sequencing, keyed by gene target.
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 pub struct SusceptibilityCalls {
@@ -335,6 +371,26 @@ pub struct SusceptibilityCalls {
     pub pnca: PncaSusceptibilityCalls,
     #[serde(default)]
     pub rpob: RpobSusceptibilityCalls,
+}
+
+impl SusceptibilityCalls {
+    /// Every gene's mixed-read warning: verdicts that rest on, or may be hiding, a mixed
+    /// population. They never change a verdict. Empty for a read without such a problem.
+    pub fn warnings(&self) -> Vec<String> {
+        [
+            self.erm41.warning(),
+            self.rrl.warning(),
+            self.rrs.warning(),
+            self.rrs3end.warning(),
+            self.rrs_mtb.warning(),
+            self.rrl_mtb.warning(),
+            self.pnca.warning(),
+            self.rpob.warning(),
+        ]
+        .into_iter()
+        .flatten()
+        .collect()
+    }
 }
 
 impl std::fmt::Display for SusceptibilityCalls {
@@ -1513,6 +1569,10 @@ pub struct SeqIdHit {
     pub rrs3end_position_1248_opt: Option<Rrs3EndPosition1248>,
     /// rrl position 2058/2059 call; `None` for non-rrl targets.
     pub rrl_position_2058_2059_opt: Option<RrlPosition2058_2059>,
+    /// A second trace peak at rrl 2058/2059 that the basecall doesn't show. A property of the
+    /// read, set on every rrl hit by the file analysis (the aligners only see basecalls).
+    #[serde(default)]
+    pub rrl_hidden_peak_opt: Option<rrl::RrlHiddenPeak>,
 }
 
 impl SeqIdHit {
@@ -1616,6 +1676,8 @@ const PDF_COL_HEADERS: [&str; 6] = [
 const PDF_LINE_H: f32 = 3.5;
 /// Characters per line of each column; longer text wraps onto the next line of the row.
 const PDF_COL_CHARS: [usize; 6] = [42, 10, 33, 33, 12, 60];
+/// The "Susceptible" column, the first one highlighted in a warned row.
+const PDF_FIRST_HIGHLIGHT_COL: usize = 4;
 
 /// Build a landscape A4 PDF report from AB1 scan records. Filtered to gene-identified
 /// records with identity ≥ `MIN_SEQ_ID_IDENTITY`, same as the CSV output, and to
@@ -1672,7 +1734,7 @@ fn build_report_pdf_inner(filtered: &[&batch::SampleSusceptibilityRecord], title
     );
 
     pdf_hline(&layer, y + 4.0);
-    pdf_write_row(&layer, &font_bold, 7.5_f32, y, &PDF_COL_HEADERS);
+    pdf_write_row(&layer, &font_bold, 7.5_f32, y, &PDF_COL_HEADERS, None);
     y -= PDF_ROW_H;
     pdf_hline(&layer, y + 4.0);
 
@@ -1682,13 +1744,20 @@ fn build_report_pdf_inner(filtered: &[&batch::SampleSusceptibilityRecord], title
     let page_first_row_y = PDF_PAGE_H - PDF_MARGIN_T - PDF_ROW_H * 2.5;
 
     for rec in filtered {
-        let calls = rec.susceptibility_calls.to_string();
+        let warnings = rec.susceptibility_calls.warnings();
+        let (susceptible, calls) = pdf_verdict_and_calls(
+            rec.is_susceptible,
+            &warnings,
+            rec.susceptibility_calls.to_string(),
+        );
+        // A warned row's verdict and calls are drawn bold and red.
+        let highlight = (!warnings.is_empty()).then_some(&font_bold);
         let texts: [&str; 6] = [
             &rec.file_name,
             rec.gene.as_deref().unwrap_or(""),
             rec.species.as_deref().unwrap_or(""),
             rec.species_gtdb.as_deref().unwrap_or(""),
-            pdf_sus(rec.is_susceptible),
+            &susceptible,
             &calls,
         ];
         // Cells are wrapped, never cut: no resistance call may go missing.
@@ -1713,7 +1782,7 @@ fn build_report_pdf_inner(filtered: &[&batch::SampleSusceptibilityRecord], title
                 layer = doc.get_page(new_page).get_layer(new_layer);
                 y = PDF_PAGE_H - PDF_MARGIN_T - PDF_ROW_H * 1.5;
                 pdf_hline(&layer, y + 4.0);
-                pdf_write_row(&layer, &font_bold, 7.5_f32, y, &PDF_COL_HEADERS);
+                pdf_write_row(&layer, &font_bold, 7.5_f32, y, &PDF_COL_HEADERS, None);
                 y -= PDF_ROW_H;
                 pdf_hline(&layer, y + 4.0);
             }
@@ -1727,7 +1796,7 @@ fn build_report_pdf_inner(filtered: &[&batch::SampleSusceptibilityRecord], title
                 };
                 columns[col].get(line).map_or("", String::as_str)
             });
-            pdf_write_row(&layer, &font, 7.0_f32, y, &cells);
+            pdf_write_row(&layer, &font, 7.0_f32, y, &cells, highlight);
             if i + 1 < line_count {
                 y -= PDF_LINE_H;
             }
@@ -1739,17 +1808,46 @@ fn build_report_pdf_inner(filtered: &[&batch::SampleSusceptibilityRecord], title
     doc.save_to_bytes().unwrap_or_default()
 }
 
-/// Draws one row of table cells at fixed column x-offsets ([`PDF_COL_X`]).
+/// The "Susceptible" and "Calls" texts of a row. With warnings the verdict is marked `(!)` and
+/// the warnings come first in the calls.
+fn pdf_verdict_and_calls(
+    verdict: Option<bool>,
+    warnings: &[String],
+    calls: String,
+) -> (String, String) {
+    let verdict = pdf_sus(verdict);
+    if warnings.is_empty() {
+        return (verdict.to_string(), calls);
+    }
+    (
+        format!("{verdict} (!)").trim_start().to_string(),
+        format!("{} {calls}", warnings.join(" ")),
+    )
+}
+
+/// Draws one row of table cells at fixed column x-offsets ([`PDF_COL_X`]). With `highlight`,
+/// the cells from [`PDF_FIRST_HIGHLIGHT_COL`] on are drawn red in that font.
 fn pdf_write_row(
     layer: &printpdf::PdfLayerReference,
     font: &printpdf::IndirectFontRef,
     size: f32,
     y: f32,
     cells: &[&str],
+    highlight: Option<&printpdf::IndirectFontRef>,
 ) {
-    use printpdf::Mm;
+    use printpdf::{Color, Greyscale, Mm, Rgb};
     for (i, text) in cells.iter().enumerate() {
+        let font = match highlight {
+            Some(bold) if i >= PDF_FIRST_HIGHLIGHT_COL => {
+                layer.set_fill_color(Color::Rgb(Rgb::new(0.8, 0.0, 0.0, None)));
+                bold
+            }
+            _ => font,
+        };
         layer.use_text(*text, size, Mm(PDF_MARGIN_L + PDF_COL_X[i]), Mm(y), font);
+    }
+    if highlight.is_some() {
+        layer.set_fill_color(Color::Greyscale(Greyscale::new(0.0, None)));
     }
 }
 
@@ -1838,6 +1936,19 @@ fn pdf_days_to_ymd(days: u32) -> (u32, u32, u32) {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn warned_rows_are_marked_in_the_pdf() {
+        use super::pdf_verdict_and_calls;
+        let cells = |v, w: &[String]| pdf_verdict_and_calls(v, w, "calls".to_string());
+        assert_eq!(cells(Some(true), &[]), ("S".into(), "calls".into()));
+        let warning = ["WARNING x.".to_string()];
+        assert_eq!(
+            cells(Some(false), &warning),
+            ("R (!)".into(), "WARNING x. calls".into())
+        );
+        assert_eq!(cells(None, &warning).0, "(!)");
+    }
+
     #[test]
     fn reverse_complement_keeps_iupac_codes() {
         use super::{iupac_bases, reverse_complement};
@@ -1945,6 +2056,7 @@ mod tests {
             erm41_position_28_opt: None,
             rrs3end_position_1248_opt: None,
             rrl_position_2058_2059_opt: None,
+            rrl_hidden_peak_opt: None,
         };
         let mut hits = vec![
             mk("short", 100.0, b"ACGT"),
@@ -1995,6 +2107,7 @@ mod tests {
             erm41_position_28_opt: None,
             rrs3end_position_1248_opt: None,
             rrl_position_2058_2059_opt: None,
+            rrl_hidden_peak_opt: None,
         }
     }
 

@@ -12,6 +12,7 @@ files). The code is in [`src/sequencing/`](../src/sequencing/), and the preview 
 | Set it up, or find where a report was written | [CONFIGURATION.md](CONFIGURATION.md) |
 | Read a preview pane | [PREVIEWS.md](PREVIEWS.md) |
 | Read a CSV or PDF report | [REPORTS.md](REPORTS.md) |
+| Interpret "Calls", "Susceptible" and the warnings in the PDF | [AB1_REPORT_CALLS.md](AB1_REPORT_CALLS.md) |
 | Know how a resistance verdict is reached | [RESISTANCE.md](RESISTANCE.md) |
 | Know which references a species call rests on | [REFERENCES.md](REFERENCES.md), [NCBI.md](NCBI.md) |
 | Change the code | [SEQUENCING_INTERNALS.md](SEQUENCING_INTERNALS.md), then [MAINTENANCE.md](MAINTENANCE.md) |
@@ -28,6 +29,8 @@ files). The code is in [`src/sequencing/`](../src/sequencing/), and the preview 
 - [PREVIEWS.md](PREVIEWS.md): which preview pane a file gets and what each pane shows.
 - [REPORTS.md](REPORTS.md): the CSV and PDF reports, the rare-mutation list, the new-files email
   and the ntfy push.
+- [AB1_REPORT_CALLS.md](AB1_REPORT_CALLS.md): the "Calls" and "Susceptible" columns for report readers,
+  gene by gene, with the mixed-read warnings and a worked example.
 
 **Science and data**
 

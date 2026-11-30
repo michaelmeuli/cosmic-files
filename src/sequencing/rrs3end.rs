@@ -7,7 +7,7 @@
 //! ([`rrs_snp_calls_for`](super::rrs::rrs_snp_calls_for)); only the reference pool (with the
 //! Bact1098s/Bact1525a amplicons) and the [`SeqIdHit`] field (`rrs_snp_calls_3end`) differ.
 
-use super::rrs::{RrsSnpCall, is_susceptible_rrs, rrs_snp_calls_for};
+use super::rrs::{RrsSnpCall, is_susceptible_rrs, rrs_mixed_warning, rrs_snp_calls_for};
 use super::{
     REF_AMPLICON_RRS3END, REF_MYCO_RRS, RRS3END_ANCHOR_L, RRS3END_ANCHOR_R, RefPool, SeqIdHit,
     align_to_ref, ref_pool, reverse_complement, trim_alignment_ends,
@@ -120,6 +120,13 @@ pub struct RrsSusceptibilityCalls3End {
     pub is_susceptible_rare: Option<bool>,
 }
 
+impl RrsSusceptibilityCalls3End {
+    /// Warns when the resistant verdict rests only on mixed basecalls.
+    pub fn warning(&self) -> Option<String> {
+        rrs_mixed_warning(&self.snp_calls)
+    }
+}
+
 /// Returns `Some(false)` if any observed SNP base is a resistance-conferring alt (or a mixed
 /// basecall including one), or `None` otherwise; see [`is_susceptible_rrs`].
 pub fn is_susceptible_rrs_3end(snp_calls: &[RrsSnpCall3End]) -> Option<bool> {
@@ -200,6 +207,7 @@ pub fn identify_sequence_16s3end(query: &[u8]) -> Vec<SeqIdHit> {
                 erm41_position_28_opt: None,
                 rrs3end_position_1248_opt,
                 rrl_position_2058_2059_opt: None,
+                rrl_hidden_peak_opt: None,
             }
         })
         .collect();

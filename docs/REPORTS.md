@@ -54,6 +54,7 @@ One row per file. Column order is stable: later additions were appended at the e
 | `species_gtdb`, `identity_gtdb_pct` | GTDB species call and identity |
 | `rrs_mtb_snp_calls`, `rrs_mtb_susceptible`, `rrs_mtb_species_validated` | Mtb rrs calls |
 | `rrl_mtb_snp_calls`, `rrl_mtb_susceptible`, `rrl_mtb_species_validated` | Mtb rrl (linezolid) calls |
+| `warning` | [mixed-read warnings](RESISTANCE.md#4-mixed-read-warnings), empty without one |
 
 A verdict cell reads `susceptible`, `resistant` or is empty (none).
 
@@ -73,6 +74,7 @@ It has the leading columns of the main CSV plus `rrl_susceptible_rare` and
 `rrs_susceptible_rare`, followed by `file_created`, `species_gtdb`, `identity_gtdb_pct`,
 `rrs3end_snp_calls`, `rrs3end_susceptible_rare` and the Mtb rrs and rrl columns. When no
 record qualifies, an existing file is deleted, so it never shows an earlier scan's mutations.
+Its last column is `warning`, as in the main CSV. A warning alone does not list a record here.
 
 ## 5. `ab1_susceptibility_report.pdf`
 
@@ -81,6 +83,9 @@ Filename, Gene, Species (NCBI), Species (GTDB), Susceptible and Calls. "Calls" i
 `Display` text of the record's `SusceptibilityCalls`. Long text wraps onto further lines within
 its cell, so nothing is cut off. A row moves to the next page as a whole unless it is taller
 than a page.
+
+A row with a [mixed-read warning](RESISTANCE.md#4-mixed-read-warnings) shows `S (!)`, `R (!)` or
+`(!)` under "Susceptible" and the warning text at the start of "Calls", both in red bold.
 
 ## 6. New Microsynth files
 
