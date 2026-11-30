@@ -297,6 +297,7 @@ pub struct SampleSusceptibilityRecord {
 /// 44: a 16S 3'-end read is named *M. marinum* / *M. ulcerans* from position 1248, supported by
 ///     the sample's 16S read (or a hit above 99 %), else "not diagnostic (top: …)" instead of
 ///     an empty species.
+/// 45: a 16S tie across several species groups reads "Mycobacterium sp.".
 /// 46: mixed-read warnings: rrl second peaks at 2058/2059 are read from the trace, and mixed
 ///     bases at rrl 2058/2059 and erm(41) position 28 have their own position calls.
 pub(crate) const ANALYSIS_VERSION: u32 = 46;
@@ -487,9 +488,8 @@ const UNGROUPED_16S_ACCESSIONS: &[&str] = &["GCF_003284975.1"];
 /// For 16S hits: 16S does not separate the members of a complex, so if any tied hit belongs to a
 /// species group ([`species_group`], cosmic-seq `species_groups.tsv`), the call is the group
 /// alone, e.g. "M. kansasii complex", and tied species in no group are left out. A tie that spans
-/// several groups lists them, e.g. "M. avium complex (MAC) / M. simiae complex". Ties without any
-/// group are joined by epithet as in [`join_epithets`]. Hits in [`UNGROUPED_16S_ACCESSIONS`]
-/// count as having no group.
+/// several groups reads "Mycobacterium sp.". Ties without any group are joined by epithet as in
+/// [`join_epithets`]. Hits in [`UNGROUPED_16S_ACCESSIONS`] count as having no group.
 pub(crate) fn species_from_16s_hits(hits: &[&SeqIdHit]) -> Option<String> {
     let ties = tied_hits(hits);
     let mut groups: Vec<&str> = Vec::new();
@@ -502,10 +502,10 @@ pub(crate) fn species_from_16s_hits(hits: &[&SeqIdHit]) -> Option<String> {
             groups.push(label);
         }
     }
-    if groups.is_empty() {
-        join_epithets(&ties)
-    } else {
-        Some(groups.join(" / "))
+    match groups.as_slice() {
+        [] => join_epithets(&ties),
+        [group] => Some((*group).to_string()),
+        _ => Some("Mycobacterium sp.".to_string()),
     }
 }
 
@@ -1837,14 +1837,21 @@ mod tests {
             ]),
             Some("M. simiae complex".to_string())
         );
-        // A tie across two complexes keeps both.
+        // A tie across two complexes names neither.
         assert_eq!(
             call_16s(&[
                 ("Mycobacterium sp001672975", 99.1),
                 ("Mycobacterium colombiense", 99.1),
                 ("Mycobacterium europaeum", 99.1),
             ]),
-            Some("M. avium complex (MAC) / M. simiae complex".to_string())
+            Some("Mycobacterium sp.".to_string())
+        );
+        assert_eq!(
+            call_16s(&[
+                ("Mycobacterium vulneris", 100.0),
+                ("Mycobacterium colombiense", 100.0),
+            ]),
+            Some("Mycobacterium sp.".to_string())
         );
         // GTDB's M. europaeum_A, read as "europaeum", adds no simiae complex.
         let colombiense = hit("Mycobacterium colombiense", 99.1);
