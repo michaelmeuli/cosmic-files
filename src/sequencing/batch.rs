@@ -377,7 +377,7 @@ impl SampleSusceptibilityRecord {
     #[must_use]
     pub fn warnings(&self) -> Vec<String> {
         match &self.poor_read {
-            Some(reason) => vec![format!("POOR READ: {reason}. No species or calls.")],
+            Some(reason) => vec![format!("POOR READ: {reason}.")],
             None => self.susceptibility_calls.warnings(),
         }
     }
