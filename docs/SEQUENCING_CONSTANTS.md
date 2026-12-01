@@ -159,8 +159,8 @@ without a named constant.
 | `DESC_BOLLETII` | `M. abscessus subsp. bolletii` | [mod.rs](../src/sequencing/mod.rs) | Same. |
 | `DESC_MASSILIENSE` | `M. abscessus subsp. massiliense` | [mod.rs](../src/sequencing/mod.rs) | Same. A top hit with exactly this description is reported susceptible. |
 | `MYCOBACTERIUM_SYNONYMS` | `Mycobacteroides`, `Mycolicibacterium`, `Mycolicibacter`, `Mycolicibacillus` | [mod.rs](../src/sequencing/mod.rs) | Genera read as *Mycobacterium* in the species-group lookup. Keep in sync with cosmic-seq `cosmic_seq/names.py`. |
-| `UNGROUPED_16S_ACCESSIONS` | `GCF_003284975.1` | [batch.rs](../src/sequencing/batch.rs) | References whose 16S and rrs Mtb calls get no species group (GTDB *M. europaeum_A*, see [REFERENCES.md](REFERENCES.md#species-groups-16s-and-rrs-mtb)). |
-| `MIN_RRS_MTB_SPAN_SHARE` | 0.95 | [batch.rs](../src/sequencing/batch.rs) | Share of the best hit's reference span a hit needs to count for an rrs Mtb species call. |
+| `UNGROUPED_16S_ACCESSIONS` | `GCF_003284975.1` | [batch.rs](../src/sequencing/batch.rs) | References whose group-named species calls (16S, rrs Mtb, rrl) get no species group (GTDB *M. europaeum_A*, see [REFERENCES.md](REFERENCES.md#species-groups-16s-rrs-mtb-and-rrl)). |
+| `MIN_SPECIES_SPAN_SHARE` | 0.95 | [batch.rs](../src/sequencing/batch.rs) | Share of the best hit's reference span a hit needs to count for an rrs Mtb or rrl species call. |
 
 The `DESC_*` strings are compared exactly, in the verdicts and in the preview code. Changing one
 can silently change calls.
@@ -169,7 +169,9 @@ can silently change calls.
 
 | Name | Value | Defined in | Meaning |
 |---|---|---|---|
-| `ANALYSIS_VERSION` | 48 | [batch.rs](../src/sequencing/batch.rs) | Version of the analysis stored with cached records (see §1). |
+| `ANALYSIS_VERSION` | 50 | [batch.rs](../src/sequencing/batch.rs) | Version of the analysis stored with cached records (see §1). |
+| `MIN_REPORT_READ_LEN` | 100 | [batch.rs](../src/sequencing/batch.rs) | Fewer bases after quality trimming make a read poor: no species, verdict or calls in the reports. |
+| `MIN_REPORT_MEAN_QUALITY` | 20.0 | [batch.rs](../src/sequencing/batch.rs) | A lower mean quality of the trimmed read makes it poor. |
 | `SCHEMA_VERSION` | 1 | [disk_cache.rs](../src/sequencing/disk_cache.rs) | SQLite table layout. A database with another `user_version` is recreated. |
 | `FLUSH_EVERY_ROWS` | 20 | [disk_cache.rs](../src/sequencing/disk_cache.rs) | Buffered scan rows that trigger a write. |
 | `FLUSH_AFTER` | 5 s | [disk_cache.rs](../src/sequencing/disk_cache.rs) | A row arriving this long after the last write attempt triggers a write. |

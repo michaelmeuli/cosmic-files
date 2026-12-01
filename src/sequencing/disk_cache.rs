@@ -442,6 +442,7 @@ mod tests {
             is_susceptible: None,
             seq_id_hits: Vec::new(),
             analysis_version: ANALYSIS_VERSION,
+            poor_read: None,
         }
     }
 

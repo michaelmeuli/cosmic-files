@@ -1700,7 +1700,7 @@ pub fn build_report_pdf(
 
     let filtered: Vec<&batch::SampleSusceptibilityRecord> = records
         .iter()
-        .filter(|r| r.gene.is_some() && r.best_identity().is_some_and(|i| i >= MIN_SEQ_ID_IDENTITY))
+        .filter(|r| r.is_listed())
         .filter(|r| batch::within_report_age(r.file_created, report_max_age_days, now))
         .collect();
 
@@ -1710,11 +1710,8 @@ pub fn build_report_pdf(
 /// Report of only the given records (the files newly downloaded from Microsynth): same table
 /// and gene/identity filter as [`build_report_pdf`], but no age filter.
 pub fn build_new_files_report_pdf(records: &[&batch::SampleSusceptibilityRecord]) -> Vec<u8> {
-    let filtered: Vec<&batch::SampleSusceptibilityRecord> = records
-        .iter()
-        .copied()
-        .filter(|r| r.gene.is_some() && r.best_identity().is_some_and(|i| i >= MIN_SEQ_ID_IDENTITY))
-        .collect();
+    let filtered: Vec<&batch::SampleSusceptibilityRecord> =
+        records.iter().copied().filter(|r| r.is_listed()).collect();
     build_report_pdf_inner(&filtered, "AB1 Report - new Microsynth files")
 }
 
@@ -1753,7 +1750,7 @@ fn build_report_pdf_inner(filtered: &[&batch::SampleSusceptibilityRecord], title
     let page_first_row_y = PDF_PAGE_H - PDF_MARGIN_T - PDF_ROW_H * 2.5;
 
     for rec in filtered {
-        let warnings = rec.susceptibility_calls.warnings();
+        let warnings = rec.warnings();
         let (susceptible, calls) = pdf_verdict_and_calls(
             rec.is_susceptible,
             &warnings,

@@ -125,16 +125,17 @@ touches this folder.
 |---|---|
 | 16S (5′ part) | Hits within 0.1 % of the best (`TIE_IDENTITY`) are tied. Tied species with a group get the group name; a tie across groups reads "Mycobacterium sp.". Ties without a group are joined by epithet. |
 | 16S 3′ end | Only *M. marinum* or *M. ulcerans*; otherwise empty. |
-| rrs Mtb | The 16S rule over all hits (not only the top 10) that span at least 95 % of the best hit's reference span (`species_from_rrs_mtb_hits`). The preview pane lists the single hits. |
+| rrs Mtb, rrl, rrl Mtb | The 16S rule over all hits (not only the top 10) that span at least 95 % of the best hit's reference span (`species_from_covering_hits`). The preview pane lists the single hits. |
 | rpoB | Description of the best hit; no grouping, no tie joining. *M. abscessus* subspecies are named like erm(41) (`DESC_*`). |
 | all others | Description of the best hit. |
 
 When two hits have equal identity, every gene except erm(41), hsp65 and pncA ranks the longer
 alignment first (`sort_hits_by_identity`), so a full gene beats a short amplicon.
 
-### Species groups (16S and rrs Mtb)
+### Species groups (16S, rrs Mtb and rrl)
 
-16S does not separate the members of a complex, so tied 16S and rrs Mtb hits are named by their group from
+16S does not separate the members of a complex, so tied 16S hits are named by their group, as are rrs Mtb, rrl and
+rrl Mtb hits in the reports, from
 `references/species_groups.tsv`. Examples of labels:
 
 | Group | Label | Defined by |
