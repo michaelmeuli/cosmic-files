@@ -40,8 +40,18 @@ the rules are documented in more detail in
 | rpoB RRDR, rpoB 5', rpoB Xpert | yes | yes | yes |
 | rpoB (NTM), hsp65 | no | no | always |
 
-Only reads with a gene recognised from the file name, at least 96 % identity to a reference, and within the report's age
-limit are listed (the new-files PDF has no age limit).
+Only reads with a gene recognised from the file name, at least 96 % identity to a reference (or a poor read), and
+within the report's age limit are listed (the new-files PDF has no age limit).
+
+### Poor reads
+
+A read is poor if it has no basecalls, if no 15-base window reaches Phred 20, if fewer than 100 bp remain after quality
+trimming, or if the mean quality of the trimmed read is below 20. Without quality scores only the length counts. This
+applies to every gene.
+
+A poor read is listed whatever its identity, so that a failed run shows, with **no species, no verdict and no calls**.
+"Susceptible" reads `(!)` and "Calls" gives the reason in red, for example
+`POOR READ: no part of the read reaches Phred 20. No species or calls.` The preview pane is not affected by this rule.
 
 ### Warnings: `(!)`
 
@@ -160,6 +170,10 @@ Example: `Mutation 2058/2059, A2279R (mixed A/G; macrolides, E.coli: A2058G)` â†
 A resistance allele at 2057, 2069 or 2082 with wild-type 2058/2059 gives `R` and is also listed in
 `rare_mutations*.csv`, where `rrl_position_2058_2059` reads `A2058/A2059 wildtype`.
 
+**Species columns**: the complex of the tied top hits (for example `M. avium complex (MAC)` or
+`M. chelonae/abscessus complex`, without a subspecies), `Mycobacterium sp.` if the tie spans several complexes, and the
+tied species only when none belongs to a complex.
+
 ### 2.3 16S (rrs, 5â€² part): aminoglycosides
 
 **Calls**: covered catalogue sites that are not wild type (*E. coli* 1406, 1408, 1409; species numbering, for example
@@ -221,6 +235,8 @@ present.
 **Susceptible**: `R` for a WHO allele, a single mutation named in the protocol, the insertion, or **both** halves of a
 protocol double mutation (G2270A + C2737A, or G2293A + A2810T). A single half is not enough unless it is itself a
 listed resistance allele. Otherwise empty; never `S`. No macrolide statement is made.
+
+**Species columns**: named by complex as for rrl (NTM), section 2.2.
 
 ### 2.7 pncA: pyrazinamide, *M. tuberculosis* complex
 
