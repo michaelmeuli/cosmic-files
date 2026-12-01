@@ -1707,8 +1707,8 @@ pub fn build_report_pdf(
     build_report_pdf_inner(&filtered, "AB1 Susceptibility Report")
 }
 
-/// Report of only the given records (the files newly downloaded from Microsynth): same table
-/// and gene/identity filter as [`build_report_pdf`], but no age filter.
+/// Report of only the given records (the files newly downloaded from Microsynth for the newest
+/// order): same table and gene/identity filter as [`build_report_pdf`], but no age filter.
 pub fn build_new_files_report_pdf(records: &[&batch::SampleSusceptibilityRecord]) -> Vec<u8> {
     let filtered: Vec<&batch::SampleSusceptibilityRecord> =
         records.iter().copied().filter(|r| r.is_listed()).collect();

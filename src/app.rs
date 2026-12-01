@@ -984,10 +984,10 @@ pub struct App {
     /// `.ab1` files written by Microsynth syncs that no scan has started on yet. The next
     /// `ScanAb1Directory` moves them to `scanning_new_ab1`.
     #[cfg(feature = "russh")]
-    pending_new_ab1: Vec<std::path::PathBuf>,
+    pending_new_ab1: Vec<crate::sequencing::microsynth::NewFile>,
     /// `.ab1` files the running scan of `ab1_scan_path` reports (and clears) when it completes.
     #[cfg(feature = "russh")]
-    scanning_new_ab1: Vec<std::path::PathBuf>,
+    scanning_new_ab1: Vec<crate::sequencing::microsynth::NewFile>,
     /// A Microsynth sync is running; another `SyncMicrosynth` / `PollMicrosynth` waits for it.
     #[cfg(feature = "russh")]
     microsynth_sync_running: bool,
@@ -2749,8 +2749,9 @@ impl App {
     }
 
     /// After a scan that followed a Microsynth sync: builds the report of only the files that
-    /// sync wrote plus the kansasii-complex hsp65 alignment PDF, saves both to `out_dir` and emails
-    /// them. Does nothing when the sync wrote no files.
+    /// sync wrote for the newest order (`microsynth::newest_order`) plus their kansasii-complex
+    /// hsp65 alignment PDF, saves both to `out_dir` and emails them. New files of older orders
+    /// are left out for good. Does nothing when the sync wrote no files.
     #[cfg(feature = "russh")]
     fn report_new_files(
         &mut self,
@@ -2759,7 +2760,7 @@ impl App {
     ) {
         use crate::sequencing::{
             build_new_files_report_pdf, email_notify,
-            kansasii_align_pdf::build_kansasii_alignment_pdf,
+            kansasii_align_pdf::build_kansasii_alignment_pdf, microsynth,
         };
         let new_files = std::mem::take(&mut self.scanning_new_ab1);
         if new_files.is_empty() {
@@ -2777,9 +2778,19 @@ impl App {
             self.pending_new_ab1 = later;
             return;
         }
+        let Some(order) = microsynth::newest_order(&new_files) else {
+            return;
+        };
+        let older = new_files.iter().filter(|f| f.order != order).count();
+        if older > 0 {
+            log::info!(
+                "new Microsynth files: {older} file(s) of older orders not in the new-files report"
+            );
+        }
         let names: std::collections::HashSet<String> = new_files
             .iter()
-            .filter_map(|p| p.file_name())
+            .filter(|f| f.order == order)
+            .filter_map(|f| f.path.file_name())
             .map(|n| n.to_string_lossy().into_owned())
             .collect();
         let selected: Vec<&crate::sequencing::SampleSusceptibilityRecord> = records
@@ -2809,8 +2820,13 @@ impl App {
             return;
         }
         let subject = format!("New AB1 files from Microsynth - {} file(s)", selected.len());
+        let source = if order.is_empty() {
+            String::new()
+        } else {
+            format!(" of order {order}")
+        };
         let body = format!(
-            "{} new AB1 file(s) were downloaded from Microsynth ({} in the report).\n\
+            "{} new AB1 file(s){source} were downloaded from Microsynth ({} in the report).\n\
              Attached: new-files report{}.",
             names.len(),
             selected.len(),
@@ -7071,10 +7087,10 @@ impl Application for App {
                     Ok(summary) => {
                         self.microsynth_sync_failed = false;
                         wrote_files = !summary.new_files.is_empty();
-                        for path in summary.new_files {
-                            if !self.pending_new_ab1.contains(&path) {
-                                self.pending_new_ab1.push(path);
-                            }
+                        for file in summary.new_files {
+                            // A re-delivered file belongs to its latest order.
+                            self.pending_new_ab1.retain(|f| f.path != file.path);
+                            self.pending_new_ab1.push(file);
                         }
                     }
                     Err(e) => {
@@ -7130,7 +7146,7 @@ impl Application for App {
                     let (here, elsewhere): (Vec<_>, Vec<_>) =
                         std::mem::take(&mut self.pending_new_ab1)
                             .into_iter()
-                            .partition(|p| p.starts_with(root));
+                            .partition(|f| f.path.starts_with(root));
                     if !elsewhere.is_empty() {
                         log::info!(
                             "new Microsynth files: {} file(s) outside {scan_path} not reported",

@@ -12,7 +12,7 @@ For where they go, see [CONFIGURATION.md](CONFIGURATION.md).
 | [`ab1_susceptibility_report.csv` and `.pdf`](SUSCEPTIBILITY_REPORT.md) | after every scan | all reportable records, one row per file |
 | `rare_mutations.csv` | after every scan; deleted when empty | records with a rare or Mtb resistance mutation |
 | ntfy push | after every scan, if `ntfy_topic` is set | the main PDF |
-| `ab1_new_files_report.pdf` | after a scan with new Microsynth files | only those files |
+| `ab1_new_files_report.pdf` | after a scan with new Microsynth files | only those of the newest order |
 | `kansasii_complex_alignment.pdf` | same, if a new hsp65 file is in the *M. kansasii* complex | alignment of the new hsp65 reads to the complex |
 | Email | same, if SMTP is configured | the two PDFs above |
 
@@ -38,7 +38,12 @@ Its last column is `warning`, as in the main CSV. A warning alone does not list 
 ## 3. New Microsynth files
 
 When a scan included files that the Microsynth sync had just downloaded, `App::report_new_files`
-([app.rs](../src/app.rs)) builds up to two more PDFs and saves them next to the main PDF:
+([app.rs](../src/app.rs)) builds up to two more PDFs and saves them next to the main PDF.
+
+Both PDFs and the email cover only the **newest order**: the order folder on the Microsynth
+server that holds the most recently delivered of the new files (`microsynth::newest_order`),
+with all of that order's new files. New files of older orders are left out and not reported
+later; they are still in the main report.
 
 - **`ab1_new_files_report.pdf`** (`build_new_files_report_pdf`): the main table for those files
   only, with the same gene and identity filters. It applies no age filter of its own, but the scan
@@ -52,8 +57,8 @@ When a scan included files that the Microsynth sync had just downloaded, `App::r
   hsp65 read is in the complex.
 
 Both are emailed when SMTP is configured ([email_notify.rs](../src/sequencing/email_notify.rs),
-feature `russh`). Without SMTP they are only saved. Each new file is reported once, by the first
-scan after it was written that returned records.
+feature `russh`). Without SMTP they are only saved. Each new file is considered once, by the
+first scan after it was written that returned records.
 
 ## 4. ntfy push
 
