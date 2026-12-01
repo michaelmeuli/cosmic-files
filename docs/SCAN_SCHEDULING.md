@@ -112,9 +112,10 @@ keeps its cache stamp and isn't aligned again.
   generation number, and a completion from an abandoned scan is ignored.
 - **Which files count as new.** At its start, the scan moves the `pending_new_ab1` files under
   the current `ab1_scan_path` into `scanning_new_ab1` (files a sync wrote to a previous path are
-  dropped). Only those files appear in that scan's new-files report. Files that arrive during the
-  scan stay in `pending_new_ab1` for the queued scan. A file is reported once, by the first scan
-  that started after it was written and returned records.
+  dropped). Of those, only the files of the newest order appear in that scan's new-files report
+  (see [`REPORTS.md`](REPORTS.md#3-new-microsynth-files)). Files that arrive during the scan stay
+  in `pending_new_ab1` for the queued scan. A file is considered once, by the first scan that
+  started after it was written and returned records.
 - **Failed scans.** When the scan task fails (panics), the reports are left unchanged and its
   new files go back to `pending_new_ab1`. A scan that returns no records also keeps them there.
 - **Path changed during a scan.** `Ab1ScanComplete` carries the scanned path. When it no longer
@@ -184,8 +185,8 @@ also produces:
 
 | Output | Content |
 |---|---|
-| `ab1_new_files_report.pdf` | Only the new files that the scan returned (it skips files older than `report_max_age_days`) |
-| `kansasii_complex_alignment.pdf` | The new hsp65 files' GTDB hits for the *M. kansasii* complex. Skipped when no hsp65 file is in the complex. |
+| `ab1_new_files_report.pdf` | Only the newest order's new files that the scan returned (it skips files older than `report_max_age_days`) |
+| `kansasii_complex_alignment.pdf` | Those files' hsp65 GTDB hits for the *M. kansasii* complex. Skipped when no hsp65 file is in the complex. |
 | Email | Both PDFs. Sent only when SMTP is configured; otherwise the PDFs are only saved next to the main PDF. |
 
 Why the reports are rewritten on every scan: they must reflect the current folder. Files age out

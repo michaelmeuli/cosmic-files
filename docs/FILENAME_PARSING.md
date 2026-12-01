@@ -220,12 +220,12 @@ sort, so files without a lab number are ordered by their stem.
 | Susceptibility CSV | `write_ab1_csv` | known gene, identity threshold, report age | `file_name`, `sample_id`, `gene` columns |
 | Rare mutations CSV | `write_rare_mutations_csv` | as above, plus a flagged mutation | same |
 | PDF report | `build_report_pdf` | same filter as the susceptibility CSV | Filename, Gene columns |
-| New-files PDF | `build_new_files_report_pdf` | new files; known gene and identity threshold or poor read | same |
+| New-files PDF | `build_new_files_report_pdf` | new files of the newest order; known gene and identity threshold or poor read | same |
 | *M. kansasii* complex alignment PDF | `build_kansasii_alignment_pdf` | records with GTDB hits in the complex | `sample_id` labels the read |
 
 For the new-files e-mail, `App::report_new_files` ([`app.rs`](../src/app.rs)) selects records
-whose `file_name` matches a file that the Microsynth sync wrote. The match is on the name only,
-not the full path.
+whose `file_name` matches a file that the Microsynth sync wrote for the newest order. The match
+is on the name only, not the full path.
 
 ### Preview pane
 

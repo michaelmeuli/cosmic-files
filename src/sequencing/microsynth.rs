@@ -42,11 +42,31 @@ const CLOSE_TIMEOUT: Duration = Duration::from_secs(10);
 /// File in `dest` recording which remote archives were already extracted.
 const MANIFEST_NAME: &str = ".microsynth_sync.json";
 
+/// An `.ab1` file written by a sync.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct NewFile {
+    /// Local path.
+    pub path: PathBuf,
+    /// Remote order folder it came from; empty for a file in the remote root.
+    pub order: String,
+    /// Remote modification time (seconds since the epoch) of the delivering archive or file.
+    pub mtime: u64,
+}
+
+/// The order folder of the most recently delivered file; `None` for no files.
+pub fn newest_order(files: &[NewFile]) -> Option<&str> {
+    files
+        .iter()
+        .map(|f| (f.mtime, f.order.as_str()))
+        .max()
+        .map(|(_, order)| order)
+}
+
 /// Outcome of one [`sync_ab1`] run.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct SyncSummary {
-    /// Paths of the `.ab1` files written in this run (the "new" files).
-    pub new_files: Vec<PathBuf>,
+    /// The `.ab1` files written in this run (the "new" files).
+    pub new_files: Vec<NewFile>,
     /// Remote files (archives or loose `.ab1`) fetched in this run.
     pub downloaded: usize,
     /// `.ab1` files written to disk (extracted from archives or copied).
@@ -193,6 +213,12 @@ fn local_path_for(dest: &Path, relative: &str) -> Option<PathBuf> {
         }
     }
     any.then_some(out)
+}
+
+/// Order folder of a `/`-separated remote path (`"4861178/x.ab1"` → `"4861178"`); empty for
+/// a file in the remote root.
+fn order_folder(relative: &str) -> &str {
+    relative.split_once('/').map_or("", |(order, _)| order)
 }
 
 /// File name part of a `/`-separated remote path (`"4861178/x.ab1"` → `"x.ab1"`).
@@ -525,7 +551,14 @@ pub async fn sync_ab1(
                     written.len()
                 );
                 summary.ab1_written += written.len();
-                summary.new_files.extend(written);
+                let order = order_folder(&file.relative);
+                summary
+                    .new_files
+                    .extend(written.into_iter().map(|path| NewFile {
+                        path,
+                        order: order.to_string(),
+                        mtime: file.mtime,
+                    }));
             }
             Err(e) => {
                 log::warn!("microsynth: {} failed: {e:#}", file.remote);
@@ -660,6 +693,24 @@ mod tests {
         assert_eq!(local_path_for(dest, "C:/a.ab1"), None);
         assert_eq!(remote_file_name("4861178/x.ab1"), "x.ab1");
         assert_eq!(remote_file_name("x.ab1"), "x.ab1");
+    }
+
+    #[test]
+    fn newest_order_is_that_of_the_latest_delivery() {
+        let file = |relative: &str, mtime| NewFile {
+            path: PathBuf::from(remote_file_name(relative)),
+            order: order_folder(relative).to_string(),
+            mtime,
+        };
+        let files = [
+            file("200/a.zip", 3_000),
+            file("100/b.zip", 4_000),
+            file("200/c.zip", 5_000),
+            file("loose.ab1", 1_000),
+        ];
+        assert_eq!(newest_order(&files), Some("200"));
+        assert_eq!(newest_order(&files[3..]), Some(""));
+        assert_eq!(newest_order(&[]), None);
     }
 
     #[test]
