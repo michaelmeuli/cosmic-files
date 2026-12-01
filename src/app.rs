@@ -2749,7 +2749,7 @@ impl App {
     }
 
     /// After a scan that followed a Microsynth sync: builds the report of only the files that
-    /// sync wrote plus the kansasii-complex alignment PDF, saves both to `out_dir` and emails
+    /// sync wrote plus the kansasii-complex hsp65 alignment PDF, saves both to `out_dir` and emails
     /// them. Does nothing when the sync wrote no files.
     #[cfg(feature = "russh")]
     fn report_new_files(
@@ -2815,9 +2815,9 @@ impl App {
             names.len(),
             selected.len(),
             if attachments.len() > 1 {
-                " and M. kansasii complex alignment"
+                " and M. kansasii complex hsp65 alignment"
             } else {
-                " (no M. kansasii complex reads, so no alignment PDF)"
+                " (no M. kansasii complex hsp65 reads, so no alignment PDF)"
             }
         );
         tokio::spawn(async move {
