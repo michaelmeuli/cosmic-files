@@ -1,0 +1,229 @@
+# The AB1 susceptibility report: content, timing and adjustment
+
+What `ab1_susceptibility_report*` shows, when it is written, and which settings and constants
+change it.
+
+- How to read each "Calls" entry, gene by gene: [AB1_REPORT_CALLS.md](AB1_REPORT_CALLS.md).
+- Why a verdict comes out as it does: [RESISTANCE.md](RESISTANCE.md).
+- The other outputs (rare mutations, new-files report, email, ntfy): [REPORTS.md](REPORTS.md).
+
+## 1. The files
+
+| File | Scan directory | Default location | Output setting |
+|---|---|---|---|
+| `ab1_susceptibility_report.csv` | `ab1_scan_path` | the scan directory | `ab1_out_dir_csv` |
+| `ab1_susceptibility_report.pdf` | `ab1_scan_path` | next to the CSV | `ab1_out_dir_pdf` |
+| `ab1_susceptibility_report_2.csv` | `ab1_scan_path_2` | the second scan directory | `ab1_out_dir_csv_2` |
+| `ab1_susceptibility_report_2.pdf` | `ab1_scan_path_2` | next to the `_2` CSV | `ab1_out_dir_pdf_2` |
+
+An output setting may name a folder or a file. It is taken as a file name if it ends in `.csv`
+(CSV setting) or `.pdf` (PDF setting) and is not an existing folder; the report then has that
+name instead of the one above. Missing folders are created.
+
+The CSV and the PDF of one directory list the same records. The two directories are independent.
+
+## 2. When they are written
+
+A report is written at the end of every completed scan, whether or not anything changed. The old
+file is overwritten.
+
+| Trigger | `ab1_susceptibility_report` | `…_2` |
+|---|---|---|
+| App launch | yes (after a Microsynth sync, if sync is on) | yes |
+| Every 2 hours while the app runs | yes (after a sync, if sync is on) | yes |
+| Microsynth poll, every 15 minutes | only if it downloaded files | never |
+| Saving the Microsynth password (a poll starts at once) | only if it downloaded files | never |
+
+- Nothing is written while the app is closed, or while the scan path of that directory is empty.
+- Changing a setting does **not** start a scan. It takes effect with the next scan: at the next
+  trigger above, or at the next launch.
+- A failed scan leaves the old reports unchanged. So does a scan whose path was changed while it
+  ran; the new path is then scanned at once.
+- A scan with no listed record still writes both files (CSV header only, empty PDF table).
+- The first scan after an `ANALYSIS_VERSION` change re-aligns every file and takes longer.
+
+Timers, queuing and stalled scans: [SCAN_SCHEDULING.md](SCAN_SCHEDULING.md).
+
+## 3. Which files are listed
+
+A row is one `.ab1` file found in the scan directory or its subfolders. It is listed if all of
+these hold:
+
+| Condition | Controlled by |
+|---|---|
+| The file name gives a known gene | rules in [FILENAME_PARSING.md](FILENAME_PARSING.md) |
+| The file was created at most *N* days ago (`0` = no limit; unknown creation time passes) | `report_max_age_days` / `report_max_age_days_2` (default 60) |
+| Best identity, NCBI or GTDB, is at least 96 %, **or** the read is poor | `MIN_SEQ_ID_IDENTITY` |
+
+"Created" is the creation time of the file on disk, not the sequencing date. A copied file can
+count as new. The age limit also stops older files from being scanned at all.
+
+Rows are sorted by sample ID, highest first, as text.
+
+A **poor read** has no basecalls, no 15-base window reaching Phred 20, fewer than 100 bp after
+quality trimming, or a mean quality below 20 after trimming. It is listed so that a failed run
+shows: species, verdict and calls are empty and a `POOR READ` note gives the reason.
+
+## 4. What the PDF shows
+
+A4 landscape. The title line gives the report date (UTC) and the number of records. The header
+row repeats on every page.
+
+| Column | Content |
+|---|---|
+| Filename | the `.ab1` file name |
+| Gene | the target recognised from the file name, e.g. `rpoB RRDR` |
+| Species (NCBI) | species call from the NCBI references |
+| Species (GTDB) | species call from the GTDB amplicons |
+| Susceptible | `S`, `R`, or empty (**no verdict**, which is not "susceptible") |
+| Calls | what was found at the diagnostic positions; wild-type catalogue calls are left out |
+
+- Long text wraps within its cell; nothing is cut off.
+- A row with a warning is marked `(!)` under "Susceptible" and starts "Calls" with the warning
+  text, both red bold. Warnings: poor read, or a
+  [mixed read](RESISTANCE.md#4-mixed-read-warnings).
+- The PDF does not show identity values or the file date. The CSV does.
+
+What each gene can report:
+
+| Gene | Species columns | Possible verdicts |
+|---|---|---|
+| erm(41) | *M. abscessus* subspecies | `S`, `R`, empty |
+| rrl (NTM) | species complex | `S`, `R`, empty |
+| 16S, 5′ part | species complex | `R`, empty |
+| 16S 3′ end | *M. marinum*, *M. ulcerans* or `not diagnostic (top: …)` | `R`, empty |
+| rrs Mtb, rrl Mtb | species complex | `R`, empty |
+| pncA | best hit | `S`, `R`, empty |
+| rpoB, Mtb regions | best hit (*M. abscessus* by subspecies) | `S`, `R`, empty |
+| rpoB (NTM) | best hit (*M. abscessus* by subspecies) | always empty |
+| hsp65 | best hit | always empty |
+
+## 5. What the CSV shows
+
+One row per file. Column order is stable: later additions were appended at the end.
+
+| Column | Content |
+|---|---|
+| `file_name`, `sample_id`, `gene` | from the file name |
+| `overall_susceptible` | combined verdict: `susceptible`, `resistant` or empty |
+| `species`, `identity_pct` | NCBI species call and the identity of its best hit |
+| `erm41_position_28`, `erm41_lof_snp_calls`, `erm41_susceptible` | erm(41) |
+| `rrl_position_2058_2059`, `rrl_snp_calls`, `rrl_susceptible` | rrl (NTM) |
+| `rrs_snp_calls`, `rrs_susceptible` | 16S 5′ part |
+| `rrs3end_position_1248`, `rrs3end_snp_calls`, `rrs3end_susceptible` | 16S 3′ end |
+| `pnca_snp_calls`, `pnca_susceptible` | pncA |
+| `file_created` | creation time of the file |
+| `rpob_snp_calls`, `rpob_susceptible`, `rpob_species_validated` | rifampicin calls, verdict, species check |
+| `species_gtdb`, `identity_gtdb_pct` | GTDB species call and identity |
+| `rrs_mtb_snp_calls`, `rrs_mtb_susceptible`, `rrs_mtb_species_validated` | Mtb rrs |
+| `rrl_mtb_snp_calls`, `rrl_mtb_susceptible`, `rrl_mtb_species_validated` | Mtb rrl (linezolid) |
+| `warning` | [mixed-read warnings](RESISTANCE.md#4-mixed-read-warnings) or the `POOR READ` note, else empty |
+
+The `*_snp_calls` cells leave out catalogue sites read as wild type (pncA and rpoB list only
+changes). The three position columns are filled whenever there is a position call, wild type
+included. The preview pane shows every site.
+
+## 6. Adjusting the report: settings
+
+No rebuild. Set them in the app's settings under **TB Profiler**; they apply from the next scan.
+
+| Goal | Setting (label) | Field |
+|---|---|---|
+| Choose the folder that is reported | AB1 scan directory (2) | `ab1_scan_path`, `ab1_scan_path_2` |
+| Include older or only newer files | Report max sample age (2) (days, 0 = no limit) | `report_max_age_days`, `report_max_age_days_2` |
+| Move or rename the CSV | AB1 CSV output directory (2) | `ab1_out_dir_csv`, `ab1_out_dir_csv_2` |
+| Move or rename the PDF | AB1 PDF output directory (2) | `ab1_out_dir_pdf`, `ab1_out_dir_pdf_2` |
+| Push the PDF after every scan | ntfy topic | `ntfy_topic` |
+
+`report_max_age_days` also limits which Microsynth orders are downloaded. All settings:
+[CONFIGURATION.md](CONFIGURATION.md).
+
+## 7. Adjusting the report: constants
+
+These are in the source code, so each change needs a rebuild.
+
+The **Bump** column says whether `ANALYSIS_VERSION`
+([batch.rs](../src/sequencing/batch.rs)) must also be raised. "yes" means the value is baked into
+cached results: without the bump, unchanged files keep their old results. "no" means the value is
+applied each time the report is written.
+
+### Which rows appear
+
+| Constant | Value | File | Effect | Bump |
+|---|---|---|---|---|
+| `MIN_SEQ_ID_IDENTITY` | 96 | [mod.rs](../src/sequencing/mod.rs) | Identity needed to be listed. Also limits the cached hits and the preview calls. | yes |
+| `DEFAULT_REPORT_MAX_AGE_DAYS` | 60 | [config.rs](../src/config.rs) | Default age limit. A saved setting overrides it. | no |
+
+### When a read counts as poor
+
+| Constant | Value | File | Effect | Bump |
+|---|---|---|---|---|
+| `MIN_REPORT_READ_LEN` | 100 | [batch.rs](../src/sequencing/batch.rs) | Minimum bases after quality trimming. The preview panes have their own `100` literals in [item/sequencing.rs](../src/item/sequencing.rs). | yes |
+| `MIN_REPORT_MEAN_QUALITY` | 20.0 | [batch.rs](../src/sequencing/batch.rs) | Minimum mean quality of the trimmed read. | yes |
+| *(literal)* `20` | Phred 20 | `poor_read_reason` and `align_ab1` in [batch.rs](../src/sequencing/batch.rs), [item/sequencing.rs](../src/item/sequencing.rs) | Quality a window must reach in trimming. Change all three together. | yes |
+| `WINDOW` | 15 | `trim_to_min_quality` in [mod.rs](../src/sequencing/mod.rs) | Trimming window. | yes |
+
+### Species columns
+
+| Constant | Value | File | Effect | Bump |
+|---|---|---|---|---|
+| `TIE_IDENTITY` | 0.1 | [batch.rs](../src/sequencing/batch.rs) | Hits this close to the best one count as tied and are named together. | yes |
+| `MIN_SPECIES_SPAN_SHARE` | 0.95 | [batch.rs](../src/sequencing/batch.rs) | Reference span a hit needs to count for an rrs Mtb or rrl species name. | yes |
+| `UNGROUPED_16S_ACCESSIONS` | `GCF_003284975.1` | [batch.rs](../src/sequencing/batch.rs) | References that give no complex name. | yes |
+| `MIN_RRS3END_SPECIES_IDENTITY` | 99 | [mod.rs](../src/sequencing/mod.rs) | Identity needed to name a 16S 3′-end read without a 16S read of the sample. Redone after every scan. | no |
+
+Complex names come from `species_groups.tsv`, which is edited in cosmic-seq (see
+[REFERENCES.md](REFERENCES.md)).
+
+### Verdicts, calls and warnings
+
+| Constant | Value | File | Effect | Bump |
+|---|---|---|---|---|
+| `ERM41_ANCHOR_*`, `RRL_ANCHOR_*`, `RRS3END_ANCHOR_*` | sequences | [mod.rs](../src/sequencing/mod.rs) | Flanks of the position calls. | yes |
+| `RRDR_CODONS` and `RRDR_NT` | 426–452 | [rpob.rs](../src/sequencing/rpob.rs) | Rifampicin region. Change together. | yes |
+| `MIN_H37RV_IDENTITY` | 80 | [rpob.rs](../src/sequencing/rpob.rs), [rrl_mtb.rs](../src/sequencing/rrl_mtb.rs), [rrs_mtb.rs](../src/sequencing/rrs_mtb.rs) | Minimum identity for any Mtb call. | yes |
+| `SITES` | position lists | [rrs_mtb.rs](../src/sequencing/rrs_mtb.rs), [rrl_mtb.rs](../src/sequencing/rrl_mtb.rs) | Mtb sites that are always read. | yes |
+| `PROTOCOL_PAIRS` | 2 double mutations | [rrl_mtb.rs](../src/sequencing/rrl_mtb.rs) | Linezolid double mutations. | yes |
+| `RRL_SECONDARY_PEAK_RATIO` | 0.25 | [rrl.rs](../src/sequencing/rrl.rs) | Second-peak size that triggers the rrl mixed-read warning. | yes |
+| `PEAK_SEARCH_SCANS` | 3 | [rrl.rs](../src/sequencing/rrl.rs) | Search width for that second peak. | yes |
+
+The verdict rules themselves are code (`is_susceptible_*` in the gene modules), and the order in
+which genes fill "Susceptible" is in `susceptibility_from_hits`
+([batch.rs](../src/sequencing/batch.rs)). Resistance alleles come from the embedded catalogues.
+Changing any of these needs a bump.
+
+### PDF appearance
+
+All in [mod.rs](../src/sequencing/mod.rs); no bump.
+
+| Constant or place | Value | Effect |
+|---|---|---|
+| `PDF_PAGE_W`, `PDF_PAGE_H` | 297, 210 mm | Page size |
+| `PDF_MARGIN_L`, `_T`, `_B` | 10, 8, 12 mm | Margins |
+| `PDF_ROW_H`, `PDF_LINE_H` | 5.5, 3.5 mm | Row spacing; line spacing within a wrapped row |
+| `PDF_COL_X` | 0, 60, 75, 125, 175, 193 mm | Left edge of each column |
+| `PDF_COL_CHARS` | 42, 10, 33, 33, 12, 60 | Characters before a cell wraps |
+| `PDF_COL_HEADERS` | six titles | Column titles |
+| `PDF_TABLE_W` | 277 mm | Length of the separator lines |
+| `PDF_FIRST_HIGHLIGHT_COL` | 4 | First column drawn red in a warned row |
+| literals in `build_report_pdf_inner` | 10, 7.5, 7 pt | Font size of title, header, rows |
+| literal in `pdf_write_row` | RGB 0.8, 0, 0 | Warning colour |
+| literal in `build_report_pdf` | `AB1 Susceptibility Report` | Title |
+
+`PDF_COL_X`, `PDF_COL_CHARS` and `PDF_COL_HEADERS` need the same number of entries. Widen a
+column by moving the later `PDF_COL_X` values and raising its `PDF_COL_CHARS`.
+
+### Content and timing without a constant
+
+| Goal | Place | Bump |
+|---|---|---|
+| Show or hide entries in "Calls" | `report_tag` in each gene module; `Display for SusceptibilityCalls` in [mod.rs](../src/sequencing/mod.rs) | no |
+| Reword a warning | `warning` in each gene module; poor read: `warnings` and `poor_read_reason` in [batch.rs](../src/sequencing/batch.rs) | only for the poor-read reason |
+| Change CSV columns | `write_ab1_csv` in [batch.rs](../src/sequencing/batch.rs); append at the end | no |
+| Change the sort order | end of `scan_ab1_directory` in [batch.rs](../src/sequencing/batch.rs) | no |
+| Change the file names | `Ab1ScanComplete` and `Ab1ScanComplete2` in [app.rs](../src/app.rs) | no |
+| Change the 2-hour interval | two `2 * 60 * 60` literals in `App::subscription`, [app.rs](../src/app.rs) | no |
+| Change the 15-minute poll | `POLL_INTERVAL` in [microsynth.rs](../src/sequencing/microsynth.rs) | no |
+
+All constants of the module: [SEQUENCING_CONSTANTS.md](SEQUENCING_CONSTANTS.md). Checklists for
+a code change: [MAINTENANCE.md](MAINTENANCE.md).
