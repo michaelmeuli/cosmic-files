@@ -63,7 +63,7 @@ again.
 | `ab1_preview_cache.sqlite` | Next to the scan cache, else the user cache folder | Files analysed only for the preview |
 | `.microsynth_sync.json` | The scan directory | Microsynth archives already extracted |
 | `*.ab1` | The scan directory, flat (no subfolders) | Extracted from Microsynth archives; on a name clash the newest file wins |
-| Reports (CSV, PDF) | See [REPORTS.md](REPORTS.md) | |
+| Reports (CSV, PDF) | See [SUSCEPTIBILITY_REPORT.md](SUSCEPTIBILITY_REPORT.md#1-the-files) and [REPORTS.md](REPORTS.md) | |
 
 The user cache folder is `dirs::cache_dir()/cosmic-files`, for example
 `%LOCALAPPDATA%\cosmic-files` on Windows or `~/.cache/cosmic-files` on Linux.

@@ -4,7 +4,7 @@ This page explains **when** the app downloads, aligns, caches and reports AB1 fi
 what order**. For what the cache stores and how its two layers fit together, see
 [`CACHE.md`](CACHE.md). For the per-file analysis itself, see
 [SEQUENCING_INTERNALS.md](SEQUENCING_INTERNALS.md); for the content of the reports, see
-[REPORTS.md](REPORTS.md).
+[SUSCEPTIBILITY_REPORT.md](SUSCEPTIBILITY_REPORT.md) and [REPORTS.md](REPORTS.md).
 
 All of this lives in `App::update` and `App::subscription` in [`app.rs`](../src/app.rs). The
 app is Elm-style: a timer or a finished background task sends a `Message`, and `update` decides
@@ -174,7 +174,7 @@ Every `Ab1ScanComplete` for `ab1_scan_path` does the following, whether or not a
 
 | Output | Content | Where |
 |---|---|---|
-| `ab1_susceptibility_report.csv` | Records ≥ 96 % identity within `report_max_age_days` | `ab1_out_dir_csv`, else the scan dir |
+| `ab1_susceptibility_report.csv` | Records ≥ 96 % identity, and poor reads, within `report_max_age_days` | `ab1_out_dir_csv`, else the scan dir |
 | `rare_mutations.csv` | Rare SNP and Mtb rrs/rrl resistant records. Deleted when none qualifies. | Next to the CSV |
 | `ab1_susceptibility_report.pdf` | Same records as the CSV | `ab1_out_dir_pdf`, else next to the CSV |
 | ntfy push | That PDF | Only when `ntfy_topic` is set |
@@ -184,7 +184,7 @@ also produces:
 
 | Output | Content |
 |---|---|
-| `ab1_new_files_report.pdf` | Only the new files, with no age filter |
+| `ab1_new_files_report.pdf` | Only the new files that the scan returned (it skips files older than `report_max_age_days`) |
 | `kansasii_complex_alignment.pdf` | The new files' GTDB hits for the *M. kansasii* complex. Skipped when none is in the complex. |
 | Email | Both PDFs. Sent only when SMTP is configured; otherwise the PDFs are only saved next to the main PDF. |
 

@@ -11,7 +11,7 @@ summarised here:
 | Resistance calls and verdicts | [RESISTANCE.md](RESISTANCE.md) |
 | Timers, sync, scans | [SCAN_SCHEDULING.md](SCAN_SCHEDULING.md) |
 | Caches | [CACHE.md](CACHE.md) |
-| Reports | [REPORTS.md](REPORTS.md) |
+| Reports | [SUSCEPTIBILITY_REPORT.md](SUSCEPTIBILITY_REPORT.md), [REPORTS.md](REPORTS.md) |
 | Constants | [SEQUENCING_CONSTANTS.md](SEQUENCING_CONSTANTS.md) |
 | Common changes | [MAINTENANCE.md](MAINTENANCE.md) |
 
