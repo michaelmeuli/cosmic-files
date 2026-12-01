@@ -1,6 +1,6 @@
 //! Batch-scan completion notifications via [ntfy](https://ntfy.sh/).
 
-/// Push `pdf_bytes` to an ntfy topic as a PDF file attachment.
+/// Push `pdf_bytes` to an ntfy topic as a PDF file attachment named `file_name`.
 ///
 /// `topic` may be a bare topic name (sent to `https://ntfy.sh/{topic}`) or a full URL.
 ///
@@ -9,6 +9,7 @@
 /// server URL (or an access-controlled one) avoids that.
 pub async fn send_report_ntfy(
     topic: &str,
+    file_name: &'static str,
     pdf_bytes: Vec<u8>,
     n_records: usize,
 ) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
@@ -28,7 +29,7 @@ pub async fn send_report_ntfy(
     reqwest::Client::new()
         .put(&url)
         .header("Content-Type", "application/pdf")
-        .header("Filename", "ab1_susceptibility_report.pdf")
+        .header("Filename", file_name)
         .header("Title", format!("AB1 scan complete ({n_records} records)"))
         .body(pdf_bytes)
         .send()

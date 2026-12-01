@@ -64,9 +64,10 @@ first scan after it was written that returned records.
 
 When `ntfy_topic` is set, the main PDF of each scan directory is sent after every scan
 ([ntfy_notify.rs](../src/sequencing/ntfy_notify.rs)). The attachment is named
-`ab1_susceptibility_report.pdf` for both directories. A bare topic name goes to the public
-server `https://ntfy.sh`, where anyone who knows the topic can read the report, so the app logs
-a warning. Set the full URL of a private server to avoid that.
+`ab1_susceptibility_report.pdf`, or `ab1_susceptibility_report_2.pdf` for the second directory.
+A bare topic name goes to the public server `https://ntfy.sh`, where anyone who knows the topic
+can read the report, so the app logs a warning. Set the full URL of a private server to avoid
+that.
 
 ## 5. Why the reports are rewritten every time
 
