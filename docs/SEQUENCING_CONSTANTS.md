@@ -3,6 +3,8 @@
 The thresholds, sequences, names and other fixed values used by `src/sequencing/`, and what
 changes when you edit them.
 
+For the constants that change the susceptibility report, see
+[SUSCEPTIBILITY_REPORT.md](SUSCEPTIBILITY_REPORT.md#7-adjusting-the-report-constants).
 For how the module works, see [SEQUENCING_INTERNALS.md](SEQUENCING_INTERNALS.md). For the
 reference databases, see [REFERENCES.md](REFERENCES.md); for the calls,
 [RESISTANCE.md](RESISTANCE.md). All pages: [README.md](README.md).
@@ -13,7 +15,7 @@ tests are not listed. Values written inline in the code, without a name, are mar
 ## 1. Before you change a value
 
 Cached results are not recomputed just because the code changed. Bump `ANALYSIS_VERSION`
-([batch.rs](../src/sequencing/batch.rs), currently **33**) whenever an edit changes hits, species
+([batch.rs](../src/sequencing/batch.rs), currently **50**) whenever an edit changes hits, species
 or calls: quality or alignment thresholds, anchors, primers, reference files, species groups,
 tie handling or verdict rules. A disk-cached record with another version is re-analysed. Add a
 line for the new version to the history in the constant's doc comment. More checklists are in
@@ -23,7 +25,7 @@ line for the new version to the history in the constant's doc comment. More chec
 
 | Name | Value | Defined in | Meaning |
 |---|---|---|---|
-| *(literal)* minimum quality | Phred 20 | [batch.rs](../src/sequencing/batch.rs), [item/sequencing.rs](../src/item/sequencing.rs) | `min_q` passed to `trim_to_min_quality`. Written in both places: change them together. If no window passes, the analysis uses the untrimmed read. |
+| *(literal)* minimum quality | Phred 20 | [batch.rs](../src/sequencing/batch.rs), [item/sequencing.rs](../src/item/sequencing.rs) | `min_q` passed to `trim_to_min_quality`. Written three times (`align_ab1` and `poor_read_reason` in `batch.rs`, and the preview): change them together. If no window passes, the analysis uses the untrimmed read. |
 | `WINDOW` | 15 bases | `trim_to_min_quality` in [mod.rs](../src/sequencing/mod.rs) | Sliding window for quality trimming. Shorter reads are scanned base by base. |
 | *(literal)* match / mismatch | +1 / −1 | `align_to_ref` in [mod.rs](../src/sequencing/mod.rs) | Alignment score, case-insensitive. |
 | *(literal)* gap open / extend | −5 / −1 | `align_to_ref` | Gap penalties of the semiglobal alignment. |

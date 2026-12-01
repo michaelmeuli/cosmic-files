@@ -11,7 +11,8 @@ files). The code is in [`src/sequencing/`](../src/sequencing/), and the preview 
 | Understand what the module does | [SEQUENCING.md](SEQUENCING.md) |
 | Set it up, or find where a report was written | [CONFIGURATION.md](CONFIGURATION.md) |
 | Read a preview pane | [PREVIEWS.md](PREVIEWS.md) |
-| Read a CSV or PDF report | [REPORTS.md](REPORTS.md) |
+| Know what the susceptibility report shows and when, or adjust it | [SUSCEPTIBILITY_REPORT.md](SUSCEPTIBILITY_REPORT.md) |
+| Know the other outputs (rare mutations, email, ntfy) | [REPORTS.md](REPORTS.md) |
 | Interpret "Calls", "Susceptible" and the warnings in the PDF | [AB1_REPORT_CALLS.md](AB1_REPORT_CALLS.md) |
 | Know how a resistance verdict is reached | [RESISTANCE.md](RESISTANCE.md) |
 | Know which references a species call rests on | [REFERENCES.md](REFERENCES.md), [NCBI.md](NCBI.md) |
@@ -27,10 +28,11 @@ files). The code is in [`src/sequencing/`](../src/sequencing/), and the preview 
 - [CONFIGURATION.md](CONFIGURATION.md): the settings, the files the module writes and where they
   go.
 - [PREVIEWS.md](PREVIEWS.md): which preview pane a file gets and what each pane shows.
-- [REPORTS.md](REPORTS.md): the CSV and PDF reports, the rare-mutation list, the new-files email
-  and the ntfy push.
+- [SUSCEPTIBILITY_REPORT.md](SUSCEPTIBILITY_REPORT.md): the `ab1_susceptibility_report*` CSV and
+  PDF: when they are written, what they list, and the settings and constants that change them.
 - [AB1_REPORT_CALLS.md](AB1_REPORT_CALLS.md): the "Calls" and "Susceptible" columns for report readers,
-  gene by gene, with the mixed-read warnings and a worked example.
+  gene by gene, with the mixed-read warnings.
+- [REPORTS.md](REPORTS.md): the rare-mutation list, the new-files PDFs and email, and the ntfy push.
 
 **Science and data**
 
@@ -59,6 +61,8 @@ files). The code is in [`src/sequencing/`](../src/sequencing/), and the preview 
 
 - [PREVIEW_REVIEW.md](PREVIEW_REVIEW.md): review of the previews against the lab's primers
   (2026-11-27), with its findings and fixes.
+- [CASE_2025500636.md](CASE_2025500636.md): why the forward and reverse *rrl* read of one sample
+  got different verdicts.
 
 ## Glossary
 

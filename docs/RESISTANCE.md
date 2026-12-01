@@ -280,7 +280,7 @@ the PDF (`(!)` in "Susceptible", the text first in "Calls", both red) and in the
 
 `SusceptibilityCalls` keeps the full evidence for each gene, not only the verdict. Its `Display`
 output is the "Calls" column of the PDF; the CSV has one column per gene and field (see
-[REPORTS.md](REPORTS.md)).
+[SUSCEPTIBILITY_REPORT.md](SUSCEPTIBILITY_REPORT.md#5-what-the-csv-shows)).
 
 Changing any rule here changes cached results, so raise `ANALYSIS_VERSION` (see
 [MAINTENANCE.md](MAINTENANCE.md)).
