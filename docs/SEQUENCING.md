@@ -58,7 +58,7 @@ flowchart LR
 - **Two reference sources, never merged.** NCBI and GTDB each give a species call. They can
   disagree, and both are shown. Resistance calls need the NCBI full-length references.
 - **One identity threshold, 96 %** (`MIN_SEQ_ID_IDENTITY`). Reports and preview calls include a
-  read only if its best hit reaches it, and the caches store only hits that reach it. The record's
+  read only if its best hit reaches it (reports also list poor reads, without results), and the caches store only hits that reach it. The record's
   species and calls are computed before that filter.
 - **Identity** is matches ÷ aligned reference span × 100, so deletions in the read lower it.
 - **Alignment is slow, so results are cached.** A background scan aligns new and changed files

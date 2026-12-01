@@ -1,12 +1,13 @@
 # AB1 susceptibility report: the "Calls" and "Susceptible" columns
 
-How to read `ab1_susceptibility_report*.pdf`, written by the AB1 module of cosmic-files, and why the two reads of sample
-2025500636 (*rrl*, forward and reverse) get different verdicts in `ab1_susceptibility_report_2.pdf`.
+How to read `ab1_susceptibility_report*.pdf`, written by the AB1 module of cosmic-files.
 
-Hand-written on 2026-11-30 from the cosmic-files source (`src/sequencing/`, `ANALYSIS_VERSION` 46). The code decides;
-the rules are documented in more detail in
-[`RESISTANCE.md`](RESISTANCE.md) and
-[`REPORTS.md`](REPORTS.md).
+- When the report is written, which files it lists and how to adjust it:
+  [SUSCEPTIBILITY_REPORT.md](SUSCEPTIBILITY_REPORT.md).
+- The rules behind the verdicts: [RESISTANCE.md](RESISTANCE.md).
+- A worked example of two reads that disagree: [CASE_2025500636.md](CASE_2025500636.md).
+
+Written from the source in `src/sequencing/` (`ANALYSIS_VERSION` 50). The code decides.
 
 ## 1. The two columns in general
 
@@ -41,7 +42,8 @@ the rules are documented in more detail in
 | rpoB (NTM), hsp65 | no | no | always |
 
 Only reads with a gene recognised from the file name, at least 96 % identity to a reference (or a poor read), and
-within the report's age limit are listed (the new-files PDF has no age limit).
+within the report's age limit are listed
+([details](SUSCEPTIBILITY_REPORT.md#3-which-files-are-listed)).
 
 ### Poor reads
 
@@ -74,7 +76,7 @@ The cell is a text list of what was found at the diagnostic positions. **Wild-ty
 site read as the reference base (`A2279A`, `G1403G`, `T28T`) and the position call `A2058/A2059 wildtype` are not
 listed. An empty cell therefore means "nothing to list", which can also happen when no site was read at all; it is not a
 susceptible verdict. The preview pane still shows every site. Reports written by older versions list wild-type calls too,
-for example the `A2279A` and `A2058/A2059 wildtype` in section 3.
+for example `A2279A` and `A2058/A2059 wildtype`.
 
 | Element | Meaning |
 |---|---|
@@ -288,48 +290,3 @@ change to list.
 ### 2.9 rpoB (NTM, primers 2573f/3337r) and hsp65
 
 Species identification only. **Calls** and **Susceptible** are always empty.
-
-## 3. Sample 2025500636: why the forward and reverse read disagree
-
-The table shows the verdicts of the report that raised the question (`ANALYSIS_VERSION` 44). Since version 46 they are
-unchanged but marked: 19 F is `R (!)` with the position call `Mutation 2058/2059 (mixed basecall)`, and 21 R is `S (!)`
-with the second-peak warning.
-
-| | `2025500636 CLR_MCLR 19 F.ab1` | `2025500636 CLR_MCLR 21 R.ab1` |
-|---|---|---|
-| Susceptible | `R` | `S` |
-| Position call | `Mutation 2058/2059` | `A2058/A2059 wildtype` |
-| *E. coli* 2058 (*M. avium* 2279) | `A2279R (mixed A/G; …)` | `A2279A (E.coli: A2058A)` |
-| Other catalogue sites (2057, 2059, 2069, 2082) | wild type | wild type |
-
-**Both traces show two peaks at position 2058. The basecaller recorded both bases for the forward read, but only one
-for the reverse read.**
-
-Values read from the two AB1 files (basecaller KB 1.4.1.8; analysed trace channels at the called peak). The reverse read
-shows the opposite strand, so its C is G on the forward strand and its T is A.
-
-| | Forward read | Reverse read |
-|---|---|---|
-| Base position in the file's basecalls | 101 | 682 |
-| Called base | `R` (A/G) | `T` (= A on the forward strand) |
-| Quality (Phred) of that base | 25 | **14** |
-| Signal for A (forward strand) | 646 | 271 (as T; peak maximum 275) |
-| Signal for G (forward strand) | 669 | **457** (as C) |
-| For scale: signal at the neighbouring position 2059 | 992 (A) | 1413 (T = A) |
-
-- **Forward read**: A and G are almost equally high, the basecaller writes `R`. cosmic-files counts a mixed base that
-  contains a non-A base as resistance: `R`.
-- **Reverse read**: the G signal (seen as C) is *higher* than the A signal (seen as T), yet the file's basecall is `T`,
-  with a low quality of 14. cosmic-files takes only that letter, turns it into `A`, and finds A2058/A2059: `S`. The file
-  does not say why the basecaller chose the lower peak. The low quality does not remove the base, because trimming only
-  cuts read ends, and the exact flanking sequences around it are intact.
-
-**Interpretation.** The `S` of the reverse read is an artefact of its basecall and should not be taken as evidence of
-susceptibility. Both traces are consistent with a **mixed population (A and G at *E. coli* 2058, heteroresistance)**,
-that is with the forward read's `R` (A2058G, macrolides). Peak heights in Sanger traces do not measure the proportion of
-the two variants reliably (here about 1:1 in one direction and about 1:1.7 in the other). Inspect both chromatograms and
-confirm according to the laboratory's procedure (repeat sequencing and/or phenotypic testing) before reporting.
-
-**General consequence.** A mixed position can be reported as `S` if the basecaller writes a single base. cosmic-files
-flags this for *rrl* 2058/2059 (see "Warnings" above), but not for other sites or genes. Still check the trace when the
-two directions disagree.

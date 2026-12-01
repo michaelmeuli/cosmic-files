@@ -79,7 +79,8 @@ cosmic-seq (`species_groups.tsv`), not here.
    and the branch in `app.rs`.
 7. Raise `ANALYSIS_VERSION`, add tests.
 8. Update [SEQUENCING.md](SEQUENCING.md#2-genes-and-what-they-give), [PREVIEWS.md](PREVIEWS.md),
-   [RESISTANCE.md](RESISTANCE.md), [REFERENCES.md](REFERENCES.md), [REPORTS.md](REPORTS.md) and
+   [RESISTANCE.md](RESISTANCE.md), [REFERENCES.md](REFERENCES.md),
+   [SUSCEPTIBILITY_REPORT.md](SUSCEPTIBILITY_REPORT.md), [REPORTS.md](REPORTS.md) and
    [SEQUENCING_INTERNALS.md](SEQUENCING_INTERNALS.md#1-module-map).
 
 ## Change a resistance rule or catalogue
