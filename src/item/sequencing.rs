@@ -1450,9 +1450,6 @@ impl Item {
                 self.species_from_16s_sibling(items, source)
             });
 
-            for source in RefSource::ALL {
-                details = push_source_section(details, &hits, source, "rrl");
-            }
             details = details.push(widget::text::body(""));
             if let Some(snp_hit) = best_snp_hit {
                 details = details.push(widget::text::body(
@@ -1513,6 +1510,9 @@ impl Item {
                 push_mixed_warning(details, self.metadata.susceptibility_calls().rrl.warning());
             if let Some(verdict) = rrl_verdict_text(&self.metadata.susceptibility_calls().rrl) {
                 details = details.push(widget::text::heading(verdict));
+            }
+            for source in RefSource::ALL {
+                details = push_source_section(details, &hits, source, "rrl");
             }
         }
 
