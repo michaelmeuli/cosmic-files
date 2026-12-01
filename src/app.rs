@@ -7277,9 +7277,13 @@ impl Application for App {
                 if !topic.is_empty() {
                     let n = records.len();
                     tokio::spawn(async move {
-                        if let Err(e) =
-                            crate::sequencing::ntfy_notify::send_report_ntfy(&topic, pdf_bytes, n)
-                                .await
+                        if let Err(e) = crate::sequencing::ntfy_notify::send_report_ntfy(
+                            &topic,
+                            "ab1_susceptibility_report.pdf",
+                            pdf_bytes,
+                            n,
+                        )
+                        .await
                         {
                             log::warn!("ntfy notification failed: {e}");
                         }
@@ -7440,9 +7444,13 @@ impl Application for App {
                 if !topic.is_empty() {
                     let n = records.len();
                     tokio::spawn(async move {
-                        if let Err(e) =
-                            crate::sequencing::ntfy_notify::send_report_ntfy(&topic, pdf_bytes, n)
-                                .await
+                        if let Err(e) = crate::sequencing::ntfy_notify::send_report_ntfy(
+                            &topic,
+                            "ab1_susceptibility_report_2.pdf",
+                            pdf_bytes,
+                            n,
+                        )
+                        .await
                         {
                             log::warn!("ntfy notification failed: {e}");
                         }

@@ -169,11 +169,11 @@ An HTTP `PUT` to the topic URL:
 |---|---|
 | Body | The susceptibility report PDF ([SUSCEPTIBILITY_REPORT.md](SUSCEPTIBILITY_REPORT.md)) |
 | Title | `AB1 scan complete (N records)` |
-| File name | `ab1_susceptibility_report.pdf` |
+| File name | `ab1_susceptibility_report.pdf`; second directory: `ab1_susceptibility_report_2.pdf` |
 
 - `N` counts all records of the scan, which can be more than the rows in the PDF.
-- Both directories use the same topic, title format and file name, so the push does not say which
-  directory it is from.
+- Both directories use the same topic and title format; the file name says which directory the
+  push is from. It is fixed, even if the configured PDF output has another name.
 - The rare-mutation list, the new-files report and the alignment PDF are not pushed.
 
 ### 4.3 Configuration
