@@ -213,6 +213,18 @@ impl RrsSnpCall {
             .find(|alt| self.resistance_bases.contains_key(alt))
     }
 
+    /// [`Self::call_tag`] for the reports: empty also for a wild-type base.
+    pub fn report_tag(&self) -> String {
+        if self
+            .query_base
+            .is_some_and(|b| b.eq_ignore_ascii_case(&self.wt_base))
+        {
+            String::new()
+        } else {
+            self.call_tag()
+        }
+    }
+
     /// Human-readable tag, e.g. `A1401G (amikacin, E.coli: A1401G)` for a resistance alt,
     /// `A1375R (mixed A/G; amikacin, E.coli: A1408G)` for a mixed basecall, `A1375del` for a
     /// deletion, or `A1401A (E.coli: A1401A)` otherwise — always includes the *E. coli*-numbered

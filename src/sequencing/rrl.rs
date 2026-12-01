@@ -482,6 +482,18 @@ impl RrlSnpCall {
             .ok()
     }
 
+    /// [`Self::call_tag`] for the reports: empty also for a wild-type base.
+    pub fn report_tag(&self) -> String {
+        if self
+            .query_base
+            .is_some_and(|b| b.eq_ignore_ascii_case(&self.wt_base))
+        {
+            String::new()
+        } else {
+            self.call_tag()
+        }
+    }
+
     /// Human-readable tag, e.g. `A2059G (clarithromycin, E.coli: A2059G)` for a resistance alt,
     /// `A2059R (mixed A/G; clarithromycin, E.coli: A2059G)` for a mixed basecall, or
     /// `A2059A (E.coli: A2059A)` otherwise — always includes the *E. coli*-numbered equivalent

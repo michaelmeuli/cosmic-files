@@ -165,6 +165,19 @@ impl RrlMtbSnpCall {
         sources
     }
 
+    /// [`Self::call_tag`] for the reports: empty for a wild-type base, unless the call carries
+    /// the insertion (`n.2269_2270insT`).
+    pub fn report_tag(&self) -> String {
+        let wild_type = self
+            .query_base
+            .is_some_and(|b| b.eq_ignore_ascii_case(&self.wt_base));
+        if wild_type && !self.insertion_t {
+            String::new()
+        } else {
+            self.call_tag()
+        }
+    }
+
     /// Human-readable tag in H37Rv numbering, e.g.
     /// `G2814T (WHO interim, protocol 32.43604; E.coli: G2576T)`,
     /// `G2814K (mixed G/T; WHO interim, protocol 32.43604; E.coli: G2576T)`,
@@ -731,6 +744,23 @@ mod tests {
                 ["n.2269_2270insT (WHO interim)"]
             );
         }
+    }
+
+    #[test]
+    fn report_keeps_the_insertion_and_drops_wild_type() {
+        let tags = |read: &[u8]| -> Vec<String> {
+            call_rrl_mtb(read)
+                .iter()
+                .map(RrlMtbSnpCall::report_tag)
+                .filter(|t| !t.is_empty())
+                .collect()
+        };
+        assert!(tags(&amplicon()).is_empty());
+        let mut read = amplicon();
+        read.insert(INSERTION_BEFORE - START, b'T');
+        let kept = tags(&read);
+        assert_eq!(kept.len(), 1, "{kept:?}");
+        assert!(kept[0].starts_with("n.2269_2270insT"), "{kept:?}");
     }
 
     #[test]
