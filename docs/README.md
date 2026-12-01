@@ -19,7 +19,7 @@ files). The code is in [`src/sequencing/`](../src/sequencing/), and the preview 
 | Know which references a species call rests on | [REFERENCES.md](REFERENCES.md), [NCBI.md](NCBI.md) |
 | Change the code | [SEQUENCING_INTERNALS.md](SEQUENCING_INTERNALS.md), then [MAINTENANCE.md](MAINTENANCE.md) |
 | Run or write tests | [SEQUENCING_TESTING.md](SEQUENCING_TESTING.md) |
-| Publish a new Windows `.exe` | [RELEASE.md](RELEASE.md) |
+| Publish a new Windows `.exe`, or keep it running on a PC | [RELEASE.md](RELEASE.md) |
 
 ## All pages
 
@@ -58,7 +58,8 @@ files). The code is in [`src/sequencing/`](../src/sequencing/), and the preview 
   changed calls).
 - [SEQUENCING_TESTING.md](SEQUENCING_TESTING.md): the automated tests, the live tests, the manual
   preview check with synthetic reads and CI.
-- [RELEASE.md](RELEASE.md): tagging a release and what the Windows release build does.
+- [RELEASE.md](RELEASE.md): releasing and running the app on Windows: API key, GitHub setup and
+  workflows, tagging a release, automatic start.
 
 **Reviews**
 
