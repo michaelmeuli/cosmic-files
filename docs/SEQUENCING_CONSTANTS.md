@@ -242,7 +242,7 @@ Millimetres unless stated. These affect appearance only, except the alignment-ca
 
 | Name | Value | Meaning |
 |---|---|---|
-| `COMPLEX` | `M. kansasii complex` | Species-group label whose reads get an alignment. Must match the label in `species_groups.tsv`. |
+| `COMPLEX` | `M. kansasii complex` | Species-group label whose hsp65 reads get an alignment. Must match the label in `species_groups.tsv`. |
 | `SPECIES_ORDER` | kansasii, persicum, pseudokansasii, attenuatum, innocens, ostraviense, gastri | Display order; other species follow alphabetically. |
 | `MIN_IDENTITY` | 0.98 | A **fraction**, unlike the other identity constants. A best hit below it is `divergent`. |
 | `MIN_MARGIN` | 2 | A next-best species with fewer than this many additional differences makes the call `ambiguous`. |
