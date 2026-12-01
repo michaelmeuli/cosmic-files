@@ -301,7 +301,8 @@ pub struct SampleSusceptibilityRecord {
 /// 46: mixed-read warnings: rrl second peaks at 2058/2059 are read from the trace, and mixed
 ///     bases at rrl 2058/2059 and erm(41) position 28 have their own position calls.
 /// 47: pncA reads have a GTDB species call (*M. tuberculosis* complex pncA-Ber amplicons).
-pub(crate) const ANALYSIS_VERSION: u32 = 47;
+/// 48: Mtb rrs reads are named by their species group like 16S reads, from all tied hits.
+pub(crate) const ANALYSIS_VERSION: u32 = 48;
 
 impl SampleSusceptibilityRecord {
     /// Highest identity over both reference sources; the report filters on this, so targets
@@ -322,6 +323,7 @@ fn species_call(gene: Option<Ab1Gene>, hits: &[&SeqIdHit]) -> Option<String> {
         // Without the sample's 16S read; `resolve_rrs3end_species` adds it after the scan.
         Some(Ab1Gene::Rrs3End) => species_from_16s3end(hits, &[]),
         Some(Ab1Gene::RpoB(_)) => species_from_rpob_hits(hits),
+        Some(Ab1Gene::RrsMtb) => species_from_rrs_mtb_hits(hits),
         _ => hits.first().map(|h| h.description.clone()),
     }
 }
@@ -508,6 +510,26 @@ pub(crate) fn species_from_16s_hits(hits: &[&SeqIdHit]) -> Option<String> {
         [group] => Some((*group).to_string()),
         _ => Some("Mycobacterium sp.".to_string()),
     }
+}
+
+/// Share of the best hit's aligned reference span that a hit needs to count for the species of
+/// an Mtb rrs read.
+const MIN_RRS_MTB_SPAN_SHARE: f32 = 0.95;
+
+/// For Mtb rrs hits (#289/#261), which separate species even less than 16S reads: the 16S rule
+/// ([`species_from_16s_hits`]) over the hits that cover the read. A truncated reference can
+/// score 100 % on the part it covers, so hits spanning less than [`MIN_RRS_MTB_SPAN_SHARE`] of
+/// the best hit's reference span are left out. Needs all hits, not the top
+/// [`MAX_HITS_PER_SOURCE`]: more species than that can tie.
+fn species_from_rrs_mtb_hits(hits: &[&SeqIdHit]) -> Option<String> {
+    let span = |hit: &SeqIdHit| hit.aligned_ref.iter().filter(|&&b| b != b'-').count();
+    let min_span = span(hits.first()?) as f32 * MIN_RRS_MTB_SPAN_SHARE;
+    let covering: Vec<&SeqIdHit> = hits
+        .iter()
+        .copied()
+        .filter(|hit| span(hit) as f32 >= min_span)
+        .collect();
+    species_from_16s_hits(&covering)
 }
 
 /// `true` for a hit of the *M. marinum* / *M. ulcerans* pair.
@@ -784,8 +806,8 @@ pub fn scan_ab1_directory(
 
 /// The alignment step of the pipeline for one AB1 file: infer the gene from the filename and
 /// align the quality-trimmed read against that gene's references. Returns
-/// `(sample_id, gene, file_name, hits)`, with the top [`MAX_HITS_PER_SOURCE`] hits per source
-/// and no identity filter. Writes no cache. Returns `None` if the file can't be read.
+/// `(sample_id, gene, file_name, hits)`, with all hits: callers cut them to the top
+/// [`MAX_HITS_PER_SOURCE`] per source ([`truncate_per_source`]). Writes no cache. Returns `None` if the file can't be read.
 fn align_ab1(path: &Path) -> Option<(String, Option<Ab1Gene>, String, Vec<SeqIdHit>)> {
     let file_name = path
         .file_name()
@@ -834,11 +856,6 @@ fn align_ab1(path: &Path) -> Option<(String, Option<Ab1Gene>, String, Vec<SeqIdH
         }
         _ => Vec::new(),
     };
-    // Each identify_sequence_* function returns hits already sorted descending by identity;
-    // keep only the top MAX_HITS_PER_SOURCE per reference source, since scanning directories
-    // with many AB1 files otherwise accumulates one full (unbounded) hit list per file. Per
-    // source, so one database can't crowd the other out.
-    truncate_per_source(&mut seq_id_hits, MAX_HITS_PER_SOURCE);
     // pncA calls (~190 catalogue sites per hit) are only ever read from the top hit — here and
     // in the preview's `ab1_susceptibility` — so drop them from the rest.
     for hit in seq_id_hits.iter_mut().skip(1) {
@@ -865,14 +882,29 @@ fn analyse_ab1_file(
 ) -> Option<SampleSusceptibilityRecord> {
     // Canonicalize so the key matches the \\?\ -prefixed paths the file manager uses.
     let canonical_path = path.canonicalize().unwrap_or_else(|_| path.to_path_buf());
-    let (sample_id, gene, file_name, all_hits) = align_ab1(path)?;
+    let (sample_id, gene, file_name, mut all_hits) = align_ab1(path)?;
+
+    // The Mtb rrs species call needs every tied hit, so it comes before the cut below.
+    let rrs_mtb_species = (gene == Some(Ab1Gene::RrsMtb)).then(|| {
+        [RefSource::Ncbi, RefSource::Gtdb]
+            .map(|source| species_call(gene, &hits_from(&all_hits, source)))
+    });
+    // Each identify_sequence_* function returns hits already sorted descending by identity;
+    // keep only the top MAX_HITS_PER_SOURCE per reference source, since scanning directories
+    // with many AB1 files otherwise accumulates one full (unbounded) hit list per file. Per
+    // source, so one database can't crowd the other out.
+    truncate_per_source(&mut all_hits, MAX_HITS_PER_SOURCE);
 
     let (is_susceptible, susceptibility_calls) = susceptibility_from_hits(&all_hits);
     let ncbi_hits = hits_from(&all_hits, RefSource::Ncbi);
     let gtdb_hits = gtdb_hits_for(gene, &all_hits);
-    let species = species_call(gene, &ncbi_hits);
+    let [species, species_gtdb] = rrs_mtb_species.unwrap_or_else(|| {
+        [
+            species_call(gene, &ncbi_hits),
+            species_call(gene, &gtdb_hits),
+        ]
+    });
     let identity = ncbi_hits.first().map(|h| h.identity);
-    let species_gtdb = species_call(gene, &gtdb_hits);
     let identity_gtdb = gtdb_hits.first().map(|h| h.identity);
 
     let mut seq_id_hits = all_hits;
@@ -912,7 +944,9 @@ fn analyse_ab1_file(
 /// [`MAX_HITS_PER_SOURCE`] per source without the cache's identity filter. Nothing is cached.
 /// Blocking: call from a worker thread.
 pub(crate) fn analyse_ab1_all_hits(path: &Path) -> Vec<SeqIdHit> {
-    align_ab1(path).map(|(.., hits)| hits).unwrap_or_default()
+    let mut hits = align_ab1(path).map(|(.., hits)| hits).unwrap_or_default();
+    truncate_per_source(&mut hits, MAX_HITS_PER_SOURCE);
+    hits
 }
 
 /// Put a disk-cached record's hits into the in-memory caches the preview reads from. `stamp`
@@ -1651,6 +1685,54 @@ mod tests {
             rrs3end_position_1248_opt: None,
             rrl_position_2058_2059_opt: None,
             rrl_hidden_peak_opt: None,
+        }
+    }
+
+    #[test]
+    fn species_rrs_mtb_named_by_group_over_covering_hits() {
+        // `span`: reference bases the alignment covers.
+        let spanned = |description: &str, identity: f32, span: usize| SeqIdHit {
+            aligned_ref: vec![b'A'; span],
+            ..hit(description, identity)
+        };
+        let call = |hits: &[SeqIdHit]| {
+            species_call(Some(Ab1Gene::RrsMtb), &hits.iter().collect::<Vec<_>>())
+        };
+        assert_eq!(
+            call(&[
+                spanned("Mycobacterium tuberculosis", 100.0, 170),
+                spanned("Mycobacterium canettii", 100.0, 165),
+                // Truncated references don't join the tie.
+                spanned("Mycobacterium intracellulare", 100.0, 90),
+                spanned("Mycobacterium kansasii", 99.0, 170),
+            ])
+            .as_deref(),
+            Some("M. tuberculosis complex")
+        );
+        assert_eq!(
+            call(&[
+                spanned("Mycobacterium intracellulare", 98.3, 172),
+                spanned("Mycobacterium paraffinicum", 98.3, 172),
+                spanned("Mycobacterium europaeum", 98.3, 172),
+            ])
+            .as_deref(),
+            Some("Mycobacterium sp.")
+        );
+        assert_eq!(call(&[]), None);
+    }
+
+    /// The #289/#261 product of *M. tuberculosis* is identical to that of *M. kansasii* complex
+    /// and other species, so the tie spans several groups.
+    #[test]
+    fn h37rv_amplicon_does_not_separate_species_groups() {
+        let h37rv = super::super::parse_fasta_seq(super::super::REF_RRS_H37RV);
+        let hits = identify_sequence_rrs_mtb(&h37rv.to_ascii_uppercase()[1323..1535]);
+        for source in RefSource::ALL {
+            assert_eq!(
+                species_call(Some(Ab1Gene::RrsMtb), &hits_from(&hits, source)).as_deref(),
+                Some("Mycobacterium sp."),
+                "{source:?}"
+            );
         }
     }
 
