@@ -191,7 +191,7 @@ empty. The record is still created.
 | `Rrs16S` | species-group (complex) label, tied hits merged |
 | `Rrs3End` | named only for *M. marinum* / *M. ulcerans*, otherwise an empty string |
 | `RpoB(_)` | description of the top hit |
-| `RrsMtb` | the `Rrs16S` rule, over the hits that cover the read |
+| `RrsMtb`, `Rrl`, `RrlMtb` | the `Rrs16S` rule, over the hits that cover the read |
 | all others, and `None` | description of the top hit |
 
 `susceptibility_from_hits` does not receive the gene. It takes the first per-gene verdict that

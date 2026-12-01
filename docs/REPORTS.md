@@ -26,7 +26,8 @@ The CSV, the rare-mutation CSV and the PDF include a record only if:
 
 - the file name gives a known gene;
 - its best identity over both sources (`best_identity`, NCBI or GTDB) is at least 96 %
-  (`MIN_SEQ_ID_IDENTITY`); and
+  (`MIN_SEQ_ID_IDENTITY`), or the read is [poor](AB1_REPORT_CALLS.md#poor-reads) (the
+  rare-mutation CSV never lists a poor read); and
 - the file was created within `report_max_age_days` (`0` = no limit). Files of unknown creation
   time are kept.
 
@@ -34,6 +35,9 @@ Rows are sorted by `sample_id`, highest first. This is a string sort, so files w
 number are ordered by their name.
 
 The new-files PDF and the email apply the gene and identity filters but **no age filter**.
+
+A [poor read](AB1_REPORT_CALLS.md#poor-reads) has empty species, identity, verdict and call cells and a `POOR READ`
+warning.
 
 ## 3. `ab1_susceptibility_report.csv`
 
@@ -54,7 +58,7 @@ One row per file. Column order is stable: later additions were appended at the e
 | `species_gtdb`, `identity_gtdb_pct` | GTDB species call and identity |
 | `rrs_mtb_snp_calls`, `rrs_mtb_susceptible`, `rrs_mtb_species_validated` | Mtb rrs calls |
 | `rrl_mtb_snp_calls`, `rrl_mtb_susceptible`, `rrl_mtb_species_validated` | Mtb rrl (linezolid) calls |
-| `warning` | [mixed-read warnings](RESISTANCE.md#4-mixed-read-warnings), empty without one |
+| `warning` | [mixed-read warnings](RESISTANCE.md#4-mixed-read-warnings) or the `POOR READ` note, empty without one |
 
 A verdict cell reads `susceptible`, `resistant` or is empty (none).
 

@@ -159,8 +159,11 @@ fn epithet(description: &str) -> String {
 }
 
 /// Projects the GTDB complex hits of a record onto the read's coordinates, or `None` if the
-/// record has none.
+/// record has none or its read is poor.
 fn align_record(rec: &SampleSusceptibilityRecord) -> Option<ReadAlignment> {
+    if rec.poor_read.is_some() {
+        return None;
+    }
     let hits: Vec<&SeqIdHit> = rec
         .seq_id_hits
         .iter()
@@ -619,6 +622,7 @@ mod tests {
             is_susceptible: None,
             seq_id_hits: hits,
             analysis_version: ANALYSIS_VERSION,
+            poor_read: None,
         }
     }
 

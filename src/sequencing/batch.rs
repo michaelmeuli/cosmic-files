@@ -248,6 +248,49 @@ pub struct SampleSusceptibilityRecord {
     /// versioning, which are therefore re-analysed.
     #[serde(default)]
     pub analysis_version: u32,
+    /// Why the read is too poor to report ([`poor_read_reason`]); such a record has no species,
+    /// identities, calls or verdict, but keeps its hits for the preview.
+    #[serde(default)]
+    pub poor_read: Option<String>,
+}
+
+/// Fewest bases after quality trimming for a read to be reported (the preview's limit too).
+const MIN_REPORT_READ_LEN: usize = 100;
+
+/// Lowest mean Phred quality of the trimmed read for it to be reported.
+const MIN_REPORT_MEAN_QUALITY: f32 = 20.0;
+
+/// Why a read is too poor for the reports, or `None` for a usable one: no basecalls, no
+/// window reaching Phred 20 ([`trim_to_min_quality`]), fewer than [`MIN_REPORT_READ_LEN`] bases
+/// after that trimming, or a mean quality of the trimmed read below
+/// [`MIN_REPORT_MEAN_QUALITY`]. Without quality scores only the length counts. Poor reads can
+/// still score high identities (`N` matches `N`).
+fn poor_read_reason(seq: Option<&[u8]>, qual: Option<&[u8]>) -> Option<String> {
+    let Some(seq) = seq else {
+        return Some("no basecalls".to_string());
+    };
+    let (trimmed, mean) = match qual {
+        Some(qual) => {
+            let Some(trimmed) = trim_to_min_quality(seq, qual, 20) else {
+                return Some("no part of the read reaches Phred 20".to_string());
+            };
+            let start = trimmed.as_ptr() as usize - seq.as_ptr() as usize;
+            let sum: u32 = qual[start..start + trimmed.len()]
+                .iter()
+                .map(|&q| u32::from(q))
+                .sum();
+            (trimmed, Some(sum as f32 / trimmed.len() as f32))
+        }
+        None => (seq, None),
+    };
+    if trimmed.len() < MIN_REPORT_READ_LEN {
+        return Some(format!(
+            "{} bp after quality trimming (minimum {MIN_REPORT_READ_LEN})",
+            trimmed.len()
+        ));
+    }
+    mean.filter(|&q| q < MIN_REPORT_MEAN_QUALITY)
+        .map(|q| format!("mean quality {q:.1} (minimum {MIN_REPORT_MEAN_QUALITY:.0})"))
 }
 
 /// Version of the per-file analysis stored in disk-cached records. Bump it whenever the calls
@@ -302,7 +345,9 @@ pub struct SampleSusceptibilityRecord {
 ///     bases at rrl 2058/2059 and erm(41) position 28 have their own position calls.
 /// 47: pncA reads have a GTDB species call (*M. tuberculosis* complex pncA-Ber amplicons).
 /// 48: Mtb rrs reads are named by their species group like 16S reads, from all tied hits.
-pub(crate) const ANALYSIS_VERSION: u32 = 48;
+/// 49: rrl and Mtb rrl reads are named like that too.
+/// 50: poor reads (short or low quality) get no species, calls or verdict.
+pub(crate) const ANALYSIS_VERSION: u32 = 50;
 
 impl SampleSusceptibilityRecord {
     /// Highest identity over both reference sources; the report filters on this, so targets
@@ -314,6 +359,28 @@ impl SampleSusceptibilityRecord {
             (a, b) => a.or(b),
         }
     }
+
+    /// `true` if the PDF and CSV reports list the record (before their age limit): a known gene,
+    /// and a poor read, so that a failed run shows, or an identity of at least
+    /// [`MIN_SEQ_ID_IDENTITY`].
+    #[must_use]
+    pub fn is_listed(&self) -> bool {
+        self.gene.is_some()
+            && (self.poor_read.is_some()
+                || self
+                    .best_identity()
+                    .is_some_and(|i| i >= MIN_SEQ_ID_IDENTITY))
+    }
+
+    /// The warnings the reports show: why a poor read has no results, else the mixed-read
+    /// warnings of its calls.
+    #[must_use]
+    pub fn warnings(&self) -> Vec<String> {
+        match &self.poor_read {
+            Some(reason) => vec![format!("POOR READ: {reason}. No species or calls.")],
+            None => self.susceptibility_calls.warnings(),
+        }
+    }
 }
 
 /// Species call for `gene` from the hits of one reference source.
@@ -323,9 +390,15 @@ fn species_call(gene: Option<Ab1Gene>, hits: &[&SeqIdHit]) -> Option<String> {
         // Without the sample's 16S read; `resolve_rrs3end_species` adds it after the scan.
         Some(Ab1Gene::Rrs3End) => species_from_16s3end(hits, &[]),
         Some(Ab1Gene::RpoB(_)) => species_from_rpob_hits(hits),
-        Some(Ab1Gene::RrsMtb) => species_from_rrs_mtb_hits(hits),
+        Some(_) if named_from_all_hits(gene) => species_from_covering_hits(hits),
         _ => hits.first().map(|h| h.description.clone()),
     }
+}
+
+/// `true` for the genes whose species call ([`species_from_covering_hits`]) needs all hits of
+/// the alignment, not only the top [`MAX_HITS_PER_SOURCE`] per source.
+fn named_from_all_hits(gene: Option<Ab1Gene>) -> bool {
+    matches!(gene, Some(Ab1Gene::RrsMtb | Ab1Gene::Rrl | Ab1Gene::RrlMtb))
 }
 
 /// Hits behind the record's GTDB species call (`species_gtdb`, `identity_gtdb`). erm(41) has
@@ -513,17 +586,17 @@ pub(crate) fn species_from_16s_hits(hits: &[&SeqIdHit]) -> Option<String> {
 }
 
 /// Share of the best hit's aligned reference span that a hit needs to count for the species of
-/// an Mtb rrs read.
-const MIN_RRS_MTB_SPAN_SHARE: f32 = 0.95;
+/// a read named by [`species_from_covering_hits`].
+const MIN_SPECIES_SPAN_SHARE: f32 = 0.95;
 
-/// For Mtb rrs hits (#289/#261), which separate species even less than 16S reads: the 16S rule
+/// For Mtb rrs (#289/#261), rrl and Mtb rrl hits, which are reported by complex: the 16S rule
 /// ([`species_from_16s_hits`]) over the hits that cover the read. A truncated reference can
-/// score 100 % on the part it covers, so hits spanning less than [`MIN_RRS_MTB_SPAN_SHARE`] of
+/// score 100 % on the part it covers, so hits spanning less than [`MIN_SPECIES_SPAN_SHARE`] of
 /// the best hit's reference span are left out. Needs all hits, not the top
 /// [`MAX_HITS_PER_SOURCE`]: more species than that can tie.
-fn species_from_rrs_mtb_hits(hits: &[&SeqIdHit]) -> Option<String> {
+fn species_from_covering_hits(hits: &[&SeqIdHit]) -> Option<String> {
     let span = |hit: &SeqIdHit| hit.aligned_ref.iter().filter(|&&b| b != b'-').count();
-    let min_span = span(hits.first()?) as f32 * MIN_RRS_MTB_SPAN_SHARE;
+    let min_span = span(hits.first()?) as f32 * MIN_SPECIES_SPAN_SHARE;
     let covering: Vec<&SeqIdHit> = hits
         .iter()
         .copied()
@@ -575,7 +648,7 @@ fn species_from_16s3end(hits: &[&SeqIdHit], sibling: &[&SeqIdHit]) -> Option<Str
 fn resolve_rrs3end_species(records: &mut [SampleSusceptibilityRecord]) {
     let mut siblings: HashMap<(String, RefSource), Vec<SeqIdHit>> = HashMap::new();
     for record in records.iter() {
-        if record.gene.as_deref() != Some(Ab1Gene::Rrs16S.label()) {
+        if record.gene.as_deref() != Some(Ab1Gene::Rrs16S.label()) || record.poor_read.is_some() {
             continue;
         }
         for source in RefSource::ALL {
@@ -596,7 +669,7 @@ fn resolve_rrs3end_species(records: &mut [SampleSusceptibilityRecord]) {
     }
 
     for record in records {
-        if record.gene.as_deref() != Some(Ab1Gene::Rrs3End.label()) {
+        if record.gene.as_deref() != Some(Ab1Gene::Rrs3End.label()) || record.poor_read.is_some() {
             continue;
         }
         let cached = sixteen_s_hits_for_sample(&record.sample_id).unwrap_or_default();
@@ -806,9 +879,18 @@ pub fn scan_ab1_directory(
 
 /// The alignment step of the pipeline for one AB1 file: infer the gene from the filename and
 /// align the quality-trimmed read against that gene's references. Returns
-/// `(sample_id, gene, file_name, hits)`, with all hits: callers cut them to the top
+/// `(sample_id, gene, file_name, poor_read, hits)` ([`poor_read_reason`]), with all hits: callers cut them to the top
 /// [`MAX_HITS_PER_SOURCE`] per source ([`truncate_per_source`]). Writes no cache. Returns `None` if the file can't be read.
-fn align_ab1(path: &Path) -> Option<(String, Option<Ab1Gene>, String, Vec<SeqIdHit>)> {
+#[allow(clippy::type_complexity)]
+fn align_ab1(
+    path: &Path,
+) -> Option<(
+    String,
+    Option<Ab1Gene>,
+    String,
+    Option<String>,
+    Vec<SeqIdHit>,
+)> {
     let file_name = path
         .file_name()
         .and_then(|n| n.to_str())
@@ -864,7 +946,8 @@ fn align_ab1(path: &Path) -> Option<(String, Option<Ab1Gene>, String, Vec<SeqIdH
     for hit in &mut seq_id_hits {
         hit.rrl_hidden_peak_opt = rrl_hidden_peak;
     }
-    Some((sample_id, gene, file_name, seq_id_hits))
+    let poor_read = poor_read_reason(ab1_seq.as_deref(), ab1_qual.as_deref());
+    Some((sample_id, gene, file_name, poor_read, seq_id_hits))
 }
 
 /// Run the full pipeline on one AB1 file: align it ([`align_ab1`]) and derive the species and
@@ -882,10 +965,10 @@ fn analyse_ab1_file(
 ) -> Option<SampleSusceptibilityRecord> {
     // Canonicalize so the key matches the \\?\ -prefixed paths the file manager uses.
     let canonical_path = path.canonicalize().unwrap_or_else(|_| path.to_path_buf());
-    let (sample_id, gene, file_name, mut all_hits) = align_ab1(path)?;
+    let (sample_id, gene, file_name, poor_read, mut all_hits) = align_ab1(path)?;
 
-    // The Mtb rrs species call needs every tied hit, so it comes before the cut below.
-    let rrs_mtb_species = (gene == Some(Ab1Gene::RrsMtb)).then(|| {
+    // These species calls need every tied hit, so they come before the cut below.
+    let uncut_species = named_from_all_hits(gene).then(|| {
         [RefSource::Ncbi, RefSource::Gtdb]
             .map(|source| species_call(gene, &hits_from(&all_hits, source)))
     });
@@ -898,7 +981,7 @@ fn analyse_ab1_file(
     let (is_susceptible, susceptibility_calls) = susceptibility_from_hits(&all_hits);
     let ncbi_hits = hits_from(&all_hits, RefSource::Ncbi);
     let gtdb_hits = gtdb_hits_for(gene, &all_hits);
-    let [species, species_gtdb] = rrs_mtb_species.unwrap_or_else(|| {
+    let [species, species_gtdb] = uncut_species.unwrap_or_else(|| {
         [
             species_call(gene, &ncbi_hits),
             species_call(gene, &gtdb_hits),
@@ -919,11 +1002,11 @@ fn analyse_ab1_file(
         canonical_path.display()
     );
     insert_hits(canonical_path, stamp, seq_id_hits.clone());
-    if gene == Some(Ab1Gene::Rrs16S) {
+    if gene == Some(Ab1Gene::Rrs16S) && poor_read.is_none() {
         insert_16s_hits(&sample_id, &seq_id_hits);
     }
 
-    Some(SampleSusceptibilityRecord {
+    let record = SampleSusceptibilityRecord {
         sample_id,
         gene: gene.map(|g| g.label().to_string()),
         file_name,
@@ -937,6 +1020,20 @@ fn analyse_ab1_file(
         is_susceptible,
         seq_id_hits,
         analysis_version: ANALYSIS_VERSION,
+        poor_read: None,
+    };
+    Some(match poor_read {
+        Some(reason) => SampleSusceptibilityRecord {
+            susceptibility_calls: SusceptibilityCalls::default(),
+            species: None,
+            identity: None,
+            species_gtdb: None,
+            identity_gtdb: None,
+            is_susceptible: None,
+            poor_read: Some(reason),
+            ..record
+        },
+        None => record,
     })
 }
 
@@ -957,7 +1054,7 @@ fn insert_cached_record(
     record: &SampleSusceptibilityRecord,
 ) {
     insert_hits(canonical_path, stamp, record.seq_id_hits.clone());
-    if record.gene.as_deref() == Some(Ab1Gene::Rrs16S.label()) {
+    if record.gene.as_deref() == Some(Ab1Gene::Rrs16S.label()) && record.poor_read.is_none() {
         insert_16s_hits(&record.sample_id, &record.seq_id_hits);
     }
 }
@@ -1161,10 +1258,7 @@ pub fn write_ab1_csv(
     ])?;
 
     for rec in records {
-        if rec.gene.is_none() {
-            continue;
-        }
-        if rec.best_identity().is_none_or(|i| i < MIN_SEQ_ID_IDENTITY) {
+        if !rec.is_listed() {
             continue;
         }
         if !within_report_age(rec.file_created, report_max_age_days, now) {
@@ -1309,7 +1403,7 @@ pub fn write_ab1_csv(
             rrl_mtb_snps.as_str(),
             rrl_mtb_sus.as_str(),
             rrl_mtb_validated,
-            rec.susceptibility_calls.warnings().join(" ").as_str(),
+            rec.warnings().join(" ").as_str(),
         ])?;
     }
 
@@ -1689,12 +1783,40 @@ mod tests {
     }
 
     #[test]
-    fn species_rrs_mtb_named_by_group_over_covering_hits() {
+    fn species_named_by_group_over_covering_hits() {
         // `span`: reference bases the alignment covers.
         let spanned = |description: &str, identity: f32, span: usize| SeqIdHit {
             aligned_ref: vec![b'A'; span],
             ..hit(description, identity)
         };
+        for gene in [Ab1Gene::Rrl, Ab1Gene::RrlMtb] {
+            let call =
+                |hits: &[SeqIdHit]| species_call(Some(gene), &hits.iter().collect::<Vec<_>>());
+            assert_eq!(
+                call(&[
+                    spanned("Mycobacterium avium", 100.0, 400),
+                    spanned("Mycobacterium intracellulare", 100.0, 400),
+                ])
+                .as_deref(),
+                Some("M. avium complex (MAC)")
+            );
+            assert_eq!(
+                call(&[
+                    spanned("Mycobacterium avium", 100.0, 400),
+                    spanned("Mycobacterium kansasii", 100.0, 400),
+                ])
+                .as_deref(),
+                Some("Mycobacterium sp.")
+            );
+            assert_eq!(
+                call(&[
+                    spanned("Mycobacterium gordonae", 100.0, 400),
+                    spanned("Mycobacterium szulgai", 100.0, 400),
+                ])
+                .as_deref(),
+                Some("Mycobacterium gordonae/szulgai")
+            );
+        }
         let call = |hits: &[SeqIdHit]| {
             species_call(Some(Ab1Gene::RrsMtb), &hits.iter().collect::<Vec<_>>())
         };
@@ -2117,6 +2239,7 @@ mod tests {
                 rrl_hidden_peak_opt: None,
             }],
             analysis_version: ANALYSIS_VERSION,
+            poor_read: None,
         }
     }
 
@@ -2150,6 +2273,66 @@ mod tests {
         assert!(guard.get(&current).is_some_and(|e| e.hits.len() == 1));
         assert!(!guard.contains_key(&changed));
         assert!(!guard.contains_key(&deleted));
+    }
+
+    #[test]
+    fn poor_reads_are_short_or_of_low_quality() {
+        let reason = |len: usize, q: &dyn Fn(usize) -> u8| {
+            let seq = vec![b'A'; len];
+            let qual: Vec<u8> = (0..len).map(q).collect();
+            poor_read_reason(Some(&seq), Some(&qual))
+        };
+        assert_eq!(reason(200, &|_| 40), None);
+        assert_eq!(reason(100, &|_| 20), None);
+        assert_eq!(
+            reason(5, &|_| 0).as_deref(),
+            Some("no part of the read reaches Phred 20")
+        );
+        assert_eq!(
+            reason(99, &|_| 40).as_deref(),
+            Some("99 bp after quality trimming (minimum 100)")
+        );
+        // Good ends keep the trimming from cutting a bad middle.
+        assert_eq!(
+            reason(300, &|i| if (40..260).contains(&i) { 10 } else { 40 }).as_deref(),
+            Some("mean quality 18.0 (minimum 20)")
+        );
+        assert_eq!(
+            poor_read_reason(None, None).as_deref(),
+            Some("no basecalls")
+        );
+        // Without quality scores only the length counts.
+        assert_eq!(poor_read_reason(Some(&[b'A'; 100]), None), None);
+        assert!(poor_read_reason(Some(&[b'A'; 99]), None).is_some());
+    }
+
+    #[test]
+    fn poor_read_is_listed_without_results() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("2024000001_rrl.ab1");
+        let seq = [b'N'; 5];
+        std::fs::write(
+            &path,
+            super::super::abif(&[(b"PBAS", 2, &seq), (b"PCON", 2, &[0; 5])]),
+        )
+        .unwrap();
+        let rec = analyse_ab1_file(&path, None, (0, 0)).unwrap();
+        assert!(rec.poor_read.is_some());
+        assert!(rec.is_listed());
+        assert_eq!((&rec.species, &rec.species_gtdb), (&None, &None));
+        assert_eq!((rec.identity, rec.identity_gtdb), (None, None));
+        assert_eq!(rec.is_susceptible, None);
+        assert_eq!(rec.susceptibility_calls.to_string(), "");
+
+        let out = dir.path().join("report.csv");
+        write_ab1_csv(std::slice::from_ref(&rec), &out, 0).unwrap();
+        let csv = std::fs::read_to_string(&out).unwrap();
+        assert!(csv.contains("2024000001_rrl.ab1"), "{csv}");
+        assert!(csv.contains("POOR READ: "), "{csv}");
+
+        let rare = dir.path().join("rare.csv");
+        write_rare_mutations_csv(std::slice::from_ref(&rec), &rare, 0).unwrap();
+        assert!(!rare.exists());
     }
 
     #[test]
