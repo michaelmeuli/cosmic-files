@@ -439,6 +439,19 @@ pub struct Erm41LofCall {
 }
 
 impl Erm41LofCall {
+    /// [`Self::call_tag`] for the reports: empty for a wild-type base. A site inside a primer
+    /// is kept: it wasn't read.
+    pub fn report_tag(&self) -> String {
+        let wild_type = self
+            .query_base
+            .is_some_and(|b| b.eq_ignore_ascii_case(&self.wt_base));
+        if wild_type && !self.is_lof && !self.in_primer {
+            String::new()
+        } else {
+            self.call_tag()
+        }
+    }
+
     /// Human-readable HGVS-ish tag, e.g. `T28C (p.Trp10Arg: loss of function)` for a
     /// loss-of-function call, `C19? (p.Arg7*: in primer, not testable)` for a site inside a
     /// primer, or plain `T28C`/`T28?` otherwise.

@@ -102,6 +102,18 @@ impl RrsMtbSnpCall {
         self.is_read() && self.resistance_alt().is_none() && self.query_base != Some(self.wt_base)
     }
 
+    /// [`Self::call_tag`] for the reports: empty for a wild-type base.
+    pub fn report_tag(&self) -> String {
+        if self
+            .query_base
+            .is_some_and(|b| b.eq_ignore_ascii_case(&self.wt_base))
+        {
+            String::new()
+        } else {
+            self.call_tag()
+        }
+    }
+
     /// Human-readable tag in H37Rv numbering, e.g.
     /// `A1401G (amikacin, capreomycin, kanamycin, E.coli: A1408G)`,
     /// `A1401R (mixed A/G; amikacin, …, E.coli: A1408G)`,
