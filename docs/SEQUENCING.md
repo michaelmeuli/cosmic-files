@@ -31,7 +31,7 @@ flowchart LR
    alignment. Poor alignment ends are trimmed. See
    [SEQUENCING_INTERNALS.md](SEQUENCING_INTERNALS.md#4-alignment-core).
 4. **Hits are ranked** per reference source (NCBI and GTDB), and the top 10 of each are kept.
-5. **Each source gives its own species call.** For 16S, tied species are named by their complex.
+5. **Each source gives its own species call.** For 16S and rrs Mtb, tied species are named by their complex.
    See [REFERENCES.md](REFERENCES.md).
 6. **Resistance calls** read diagnostic positions out of the alignment. The first gene with a
    verdict gives the combined verdict. See [RESISTANCE.md](RESISTANCE.md).
