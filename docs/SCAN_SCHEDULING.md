@@ -185,7 +185,7 @@ also produces:
 | Output | Content |
 |---|---|
 | `ab1_new_files_report.pdf` | Only the new files that the scan returned (it skips files older than `report_max_age_days`) |
-| `kansasii_complex_alignment.pdf` | The new files' GTDB hits for the *M. kansasii* complex. Skipped when none is in the complex. |
+| `kansasii_complex_alignment.pdf` | The new hsp65 files' GTDB hits for the *M. kansasii* complex. Skipped when no hsp65 file is in the complex. |
 | Email | Both PDFs. Sent only when SMTP is configured; otherwise the PDFs are only saved next to the main PDF. |
 
 Why the reports are rewritten on every scan: they must reflect the current folder. Files age out

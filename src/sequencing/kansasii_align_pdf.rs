@@ -1,4 +1,4 @@
-//! PDF alignment of *M. kansasii*-complex reads against the complex's reference strains.
+//! PDF alignment of *M. kansasii*-complex hsp65 reads against the complex's reference strains.
 //!
 //! Rust counterpart of `sanger-microsynth/sanger_ms/refalign.py::write_pdf`. That script aligns
 //! the read to one full GTDB genome per species; cosmic-files has no genomes, so the rows come
@@ -14,6 +14,7 @@ use printpdf::{
     Point, Polygon, Rgb,
 };
 
+use super::ab1_filename::Ab1Gene;
 use super::batch::SampleSusceptibilityRecord;
 use super::{RefSource, SeqIdHit, species_group};
 
@@ -158,10 +159,10 @@ fn epithet(description: &str) -> String {
         .to_string()
 }
 
-/// Projects the GTDB complex hits of a record onto the read's coordinates, or `None` if the
-/// record has none or its read is poor.
+/// Projects the GTDB complex hits of an hsp65 record onto the read's coordinates, or `None` if
+/// the record is of another gene, has no such hits or its read is poor.
 fn align_record(rec: &SampleSusceptibilityRecord) -> Option<ReadAlignment> {
-    if rec.poor_read.is_some() {
+    if rec.gene.as_deref() != Some(Ab1Gene::Hsp65.label()) || rec.poor_read.is_some() {
         return None;
     }
     let hits: Vec<&SeqIdHit> = rec
@@ -279,7 +280,7 @@ impl Quality {
     }
 }
 
-/// Builds the alignment PDF for every kansasii-complex record, or `None` if there is none.
+/// Builds the alignment PDF for every kansasii-complex hsp65 record, or `None` if there is none.
 pub fn build_kansasii_alignment_pdf(records: &[&SampleSusceptibilityRecord]) -> Option<Vec<u8>> {
     let sections: Vec<(&SampleSusceptibilityRecord, ReadAlignment)> = records
         .iter()
@@ -610,9 +611,9 @@ mod tests {
     fn record(hits: Vec<SeqIdHit>) -> SampleSusceptibilityRecord {
         SampleSusceptibilityRecord {
             sample_id: "24-000001".to_string(),
-            gene: Some("16S".to_string()),
-            file_name: "24-000001-16S.ab1".to_string(),
-            file_path: "24-000001-16S.ab1".into(),
+            gene: Some("hsp65".to_string()),
+            file_name: "24-000001-hsp65.ab1".to_string(),
+            file_path: "24-000001-hsp65.ab1".into(),
             file_created: None,
             susceptibility_calls: SusceptibilityCalls::default(),
             species: None,
@@ -705,6 +706,21 @@ mod tests {
         ]);
         let pdf = build_kansasii_alignment_pdf(&[&rec]).unwrap();
         assert!(pdf.starts_with(b"%PDF"));
+    }
+
+    #[test]
+    fn ignores_records_of_other_genes() {
+        let mut rec = record(vec![hit(
+            "Mycobacterium kansasii",
+            RefSource::Gtdb,
+            99.0,
+            b"ACGT",
+            b"ACGT",
+        )]);
+        for gene in [Some("16S".to_string()), None] {
+            rec.gene = gene;
+            assert!(build_kansasii_alignment_pdf(&[&rec]).is_none());
+        }
     }
 
     #[test]

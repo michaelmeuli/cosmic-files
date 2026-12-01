@@ -13,7 +13,7 @@ For where they go, see [CONFIGURATION.md](CONFIGURATION.md).
 | `rare_mutations.csv` | after every scan; deleted when empty | records with a rare or Mtb resistance mutation |
 | ntfy push | after every scan, if `ntfy_topic` is set | the main PDF |
 | `ab1_new_files_report.pdf` | after a scan with new Microsynth files | only those files |
-| `kansasii_complex_alignment.pdf` | same, if a new file is in the *M. kansasii* complex | alignment of the new reads to the complex |
+| `kansasii_complex_alignment.pdf` | same, if a new hsp65 file is in the *M. kansasii* complex | alignment of the new hsp65 reads to the complex |
 | Email | same, if SMTP is configured | the two PDFs above |
 
 The second scan directory writes the main report and the rare-mutation list with a `_2` suffix
@@ -44,11 +44,12 @@ When a scan included files that the Microsynth sync had just downloaded, `App::r
   only, with the same gene and identity filters. It applies no age filter of its own, but the scan
   has already skipped files older than `report_max_age_days`.
 - **`kansasii_complex_alignment.pdf`** (`build_kansasii_alignment_pdf` in
-  [kansasii_align_pdf.rs](../src/sequencing/kansasii_align_pdf.rs)): for each new read whose GTDB
+  [kansasii_align_pdf.rs](../src/sequencing/kansasii_align_pdf.rs)): for each new hsp65 read whose GTDB
   hits are in the *M. kansasii* complex, an alignment against the complex's species, with a call
   per read. A best hit below 98 % identity is marked `divergent`; a next-best species fewer than
   2 differences behind makes the call `ambiguous`. This is a port of `refalign.py::write_pdf`
-  from sanger-microsynth. It is skipped when no new read is in the complex.
+  from sanger-microsynth. Reads of other genes are left out. It is skipped when no new
+  hsp65 read is in the complex.
 
 Both are emailed when SMTP is configured ([email_notify.rs](../src/sequencing/email_notify.rs),
 feature `russh`). Without SMTP they are only saved. Each new file is reported once, by the first
