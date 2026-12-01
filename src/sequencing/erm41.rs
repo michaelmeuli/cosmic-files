@@ -439,16 +439,13 @@ pub struct Erm41LofCall {
 }
 
 impl Erm41LofCall {
-    /// [`Self::call_tag`] for the reports: empty for a wild-type base. A site inside a primer
-    /// is kept: it wasn't read.
+    /// [`Self::call_tag`] for the reports: empty for a wild-type base and for a site that
+    /// wasn't read (inside a primer, or not covered).
     pub fn report_tag(&self) -> String {
-        let wild_type = self
-            .query_base
-            .is_some_and(|b| b.eq_ignore_ascii_case(&self.wt_base));
-        if wild_type && !self.is_lof && !self.in_primer {
-            String::new()
-        } else {
-            self.call_tag()
+        match self.query_base {
+            None => String::new(),
+            Some(b) if b.eq_ignore_ascii_case(&self.wt_base) && !self.is_lof => String::new(),
+            Some(_) => self.call_tag(),
         }
     }
 
@@ -757,6 +754,23 @@ mod tests {
         assert_eq!(c19.query_base, None);
         assert!(!c19.is_lof);
         assert_eq!(c19.call_tag(), "C19? (p.Arg7*: in primer, not testable)");
+        assert_eq!(c19.report_tag(), "");
+    }
+
+    #[test]
+    fn report_lists_only_read_sites() {
+        // Ends before position 28: that site is not covered.
+        let short = abscessus_ref()[..25].to_vec();
+        let calls = call_erm41_lof_snps(&ERM41_LOF_SNPS, &alignment(short));
+        let t28 = calls.iter().find(|c| c.ref_pos == 27).unwrap();
+        assert_eq!(t28.call_tag(), "T28?");
+        assert_eq!(t28.report_tag(), "");
+
+        let mut read = abscessus_ref()[..60].to_vec();
+        read[27] = b'C';
+        let calls = call_erm41_lof_snps(&ERM41_LOF_SNPS, &alignment(read));
+        let c28 = calls.iter().find(|c| c.ref_pos == 27).unwrap();
+        assert_eq!(c28.report_tag(), "T28C (p.Trp10Arg: loss of function)");
     }
 
     #[test]
