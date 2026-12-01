@@ -1154,7 +1154,7 @@ pub fn write_ab1_csv(
                 .erm41
                 .lof_snp_calls
                 .iter()
-                .map(|s| (s.ref_pos, s.call_tag())),
+                .map(|s| (s.ref_pos, s.report_tag())),
         );
 
         let rrl_pos = rec
@@ -1169,7 +1169,7 @@ pub fn write_ab1_csv(
                 .rrl
                 .snp_calls
                 .iter()
-                .map(|s| (s.ref_pos, s.call_tag())),
+                .map(|s| (s.ref_pos, s.report_tag())),
         );
 
         let rrs_sus = fmt_susceptible(rec.susceptibility_calls.rrs.is_susceptible);
@@ -1178,7 +1178,7 @@ pub fn write_ab1_csv(
                 .rrs
                 .snp_calls
                 .iter()
-                .map(|s| (s.ref_pos, s.call_tag())),
+                .map(|s| (s.ref_pos, s.report_tag())),
         );
 
         let rrs3end_pos = rec
@@ -1193,7 +1193,7 @@ pub fn write_ab1_csv(
                 .rrs3end
                 .snp_calls
                 .iter()
-                .map(|s| (s.ref_pos, s.call_tag())),
+                .map(|s| (s.ref_pos, s.report_tag())),
         );
 
         let pnca_sus = fmt_susceptible(rec.susceptibility_calls.pnca.is_susceptible);
@@ -1211,8 +1211,12 @@ pub fn write_ab1_csv(
 
         let rrs_mtb = &rec.susceptibility_calls.rrs_mtb;
         let rrs_mtb_sus = fmt_susceptible(rrs_mtb.is_susceptible);
-        let rrs_mtb_snps =
-            snp_calls_str(rrs_mtb.snp_calls.iter().map(|s| (s.ref_pos, s.call_tag())));
+        let rrs_mtb_snps = snp_calls_str(
+            rrs_mtb
+                .snp_calls
+                .iter()
+                .map(|s| (s.ref_pos, s.report_tag())),
+        );
         let rrs_mtb_validated = match (rrs_mtb.snp_calls.is_empty(), rrs_mtb.species_validated) {
             (true, _) => "",
             (false, true) => "true",
@@ -1221,8 +1225,12 @@ pub fn write_ab1_csv(
 
         let rrl_mtb = &rec.susceptibility_calls.rrl_mtb;
         let rrl_mtb_sus = fmt_susceptible(rrl_mtb.is_susceptible);
-        let rrl_mtb_snps =
-            snp_calls_str(rrl_mtb.snp_calls.iter().map(|s| (s.ref_pos, s.call_tag())));
+        let rrl_mtb_snps = snp_calls_str(
+            rrl_mtb
+                .snp_calls
+                .iter()
+                .map(|s| (s.ref_pos, s.report_tag())),
+        );
         let rrl_mtb_validated = match (rrl_mtb.snp_calls.is_empty(), rrl_mtb.species_validated) {
             (true, _) => "",
             (false, true) => "true",
@@ -1370,7 +1378,7 @@ pub fn write_rare_mutations_csv(
                 .erm41
                 .lof_snp_calls
                 .iter()
-                .map(|s| (s.ref_pos, s.call_tag())),
+                .map(|s| (s.ref_pos, s.report_tag())),
         );
 
         let rrl_pos = rec
@@ -1386,7 +1394,7 @@ pub fn write_rare_mutations_csv(
                 .rrl
                 .snp_calls
                 .iter()
-                .map(|s| (s.ref_pos, s.call_tag())),
+                .map(|s| (s.ref_pos, s.report_tag())),
         );
 
         let rrs_sus = fmt_susceptible(rec.susceptibility_calls.rrs.is_susceptible);
@@ -1396,7 +1404,7 @@ pub fn write_rare_mutations_csv(
                 .rrs
                 .snp_calls
                 .iter()
-                .map(|s| (s.ref_pos, s.call_tag())),
+                .map(|s| (s.ref_pos, s.report_tag())),
         );
 
         let rrs3end_sus_rare =
@@ -1406,18 +1414,26 @@ pub fn write_rare_mutations_csv(
                 .rrs3end
                 .snp_calls
                 .iter()
-                .map(|s| (s.ref_pos, s.call_tag())),
+                .map(|s| (s.ref_pos, s.report_tag())),
         );
 
         let rrs_mtb = &rec.susceptibility_calls.rrs_mtb;
         let rrs_mtb_sus = fmt_susceptible(rrs_mtb.is_susceptible);
-        let rrs_mtb_snps =
-            snp_calls_str(rrs_mtb.snp_calls.iter().map(|s| (s.ref_pos, s.call_tag())));
+        let rrs_mtb_snps = snp_calls_str(
+            rrs_mtb
+                .snp_calls
+                .iter()
+                .map(|s| (s.ref_pos, s.report_tag())),
+        );
 
         let rrl_mtb = &rec.susceptibility_calls.rrl_mtb;
         let rrl_mtb_sus = fmt_susceptible(rrl_mtb.is_susceptible);
-        let rrl_mtb_snps =
-            snp_calls_str(rrl_mtb.snp_calls.iter().map(|s| (s.ref_pos, s.call_tag())));
+        let rrl_mtb_snps = snp_calls_str(
+            rrl_mtb
+                .snp_calls
+                .iter()
+                .map(|s| (s.ref_pos, s.report_tag())),
+        );
         let rrl_mtb_validated = match (rrl_mtb.snp_calls.is_empty(), rrl_mtb.species_validated) {
             (true, _) => "",
             (false, true) => "true",
@@ -1476,8 +1492,8 @@ fn fmt_susceptible(v: Option<bool>) -> String {
 }
 
 /// Joins the call tags of `(ref_pos, call_tag)` pairs into a comma-separated CSV cell, e.g.
-/// `"A2059G (clarithromycin, E.coli: A2059G), A2058A (E.coli: A2058A)"`. Calls with an empty
-/// tag (uncovered rrs positions) are omitted.
+/// `"A2059G (clarithromycin, E.coli: A2059G), C1483?"`. Calls with an empty tag (`report_tag`:
+/// wild type, and uncovered rrs / rrl positions) are omitted.
 fn snp_calls_str(calls: impl Iterator<Item = (usize, String)>) -> String {
     calls
         .map(|(_, tag)| tag)

@@ -58,6 +58,11 @@ One row per file. Column order is stable: later additions were appended at the e
 
 A verdict cell reads `susceptible`, `resistant` or is empty (none).
 
+The `*_snp_calls` cells leave out catalogue sites read as wild type (`report_tag`; pncA and rpoB
+list only changes). An empty cell is not a susceptible verdict. The position columns
+(`erm41_position_28`, `rrl_position_2058_2059`, `rrs3end_position_1248`) are always filled when
+there is a position call. The preview pane still shows every site.
+
 For 16S 3′-end reads, both species columns name *M. marinum*, *M. ulcerans* or
 `not diagnostic (top: M. …)`; see
 [RESISTANCE.md](RESISTANCE.md#rrs-and-the-16s-3-end-aminoglycosides).
@@ -80,7 +85,8 @@ Its last column is `warning`, as in the main CSV. A warning alone does not list 
 
 A4 landscape table (`build_report_pdf` in [mod.rs](../src/sequencing/mod.rs)) with the columns
 Filename, Gene, Species (NCBI), Species (GTDB), Susceptible and Calls. "Calls" is the
-`Display` text of the record's `SusceptibilityCalls`. Long text wraps onto further lines within
+`Display` text of the record's `SusceptibilityCalls`, which leaves out wild-type calls, including
+the `A2058/A2059 wildtype` position call. Long text wraps onto further lines within
 its cell, so nothing is cut off. A row moves to the next page as a whole unless it is taller
 than a page.
 

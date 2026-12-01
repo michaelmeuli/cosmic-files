@@ -396,6 +396,8 @@ impl SusceptibilityCalls {
     }
 }
 
+/// The "Calls" text of the reports: wild-type calls are left out ([`rrs::RrsSnpCall::report_tag`]
+/// and its siblings).
 impl std::fmt::Display for SusceptibilityCalls {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         let mut parts: Vec<String> = Vec::new();
@@ -405,7 +407,7 @@ impl std::fmt::Display for SusceptibilityCalls {
             erm.push(pos.to_string());
         }
         for c in &self.erm41.lof_snp_calls {
-            let tag = c.call_tag();
+            let tag = c.report_tag();
             if !tag.is_empty() {
                 erm.push(tag);
             }
@@ -415,14 +417,16 @@ impl std::fmt::Display for SusceptibilityCalls {
         }
 
         let mut rrl: Vec<String> = Vec::new();
-        if let Some(pos) = &self.rrl.position_2058_2059 {
+        if let Some(pos) = &self.rrl.position_2058_2059
+            && *pos != rrl::RrlPosition2058_2059::SusceptibleWildtype
+        {
             rrl.push(pos.to_string());
         }
         rrl.extend(
             self.rrl
                 .snp_calls
                 .iter()
-                .map(|c| c.call_tag())
+                .map(|c| c.report_tag())
                 .filter(|t| !t.is_empty()),
         );
         if !rrl.is_empty() {
@@ -433,7 +437,7 @@ impl std::fmt::Display for SusceptibilityCalls {
             .rrs
             .snp_calls
             .iter()
-            .map(|c| c.call_tag())
+            .map(|c| c.report_tag())
             .filter(|t| !t.is_empty())
             .collect();
         if !rrs.is_empty() {
@@ -445,7 +449,7 @@ impl std::fmt::Display for SusceptibilityCalls {
             rrs3end.push(pos.to_string());
         }
         for c in &self.rrs3end.snp_calls {
-            let tag = c.call_tag();
+            let tag = c.report_tag();
             if !tag.is_empty() {
                 rrs3end.push(tag);
             }
@@ -458,9 +462,10 @@ impl std::fmt::Display for SusceptibilityCalls {
             .rrs_mtb
             .snp_calls
             .iter()
-            .map(|c| c.call_tag())
+            .map(|c| c.report_tag())
+            .filter(|t| !t.is_empty())
             .collect();
-        if !rrs_mtb.is_empty() && !self.rrs_mtb.species_validated {
+        if !self.rrs_mtb.snp_calls.is_empty() && !self.rrs_mtb.species_validated {
             rrs_mtb.push("[catalogue not validated for this species]".to_string());
         }
         if !rrs_mtb.is_empty() {
@@ -471,9 +476,10 @@ impl std::fmt::Display for SusceptibilityCalls {
             .rrl_mtb
             .snp_calls
             .iter()
-            .map(|c| c.call_tag())
+            .map(|c| c.report_tag())
+            .filter(|t| !t.is_empty())
             .collect();
-        if !rrl_mtb.is_empty() && !self.rrl_mtb.species_validated {
+        if !self.rrl_mtb.snp_calls.is_empty() && !self.rrl_mtb.species_validated {
             rrl_mtb.push("[catalogue not validated for this species]".to_string());
         }
         if !rrl_mtb.is_empty() {
@@ -1939,6 +1945,48 @@ fn pdf_days_to_ymd(days: u32) -> (u32, u32, u32) {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn report_calls_leave_out_wild_type() {
+        use super::rrl::RrlPosition2058_2059;
+        use super::rrs_mtb::{RrsMtbSusceptibilityCalls, call_rrs_mtb};
+        use super::{SusceptibilityCalls, parse_fasta_seq};
+
+        let h37rv = parse_fasta_seq(super::REF_RRS_H37RV).to_ascii_uppercase();
+        // The #289/#261 product (positions 1324–1535) with `changes`, cut off at `end`.
+        let report = |changes: &[(usize, u8)], end: usize, species_validated: bool| {
+            let mut read = h37rv.clone();
+            for &(pos, base) in changes {
+                read[pos - 1] = base;
+            }
+            let mut calls = SusceptibilityCalls {
+                rrs_mtb: RrsMtbSusceptibilityCalls {
+                    snp_calls: call_rrs_mtb(&read[1323..end]),
+                    species_validated,
+                    ..Default::default()
+                },
+                ..Default::default()
+            };
+            calls.rrl.position_2058_2059 = Some(RrlPosition2058_2059::SusceptibleWildtype);
+            calls.to_string()
+        };
+
+        assert_eq!(report(&[], 1535, true), "");
+        assert_eq!(
+            report(&[], 1535, false),
+            "[catalogue not validated for this species]"
+        );
+        assert_eq!(
+            report(&[(1445, b'T')], 1535, true),
+            "C1445T (uncertain significance)"
+        );
+        let mutant = report(&[(1401, b'G'), (1402, b'Y')], 1535, true);
+        assert!(mutant.starts_with("A1401G ("), "{mutant}");
+        assert!(mutant.contains("C1402Y (mixed C/T"), "{mutant}");
+        assert!(!mutant.contains("G1403G"), "{mutant}");
+        // Uncovered sites are no wild-type calls.
+        assert_eq!(report(&[], 1450, true), "C1483?, G1484?");
+    }
+
     #[test]
     fn warned_rows_are_marked_in_the_pdf() {
         use super::pdf_verdict_and_calls;
