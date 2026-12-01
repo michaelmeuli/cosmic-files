@@ -14,6 +14,7 @@ files). The code is in [`src/sequencing/`](../src/sequencing/), and the preview 
 | Read a preview pane | [PREVIEWS.md](PREVIEWS.md) |
 | Know what the susceptibility report shows and when, or adjust it | [SUSCEPTIBILITY_REPORT.md](SUSCEPTIBILITY_REPORT.md) |
 | Know the other outputs (rare mutations, email, ntfy) | [REPORTS.md](REPORTS.md) |
+| Set up email or ntfy, or find out why a report was (not) sent | [NOTIFICATIONS.md](NOTIFICATIONS.md) |
 | Interpret "Calls", "Susceptible" and the warnings in the PDF | [AB1_REPORT_CALLS.md](AB1_REPORT_CALLS.md) |
 | Know how a resistance verdict is reached | [RESISTANCE.md](RESISTANCE.md) |
 | Know which references a species call rests on | [REFERENCES.md](REFERENCES.md), [NCBI.md](NCBI.md) |
@@ -35,6 +36,8 @@ files). The code is in [`src/sequencing/`](../src/sequencing/), and the preview 
 - [AB1_REPORT_CALLS.md](AB1_REPORT_CALLS.md): the "Calls" and "Susceptible" columns for report readers,
   gene by gene, with the mixed-read warnings.
 - [REPORTS.md](REPORTS.md): the rare-mutation list, the new-files PDFs and email, and the ntfy push.
+- [NOTIFICATIONS.md](NOTIFICATIONS.md): email and ntfy: configuration, when and why reports are
+  sent, privacy and troubleshooting.
 
 **Science and data**
 
