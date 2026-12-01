@@ -2,7 +2,8 @@
 
 This fork of the COSMIC file manager analyses the lab's mycobacterial Sanger reads (`.ab1`
 files). The code is in [`src/sequencing/`](../src/sequencing/), and the preview panes are in
-[`src/item/sequencing.rs`](../src/item/sequencing.rs). Every page here is about that module.
+[`src/item/sequencing.rs`](../src/item/sequencing.rs). The pages here are about that module, except
+[RELEASE.md](RELEASE.md), which covers the whole app.
 
 ## Where to start
 
@@ -18,6 +19,7 @@ files). The code is in [`src/sequencing/`](../src/sequencing/), and the preview 
 | Know which references a species call rests on | [REFERENCES.md](REFERENCES.md), [NCBI.md](NCBI.md) |
 | Change the code | [SEQUENCING_INTERNALS.md](SEQUENCING_INTERNALS.md), then [MAINTENANCE.md](MAINTENANCE.md) |
 | Run or write tests | [SEQUENCING_TESTING.md](SEQUENCING_TESTING.md) |
+| Publish a new Windows `.exe` | [RELEASE.md](RELEASE.md) |
 
 ## All pages
 
@@ -56,6 +58,7 @@ files). The code is in [`src/sequencing/`](../src/sequencing/), and the preview 
   changed calls).
 - [SEQUENCING_TESTING.md](SEQUENCING_TESTING.md): the automated tests, the live tests, the manual
   preview check with synthetic reads and CI.
+- [RELEASE.md](RELEASE.md): tagging a release and what the Windows release build does.
 
 **Reviews**
 
