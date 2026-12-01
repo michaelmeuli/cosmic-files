@@ -46,8 +46,9 @@ rrl Mtb, rpoB, pncA) align the read to an H37Rv reference and use its numbering.
    are called on the read's alignment to the *M. abscessus* reference, whichever subspecies it
    matches best, since the catalogue uses that reference's coordinates. A call needs the read's
    whole codon to translate to the catalogued amino acid. Any such call overrides position 28
-   and gives **susceptible**. Sites inside a primer can't be tested and are shown as
+   and gives **susceptible**. Sites inside a primer can't be tested; the preview shows them as
    `in primer, not testable`. Currently that is p.Arg7\* (C19T, in the forward primer at 1–20).
+   The reports list neither these nor sites the read doesn't cover.
    Other catalogue rows (frameshifts, `c.` rows) are skipped with a warning in the log.
 4. *M. abscessus* subsp. *massiliense* (top hit with the description `DESC_MASSILIENSE`) is always
    **susceptible**, because its erm(41) is non-functional.

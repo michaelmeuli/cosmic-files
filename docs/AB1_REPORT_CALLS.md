@@ -88,7 +88,7 @@ for example `A2279A` and `A2058/A2059 wildtype`.
 | `E.coli: A2058G` | the same site in *E. coli* numbering |
 | `(…)` | drugs, WHO confidence grade or source of a resistance call, or a note |
 | `R`, `Y`, `M`, `K`, `S`, `W` (also `B`, `D`, `H`, `V`) | mixed basecall (IUPAC): R = A/G, Y = C/T, M = A/C, K = G/T, S = C/G, W = A/T, B/D/H/V = three bases |
-| `?` | position not covered by the read (erm(41), rrs Mtb, rrl Mtb; other genes leave it out) |
+| `?` | position not covered by the read (rrs Mtb, rrl Mtb; other genes leave it out) |
 | `del` | the read has a deletion there |
 | `[catalogue not validated for this species]` | an Mtb catalogue was applied to a read whose best hit is not *M. tuberculosis* (complex); indicative only |
 
@@ -108,7 +108,9 @@ code builds it.
 
 ### 2.1 erm(41): inducible macrolide resistance, *M. abscessus* complex
 
-**Calls**: the position 28 call, then every loss-of-function (LOF) site that is not wild type.
+**Calls**: the position 28 call, then every loss-of-function (LOF) site that was read and is not wild type. Sites that
+were not read are not listed: those the read does not cover, and p.Arg7\* (C19T), which lies in the forward primer and
+can never be tested.
 
 | Text | Meaning |
 |---|---|
@@ -116,11 +118,10 @@ code builds it.
 | `T28` | inducible resistance variant |
 | `Position 28 mixed, includes T` | mixed base with T, e.g. C/T (warning) |
 | `Position 28 undetermined` | flanks found, but the base is `N` or a mixed base without T |
-| `C19? (p.Arg7*: in primer, not testable)` | this LOF site lies in the forward primer |
 | `T28C (p.Trp10Arg: loss of function)` | LOF change; the whole codon translates to the catalogued amino acid |
 | `…(other change in the codon, not p.…)` | listed base, but the codon does not give the catalogued amino acid |
 
-Example: `T28, C19? (p.Arg7*: in primer, not testable)` → `R`.
+Example: `T28` → `R`.
 
 **Susceptible**
 
