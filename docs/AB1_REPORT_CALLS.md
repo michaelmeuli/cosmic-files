@@ -197,6 +197,12 @@ wild type; other catalogued alleles follow only if present.
 
 Example: `C1483?, G1484?, C1328T (uncertain significance), C1445T (uncertain significance)` → empty.
 
+**Species columns**: the amplicon does not separate species, so they are named as for 16S: the complex of the tied top
+hits (for example `M. tuberculosis complex`), `Mycobacterium sp.` if the tie spans several complexes, and the tied
+species only when none belongs to a complex. A perfect *M. tuberculosis* read reads `Mycobacterium sp.`: its amplicon is
+identical to that of the *M. kansasii* complex and some other species. So `Mycobacterium sp.` does not speak against
+*M. tuberculosis*.
+
 **Susceptible**: `R` for a WHO-associated resistance allele (also within a mixed base), otherwise empty. Never `S`, even
 if all five sites are wild type. "Uncertain significance" alleles do not change the verdict.
 
