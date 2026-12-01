@@ -60,30 +60,34 @@ flanking sequence to be found, and its 25 % limit was set on only six reads.
 
 ### Calls
 
-The cell is a text list of what was read at the diagnostic positions.
+The cell is a text list of what was found at the diagnostic positions. **Wild-type calls are left out**: a catalogue
+site read as the reference base (`A2279A`, `G1403G`, `T28T`) and the position call `A2058/A2059 wildtype` are not
+listed. An empty cell therefore means "nothing to list", which can also happen when no site was read at all; it is not a
+susceptible verdict. The preview pane still shows every site. Reports written by older versions list wild-type calls too,
+for example the `A2279A` and `A2058/A2059 wildtype` in section 3.
 
 | Element | Meaning |
 |---|---|
 | `, ` | separates calls of one gene |
 | ` \| ` | separates genes (normally not seen: one gene per file) |
-| `A2279G` | reference (wild-type) base `A`, position `2279`, observed base `G`. `A2279A` is **wild type** |
+| `A2279G` | reference (wild-type) base `A`, position `2279`, observed base `G` |
 | `p.His57Asp` | protein change: wild-type amino acid, codon, observed amino acid |
 | `c.-11A>G` | nucleotide change in gene coordinates; negative = upstream of the start codon |
-| `E.coli: A2058G` | the same site in *E. coli* numbering. With the wild-type base it reads `E.coli: A2058A` |
+| `E.coli: A2058G` | the same site in *E. coli* numbering |
 | `(…)` | drugs, WHO confidence grade or source of a resistance call, or a note |
 | `R`, `Y`, `M`, `K`, `S`, `W` (also `B`, `D`, `H`, `V`) | mixed basecall (IUPAC): R = A/G, Y = C/T, M = A/C, K = G/T, S = C/G, W = A/T, B/D/H/V = three bases |
-| `?` | position not covered by the read |
+| `?` | position not covered by the read (erm(41), rrs Mtb, rrl Mtb; other genes leave it out) |
 | `del` | the read has a deletion there |
 | `[catalogue not validated for this species]` | an Mtb catalogue was applied to a read whose best hit is not *M. tuberculosis* (complex); indicative only |
 
 Two kinds of call exist, and one cell may contain both:
 
-- **Position call** (words such as `A2058/A2059 wildtype`, `C28`, `A1248`): the base between two fixed flanking
+- **Position call** (words such as `Mutation 2058/2059`, `C28`, `A1248`): the base between two fixed flanking
   sequences in the read. The flanks must match exactly, on either strand; otherwise there is no position call.
-- **Catalogue call** (`A2279G …`): each catalogued site read through the alignment to a reference.
+- **Catalogue call** (`A2279G …`): a catalogued site read through the alignment to a reference, listed unless it is wild
+  type.
 
-What is listed differs by gene: some genes print every site including wild type, others only changes. Positions are
-those of the reference used (they differ between species), so compare sites by the *E. coli* name or the amino acid.
+Positions are those of the reference used (they differ between species), so compare sites by the *E. coli* name or the amino acid.
 
 ## 2. Per gene
 
@@ -92,7 +96,7 @@ code builds it.
 
 ### 2.1 erm(41): inducible macrolide resistance, *M. abscessus* complex
 
-**Calls**: the position 28 call, then every loss-of-function (LOF) site.
+**Calls**: the position 28 call, then every loss-of-function (LOF) site that is not wild type.
 
 | Text | Meaning |
 |---|---|
@@ -102,10 +106,9 @@ code builds it.
 | `Position 28 undetermined` | flanks found, but the base is `N` or a mixed base without T |
 | `C19? (p.Arg7*: in primer, not testable)` | this LOF site lies in the forward primer |
 | `T28C (p.Trp10Arg: loss of function)` | LOF change; the whole codon translates to the catalogued amino acid |
-| `T28T` | the same catalogue site, wild type |
 | `…(other change in the codon, not p.…)` | listed base, but the codon does not give the catalogued amino acid |
 
-Example *(report)*: `T28, C19? (p.Arg7*: in primer, not testable), T28T` → `R`.
+Example: `T28, C19? (p.Arg7*: in primer, not testable)` → `R`.
 
 **Susceptible**
 
@@ -117,11 +120,12 @@ Example *(report)*: `T28, C19? (p.Arg7*: in primer, not testable), T28T` → `R`
 
 ### 2.2 rrl (23S rRNA), NTM: macrolides
 
-**Calls**: the position call for *E. coli* 2058/2059, then every covered catalogue site (wild type included).
+**Calls**: the position call for *E. coli* 2058/2059 (unless wild type), then every covered catalogue site that is not
+wild type.
 
 | Position call | Meaning |
 |---|---|
-| `A2058/A2059 wildtype` | both bases called `A` |
+| `A2058/A2059 wildtype` | both bases called `A`; not printed in "Calls" (CSV column `rrl_position_2058_2059` only) |
 | `Mutation 2058/2059` | a base or mix without A at either position |
 | `Mutation 2058/2059 (mixed basecall)` | otherwise, a mixed base that includes A and a non-A base |
 | `2058/2059 undetermined` | `N` at one position and no mutation at the other |
@@ -139,14 +143,12 @@ Catalogue sites (ntm-db) are *E. coli* 2057, 2058, 2059, 2069 and 2082. Their sp
 
 Tag forms:
 
-- wild type: `A2279A (E.coli: A2058A)`
 - resistance allele: `A2279C (macrolides, E.coli: A2058C)`
 - mixed: `A2279R (mixed A/G; macrolides, E.coli: A2058G)`; the *E. coli* name shows the resistance allele in the mix
 
 For other species there are no catalogue tags, only the position call.
 
-Example *(report)*: `Mutation 2058/2059, A2278A (E.coli: A2057A), A2279R (mixed A/G; macrolides, E.coli: A2058G),
-A2280A (E.coli: A2059A), G2290G (E.coli: G2069G), A2303A (E.coli: A2082A)` → `R`.
+Example: `Mutation 2058/2059, A2279R (mixed A/G; macrolides, E.coli: A2058G)` → `R`.
 
 **Susceptible**
 
@@ -156,14 +158,14 @@ A2280A (E.coli: A2059A), G2290G (E.coli: G2069G), A2303A (E.coli: A2082A)` → `
 4. Otherwise: empty.
 
 A resistance allele at 2057, 2069 or 2082 with wild-type 2058/2059 gives `R` and is also listed in
-`rare_mutations*.csv`. So `A2058/A2059 wildtype` together with `R` is possible.
+`rare_mutations*.csv`, where `rrl_position_2058_2059` reads `A2058/A2059 wildtype`.
 
 ### 2.3 16S (rrs, 5′ part): aminoglycosides
 
-**Calls**: every covered catalogue site (*E. coli* 1406, 1408, 1409; species numbering, for example 1373/1375/1376 in
-*M. abscessus*). Wild type: `A1375A (E.coli: A1408A)`. Resistance: `A1375G (amikacin, E.coli: A1408G)`. Mixed:
-`A1375R (mixed A/G; amikacin, E.coli: A1408G)`. Deletion: `A1375del`. Uncovered sites are left out, so the cell is
-empty for reads that do not reach them (the usual 5′ identification read).
+**Calls**: covered catalogue sites that are not wild type (*E. coli* 1406, 1408, 1409; species numbering, for example
+1373/1375/1376 in *M. abscessus*). Resistance: `A1375G (amikacin, E.coli: A1408G)`. Mixed:
+`A1375R (mixed A/G; amikacin, E.coli: A1408G)`. Deletion: `A1375del`. Uncovered sites are left out too, so the cell is
+empty both for wild-type reads and for reads that do not reach the sites (the usual 5′ identification read).
 
 **Susceptible**: `R` if a resistance allele is read, otherwise empty. Never `S`.
 
@@ -185,33 +187,30 @@ to *marinum*/*ulcerans*; otherwise the species columns say `not diagnostic (top:
 
 ### 2.5 rrs Mtb: aminoglycosides and capreomycin, *M. tuberculosis* complex
 
-**Calls**: the five H37Rv sites 1401, 1402, 1403, 1483, 1484 (*E. coli* 1408, 1409, 1410, 1490, 1491) are always
-listed; other catalogued alleles follow only if present.
+**Calls**: the five H37Rv sites 1401, 1402, 1403, 1483, 1484 (*E. coli* 1408, 1409, 1410, 1490, 1491) are listed unless
+wild type; other catalogued alleles follow only if present.
 
-- wild type: `A1401A (E.coli: A1408A)`
 - not covered: `C1483?`; deleted: `A1401del (E.coli: A1408del)`
 - resistance: `A1401G (<drugs>, E.coli: A1408G)`; a drug graded only interim is followed by `(interim)`
 - mixed: `A1401R (mixed A/G; <drugs>, E.coli: A1408G)`
 - elsewhere: `C1445T (uncertain significance)`, without an *E. coli* name
 
-Example *(report)*: `A1401A (E.coli: A1408A), C1402C (E.coli: C1409C), G1403G (E.coli: G1410G), C1483?, G1484?,
-C1328T (uncertain significance), C1445T (uncertain significance)` → empty.
+Example: `C1483?, G1484?, C1328T (uncertain significance), C1445T (uncertain significance)` → empty.
 
 **Susceptible**: `R` for a WHO-associated resistance allele (also within a mixed base), otherwise empty. Never `S`, even
 if all five sites are wild type. "Uncertain significance" alleles do not change the verdict.
 
 ### 2.6 rrl Mtb: linezolid, *M. tuberculosis* complex
 
-**Calls**: eleven H37Rv sites are always listed: 2270, 2293, 2299, 2689, 2737, 2741, 2742, 2743, 2746, 2810, 2814
+**Calls**: eleven H37Rv sites are listed unless wild type: 2270, 2293, 2299, 2689, 2737, 2741, 2742, 2743, 2746, 2810, 2814
 (*E. coli* 2032, 2055, 2061, 2451, 2499, 2503, 2504, 2505, 2508, 2572, 2576); other catalogued alleles follow if
 present.
 
-- wild type: `G2814G (E.coli: G2576G)`
 - not covered: `G2814?`; deleted: `G2814del (E.coli: G2576del)`
 - resistance: `G2814T (WHO interim, protocol 32.43604; E.coli: G2576T)`; the source is named instead of the drug
 - mixed: `G2814K (mixed G/T; WHO interim, protocol 32.43604; E.coli: G2576T)`
 - one half of a double mutation: `… (part of a double mutation in protocol 32.43604; …)`
-- the insertion appears as a prefix: `n.2269_2270insT (…)`
+- the insertion appears as a prefix: `n.2269_2270insT (…)`, also on a wild-type base
 
 **Susceptible**: `R` for a WHO allele, a single mutation named in the protocol, the insertion, or **both** halves of a
 protocol double mutation (G2270A + C2737A, or G2293A + A2810T). A single half is not enough unless it is itself a
