@@ -53,7 +53,7 @@ applies to every gene.
 
 A poor read is listed whatever its identity, so that a failed run shows, with **no species, no verdict and no calls**.
 "Susceptible" reads `(!)` and "Calls" gives the reason in red, for example
-`POOR READ: no part of the read reaches Phred 20. No species or calls.` The preview pane is not affected by this rule.
+`POOR READ: no part of the read reaches Phred 20.` The preview pane is not affected by this rule.
 
 ### Warnings: `(!)`
 
