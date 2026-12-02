@@ -40,7 +40,7 @@ line for the new version to the history in the constant's doc comment. More chec
 | `MIN_RRS3END_SPECIES_IDENTITY` | 99 | [mod.rs](../src/sequencing/mod.rs) | Report species of a 16S 3′-end read whose sample has no 16S read: a *M. marinum* / *M. ulcerans* hit must be above it. |
 | `RRL_SECONDARY_PEAK_RATIO` | 0.25 | [rrl.rs](../src/sequencing/rrl.rs) | A second trace peak at rrl 2058/2059 of at least this fraction of the stronger signal gives a mixed-read warning. Set on few reads. |
 | `PEAK_SEARCH_SCANS` | 3 scans | [rrl.rs](../src/sequencing/rrl.rs) | Scans on either side of a called peak searched for each channel's local maximum. |
-| `MAX_HITS_PER_SOURCE` | 10 | [mod.rs](../src/sequencing/mod.rs) | Hits kept per reference source (NCBI, GTDB), cached or shown. |
+| `MAX_HITS_PER_SOURCE` | 10 | [mod.rs](../src/sequencing/mod.rs) | Top hits kept per reference source (NCBI, GTDB); `truncate_per_source` adds the hits the calls need. The preview lists at most this many. |
 | `TIE_IDENTITY` | 0.1 | [batch.rs](../src/sequencing/batch.rs) | Hits within this many percentage points of the best 16S hit are reported together. |
 | `MIN_H37RV_IDENTITY` | 80 | [rpob.rs](../src/sequencing/rpob.rs), [rrl_mtb.rs](../src/sequencing/rrl_mtb.rs), [rrs_mtb.rs](../src/sequencing/rrs_mtb.rs) | Minimum identity to the H37Rv reference for any Mtb call; one constant per module. NTM reads align at about 85–92 % and are still called, flagged by `species_validated`. Independent of `MIN_SEQ_ID_IDENTITY`. |
 | `MIN_RPOB_REF_LEN` | 400 bp | [mod.rs](../src/sequencing/mod.rs) | Minimum length of NTM-region rpoB references. Not applied to the Mtb regions, whose amplicons are shorter by design. |
@@ -162,7 +162,7 @@ without a named constant.
 | `DESC_MASSILIENSE` | `M. abscessus subsp. massiliense` | [mod.rs](../src/sequencing/mod.rs) | Same. A top hit with exactly this description is reported susceptible. |
 | `MYCOBACTERIUM_SYNONYMS` | `Mycobacteroides`, `Mycolicibacterium`, `Mycolicibacter`, `Mycolicibacillus` | [mod.rs](../src/sequencing/mod.rs) | Genera read as *Mycobacterium* in the species-group lookup. Keep in sync with cosmic-seq `cosmic_seq/names.py`. |
 | `UNGROUPED_16S_ACCESSIONS` | `GCF_003284975.1` | [batch.rs](../src/sequencing/batch.rs) | References whose group-named species calls (16S, rrs Mtb, rrl) get no species group (GTDB *M. europaeum_A*, see [REFERENCES.md](REFERENCES.md#species-groups-16s-rrs-mtb-and-rrl)). |
-| `MIN_SPECIES_SPAN_SHARE` | 0.95 | [batch.rs](../src/sequencing/batch.rs) | Share of the best hit's reference span a hit needs to count for an rrs Mtb or rrl species call. |
+| `MIN_SPECIES_SPAN_SHARE` | 0.95 | [batch.rs](../src/sequencing/batch.rs) | Share of the longest reference span (among hits ≥ 96 %) a hit needs to count for an rrs Mtb or rrl species call. |
 
 The `DESC_*` strings are compared exactly, in the verdicts and in the preview code. Changing one
 can silently change calls.
@@ -171,7 +171,7 @@ can silently change calls.
 
 | Name | Value | Defined in | Meaning |
 |---|---|---|---|
-| `ANALYSIS_VERSION` | 52 | [batch.rs](../src/sequencing/batch.rs) | Version of the analysis stored with cached records (see §1). |
+| `ANALYSIS_VERSION` | 53 | [batch.rs](../src/sequencing/batch.rs) | Version of the analysis stored with cached records (see §1). |
 | `MIN_REPORT_READ_LEN` | 100 | [batch.rs](../src/sequencing/batch.rs) | Fewer bases after quality trimming make a read poor: no species, verdict or calls in the reports. |
 | `MIN_REPORT_MEAN_QUALITY` | 20.0 | [batch.rs](../src/sequencing/batch.rs) | A lower mean quality of the trimmed read makes it poor. |
 | `SCHEMA_VERSION` | 1 | [disk_cache.rs](../src/sequencing/disk_cache.rs) | SQLite table layout. A database with another `user_version` is recreated. |
@@ -198,6 +198,7 @@ can silently change calls.
 | `FETCH_TIMEOUT` | 10 min | [microsynth.rs](../src/sequencing/microsynth.rs) | Each archive download. |
 | `KEYRING_SERVICE` | `cosmic-files-microsynth` | [microsynth.rs](../src/sequencing/microsynth.rs) | Keyring entry of the webshop password. |
 | `KEYRING_SERVICE` | `cosmic-files-smtp` | [email_notify.rs](../src/sequencing/email_notify.rs) | Keyring entry of the SMTP password. |
+| `PUSH_TIMEOUT` | 60 s | [ntfy_notify.rs](../src/sequencing/ntfy_notify.rs) | Each ntfy push. |
 | `SMTPS_PORT` | 465 | [email_notify.rs](../src/sequencing/email_notify.rs) | This port uses implicit TLS; every other port uses STARTTLS. |
 
 A bare ntfy topic name is sent to the public server `https://ntfy.sh`
@@ -241,7 +242,7 @@ Millimetres unless stated. These affect appearance only, except the alignment-ca
 
 | Name | Value | Meaning |
 |---|---|---|
-| `COMPLEX` | `M. kansasii complex` | Species-group label whose hsp65 reads get an alignment. Must match the label in `species_groups.tsv`. |
+| `COMPLEX` | `M. kansasii complex` | Species-group label whose hsp65 reads get an alignment (best GTDB hit, or one tied with it, in the group). Must match the label in `species_groups.tsv`. |
 | `SPECIES_ORDER` | kansasii, persicum, pseudokansasii, attenuatum, innocens, ostraviense, gastri | Display order; other species follow alphabetically. |
 | `MIN_IDENTITY` | 0.98 | A **fraction**, unlike the other identity constants. A best hit below it is `divergent`. |
 | `MIN_MARGIN` | 2 | A next-best species with fewer than this many additional differences makes the call `ambiguous`. |

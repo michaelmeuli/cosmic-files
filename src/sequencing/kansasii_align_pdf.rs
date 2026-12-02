@@ -15,8 +15,8 @@ use printpdf::{
 };
 
 use super::ab1_filename::Ab1Gene;
-use super::batch::SampleSusceptibilityRecord;
-use super::{RefSource, SeqIdHit, species_group};
+use super::batch::{SampleSusceptibilityRecord, tied_hits};
+use super::{RefSource, SeqIdHit, complement_base, hits_from, species_group};
 
 /// Species group label whose reads get an alignment.
 const COMPLEX: &str = "M. kansasii complex";
@@ -120,18 +120,12 @@ impl ReadAlignment {
     }
 }
 
-fn complement(b: u8) -> u8 {
-    match b {
-        b'A' => b'T',
-        b'T' => b'A',
-        b'C' => b'G',
-        b'G' => b'C',
-        other => other,
-    }
-}
-
+/// Reverse complement of a gapped alignment row: IUPAC codes are complemented, gaps stay.
 fn revcomp(s: &[u8]) -> Vec<u8> {
-    s.iter().rev().map(|&b| complement(b)).collect()
+    s.iter()
+        .rev()
+        .map(|&b| if b == b'-' { b } else { complement_base(b) })
+        .collect()
 }
 
 fn is_base(b: u8) -> bool {
@@ -160,16 +154,18 @@ fn epithet(description: &str) -> String {
 }
 
 /// Projects the GTDB complex hits of an hsp65 record onto the read's coordinates, or `None` if
-/// the record is of another gene, has no such hits or its read is poor.
+/// the record is of another gene, neither its best GTDB hit nor one tied with it is of the
+/// complex, or its read is poor.
 fn align_record(rec: &SampleSusceptibilityRecord) -> Option<ReadAlignment> {
     if rec.gene.as_deref() != Some(Ab1Gene::Hsp65.label()) || rec.poor_read.is_some() {
         return None;
     }
-    let hits: Vec<&SeqIdHit> = rec
-        .seq_id_hits
-        .iter()
-        .filter(|h| h.source == RefSource::Gtdb && species_group(&h.description) == Some(COMPLEX))
-        .collect();
+    let in_complex = |h: &&SeqIdHit| species_group(&h.description) == Some(COMPLEX);
+    let gtdb = hits_from(&rec.seq_id_hits, RefSource::Gtdb);
+    if !tied_hits(&gtdb).iter().any(in_complex) {
+        return None;
+    }
+    let hits: Vec<&SeqIdHit> = gtdb.into_iter().filter(in_complex).collect();
     let top = hits
         .iter()
         .max_by(|a, b| a.identity.total_cmp(&b.identity))?;
@@ -687,6 +683,31 @@ mod tests {
     }
 
     #[test]
+    fn needs_a_complex_hit_among_the_best() {
+        let hits = |other: f32, kansasii: f32| {
+            record(vec![
+                hit(
+                    "Mycobacterium szulgai",
+                    RefSource::Gtdb,
+                    other,
+                    b"ACGTACGTAC",
+                    b"ACGTACGTAC",
+                ),
+                hit(
+                    "Mycobacterium kansasii",
+                    RefSource::Gtdb,
+                    kansasii,
+                    b"ACGTACGTAC",
+                    b"ACGAACGTAC",
+                ),
+            ])
+        };
+        assert!(align_record(&hits(100.0, 96.5)).is_none());
+        let tied = align_record(&hits(100.0, 100.0)).unwrap();
+        assert_eq!(tied.by_quality.len(), 1);
+    }
+
+    #[test]
     fn builds_a_pdf_for_a_kansasii_complex_read() {
         let rec = record(vec![
             hit(
@@ -750,6 +771,36 @@ mod tests {
             .find(|r| r.species == "persicum")
             .unwrap();
         assert_eq!(persicum.cols, b"ACGTAC----");
+    }
+
+    #[test]
+    fn reverse_hits_with_mixed_bases_and_gaps_keep_their_row() {
+        // The read has an R; the persicum hit is on the other strand, where it is a Y.
+        let mut rev = hit(
+            "Mycobacterium persicum",
+            RefSource::Gtdb,
+            99.0,
+            b"GTAYGT",
+            b"GT-CGT",
+        );
+        rev.is_reverse = true; // revcomp(GTAYGT) = ACRTAC
+        let rec = record(vec![
+            hit(
+                "Mycobacterium kansasii",
+                RefSource::Gtdb,
+                99.5,
+                b"ACRTACGTAC",
+                b"ACATACGTAC",
+            ),
+            rev,
+        ]);
+        let aln = align_record(&rec).unwrap();
+        let persicum = aln
+            .by_quality
+            .iter()
+            .find(|r| r.species == "persicum")
+            .unwrap();
+        assert_eq!(persicum.cols, b"ACG-AC----");
     }
 
     #[test]

@@ -32,7 +32,8 @@ within `report_max_age_days`. It has the leading columns of the main CSV plus `r
 `rrs_susceptible_rare`, followed by `file_created`, `species_gtdb`, `identity_gtdb_pct`,
 `rrs3end_snp_calls`, `rrs3end_susceptible_rare` and the Mtb rrs and rrl columns. When no
 record qualifies, an existing file is deleted, so it never shows an earlier scan's mutations.
-Its last column is `warning`, as in the main CSV. A warning alone does not list a record here.
+It ends with `warning`, as in the main CSV, followed by `rrs_mtb_species_validated` (appended
+last so the other column positions stay stable). A warning alone does not list a record here.
 
 ## 3. New Microsynth files
 
@@ -48,8 +49,8 @@ later; they are still in the main report.
   only, with the same gene and identity filters. It applies no age filter of its own, but the scan
   has already skipped files older than `report_max_age_days`.
 - **`kansasii_complex_alignment.pdf`** (`build_kansasii_alignment_pdf` in
-  [kansasii_align_pdf.rs](../src/sequencing/kansasii_align_pdf.rs)): for each new hsp65 read whose GTDB
-  hits are in the *M. kansasii* complex, an alignment against the complex's species, with a call
+  [kansasii_align_pdf.rs](../src/sequencing/kansasii_align_pdf.rs)): for each new hsp65 read whose best GTDB
+  hit, or one tied with it, is in the *M. kansasii* complex, an alignment against the complex's species, with a call
   per read. A best hit below 98 % identity is marked `divergent`; a next-best species fewer than
   2 differences behind makes the call `ambiguous`. This is a port of `refalign.py::write_pdf`
   from sanger-microsynth. Reads of other genes are left out. It is skipped when no new

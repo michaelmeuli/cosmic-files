@@ -352,7 +352,9 @@ fn poor_read_reason(seq: Option<&[u8]>, qual: Option<&[u8]>) -> Option<String> {
 ///     *Tsukamurella* type strains.
 /// 52: hits outside Mycobacteriaceae are named "Genus sp." for every gene; tied genera are all
 ///     listed.
-pub(crate) const ANALYSIS_VERSION: u32 = 52;
+/// 53: 16S ties beyond the top 10 and the hits behind the SNP and 3'-end calls are kept;
+///     rrl / Mtb rrs species coverage is measured against the longest span.
+pub(crate) const ANALYSIS_VERSION: u32 = 53;
 
 impl SampleSusceptibilityRecord {
     /// Highest identity over both reference sources; the report filters on this, so targets
@@ -538,7 +540,7 @@ pub fn susceptibility_from_hits(hits: &[SeqIdHit]) -> (Option<bool>, Susceptibil
 const TIE_IDENTITY: f32 = 0.1;
 
 /// The best hit and the hits tied with it (`hits` sorted by identity, best first).
-fn tied_hits<'a>(hits: &[&'a SeqIdHit]) -> Vec<&'a SeqIdHit> {
+pub(crate) fn tied_hits<'a>(hits: &[&'a SeqIdHit]) -> Vec<&'a SeqIdHit> {
     let Some(first) = hits.first() else {
         return Vec::new();
     };
@@ -618,18 +620,25 @@ fn mycobacterial_call(ties: &[&SeqIdHit]) -> Option<String> {
     }
 }
 
-/// Share of the best hit's aligned reference span that a hit needs to count for the species of
+/// Share of the longest aligned reference span that a hit needs to count for the species of
 /// a read named by [`species_from_covering_hits`].
 const MIN_SPECIES_SPAN_SHARE: f32 = 0.95;
 
 /// For Mtb rrs (#289/#261), rrl and Mtb rrl hits, which are reported by complex: the 16S rule
 /// ([`species_from_16s_hits`]) over the hits that cover the read. A truncated reference can
-/// score 100 % on the part it covers, so hits spanning less than [`MIN_SPECIES_SPAN_SHARE`] of
-/// the best hit's reference span are left out. Needs all hits, not the top
-/// [`MAX_HITS_PER_SOURCE`]: more species than that can tie.
+/// score 100 % on the part it covers and so rank first, so hits spanning less than
+/// [`MIN_SPECIES_SPAN_SHARE`] of the longest reference span among the hits of at least
+/// [`MIN_SEQ_ID_IDENTITY`] are left out. Needs all hits, not the top [`MAX_HITS_PER_SOURCE`]:
+/// more species than that can tie.
 fn species_from_covering_hits(hits: &[&SeqIdHit]) -> Option<String> {
     let span = |hit: &SeqIdHit| hit.aligned_ref.iter().filter(|&&b| b != b'-').count();
-    let min_span = span(hits.first()?) as f32 * MIN_SPECIES_SPAN_SHARE;
+    // Weaker hits don't count: a distant long alignment must not push out the real matches.
+    let longest = hits
+        .iter()
+        .filter(|hit| hit.identity >= MIN_SEQ_ID_IDENTITY)
+        .map(|hit| span(hit))
+        .max()?;
+    let min_span = longest as f32 * MIN_SPECIES_SPAN_SHARE;
     let covering: Vec<&SeqIdHit> = hits
         .iter()
         .copied()
@@ -639,7 +648,7 @@ fn species_from_covering_hits(hits: &[&SeqIdHit]) -> Option<String> {
 }
 
 /// `true` for a hit of the *M. marinum* / *M. ulcerans* pair.
-fn is_marinum_or_ulcerans(hit: &SeqIdHit) -> bool {
+pub(crate) fn is_marinum_or_ulcerans(hit: &SeqIdHit) -> bool {
     matches!(
         canonical_binomial(&hit.description).as_deref(),
         Some("Mycobacterium marinum" | "Mycobacterium ulcerans")
@@ -989,8 +998,8 @@ fn align_ab1(
 /// Run the full pipeline on one AB1 file: align it ([`align_ab1`]) and derive the species and
 /// susceptibility calls from the unfiltered hits.
 ///
-/// Only the hits that pass [`retain_cacheable`] (identity ≥ [`MIN_SEQ_ID_IDENTITY`], at most
-/// [`MAX_HITS_PER_SOURCE`] per source) are stored: in [`AB1_SEQ_CACHE`] (with `stamp`, the
+/// Only the hits that pass [`retain_cacheable`] (identity ≥ [`MIN_SEQ_ID_IDENTITY`], cut by
+/// [`truncate_per_source`]) are stored: in [`AB1_SEQ_CACHE`] (with `stamp`, the
 /// file's [`file_stamp`]), for 16S reads in [`SIXTEEN_S_HITS_CACHE`], and in the returned
 /// record's `seq_id_hits`. The record's species, identity and calls still come from all hits,
 /// so the reports don't depend on the filter. Returns `None` if the file can't be read.
@@ -1009,10 +1018,11 @@ fn analyse_ab1_file(
             .map(|source| species_call(gene, &hits_from(&all_hits, source)))
     });
     // Each identify_sequence_* function returns hits already sorted descending by identity;
-    // keep only the top MAX_HITS_PER_SOURCE per reference source, since scanning directories
-    // with many AB1 files otherwise accumulates one full (unbounded) hit list per file. Per
-    // source, so one database can't crowd the other out.
-    truncate_per_source(&mut all_hits, MAX_HITS_PER_SOURCE);
+    // keep only the top MAX_HITS_PER_SOURCE per reference source (plus the hits the calls
+    // need, see `truncate_per_source`), since scanning directories with many AB1 files
+    // otherwise accumulates one full (unbounded) hit list per file. Per source, so one
+    // database can't crowd the other out.
+    truncate_per_source(&mut all_hits, MAX_HITS_PER_SOURCE, gene);
 
     let (is_susceptible, susceptibility_calls) = susceptibility_from_hits(&all_hits);
     let ncbi_hits = hits_from(&all_hits, RefSource::Ncbi);
@@ -1027,7 +1037,7 @@ fn analyse_ab1_file(
     let identity_gtdb = gtdb_hits.first().map(|h| h.identity);
 
     let mut seq_id_hits = all_hits;
-    retain_cacheable(&mut seq_id_hits);
+    retain_cacheable(&mut seq_id_hits, gene);
 
     // Populate the in-memory cache using the canonical path so it matches what item_from_entry() uses.
     log::debug!(
@@ -1074,11 +1084,14 @@ fn analyse_ab1_file(
 }
 
 /// All hits for one AB1 file for the preview's "show alignments below [`MIN_SEQ_ID_IDENTITY`]" request: the top
-/// [`MAX_HITS_PER_SOURCE`] per source without the cache's identity filter. Nothing is cached.
+/// [`MAX_HITS_PER_SOURCE`] per source ([`truncate_per_source`]) without the cache's identity
+/// filter. Nothing is cached.
 /// Blocking: call from a worker thread.
 pub(crate) fn analyse_ab1_all_hits(path: &Path) -> Vec<SeqIdHit> {
-    let mut hits = align_ab1(path).map(|(.., hits)| hits).unwrap_or_default();
-    truncate_per_source(&mut hits, MAX_HITS_PER_SOURCE);
+    let Some((_, gene, _, _, mut hits)) = align_ab1(path) else {
+        return Vec::new();
+    };
+    truncate_per_source(&mut hits, MAX_HITS_PER_SOURCE, gene);
     hits
 }
 
@@ -1218,7 +1231,8 @@ pub(crate) fn analyse_ab1_for_preview(
 }
 
 /// Whether a record passes the report age filter. `0` days means no limit; an unknown
-/// creation time always passes.
+/// creation time always passes, and so does one after `now` (a file server's clock running
+/// ahead), as in the scan's age filter.
 pub(crate) fn within_report_age(
     created: Option<SystemTime>,
     max_age_days: u32,
@@ -1228,7 +1242,10 @@ pub(crate) fn within_report_age(
         return true;
     }
     let max_age = Duration::from_secs(u64::from(max_age_days) * 86_400);
-    created.is_none_or(|created| now.duration_since(created).is_ok_and(|age| age <= max_age))
+    created.is_none_or(|created| {
+        now.duration_since(created)
+            .map_or(true, |age| age <= max_age)
+    })
 }
 
 /// Write `records` to a CSV file at `out_path`.
@@ -1367,11 +1384,8 @@ pub fn write_ab1_csv(
         let rpob_sus = fmt_susceptible(rpob.is_susceptible);
         let rpob_snps = rpob_snp_calls_str(&rpob.snp_calls);
         // Only meaningful when rifampicin calls were made at all.
-        let rpob_validated = match (rpob.snp_calls.is_empty(), rpob.species_validated) {
-            (true, _) => "",
-            (false, true) => "true",
-            (false, false) => "false",
-        };
+        let rpob_validated =
+            fmt_species_validated(!rpob.snp_calls.is_empty(), rpob.species_validated);
 
         let rrs_mtb = &rec.susceptibility_calls.rrs_mtb;
         let rrs_mtb_sus = fmt_susceptible(rrs_mtb.is_susceptible);
@@ -1381,11 +1395,8 @@ pub fn write_ab1_csv(
                 .iter()
                 .map(|s| (s.ref_pos, s.report_tag())),
         );
-        let rrs_mtb_validated = match (rrs_mtb.snp_calls.is_empty(), rrs_mtb.species_validated) {
-            (true, _) => "",
-            (false, true) => "true",
-            (false, false) => "false",
-        };
+        let rrs_mtb_validated =
+            fmt_species_validated(!rrs_mtb.snp_calls.is_empty(), rrs_mtb.species_validated);
 
         let rrl_mtb = &rec.susceptibility_calls.rrl_mtb;
         let rrl_mtb_sus = fmt_susceptible(rrl_mtb.is_susceptible);
@@ -1395,11 +1406,8 @@ pub fn write_ab1_csv(
                 .iter()
                 .map(|s| (s.ref_pos, s.report_tag())),
         );
-        let rrl_mtb_validated = match (rrl_mtb.snp_calls.is_empty(), rrl_mtb.species_validated) {
-            (true, _) => "",
-            (false, true) => "true",
-            (false, false) => "false",
-        };
+        let rrl_mtb_validated =
+            fmt_species_validated(!rrl_mtb.snp_calls.is_empty(), rrl_mtb.species_validated);
 
         let overall = fmt_susceptible(rec.is_susceptible);
 
@@ -1451,7 +1459,8 @@ pub fn write_ab1_csv(
 /// rrl, rrs or rrs3end, or a resistant Mtb rrs or rrl call) to `out_path`. Same leading columns as `write_ab1_csv` plus
 /// `rrl_susceptible_rare` and `rrs_susceptible_rare`, then `file_created, species_gtdb,
 /// identity_gtdb_pct, rrs3end_snp_calls, rrs3end_susceptible_rare, rrs_mtb_snp_calls,
-/// rrs_mtb_susceptible, rrl_mtb_snp_calls, rrl_mtb_susceptible, rrl_mtb_species_validated`
+/// rrs_mtb_susceptible, rrl_mtb_snp_calls, rrl_mtb_susceptible, rrl_mtb_species_validated,
+/// warning, rrs_mtb_species_validated`
 /// (later additions appended so existing column positions stay stable).
 ///
 /// Filters like [`write_ab1_csv`]: known gene, best identity ≥ [`MIN_SEQ_ID_IDENTITY`], and
@@ -1519,6 +1528,7 @@ pub fn write_rare_mutations_csv(
         "rrl_mtb_susceptible",
         "rrl_mtb_species_validated",
         "warning",
+        "rrs_mtb_species_validated",
     ])?;
 
     for rec in &rare {
@@ -1598,11 +1608,10 @@ pub fn write_rare_mutations_csv(
                 .iter()
                 .map(|s| (s.ref_pos, s.report_tag())),
         );
-        let rrl_mtb_validated = match (rrl_mtb.snp_calls.is_empty(), rrl_mtb.species_validated) {
-            (true, _) => "",
-            (false, true) => "true",
-            (false, false) => "false",
-        };
+        let rrl_mtb_validated =
+            fmt_species_validated(!rrl_mtb.snp_calls.is_empty(), rrl_mtb.species_validated);
+        let rrs_mtb_validated =
+            fmt_species_validated(!rrs_mtb.snp_calls.is_empty(), rrs_mtb.species_validated);
 
         let overall = fmt_susceptible(rec.is_susceptible);
 
@@ -1638,6 +1647,7 @@ pub fn write_rare_mutations_csv(
             rrl_mtb_sus.as_str(),
             rrl_mtb_validated,
             rec.susceptibility_calls.warnings().join(" ").as_str(),
+            rrs_mtb_validated,
         ])?;
     }
 
@@ -1652,6 +1662,15 @@ fn fmt_susceptible(v: Option<bool>) -> String {
         Some(true) => "susceptible".to_string(),
         Some(false) => "resistant".to_string(),
         None => String::new(),
+    }
+}
+
+/// A `*_species_validated` CSV cell: `"true"` or `"false"`, empty when no calls were made.
+fn fmt_species_validated(has_calls: bool, validated: bool) -> &'static str {
+    match (has_calls, validated) {
+        (false, _) => "",
+        (true, true) => "true",
+        (true, false) => "false",
     }
 }
 
@@ -1901,6 +1920,68 @@ mod tests {
             Some("Mycobacterium sp.")
         );
         assert_eq!(call(&[]), None);
+        // A truncated reference ranked first neither sets the span to cover nor names the
+        // read; a long alignment below the identity threshold doesn't set it either.
+        assert_eq!(
+            call(&[
+                spanned("Mycobacterium kansasii", 100.0, 100),
+                spanned("Mycobacterium avium", 99.8, 170),
+                spanned("Mycobacterium intracellulare", 99.8, 170),
+                spanned("Mycobacterium szulgai", 90.0, 200),
+            ])
+            .as_deref(),
+            Some("M. avium complex (MAC)")
+        );
+    }
+
+    #[test]
+    fn truncation_keeps_the_whole_16s_tie() {
+        let mut hits = vec![hit("Mycobacterium avium", 100.0); MAX_HITS_PER_SOURCE];
+        hits.push(hit("Mycobacterium kansasii", 100.0));
+        hits.push(hit("Mycobacterium szulgai", 99.0));
+        let mut other_gene = hits.clone();
+
+        truncate_per_source(&mut hits, MAX_HITS_PER_SOURCE, Some(Ab1Gene::Rrs16S));
+        assert_eq!(hits.len(), MAX_HITS_PER_SOURCE + 1);
+        assert_eq!(
+            species_call(Some(Ab1Gene::Rrs16S), &hits.iter().collect::<Vec<_>>()).as_deref(),
+            Some("Mycobacterium sp.")
+        );
+
+        truncate_per_source(&mut other_gene, MAX_HITS_PER_SOURCE, Some(Ab1Gene::Hsp65));
+        assert_eq!(other_gene.len(), MAX_HITS_PER_SOURCE);
+    }
+
+    #[test]
+    fn truncation_keeps_the_snp_and_3end_support_hits() {
+        use Rrs3EndPosition1248::A1248;
+        let ncbi = |description: &str, identity: f32| SeqIdHit {
+            source: RefSource::Ncbi,
+            ..hit_3end(description, identity, A1248)
+        };
+        let mut hits = vec![ncbi("Mycobacterium decipiens", 99.9); MAX_HITS_PER_SOURCE];
+        hits.push(ncbi("Mycobacterium marinum", 99.5));
+        let mut with_calls = ncbi("Mycobacterium decipiens", 98.0);
+        with_calls.accession = "calls".to_string();
+        with_calls.rrs_snp_calls_3end = vec![super::super::rrs3end::RrsSnpCall3End {
+            ref_pos: 0,
+            query_base: Some(b'A'),
+            wt_base: b'A',
+            resistance_bases: std::collections::BTreeMap::new(),
+            deleted: false,
+        }];
+        hits.push(with_calls);
+
+        truncate_per_source(&mut hits, MAX_HITS_PER_SOURCE, Some(Ab1Gene::Rrs3End));
+        assert!(
+            hits.iter()
+                .any(|h| h.description == "Mycobacterium marinum")
+        );
+        assert!(hits.iter().any(|h| h.accession == "calls"));
+        assert_eq!(
+            species_call(Some(Ab1Gene::Rrs3End), &hits.iter().collect::<Vec<_>>()).as_deref(),
+            Some("Mycobacterium marinum")
+        );
     }
 
     /// The #289/#261 product of *M. tuberculosis* is identical to that of *M. kansasii* complex
@@ -2470,6 +2551,11 @@ mod tests {
         assert!(!within_report_age(days_ago(40), 30, now));
         assert!(within_report_age(days_ago(10), 30, now));
         assert!(within_report_age(None, 30, now));
+        assert!(within_report_age(
+            Some(now + Duration::from_secs(300)),
+            30,
+            now
+        ));
     }
 
     #[test]
@@ -2528,6 +2614,14 @@ mod tests {
         write_rare_mutations_csv(&[rec], &out, 0).unwrap();
         let csv = std::fs::read_to_string(&out).unwrap();
         assert!(csv.contains("A1401G (amikacin"), "{csv}");
+        let mut lines = csv.lines();
+        let header = lines.next().unwrap();
+        assert!(
+            header.ends_with(",warning,rrs_mtb_species_validated"),
+            "{header}"
+        );
+        let row = lines.next().unwrap();
+        assert!(row.ends_with(",true") || row.ends_with(",false"), "{row}");
     }
 
     #[test]

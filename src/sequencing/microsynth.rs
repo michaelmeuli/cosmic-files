@@ -73,6 +73,7 @@ pub struct SyncSummary {
     pub ab1_written: usize,
     /// Remote files skipped because they were already synced or too old.
     pub skipped: usize,
+    /// Remote files that failed, plus folders that couldn't be listed.
     pub failed: usize,
 }
 
@@ -256,18 +257,28 @@ fn should_write(local: &Path, size: u64, mtime: u64) -> bool {
 /// Picks the host-key check: verify against `~/.ssh/known_hosts` when it lists the
 /// Microsynth host, otherwise accept the key (matching the rest of the russh client).
 fn server_check() -> ServerCheckMethod {
-    let known = dirs::home_dir()
-        .map(|h| h.join(".ssh").join("known_hosts"))
-        .and_then(|p| std::fs::read_to_string(p).ok())
-        .is_some_and(|s| s.lines().any(|l| l.contains(HOST)));
-    if known {
-        ServerCheckMethod::DefaultKnownHostsFile
-    } else {
+    let check = dirs::home_dir().map_or(ServerCheckMethod::NoCheck, |home| {
+        server_check_for(HOST, PORT, &home.join(".ssh").join("known_hosts"))
+    });
+    if check == ServerCheckMethod::NoCheck {
         log::warn!(
             "microsynth: {HOST} not in ~/.ssh/known_hosts; host key is not verified \
              (run `ssh-keyscan {HOST} >> ~/.ssh/known_hosts` to pin it)"
         );
-        ServerCheckMethod::NoCheck
+    }
+    check
+}
+
+/// Verification against `known_hosts` if it has an entry for `host`, plain or hashed
+/// (`HashKnownHosts`), or an entry of the host that can't be parsed; otherwise
+/// [`ServerCheckMethod::NoCheck`].
+///
+/// The file is passed on explicitly: russh's default location on Windows is `~\ssh`, without
+/// the dot.
+fn server_check_for(host: &str, port: u16, known_hosts: &Path) -> ServerCheckMethod {
+    match russh_core::keys::known_hosts::known_host_keys_path(host, port, known_hosts) {
+        Ok(keys) if keys.is_empty() => ServerCheckMethod::NoCheck,
+        _ => ServerCheckMethod::KnownHostsFile(known_hosts.to_string_lossy().into_owned()),
     }
 }
 
@@ -276,11 +287,14 @@ fn server_check() -> ServerCheckMethod {
 /// Top-level directories are Microsynth order folders; those whose mtime is older
 /// than `max_age_days` are skipped without being listed, which keeps a sync from
 /// walking the whole order history every time.
+///
+/// Returns the files and the number of folders that couldn't be listed. Fails if the login
+/// directory itself can't be listed, so a broken sync doesn't look like one without orders.
 async fn list_remote(
     sftp: &SftpSession,
     max_age_days: u32,
     now: SystemTime,
-) -> anyhow::Result<Vec<RemoteFile>> {
+) -> anyhow::Result<(Vec<RemoteFile>, usize)> {
     let root = sftp
         .canonicalize(".")
         .await
@@ -290,6 +304,7 @@ async fn list_remote(
     let mut found = Vec::new();
     let mut stack = vec![String::new()];
     let mut skipped_dirs = 0usize;
+    let mut failed_dirs = 0usize;
     while let Some(rel_dir) = stack.pop() {
         let remote_dir = if rel_dir.is_empty() {
             if root.is_empty() {
@@ -302,8 +317,12 @@ async fn list_remote(
         };
         let entries = match sftp.read_dir(remote_dir.clone()).await {
             Ok(entries) => entries,
+            Err(e) if rel_dir.is_empty() => {
+                return Err(anyhow::Error::new(e).context(format!("listing {remote_dir}")));
+            }
             Err(e) => {
                 log::warn!("microsynth: cannot list {remote_dir}: {e}");
+                failed_dirs += 1;
                 continue;
             }
         };
@@ -343,7 +362,7 @@ async fn list_remote(
         "microsynth: {} candidate files, {skipped_dirs} old order folders skipped",
         found.len()
     );
-    Ok(found)
+    Ok((found, failed_dirs))
 }
 
 /// Reads a whole remote file into memory.
@@ -379,7 +398,8 @@ async fn fetch_within(sftp: &SftpSession, file: &RemoteFile) -> anyhow::Result<V
         .unwrap_or_else(|_| Err(anyhow::Error::new(FetchTimedOut)))
 }
 
-/// Writes `data` to `local` via a `.part` file and sets its mtime (when non-zero).
+/// Writes `data` to `local` via a `.part` file, whose mtime is set (when non-zero) before the
+/// rename, so `local` is either left as it was or complete.
 fn write_file(local: &Path, data: &[u8], mtime: u64) -> anyhow::Result<()> {
     if let Some(parent) = local.parent() {
         std::fs::create_dir_all(parent)?;
@@ -388,20 +408,25 @@ fn write_file(local: &Path, data: &[u8], mtime: u64) -> anyhow::Result<()> {
     part_name.push(".part");
     let part = PathBuf::from(part_name);
     std::fs::write(&part, data)?;
-    std::fs::rename(&part, local)?;
     if mtime != 0 {
         let ft = filetime::FileTime::from_unix_time(i64::try_from(mtime).unwrap_or(i64::MAX), 0);
-        filetime::set_file_mtime(local, ft)?;
+        filetime::set_file_mtime(&part, ft)?;
     }
+    std::fs::rename(&part, local)?;
     Ok(())
 }
 
 /// Extracts every `.ab1` entry of a zip archive directly into `out_dir`, dropping any
 /// folders inside the archive. Extracted files get `mtime` so rescans hit the AB1 disk
-/// cache. Returns the paths of the `.ab1` files written.
-fn extract_ab1_from_zip(data: &[u8], out_dir: &Path, mtime: u64) -> anyhow::Result<Vec<PathBuf>> {
+/// cache. Adds the paths of the `.ab1` files written to `written`, which keeps them when a
+/// later entry fails: a retry skips those files, so they have to be reported now.
+fn extract_ab1_from_zip(
+    data: &[u8],
+    out_dir: &Path,
+    mtime: u64,
+    written: &mut Vec<PathBuf>,
+) -> anyhow::Result<()> {
     let mut archive = zip::ZipArchive::new(Cursor::new(data)).context("opening zip")?;
-    let mut written = Vec::new();
     for i in 0..archive.len() {
         let mut entry = archive.by_index(i)?;
         if !entry.is_file() {
@@ -424,7 +449,7 @@ fn extract_ab1_from_zip(data: &[u8], out_dir: &Path, mtime: u64) -> anyhow::Resu
         write_file(&local, &buf, mtime)?;
         written.push(local);
     }
-    Ok(written)
+    Ok(())
 }
 
 fn load_manifest(dest: &Path) -> Manifest {
@@ -484,7 +509,7 @@ pub async fn sync_ab1(
     .await?;
 
     let now = SystemTime::now();
-    let mut files = within(
+    let (mut files, failed_dirs) = within(
         LIST_TIMEOUT,
         "listing Microsynth orders",
         list_remote(&sftp, max_age_days, now),
@@ -494,12 +519,17 @@ pub async fn sync_ab1(
     files.sort_by_key(|f| std::cmp::Reverse(f.mtime));
 
     let mut manifest = load_manifest(dest);
-    let mut summary = SyncSummary::default();
+    let mut summary = SyncSummary {
+        failed: failed_dirs,
+        ..SyncSummary::default()
+    };
     for file in &files {
         if too_old(file.mtime, max_age_days, now) {
             summary.skipped += 1;
             continue;
         }
+        // Filled as files are written, so a failure part way through keeps them.
+        let mut written = Vec::new();
         let result = match file.kind {
             RemoteKind::Zip => {
                 if manifest.get(&file.relative) == Some(&(file.size, file.mtime)) {
@@ -512,12 +542,17 @@ pub async fn sync_ab1(
                         summary.downloaded += 1;
                         let mtime = file.mtime;
                         tokio::task::spawn_blocking(move || {
-                            extract_ab1_from_zip(&data, &out_dir, mtime)
+                            let mut written = Vec::new();
+                            let result = extract_ab1_from_zip(&data, &out_dir, mtime, &mut written);
+                            (written, result)
                         })
                         .await
                         .map_err(anyhow::Error::from)
-                        .and_then(|r| r)
-                        .inspect(|_| {
+                        .and_then(|(extracted, result)| {
+                            written = extracted;
+                            result
+                        })
+                        .inspect(|()| {
                             manifest.insert(file.relative.clone(), (file.size, file.mtime));
                         })
                     }
@@ -537,36 +572,32 @@ pub async fn sync_ab1(
                 match fetch_within(&sftp, file).await {
                     Ok(data) => {
                         summary.downloaded += 1;
-                        write_file(&local, &data, file.mtime).map(|()| vec![local.clone()])
+                        write_file(&local, &data, file.mtime).map(|()| written.push(local))
                     }
                     Err(e) => Err(e),
                 }
             }
         };
-        match result {
-            Ok(written) => {
-                log::debug!(
-                    "microsynth: {} → {} .ab1 file(s)",
-                    file.relative,
-                    written.len()
-                );
-                summary.ab1_written += written.len();
-                let order = order_folder(&file.relative);
-                summary
-                    .new_files
-                    .extend(written.into_iter().map(|path| NewFile {
-                        path,
-                        order: order.to_string(),
-                        mtime: file.mtime,
-                    }));
-            }
-            Err(e) => {
-                log::warn!("microsynth: {} failed: {e:#}", file.remote);
-                summary.failed += 1;
-                if e.is::<FetchTimedOut>() {
-                    log::warn!("microsynth: download stalled, ending this sync");
-                    break;
-                }
+        log::debug!(
+            "microsynth: {} → {} .ab1 file(s)",
+            file.relative,
+            written.len()
+        );
+        summary.ab1_written += written.len();
+        let order = order_folder(&file.relative);
+        summary
+            .new_files
+            .extend(written.into_iter().map(|path| NewFile {
+                path,
+                order: order.to_string(),
+                mtime: file.mtime,
+            }));
+        if let Err(e) = result {
+            log::warn!("microsynth: {} failed: {e:#}", file.remote);
+            summary.failed += 1;
+            if e.is::<FetchTimedOut>() {
+                log::warn!("microsynth: download stalled, ending this sync");
+                break;
             }
         }
     }
@@ -619,7 +650,7 @@ mod tests {
         rt.block_on(async {
             let (client, sftp) = connect(&user, &password).await.expect("login failed");
             let t = std::time::Instant::now();
-            let mut files = list_remote(&sftp, max_age, SystemTime::now())
+            let (mut files, _) = list_remote(&sftp, max_age, SystemTime::now())
                 .await
                 .expect("listing failed");
             files.sort_by_key(|f| std::cmp::Reverse(f.mtime));
@@ -757,7 +788,7 @@ mod tests {
             ("report.pdf", b"%PDF"),
         ]);
         let dir = temp_dir("zip");
-        let written = extract_ab1_from_zip(&data, &dir, 1_700_000_000).unwrap();
+        let written = extract(&data, &dir, 1_700_000_000);
         assert_eq!(written.len(), 2);
         assert!(written.contains(&dir.join("s1_rrl.ab1")));
         assert!(written.contains(&dir.join("s2.AB1")));
@@ -772,11 +803,7 @@ mod tests {
         assert!(!dir.join("s1_rrl.seq").exists());
         assert!(!dir.join("report.pdf").exists());
         // Second extraction writes nothing: files already match.
-        assert!(
-            extract_ab1_from_zip(&data, &dir, 1_700_000_000)
-                .unwrap()
-                .is_empty()
-        );
+        assert!(extract(&data, &dir, 1_700_000_000).is_empty());
         std::fs::remove_dir_all(&dir).unwrap();
     }
 
@@ -785,18 +812,57 @@ mod tests {
         let dir = temp_dir("collide");
         let newer = make_zip(&[("x.ab1", b"NEW")]);
         let older = make_zip(&[("x.ab1", b"OLD-VERSION")]);
-        assert_eq!(
-            extract_ab1_from_zip(&newer, &dir, 2_000_000_000)
-                .unwrap()
-                .len(),
-            1
-        );
-        assert!(
-            extract_ab1_from_zip(&older, &dir, 1_000_000_000)
-                .unwrap()
-                .is_empty()
-        );
+        assert_eq!(extract(&newer, &dir, 2_000_000_000).len(), 1);
+        assert!(extract(&older, &dir, 1_000_000_000).is_empty());
         assert_eq!(std::fs::read(dir.join("x.ab1")).unwrap(), b"NEW");
         std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn failed_extraction_keeps_the_files_already_written() {
+        let data = make_zip(&[("a.ab1", b"AB1A"), ("b.ab1", b"AB1B")]);
+        let dir = temp_dir("partial");
+        // A directory in the way of the second file's `.part` file makes its write fail.
+        std::fs::create_dir(dir.join("b.ab1.part")).unwrap();
+        let mut written = Vec::new();
+        assert!(extract_ab1_from_zip(&data, &dir, 1_700_000_000, &mut written).is_err());
+        assert_eq!(written, [dir.join("a.ab1")]);
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn host_key_is_checked_for_plain_and_hashed_known_hosts() {
+        const KEY: &str =
+            "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAILIG2T/B0l0gaqj3puu510tu9N1OkQ4znY3LYuEm5zCF";
+        // The hashed entry of "example.com" from russh's own tests.
+        const HASHED: &str = "|1|O33ESRMWPVkMYIwJ1Uw+n877jTo=|nuuC5vEqXlEZ/8BXQR7m619W6Ak=";
+        let dir = temp_dir("known_hosts");
+        let path = dir.join("known_hosts");
+        let verify = ServerCheckMethod::KnownHostsFile(path.to_string_lossy().into_owned());
+        assert_eq!(
+            server_check_for("example.com", 22, &path),
+            ServerCheckMethod::NoCheck
+        );
+        for entry in ["example.com", "example.com,192.0.2.1", HASHED] {
+            std::fs::write(&path, format!("{entry} {KEY}\n")).unwrap();
+            assert_eq!(
+                server_check_for("example.com", 22, &path),
+                verify,
+                "{entry}"
+            );
+            assert_eq!(
+                server_check_for(HOST, PORT, &path),
+                ServerCheckMethod::NoCheck,
+                "{entry}"
+            );
+        }
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    /// The files [`extract_ab1_from_zip`] writes.
+    fn extract(data: &[u8], out_dir: &Path, mtime: u64) -> Vec<PathBuf> {
+        let mut written = Vec::new();
+        extract_ab1_from_zip(data, out_dir, mtime, &mut written).unwrap();
+        written
     }
 }
