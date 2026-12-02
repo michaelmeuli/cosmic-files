@@ -90,6 +90,11 @@ Guards:
   5 min) and each download (`FETCH_TIMEOUT`, 10 min) are limited in `microsynth.rs`. A stalled
   download ends the sync, keeping the files written so far. Every sync therefore sends
   `MicrosynthSyncComplete`, and `microsynth_sync_running` can't stay set.
+- **Failures are counted.** A login directory that can't be listed fails the sync; an order
+  folder or a file that fails is logged and counted, and the sync goes on. Files an archive
+  wrote before failing are still reported as new, and the archive is fetched again next time.
+- **Host key.** The server's key is verified against `~/.ssh/known_hosts` when that file has an
+  entry for the host (plain or hashed); without one it is accepted, with a warning.
 - **Back off after a rejected login** (`microsynth_sync_failed`). When the server rejects the
   password, or no password is stored (`SyncError::auth_failed`), polls are skipped until the
   username or password is changed, or the app is restarted and its full sync succeeds. This way a
@@ -164,7 +169,7 @@ minutes.
   database read-only, so it never takes the write lock.
 - After **every scan** and the preload, the tabs get `Ab1CacheUpdated` (`refresh_ab1_items`), so
   listed items pick up their new hits.
-- All caches keep only hits with identity ≥ 96 % (`MIN_SEQ_ID_IDENTITY`), at most 10 per source.
+- All caches keep only hits with identity ≥ 96 % (`MIN_SEQ_ID_IDENTITY`), the top 10 per source plus the hits the calls need.
   Details are in [`CACHE.md`](CACHE.md).
 
 ---

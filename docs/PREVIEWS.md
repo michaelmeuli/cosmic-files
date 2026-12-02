@@ -36,8 +36,8 @@ multi-file preview.
 3. If the file has no hits yet, they come from the memory cache, then the scan caches, then the
    preview cache. Only if all of these miss is the read aligned, also on a worker thread.
 
-**The 96 % filter.** Caches keep only hits with identity ≥ 96 % (`MIN_SEQ_ID_IDENTITY`), at
-most 10 per source. A read whose hits are all lower shows "No alignment with ≥96% identity
+**The 96 % filter.** Caches keep only hits with identity ≥ 96 % (`MIN_SEQ_ID_IDENTITY`), the
+top 10 per source plus the hits the calls need; the hit lists show at most 10. A read whose hits are all lower shows "No alignment with ≥96% identity
 cached". The link **Show alignments below 96% identity** re-aligns the file and shows the
 unfiltered top 10 per source, and recomputes the pane's calls from them. That result is not
 cached.

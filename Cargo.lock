@@ -1717,6 +1717,7 @@ dependencies = [
  "regex",
  "reqwest",
  "rusqlite",
+ "russh",
  "russh-sftp",
  "rust-embed",
  "rustc-hash 2.1.3",

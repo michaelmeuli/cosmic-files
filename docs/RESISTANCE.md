@@ -243,7 +243,7 @@ verdict sentence and the report agree, including these overrides:
 | rrl | a catalogued resistance SNP | resistant, even when 2058/2059 is wild type or not called |
 
 One difference can remain: **the preview may work from fewer hits.** The scan computes its calls
-from the unfiltered top 10 per source, while a preview pane recomputes them from the cached hits
+before the identity filter, while a preview pane recomputes them from the cached hits
 (identity ≥ 96 %). When the hit that carries the catalogue calls is below 96 %, the pane can
 differ from the report. **Show alignments below 96% identity** recomputes the pane from the
 unfiltered hits.

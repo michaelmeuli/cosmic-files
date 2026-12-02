@@ -30,7 +30,7 @@ flowchart LR
 3. **The read is aligned** to every reference of its gene, on both strands, with a semiglobal
    alignment. Poor alignment ends are trimmed. See
    [SEQUENCING_INTERNALS.md](SEQUENCING_INTERNALS.md#4-alignment-core).
-4. **Hits are ranked** per reference source (NCBI and GTDB), and the top 10 of each are kept.
+4. **Hits are ranked** per reference source (NCBI and GTDB), and the top 10 of each are kept (more where a call needs them).
 5. **Each source gives its own species call.** For 16S, rrs Mtb, rrl and rrl Mtb, tied species are named by their complex.
    See [REFERENCES.md](REFERENCES.md).
 6. **Resistance calls** read diagnostic positions out of the alignment. The first gene with a

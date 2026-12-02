@@ -208,7 +208,8 @@ configured, including any credentials in it.
 
 ### 4.5 Failures
 
-A failed push (network error, or an error status from the server) is logged as
+A failed push (network error, an error status from the server, or no answer within 60 s) is
+logged as
 `ntfy notification of <file> failed: …` and not retried; the remaining PDFs are still pushed.
 
 ## 5. Troubleshooting

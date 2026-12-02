@@ -32,7 +32,7 @@ A record has no hits when the file name has no gene keyword, or when no alignmen
 
 **Location:** `ab1_cache_path` (a directory, or a file; a legacy `*.json` name maps to `*.sqlite`), otherwise the user cache dir (`dirs::cache_dir()/cosmic-files`). Avoid cloud-synced folders: opening a database there logs a warning. Each time `DiskCache::open` opens a database for writing, it runs `PRAGMA quick_check`; a database that isn't readable or is damaged is moved to `*.corrupt` and rebuilt. A busy database is left alone, and read-only opens neither check nor move files.
 
-**What is stored:** every cache (scan record, preview record, `AB1_SEQ_CACHE`, `SIXTEEN_S_HITS_CACHE`) keeps the same hits, chosen by `retain_cacheable`: identity ≥ `MIN_SEQ_ID_IDENTITY` (96 %) and at most `MAX_HITS_PER_SOURCE` (10) per reference source. The record's species, identity and susceptibility calls are computed from the unfiltered top 10 before filtering. The CSV and PDF reports filter records on the same `MIN_SEQ_ID_IDENTITY`, so the cached preview shows exactly the reads the reports include. The stored hits include the alignment rows (serialised as strings), so the preview panel can show alignments without re-running them. Two things are left out to keep rows small:
+**What is stored:** every cache (scan record, preview record, `AB1_SEQ_CACHE`, `SIXTEEN_S_HITS_CACHE`) keeps the same hits, chosen by `retain_cacheable`: identity ≥ `MIN_SEQ_ID_IDENTITY` (96 %) and the top `MAX_HITS_PER_SOURCE` (10) per reference source, plus the hits `truncate_per_source` keeps for the calls (the whole best-identity tie of a 16S read, the SNP-bearing hits, the *M. marinum* / *M. ulcerans* support hit of a 3'-end read). The record's species, identity and susceptibility calls are computed from the same cut before the 96 % filter. The CSV and PDF reports filter records on the same `MIN_SEQ_ID_IDENTITY`, so the cached preview shows exactly the reads the reports include. The stored hits include the alignment rows (serialised as strings), so the preview panel can show alignments without re-running them. Two things are left out to keep rows small:
 - pncA calls on every hit but the top one; only the top hit is ever read.
 - `PncaSnpCall::resistance_alts`, which is a copy of the WHO catalogue entry and is looked up again on deserialisation.
 
@@ -42,7 +42,7 @@ A record has no hits when the file name has no gene keyword, or when no alignmen
 
 A static `LazyLock<RwLock<HashMap<PathBuf, CachedHits>>>` in `batch.rs`; `CachedHits` holds the hits and the `(mtime_secs, file_size)` stamp of the file they were computed for.
 
-It is filled both on a disk-cache hit and after a fresh alignment, with the same hits as the disk record: identity ≥ 96 %, at most 10 per reference source, sorted by identity. The full hit list against every reference is never retained, because scanning many AB1 files would otherwise keep one unbounded hit list per file for the life of the process.
+It is filled both on a disk-cache hit and after a fresh alignment, with the same hits as the disk record: identity ≥ 96 %, cut per reference source as above, sorted by identity. The full hit list against every reference is never retained, because scanning many AB1 files would otherwise keep one unbounded hit list per file for the life of the process.
 
 The key is the **canonical path** (with the `\\?\` prefix on Windows), so it matches what `item_from_entry` in `tab.rs` looks up when building file list items on the UI thread.
 

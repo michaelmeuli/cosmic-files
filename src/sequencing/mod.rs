@@ -62,6 +62,7 @@ pub use batch::SampleSusceptibilityRecord;
 use serde::{Deserialize, Serialize};
 use std::borrow::Cow;
 
+use ab1_filename::Ab1Gene;
 use erm41::{Erm41LofCall, Erm41Position28, Erm41SusceptibilityCalls};
 use pnca::{PncaSnpCall, PncaSusceptibilityCalls};
 use rpob::{RpobSnpCall, RpobSusceptibilityCalls};
@@ -87,7 +88,8 @@ pub const MIN_SEQ_ID_IDENTITY: f32 = 96.0;
 /// ([`batch::SampleSusceptibilityRecord::species`]).
 pub const MIN_RRS3END_SPECIES_IDENTITY: f32 = 99.0;
 
-/// Maximum number of hits per [`RefSource`] kept after an alignment, cached or shown.
+/// Number of top hits per [`RefSource`] kept after an alignment, cached or shown.
+/// [`truncate_per_source`] keeps further hits that the calls need.
 pub const MAX_HITS_PER_SOURCE: usize = 10;
 
 /// Sliding-window size (aligned columns) for [`trim_alignment_ends`].
@@ -552,26 +554,28 @@ impl std::fmt::Display for SusceptibilityCalls {
 /// complemented too (`R` ↔ `Y`, `K` ↔ `M`, `B` ↔ `V`, `D` ↔ `H`; `S`, `W`, `N` stay), so a
 /// mixed basecall survives on a reverse-strand read. Other bytes become `N`.
 pub fn reverse_complement(seq: &[u8]) -> Vec<u8> {
-    seq.iter()
-        .rev()
-        .map(|&b| match b.to_ascii_uppercase() {
-            b'A' => b'T',
-            b'T' => b'A',
-            b'G' => b'C',
-            b'C' => b'G',
-            b'R' => b'Y',
-            b'Y' => b'R',
-            b'K' => b'M',
-            b'M' => b'K',
-            b'B' => b'V',
-            b'V' => b'B',
-            b'D' => b'H',
-            b'H' => b'D',
-            b'S' => b'S',
-            b'W' => b'W',
-            _ => b'N',
-        })
-        .collect()
+    seq.iter().rev().map(|&b| complement_base(b)).collect()
+}
+
+/// Complement of one base (uppercase), as in [`reverse_complement`].
+pub(crate) fn complement_base(b: u8) -> u8 {
+    match b.to_ascii_uppercase() {
+        b'A' => b'T',
+        b'T' => b'A',
+        b'G' => b'C',
+        b'C' => b'G',
+        b'R' => b'Y',
+        b'Y' => b'R',
+        b'K' => b'M',
+        b'M' => b'K',
+        b'B' => b'V',
+        b'V' => b'B',
+        b'D' => b'H',
+        b'H' => b'D',
+        b'S' => b'S',
+        b'W' => b'W',
+        _ => b'N',
+    }
 }
 
 /// Trim a basecall sequence to the amplicon region defined by a primer pair.
@@ -822,21 +826,63 @@ pub(crate) fn hits_from(hits: &[SeqIdHit], source: RefSource) -> Vec<&SeqIdHit> 
     hits.iter().filter(|h| h.source == source).collect()
 }
 
-/// Keeps the first `n` hits of each [`RefSource`], preserving order.
-pub(crate) fn truncate_per_source(hits: &mut Vec<SeqIdHit>, n: usize) {
+/// Keeps the first `n` hits of each [`RefSource`], preserving order, and beyond them the hits
+/// the calls of a `gene` read depend on, so that cutting changes no call:
+/// - for 16S reads, every hit tied with the source's best ([`batch::tied_hits`]);
+/// - the hits [`best_snp_hit`] takes the rrl, rrs and rrs 3'-end SNP calls from;
+/// - for 16S 3'-end reads, the source's best *M. marinum* / *M. ulcerans* hit above
+///   [`MIN_RRS3END_SPECIES_IDENTITY`], which supports that species without a 16S read.
+pub(crate) fn truncate_per_source(hits: &mut Vec<SeqIdHit>, n: usize, gene: Option<Ab1Gene>) {
+    let mut needed: Vec<*const SeqIdHit> = [
+        best_snp_hit(hits, |h| !h.rrl_snp_calls.is_empty()),
+        best_snp_hit(hits, |h| !h.rrs_snp_calls.is_empty()),
+        best_snp_hit(hits, |h| !h.rrs_snp_calls_3end.is_empty()),
+    ]
+    .into_iter()
+    .flatten()
+    .map(std::ptr::from_ref)
+    .collect();
+    for source in RefSource::ALL {
+        let of_source = hits_from(hits, source);
+        match gene {
+            Some(Ab1Gene::Rrs16S) => needed.extend(
+                batch::tied_hits(&of_source)
+                    .into_iter()
+                    .map(std::ptr::from_ref),
+            ),
+            Some(Ab1Gene::Rrs3End) => needed.extend(
+                of_source
+                    .into_iter()
+                    .find(|h| {
+                        h.identity > MIN_RRS3END_SPECIES_IDENTITY
+                            && batch::is_marinum_or_ulcerans(h)
+                    })
+                    .map(std::ptr::from_ref),
+            ),
+            _ => {}
+        }
+    }
+    // Decided before `retain`, which moves the hits the pointers refer to.
+    let keep_needed: Vec<bool> = hits
+        .iter()
+        .map(|h| needed.contains(&std::ptr::from_ref(h)))
+        .collect();
+    let mut keep_needed = keep_needed.into_iter();
     let mut counts = [0usize; RefSource::ALL.len()];
     hits.retain(|h| {
         let count = &mut counts[h.source as usize];
         *count += 1;
-        *count <= n
+        let is_needed = keep_needed.next() == Some(true);
+        *count <= n || is_needed
     });
 }
 
-/// Reduces `hits` to what the caches store: hits with identity ≥ [`MIN_SEQ_ID_IDENTITY`], at
-/// most [`MAX_HITS_PER_SOURCE`] per source, preserving order.
-pub(crate) fn retain_cacheable(hits: &mut Vec<SeqIdHit>) {
+/// Reduces `hits` of a `gene` read to what the caches store: hits with identity ≥
+/// [`MIN_SEQ_ID_IDENTITY`], cut to [`MAX_HITS_PER_SOURCE`] per source by
+/// [`truncate_per_source`], preserving order.
+pub(crate) fn retain_cacheable(hits: &mut Vec<SeqIdHit>, gene: Option<Ab1Gene>) {
     hits.retain(|h| h.identity >= MIN_SEQ_ID_IDENTITY);
-    truncate_per_source(hits, MAX_HITS_PER_SOURCE);
+    truncate_per_source(hits, MAX_HITS_PER_SOURCE, gene);
 }
 
 /// Within each `description` group, remove entries whose sequence (uppercased) is a contiguous
@@ -2242,7 +2288,7 @@ mod tests {
             hit("g1", "x", Gtdb, 96.0),
             hit("g2", "x", Gtdb, 95.0),
         ];
-        super::truncate_per_source(&mut hits, 1);
+        super::truncate_per_source(&mut hits, 1, None);
         let order: Vec<&str> = hits.iter().map(|h| h.accession.as_str()).collect();
         assert_eq!(order, ["n1", "g1"]);
     }
@@ -2256,7 +2302,7 @@ mod tests {
         hits.push(hit("n_low", "x", Ncbi, 95.9));
         hits.push(hit("g1", "x", Gtdb, 96.0));
         hits.push(hit("g2", "x", Gtdb, 90.0));
-        super::retain_cacheable(&mut hits);
+        super::retain_cacheable(&mut hits, None);
         let order: Vec<&str> = hits.iter().map(|h| h.accession.as_str()).collect();
         assert_eq!(
             order,

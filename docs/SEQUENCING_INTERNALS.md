@@ -106,7 +106,7 @@ flowchart TD
     D -- PncA --> PN["pnca::identify_sequence_pnca"]
     D -- None --> X["no hits"]
 
-    E & H & RP & S16 & S3 & SM & RL & RLM & PN --> HITS["Vec&lt;SeqIdHit&gt;<br/>sorted by identity, top 10 per source"]
+    E & H & RP & S16 & S3 & SM & RL & RLM & PN --> HITS["Vec&lt;SeqIdHit&gt;<br/>sorted by identity, top 10 per source<br/>+ hits the calls need"]
     HITS --> SP["species_call per source<br/>(species, species_gtdb)"]
     HITS --> SUS["susceptibility_from_hits<br/>→ SusceptibilityCalls + verdict"]
     SP & SUS & FN --> REC["SampleSusceptibilityRecord"]
@@ -119,8 +119,8 @@ flowchart TD
 - A file that matches no keyword still gets a record, with no hits, species or calls.
 - A damaged `.ab1` is skipped: `abif_entries` checks every count, size and offset it reads.
 - If no quality window passes, the untrimmed read is used.
-- Species and calls are computed from the unfiltered top 10; only the stored hits are cut to
-  ≥ 96 %.
+- Species and calls are computed from the cut hit list before the identity filter; only the
+  stored hits are limited to ≥ 96 %. rrs Mtb, rrl and rrl Mtb species come from all hits.
 
 ---
 
@@ -169,7 +169,9 @@ Positions outside the aligned region, or on a gap, give no call.
 Hits are sorted by identity. On equal identity, every gene except erm(41), hsp65 and pncA puts
 the longer alignment first (`sort_hits_by_identity`), so a full gene beats a short amplicon.
 pncA lists all NCBI hits before the GTDB hits, since only the NCBI hits carry calls.
-`truncate_per_source` keeps the top 10 per source.
+`truncate_per_source` keeps the top 10 per source, plus every hit tied with the best one of a
+16S read, the hits the SNP calls come from (`best_snp_hit`) and, for a 3'-end read, the best
+*M. marinum* / *M. ulcerans* hit above 99 %.
 
 ---
 
@@ -209,7 +211,7 @@ classDiagram
         species_gtdb / identity_gtdb
         is_susceptible: Option~bool~
         susceptibility_calls: SusceptibilityCalls
-        seq_id_hits: Vec~SeqIdHit~ (≥96%, max 10 per source)
+        seq_id_hits: Vec~SeqIdHit~ (≥96%, top 10 per source + needed)
         analysis_version: u32
     }
     class SusceptibilityCalls {
