@@ -45,6 +45,9 @@ Only reads with a gene recognised from the file name, at least 96 % identity to 
 within the report's age limit are listed
 ([details](SUSCEPTIBILITY_REPORT.md#3-which-files-are-listed)).
 
+A species column reads `no match >= 96%` if the best hit of that source is below 96 % identity, for example when the
+read is listed because only the other source matches it. This applies to every gene.
+
 ### Poor reads
 
 A read is poor if it has no basecalls, if no 15-base window reaches Phred 20, if fewer than 100 bp remain after quality

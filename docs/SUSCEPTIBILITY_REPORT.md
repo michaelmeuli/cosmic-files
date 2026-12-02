@@ -97,6 +97,9 @@ What each gene can report:
 | rpoB (NTM) | best hit (*M. abscessus* by subspecies) | always empty |
 | hsp65 | best hit | always empty |
 
+For every gene, a species column reads `no match >= 96%` if the best hit of that source is below
+96 % identity. It is empty if the source has no references for the target.
+
 ## 5. What the CSV shows
 
 One row per file. Column order is stable: later additions were appended at the end.
@@ -150,7 +153,7 @@ applied each time the report is written.
 
 | Constant | Value | File | Effect | Bump |
 |---|---|---|---|---|
-| `MIN_SEQ_ID_IDENTITY` | 96 | [mod.rs](../src/sequencing/mod.rs) | Identity needed to be listed. Also limits the cached hits and the preview calls. | yes |
+| `MIN_SEQ_ID_IDENTITY` | 96 | [mod.rs](../src/sequencing/mod.rs) | Identity needed to be listed and to name a species. Also limits the cached hits and the preview calls. The text `NO_SPECIES_MATCH` in [batch.rs](../src/sequencing/batch.rs) repeats the value. | yes |
 | `DEFAULT_REPORT_MAX_AGE_DAYS` | 60 | [config.rs](../src/config.rs) | Default age limit. A saved setting overrides it. | no |
 
 ### When a read counts as poor
