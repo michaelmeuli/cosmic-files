@@ -1,4 +1,4 @@
-//! Emails the "new Microsynth files" report (and the kansasii-complex alignment PDF) over SMTP.
+//! Emails the AB1 report PDFs (see [`report_outbox`](super::report_outbox)) over SMTP.
 //!
 //! Settings live in [`TBConfig`](crate::config::TBConfig) (`smtp_*`, `email_*`); the SMTP
 //! password is kept in the OS keyring ([`load_password`] / [`store_password`]), never in the

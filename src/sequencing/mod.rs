@@ -47,6 +47,7 @@ pub mod kansasii_align_pdf;
 pub mod microsynth;
 pub mod ntfy_notify;
 pub mod pnca;
+pub mod report_outbox;
 pub mod rpob;
 pub mod rrl;
 pub mod rrl_mtb;

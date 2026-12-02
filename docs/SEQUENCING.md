@@ -3,7 +3,7 @@
 This fork of cosmic-files analyses the lab's Sanger reads (`.ab1` files). For each read it
 names the closest species and, for some genes, predicts drug resistance. Results appear in a
 preview pane next to the file list and in CSV and PDF reports, which a background scan rewrites
-every 2 hours.
+at launch and when new files arrive from Microsynth.
 
 This page gives the big picture. For an index of all pages, see [README.md](README.md).
 
@@ -69,9 +69,8 @@ flowchart LR
 ## 4. When things run
 
 - **At launch**: cached results are loaded, then the first sync or scan starts.
-- **Every 2 hours** per scan directory: optional Microsynth download, scan, reports.
-- **Every 15 minutes** with Microsynth sync on: a poll, which scans only when it downloaded
-  something.
+- **Every 15 minutes** with Microsynth sync on: a poll, which scans (both directories) only when
+  it downloaded something. There is no other periodic scan.
 - **On selecting a file**: the preview reads its chromatogram and, if no cached hits exist,
   aligns it.
 

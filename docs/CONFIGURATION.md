@@ -10,25 +10,25 @@ are `TBConfig` in [config.rs](../src/config.rs) and appear in the app's settings
 
 | Setting (label) | Field | Default | Effect |
 |---|---|---|---|
-| AB1 scan directory | `ab1_scan_path` | empty | Folder scanned every 2 hours, recursively. Empty = no scan. Microsynth downloads go here. |
+| AB1 scan directory | `ab1_scan_path` | empty | Folder scanned recursively at launch and when Microsynth delivers new files. Empty = no scan. Microsynth downloads go here. |
 | Report max sample age (days, 0 = no limit) | `report_max_age_days` | 60 | Limits which files are scanned and reported, and which Microsynth orders are listed. |
 | AB1 cache dir | `ab1_cache_path` | empty | Folder or file (`.sqlite`, `.sqlite3`, `.db`, `.json`) of the scan cache. Empty = user cache folder. |
 | AB1 CSV output directory | `ab1_out_dir_csv` | empty | Where the CSV reports go. Empty = the scan directory. |
 | AB1 PDF output directory | `ab1_out_dir_pdf` | empty | Where the PDF reports go. Empty = next to the CSV. |
-| … 2 | `ab1_scan_path_2`, `report_max_age_days_2`, `ab1_cache_path_2`, `ab1_out_dir_csv_2`, `ab1_out_dir_pdf_2` | as above | A second, independent scan directory, without Microsynth sync or email. |
+| … 2 | `ab1_scan_path_2`, `report_max_age_days_2`, `ab1_cache_path_2`, `ab1_out_dir_csv_2`, `ab1_out_dir_pdf_2` | as above | A second scan directory, without Microsynth sync. Its report is sent with the first one's. |
 
 Missing folders, including their parents, are created when they are used: the scan directory
 before a scan, the cache and report folders before writing. A cache path is a file only with one
 of the extensions above, a CSV or PDF output path only if it ends in `.csv` or `.pdf`; any other
 path is a folder. The remote TB Profiler output directory is created before a job is submitted.
 
-A new scan path is first scanned at the next 2-hour tick or at the next launch, not right away.
+A new scan path is first scanned at the next launch or Microsynth delivery, not right away.
 
 ### Notifications
 
 | Setting (label) | Field | Effect |
 |---|---|---|
-| ntfy topic | `ntfy_topic` | Push the PDF report after every scan. A bare name uses the public `https://ntfy.sh`; give a full URL for a private server. |
+| ntfy topic | `ntfy_topic` | Push the report PDFs after the scans at launch and on new files. A bare name uses the public `https://ntfy.sh`; give a full URL for a private server. |
 
 ### Microsynth download (feature `russh`)
 
@@ -37,10 +37,10 @@ A new scan path is first scanned at the next 2-hour tick or at the next launch, 
 | Microsynth username (SFTP download) | `microsynth_username` | Webshop login for `shop.microsynth.com`. |
 | Microsynth password | OS keyring, service `cosmic-files-microsynth` | Typed in the settings, saved with Enter. Not stored in the config. |
 
-Sync is on when both are set. It then runs at launch, every 2 hours (before the scan) and as a
-poll every 15 minutes. See [SCAN_SCHEDULING.md](SCAN_SCHEDULING.md#sync-syncmicrosynth--pollmicrosynth).
+Sync is on when both are set. It then runs at launch (before the scan) and as a poll every
+15 minutes. See [SCAN_SCHEDULING.md](SCAN_SCHEDULING.md#sync-syncmicrosynth--pollmicrosynth).
 
-### New-files email (feature `russh`)
+### Report email (feature `russh`)
 
 | Setting (label) | Field | Default | Effect |
 |---|---|---|---|

@@ -1,4 +1,4 @@
-//! Batch-scan completion notifications via [ntfy](https://ntfy.sh/).
+//! Report notifications via [ntfy](https://ntfy.sh/).
 
 /// Push `pdf_bytes` to an ntfy topic as a PDF file attachment named `file_name`.
 ///
@@ -10,8 +10,8 @@
 pub async fn send_report_ntfy(
     topic: &str,
     file_name: &'static str,
+    title: &str,
     pdf_bytes: Vec<u8>,
-    n_records: usize,
 ) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
     let url = if topic.starts_with("http://") || topic.starts_with("https://") {
         topic.to_string()
@@ -30,7 +30,7 @@ pub async fn send_report_ntfy(
         .put(&url)
         .header("Content-Type", "application/pdf")
         .header("Filename", file_name)
-        .header("Title", format!("AB1 scan complete ({n_records} records)"))
+        .header("Title", title)
         .body(pdf_bytes)
         .send()
         .await?

@@ -333,8 +333,9 @@ Get-ChildItem "$env:LOCALAPPDATA\Programs\cosmic-files\logs" |
     Sort-Object LastWriteTime | Select-Object -Last 1 | Get-Content -Tail 30
 ```
 
-If an AB1 scan directory is set, `ab1_susceptibility_report.csv` is rewritten after every scan, at
-least every 2 hours. An old modification time means that scans are not running.
+If an AB1 scan directory is set, `ab1_susceptibility_report.csv` is rewritten after the scan at
+launch (and after each later Microsynth delivery). Its modification time should therefore be
+newer than the restart.
 
 ### 5.6 Update to a new release
 

@@ -923,6 +923,12 @@ impl Ab1ScanSlot {
         true
     }
 
+    /// Whether a scan is running (and not presumed stalled).
+    fn is_running(&self) -> bool {
+        self.started
+            .is_some_and(|started| started.elapsed() < AB1_SCAN_STALL_TIMEOUT)
+    }
+
     /// Whether a rerun was requested while the finished scan ran (and clears the request).
     fn take_queued(&mut self) -> bool {
         std::mem::take(&mut self.queued)
@@ -1003,6 +1009,8 @@ pub struct App {
     ab1_scan: Ab1ScanSlot,
     /// Scans of `ab1_scan_path_2`.
     ab1_scan_2: Ab1ScanSlot,
+    /// Reports of finished scans, sent together by `flush_reports`.
+    report_outbox: crate::sequencing::report_outbox::ReportOutbox,
     #[cfg(all(feature = "wayland", feature = "desktop-applet"))]
     layer_sizes: FxHashMap<window::Id, Size>,
     #[cfg(all(feature = "wayland", feature = "desktop-applet"))]
@@ -2750,8 +2758,8 @@ impl App {
 
     /// After a scan that followed a Microsynth sync: builds the report of only the files that
     /// sync wrote for the newest order (`microsynth::newest_order`) plus their kansasii-complex
-    /// hsp65 alignment PDF, saves both to `out_dir` and emails them. New files of older orders
-    /// are left out for good. Does nothing when the sync wrote no files.
+    /// hsp65 alignment PDF, saves both to `out_dir` and puts them in the report outbox. New files
+    /// of older orders are left out for good. Does nothing when the sync wrote no files.
     #[cfg(feature = "russh")]
     fn report_new_files(
         &mut self,
@@ -2759,8 +2767,10 @@ impl App {
         out_dir: &std::path::Path,
     ) {
         use crate::sequencing::{
-            build_new_files_report_pdf, email_notify,
-            kansasii_align_pdf::build_kansasii_alignment_pdf, microsynth,
+            build_new_files_report_pdf,
+            kansasii_align_pdf::build_kansasii_alignment_pdf,
+            microsynth,
+            report_outbox::{ALIGNMENT_NAME, NEW_FILES_NAME, NewFilesReport},
         };
         let new_files = std::mem::take(&mut self.scanning_new_ab1);
         if new_files.is_empty() {
@@ -2801,59 +2811,98 @@ impl App {
             return;
         }
 
-        let mut attachments = vec![(
-            "ab1_new_files_report.pdf".to_string(),
-            build_new_files_report_pdf(&selected),
-        )];
-        if let Some(pdf) = build_kansasii_alignment_pdf(&selected) {
-            attachments.push(("kansasii_complex_alignment.pdf".to_string(), pdf));
-        }
-        for (name, bytes) in &attachments {
-            if let Err(e) = std::fs::write(out_dir.join(name), bytes) {
+        let report = NewFilesReport {
+            files: names.len(),
+            in_report: selected.len(),
+            order: order.to_string(),
+            pdf: build_new_files_report_pdf(&selected),
+            alignment: build_kansasii_alignment_pdf(&selected),
+        };
+        for (name, bytes) in [
+            (NEW_FILES_NAME, Some(&report.pdf)),
+            (ALIGNMENT_NAME, report.alignment.as_ref()),
+        ] {
+            if let Some(bytes) = bytes
+                && let Err(e) = std::fs::write(out_dir.join(name), bytes)
+            {
                 log::warn!("{name} write failed: {e}");
             }
         }
-
-        let cfg = email_notify::EmailConfig::from_tb_config(&self.config.tb_config);
-        if !cfg.is_configured() {
-            log::info!("new Microsynth files: email not configured, PDFs saved only");
-            return;
-        }
-        let subject = format!("New AB1 files from Microsynth - {} file(s)", selected.len());
-        let source = if order.is_empty() {
-            String::new()
-        } else {
-            format!(" of order {order}")
-        };
-        let body = format!(
-            "{} new AB1 file(s){source} were downloaded from Microsynth ({} in the report).\n\
-             Attached: new-files report{}.",
-            names.len(),
-            selected.len(),
-            if attachments.len() > 1 {
-                " and M. kansasii complex hsp65 alignment"
-            } else {
-                " (no M. kansasii complex hsp65 reads, so no alignment PDF)"
-            }
-        );
-        tokio::spawn(async move {
-            let result = tokio::task::spawn_blocking(move || {
-                let password = email_notify::load_password(&cfg.username).unwrap_or_default();
-                if !cfg.username.is_empty() && password.is_empty() {
-                    anyhow::bail!("no SMTP password in keyring");
-                }
-                email_notify::send_report_email(&cfg, &password, &subject, &body, attachments)
-            })
-            .await;
-            match result {
-                Ok(Ok(())) => log::info!("new Microsynth files: email sent"),
-                Ok(Err(e)) => log::warn!("new Microsynth files: email failed: {e:#}"),
-                Err(e) => log::warn!("new Microsynth files: email task failed: {e}"),
-            }
-        });
+        self.report_outbox.new_files = Some(report);
     }
 
-    /// Message that starts the periodic AB1 run: sync-then-scan, or just scan.
+    /// Sends the collected reports once no scan is running or about to start.
+    fn flush_reports(&mut self) {
+        if self.ab1_scan.is_running() || self.ab1_scan_2.is_running() {
+            return;
+        }
+        #[cfg(feature = "russh")]
+        if self.microsynth_sync_running && self.microsynth_scan_after_sync {
+            return;
+        }
+        let outbox = std::mem::take(&mut self.report_outbox);
+        self.send_reports(outbox);
+    }
+
+    /// Sends the reports by ntfy (one push per PDF) and by email (all PDFs in one message),
+    /// each if configured.
+    fn send_reports(&self, outbox: crate::sequencing::report_outbox::ReportOutbox) {
+        let Some(bundle) = outbox.into_bundle() else {
+            return;
+        };
+
+        let topic = self.config.tb_config.ntfy_topic.clone();
+        if !topic.is_empty() {
+            let pushes: Vec<_> = bundle
+                .files
+                .iter()
+                .map(|f| (f.name, f.title.clone(), f.pdf.clone()))
+                .collect();
+            tokio::spawn(async move {
+                for (name, title, pdf) in pushes {
+                    if let Err(e) =
+                        crate::sequencing::ntfy_notify::send_report_ntfy(&topic, name, &title, pdf)
+                            .await
+                    {
+                        log::warn!("ntfy notification of {name} failed: {e}");
+                    }
+                }
+            });
+        }
+
+        #[cfg(feature = "russh")]
+        {
+            use crate::sequencing::email_notify;
+            let cfg = email_notify::EmailConfig::from_tb_config(&self.config.tb_config);
+            if !cfg.is_configured() {
+                log::info!("AB1 reports: email not configured, PDFs saved only");
+                return;
+            }
+            let (subject, body) = (bundle.subject, bundle.body);
+            let attachments: Vec<(String, Vec<u8>)> = bundle
+                .files
+                .into_iter()
+                .map(|f| (f.name.to_string(), f.pdf))
+                .collect();
+            tokio::spawn(async move {
+                let result = tokio::task::spawn_blocking(move || {
+                    let password = email_notify::load_password(&cfg.username).unwrap_or_default();
+                    if !cfg.username.is_empty() && password.is_empty() {
+                        anyhow::bail!("no SMTP password in keyring");
+                    }
+                    email_notify::send_report_email(&cfg, &password, &subject, &body, attachments)
+                })
+                .await;
+                match result {
+                    Ok(Ok(())) => log::info!("AB1 reports: email sent"),
+                    Ok(Err(e)) => log::warn!("AB1 reports: email failed: {e:#}"),
+                    Err(e) => log::warn!("AB1 reports: email task failed: {e}"),
+                }
+            });
+        }
+    }
+
+    /// Message that starts the AB1 run at launch: sync-then-scan, or just scan.
     fn ab1_scan_message(&self) -> Message {
         #[cfg(feature = "russh")]
         if self.microsynth_sync_enabled() {
@@ -3307,6 +3356,7 @@ impl Application for App {
             microsynth_sync_failed: false,
             ab1_scan: Ab1ScanSlot::default(),
             ab1_scan_2: Ab1ScanSlot::default(),
+            report_outbox: Default::default(),
         };
 
         #[cfg(feature = "russh")]
@@ -6982,7 +7032,7 @@ impl Application for App {
                     Ok(()) => {
                         self.microsynth_password_saved = true;
                         log::info!("microsynth: password saved to keyring");
-                        // Try the new password now rather than at the next full sync.
+                        // Try the new password now rather than at the next poll.
                         self.microsynth_sync_failed = false;
                         return self.update(Message::PollMicrosynth);
                     }
@@ -7101,10 +7151,17 @@ impl Application for App {
                     }
                 }
                 // A full sync always scans, so files already on disk are analysed even if the
-                // download failed; a poll scans only when this run wrote files.
+                // download failed; a poll scans only when this run wrote files. New files also
+                // rescan the second directory, so both reports sent with them are current.
+                let mut scans = Vec::new();
                 if full || wrote_files {
-                    return self.update(Message::ScanAb1Directory);
+                    scans.push(self.update(Message::ScanAb1Directory));
                 }
+                if wrote_files {
+                    scans.push(self.update(Message::ScanAb1Directory2));
+                }
+                self.flush_reports();
+                return Task::batch(scans);
             }
             Message::SetNtfyTopic(v) => {
                 let mut tb_config = self.config.tb_config.clone();
@@ -7202,11 +7259,13 @@ impl Application for App {
                         later.append(&mut self.pending_new_ab1);
                         self.pending_new_ab1 = later;
                     }
-                    return if rescan {
+                    let task = if rescan {
                         self.update(Message::ScanAb1Directory)
                     } else {
                         Task::none()
                     };
+                    self.flush_reports();
+                    return task;
                 };
                 if scan_path != self.config.tb_config.ab1_scan_path {
                     log::info!(
@@ -7215,7 +7274,9 @@ impl Application for App {
                     );
                     #[cfg(feature = "russh")]
                     self.scanning_new_ab1.clear();
-                    return self.update(Message::ScanAb1Directory);
+                    let task = self.update(Message::ScanAb1Directory);
+                    self.flush_reports();
+                    return task;
                 }
                 let ab1_out_dir_csv = self.config.tb_config.ab1_out_dir_csv.clone();
                 let out_path = if !ab1_out_dir_csv.is_empty() {
@@ -7273,31 +7334,27 @@ impl Application for App {
                     log::info!("PDF report → {}", pdf_path.display());
                 }
 
-                let topic = self.config.tb_config.ntfy_topic.clone();
-                if !topic.is_empty() {
-                    let n = records.len();
-                    tokio::spawn(async move {
-                        if let Err(e) = crate::sequencing::ntfy_notify::send_report_ntfy(
-                            &topic,
-                            "ab1_susceptibility_report.pdf",
-                            pdf_bytes,
-                            n,
-                        )
-                        .await
-                        {
-                            log::warn!("ntfy notification failed: {e}");
-                        }
-                    });
+                // New files still unsent from an earlier scan go out now, before this scan's
+                // new files would replace them.
+                #[cfg(feature = "russh")]
+                if !self.scanning_new_ab1.is_empty() && self.report_outbox.new_files.is_some() {
+                    self.send_reports(self.report_outbox.clone());
+                    self.report_outbox.new_files = None;
                 }
+                self.report_outbox.main = Some(crate::sequencing::report_outbox::ScanReport {
+                    pdf: pdf_bytes,
+                    records: records.len(),
+                });
                 #[cfg(feature = "russh")]
                 if let Some(dir) = pdf_path.parent() {
                     self.report_new_files(&records, dir);
                 }
-                let refresh = self.refresh_ab1_items();
+                let mut tasks = vec![self.refresh_ab1_items()];
                 if rescan {
-                    return Task::batch([refresh, self.update(Message::ScanAb1Directory)]);
+                    tasks.push(self.update(Message::ScanAb1Directory));
                 }
-                return refresh;
+                self.flush_reports();
+                return Task::batch(tasks);
             }
             Message::PreloadAb1Cache => {
                 let cache_files =
@@ -7371,18 +7428,22 @@ impl Application for App {
                 let rescan = self.ab1_scan_2.take_queued();
                 let Some(records) = records else {
                     log::warn!("AB1 scan 2 of {scan_path} failed; reports left unchanged");
-                    return if rescan {
+                    let task = if rescan {
                         self.update(Message::ScanAb1Directory2)
                     } else {
                         Task::none()
                     };
+                    self.flush_reports();
+                    return task;
                 };
                 if scan_path != self.config.tb_config.ab1_scan_path_2 {
                     log::info!(
                         "AB1 scan 2: ab1_scan_path_2 changed while {scan_path} was scanned; \
                          results discarded, rescanning"
                     );
-                    return self.update(Message::ScanAb1Directory2);
+                    let task = self.update(Message::ScanAb1Directory2);
+                    self.flush_reports();
+                    return task;
                 }
                 let ab1_out_dir_csv = self.config.tb_config.ab1_out_dir_csv_2.clone();
                 let out_path = if !ab1_out_dir_csv.is_empty() {
@@ -7440,27 +7501,16 @@ impl Application for App {
                     log::info!("PDF report → {}", pdf_path_2.display());
                 }
 
-                let topic = self.config.tb_config.ntfy_topic.clone();
-                if !topic.is_empty() {
-                    let n = records.len();
-                    tokio::spawn(async move {
-                        if let Err(e) = crate::sequencing::ntfy_notify::send_report_ntfy(
-                            &topic,
-                            "ab1_susceptibility_report_2.pdf",
-                            pdf_bytes,
-                            n,
-                        )
-                        .await
-                        {
-                            log::warn!("ntfy notification failed: {e}");
-                        }
-                    });
-                }
-                let refresh = self.refresh_ab1_items();
+                self.report_outbox.second = Some(crate::sequencing::report_outbox::ScanReport {
+                    pdf: pdf_bytes,
+                    records: records.len(),
+                });
+                let mut tasks = vec![self.refresh_ab1_items()];
                 if rescan {
-                    return Task::batch([refresh, self.update(Message::ScanAb1Directory2)]);
+                    tasks.push(self.update(Message::ScanAb1Directory2));
                 }
-                return refresh;
+                self.flush_reports();
+                return Task::batch(tasks);
             }
         }
 
@@ -9257,31 +9307,12 @@ impl Application for App {
             );
         }
 
-        if !self.config.tb_config.ab1_scan_path.is_empty() {
-            #[cfg(feature = "russh")]
-            if self.microsynth_sync_enabled() {
-                subscriptions.push(
-                    iced::time::every(crate::sequencing::microsynth::POLL_INTERVAL)
-                        .map(|_| Message::PollMicrosynth),
-                );
-            }
-            let every = iced::time::every(time::Duration::from_secs(2 * 60 * 60));
-            // `Subscription::map` closures must not capture, so branch here.
-            #[cfg(feature = "russh")]
-            let sub = if self.microsynth_sync_enabled() {
-                every.map(|_| Message::SyncMicrosynth)
-            } else {
-                every.map(|_| Message::ScanAb1Directory)
-            };
-            #[cfg(not(feature = "russh"))]
-            let sub = every.map(|_| Message::ScanAb1Directory);
-            subscriptions.push(sub);
-        }
-
-        if !self.config.tb_config.ab1_scan_path_2.is_empty() {
+        // AB1 scans run at launch and when a poll brings new files; there is no periodic rescan.
+        #[cfg(feature = "russh")]
+        if !self.config.tb_config.ab1_scan_path.is_empty() && self.microsynth_sync_enabled() {
             subscriptions.push(
-                iced::time::every(time::Duration::from_secs(2 * 60 * 60))
-                    .map(|_| Message::ScanAb1Directory2),
+                iced::time::every(crate::sequencing::microsynth::POLL_INTERVAL)
+                    .map(|_| Message::PollMicrosynth),
             );
         }
 

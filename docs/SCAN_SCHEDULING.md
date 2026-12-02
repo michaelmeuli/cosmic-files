@@ -21,8 +21,6 @@ what runs next. Slow work (SFTP, alignment) always runs off the UI thread
 | Startup | Once, at launch | `SyncMicrosynth`, or `ScanAb1Directory` when sync is off | `ab1_scan_path` set |
 | Startup | Once, at launch | `ScanAb1Directory2` | `ab1_scan_path_2` set |
 | Subscription | Every 15 min (`microsynth::POLL_INTERVAL`) | `PollMicrosynth` | `ab1_scan_path` set and Microsynth sync enabled |
-| Subscription | Every 2 h | `SyncMicrosynth`, or `ScanAb1Directory` when sync is off | `ab1_scan_path` set |
-| Subscription | Every 2 h | `ScanAb1Directory2` | `ab1_scan_path_2` set |
 | Preview | An AB1 file is selected and has no cached hits | `analyse_ab1_for_preview` | — |
 | Preview button | "Show alignments below 96% identity" | `Ab1LoadMoreHits` | — |
 
@@ -34,12 +32,11 @@ password (`App::microsynth_sync_enabled`). It needs the `russh` feature, which i
 - `iced::time::every` sends its first tick **one interval after** the subscription starts, not
   straight away. That is why startup sends its own first sync or scan.
 - `subscription()` is rebuilt after every update, but iced keeps a timer running as long as an
-  identical subscription is returned. A timer is restarted only when it appears or changes: for
-  example when a scan path goes from empty to set, or when sync becomes enabled (the 2-hour timer
-  then maps to `SyncMicrosynth` instead of `ScanAb1Directory`, which counts as a new
-  subscription).
-- Setting a scan path in the settings doesn't scan right away. The first scan of the new path
-  comes with the next 2-hour tick, or at the next launch.
+  identical subscription is returned. The poll timer is started when it first appears, for
+  example when sync becomes enabled.
+- There is **no periodic rescan**. Setting a scan path in the settings doesn't scan right away;
+  the new path is first scanned at the next launch or Microsynth delivery. Without Microsynth
+  sync, scans happen only at launch.
 
 ---
 
@@ -50,17 +47,20 @@ flowchart TD
     P(["⏱ every 15 min<br/>PollMicrosynth"]) --> F{last login rejected?}
     F -- yes --> X([skip])
     F -- no --> G
-    T(["⏱ every 2 h / startup<br/>SyncMicrosynth"]) --> G{sync running?}
+    T(["startup<br/>SyncMicrosynth"]) --> G{sync running?}
     G -- yes --> M["remember: scan afterwards<br/>(full sync only)"]
     G -- no --> S["microsynth::sync_ab1()<br/>SFTP → extract .ab1 into ab1_scan_path"]
     S --> C["MicrosynthSyncComplete<br/>new files → pending_new_ab1"]
     C --> D{full sync, or<br/>this run wrote files?}
     D -- no --> Y([done, no scan])
     D -- yes --> SC{scan running?}
-    T2(["⏱ every 2 h<br/>(sync off)"]) --> SC
+    T2(["startup<br/>(sync off)"]) --> SC
+    D -- "wrote files" --> S2["ScanAb1Directory2"]
     SC -- yes --> Q["ab1_scan.queued = true"]
     SC -- no --> R["ScanAb1Directory<br/>pending_new_ab1 → scanning_new_ab1<br/>batch::scan_ab1_directory()"]
-    R --> DONE["Ab1ScanComplete<br/>write CSV, rare_mutations.csv, PDF<br/>ntfy push, new-files report + email"]
+    R --> DONE["Ab1ScanComplete<br/>write CSV, rare_mutations.csv, PDF<br/>new-files report"]
+    DONE --> FL["flush_reports<br/>ntfy + email once nothing is scanning"]
+    S2 --> FL
     DONE --> Q2{queued?}
     Q2 -- yes --> R
 ```
@@ -69,16 +69,17 @@ flowchart TD
 
 Both run the same `microsynth::sync_ab1`. They differ only in what happens afterwards:
 
-- **Full sync** (`SyncMicrosynth`, at startup and every 2 h) **always scans**, even when the
-  download fails or brings nothing. The scan then still picks up files that reached the folder
-  another way, and the reports are rewritten.
+- **Full sync** (`SyncMicrosynth`, at startup) **always scans**, even when the download fails or
+  brings nothing. The scan then still picks up files that reached the folder another way, and the
+  reports are rewritten.
+- Either kind also scans the second directory when it wrote `.ab1` files.
 - **Poll** (`PollMicrosynth`, every 15 min) **scans only when the sync wrote `.ab1` files**. A
   poll with nothing new costs one SSH login plus a listing of the order folders inside the age
   limit, and nothing else.
 
-Why poll: results used to reach the folder (and the "new files" email) up to 2 hours after
-Microsynth published them. Polling cuts that to about 15 minutes. Alignment, reporting and
-notifications still happen only when there is something new.
+Why poll: results reach the folder, and the reports are sent, within about 15 minutes of
+Microsynth publishing them. After the launch run, alignment, reporting and notifications happen
+only when there is something new.
 
 Guards:
 
@@ -91,8 +92,8 @@ Guards:
   `MicrosynthSyncComplete`, and `microsynth_sync_running` can't stay set.
 - **Back off after a rejected login** (`microsynth_sync_failed`). When the server rejects the
   password, or no password is stored (`SyncError::auth_failed`), polls are skipped until the
-  username or password is changed or a full sync succeeds. This way a bad password is retried
-  every 2 hours rather than every 15 minutes, which could lock the webshop account. Saving a
+  username or password is changed, or the app is restarted and its full sync succeeds. This way a
+  bad password isn't retried every 15 minutes, which could lock the webshop account. Saving a
   new password polls right away. Other failures (network down, server unreachable) don't pause
   polling.
 - **No re-download.** Archives already extracted are recorded in
@@ -141,8 +142,7 @@ calls) is the expensive step. It runs only in three cases:
 
 Why: each file is aligned, both strands, against every reference in its gene's pool. On the UI
 thread that would freeze the app, and repeating it for unchanged files would make every rescan
-slow. Doing it only on misses makes a 2-hourly rescan nearly
-free.
+slow. Doing it only on misses makes a rescan nearly free.
 
 When to expect a full re-alignment: after bumping `ANALYSIS_VERSION`, which happens whenever the
 calls change, and after deleting the cache file. Expect the first scan after that to take
@@ -178,7 +178,6 @@ Every `Ab1ScanComplete` for `ab1_scan_path` does the following, whether or not a
 | `ab1_susceptibility_report.csv` | Records ≥ 96 % identity, and poor reads, within `report_max_age_days` | `ab1_out_dir_csv`, else the scan dir |
 | `rare_mutations.csv` | Rare SNP and Mtb rrs/rrl resistant records. Deleted when none qualifies. | Next to the CSV |
 | `ab1_susceptibility_report.pdf` | Same records as the CSV | `ab1_out_dir_pdf`, else next to the CSV |
-| ntfy push | That PDF | Only when `ntfy_topic` is set |
 
 When the scan had new Microsynth files (`scanning_new_ab1` non-empty and matching records), it
 also produces:
@@ -187,23 +186,23 @@ also produces:
 |---|---|
 | `ab1_new_files_report.pdf` | Only the newest order's new files that the scan returned (it skips files older than `report_max_age_days`) |
 | `kansasii_complex_alignment.pdf` | Those files' hsp65 GTDB hits for the *M. kansasii* complex. Skipped when no hsp65 file is in the complex. |
-| Email | Both PDFs. Sent only when SMTP is configured; otherwise the PDFs are only saved next to the main PDF. |
+
+Sending happens in `App::flush_reports`, once no scan of either directory is running and no sync
+that will scan is in progress. Email (if SMTP is configured) and ntfy (if `ntfy_topic` is set)
+then get both main PDFs and, if there were new files, the two PDFs above. Details:
+[NOTIFICATIONS.md](NOTIFICATIONS.md).
 
 Why the reports are rewritten on every scan: they must reflect the current folder. Files age out
 of the window, are deleted, or are re-analysed under a new `ANALYSIS_VERSION`. Rewriting is cheap
-compared with alignment.
-
-Consequence of polling: a poll that brings new files triggers a scan, so the reports and the ntfy
-push now follow new results within about 15 minutes. A poll with nothing new produces no scan
-and no push. The 2-hourly full run still pushes the PDF every time.
+compared with alignment. Between scans the reports stay as they are.
 
 ---
 
 ## 6. The second scan directory
 
-`ab1_scan_path_2` has its own 2-hour timer, cache (`ab1_scan_cache_2.sqlite`), age limit
-(`report_max_age_days_2`) and reports (`*_2.csv`, `*_2.pdf`). It has no Microsynth sync, no
-polling and no new-files email, but the same one-scan-at-a-time guard (`App::ab1_scan_2`), stall
+`ab1_scan_path_2` is scanned at launch and whenever a Microsynth sync wrote files. It has its own
+cache (`ab1_scan_cache_2.sqlite`), age limit (`report_max_age_days_2`) and reports (`*_2.csv`,
+`*_2.pdf`). Nothing is downloaded into it and it has no new-files report, but it has the same one-scan-at-a-time guard (`App::ab1_scan_2`), stall
 handling and path check as the first directory. Its scans share `SCAN_POOL` with the
 first directory, so two concurrent scans stay within the same thread budget.
 
@@ -214,7 +213,6 @@ first directory, so two concurrent scans stay within the same thread budget.
 - **Poll interval:** `POLL_INTERVAL` in [`microsynth.rs`](../src/sequencing/microsynth.rs)
   (15 min). Microsynth publishes per order, usually a few times a day. Going much below 5 minutes
   gains little and adds load on their server.
-- **Full run interval:** the `2 * 60 * 60` literals in `App::subscription`.
 - **Age limit:** `report_max_age_days` bounds three things: which order folders a sync lists,
   which files a scan reads, and which records the reports include. It is the main lever on the
   cost of each sync and scan.

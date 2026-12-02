@@ -43,8 +43,9 @@ the optional Microsynth download, the ntfy push and the email.
 | [`bed.rs`](../src/sequencing/bed.rs) | Parser for 5-column subspecies barcode BED files. |
 | [`kansasii_align_pdf.rs`](../src/sequencing/kansasii_align_pdf.rs) | *M. kansasii* complex alignment PDF for the new-files email. |
 | [`microsynth.rs`](../src/sequencing/microsynth.rs) | *(feature `russh`)* SFTP download of AB1 archives from Microsynth. |
-| [`email_notify.rs`](../src/sequencing/email_notify.rs) | *(feature `russh`)* SMTP email of the new-files PDFs. |
-| [`ntfy_notify.rs`](../src/sequencing/ntfy_notify.rs) | Sends the PDF report to an ntfy topic. |
+| [`email_notify.rs`](../src/sequencing/email_notify.rs) | *(feature `russh`)* SMTP email of the report PDFs. |
+| [`ntfy_notify.rs`](../src/sequencing/ntfy_notify.rs) | Sends a report PDF to an ntfy topic. |
+| [`report_outbox.rs`](../src/sequencing/report_outbox.rs) | Collects the PDFs of one round of scans and builds what is sent. |
 
 Outside the module, [`item/sequencing.rs`](../src/item/sequencing.rs) holds the preview panes and
 the `Item` predicates (`is_erm41`, `rpob_region`, …), and [`app.rs`](../src/app.rs) the timers,
@@ -74,7 +75,7 @@ graph LR
 
 | Caller | Function | When |
 |---|---|---|
-| Background scan | `scan_ab1_directory` | Every 2 hours per scan directory, and after a Microsynth poll that downloaded files. Serves cache hits first, then aligns misses on `SCAN_POOL`. |
+| Background scan | `scan_ab1_directory` | At launch per scan directory, and after a Microsynth poll that downloaded files. Serves cache hits first, then aligns misses on `SCAN_POOL`. |
 | Preview | `analyse_ab1_for_preview` | A selected file without hits in memory or in any cache. |
 | Preview button | `analyse_ab1_all_hits` | "Show alignments below 96% identity". Not cached. |
 | Startup | `preload_disk_cache` | Loads current scan-cache rows into memory; no alignment. |

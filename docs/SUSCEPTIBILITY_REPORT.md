@@ -30,9 +30,8 @@ file is overwritten.
 | Trigger | `ab1_susceptibility_report` | `…_2` |
 |---|---|---|
 | App launch | yes (after a Microsynth sync, if sync is on) | yes |
-| Every 2 hours while the app runs | yes (after a sync, if sync is on) | yes |
-| Microsynth poll, every 15 minutes | only if it downloaded files | never |
-| Saving the Microsynth password (a poll starts at once) | only if it downloaded files | never |
+| Microsynth poll, every 15 minutes | only if it downloaded files | only if the poll downloaded files |
+| Saving the Microsynth password (a poll starts at once) | only if it downloaded files | only if the poll downloaded files |
 
 - Nothing is written while the app is closed, or while the scan path of that directory is empty.
 - Changing a setting does **not** start a scan. It takes effect with the next scan: at the next
@@ -133,7 +132,7 @@ No rebuild. Set them in the app's settings under **TB Profiler**; they apply fro
 | Include older or only newer files | Report max sample age (2) (days, 0 = no limit) | `report_max_age_days`, `report_max_age_days_2` |
 | Move or rename the CSV | AB1 CSV output directory (2) | `ab1_out_dir_csv`, `ab1_out_dir_csv_2` |
 | Move or rename the PDF | AB1 PDF output directory (2) | `ab1_out_dir_pdf`, `ab1_out_dir_pdf_2` |
-| Push the PDF after every scan | ntfy topic | `ntfy_topic` |
+| Push the PDF after the scans | ntfy topic | `ntfy_topic` |
 
 `report_max_age_days` also limits which Microsynth orders are downloaded. All settings:
 [CONFIGURATION.md](CONFIGURATION.md).
@@ -222,7 +221,6 @@ column by moving the later `PDF_COL_X` values and raising its `PDF_COL_CHARS`.
 | Change CSV columns | `write_ab1_csv` in [batch.rs](../src/sequencing/batch.rs); append at the end | no |
 | Change the sort order | end of `scan_ab1_directory` in [batch.rs](../src/sequencing/batch.rs) | no |
 | Change the file names | `Ab1ScanComplete` and `Ab1ScanComplete2` in [app.rs](../src/app.rs) | no |
-| Change the 2-hour interval | two `2 * 60 * 60` literals in `App::subscription`, [app.rs](../src/app.rs) | no |
 | Change the 15-minute poll | `POLL_INTERVAL` in [microsynth.rs](../src/sequencing/microsynth.rs) | no |
 
 All constants of the module: [SEQUENCING_CONSTANTS.md](SEQUENCING_CONSTANTS.md). Checklists for
