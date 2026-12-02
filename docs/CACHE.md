@@ -64,6 +64,8 @@ scan_ab1_directory()  (background thread)
 analyse_ab1_for_preview()  (selected AB1 item without stored hits)
   └─ AB1_SEQ_CACHE → scan cache(s) → preview cache → align (stored in preview cache)
        → Ab1Analysed stores the hits on the item and recomputes its susceptibility calls
+     until then (SeqData::analysed = false) the preview shows "Aligning…" and no
+     "Show alignments below 96% identity" button
 
 tab::Message::Ab1CacheUpdated
   └─ listed AB1 items without stored hits take theirs from AB1_SEQ_CACHE (+ calls)

@@ -270,6 +270,7 @@ fn set_ab1_hits(item: &mut Item, hits: Vec<SeqIdHit>) {
     {
         (*is_susceptible, *susceptibility_calls) = ab1_susceptibility(&hits);
         sequence.seq_id_hits = hits;
+        sequence.analysed = true;
     }
 }
 
