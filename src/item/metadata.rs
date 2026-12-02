@@ -180,6 +180,18 @@ impl ItemMetadata {
         )
     }
 
+    /// `true` once this item's AB1 file has been analysed, even if no hit passed the identity
+    /// filter ([`SeqData::analysed`]).
+    pub fn ab1_analysed(&self) -> bool {
+        matches!(
+            self,
+            Self::Path {
+                sequence_opt: Some(SeqData { analysed: true, .. }),
+                ..
+            }
+        )
+    }
+
     /// State of the preview's "show alignments below [`crate::sequencing::MIN_SEQ_ID_IDENTITY`]" request; `NotLoaded` for items
     /// without AB1 data.
     pub fn ab1_more_hits(&self) -> crate::sequencing::MoreHits {

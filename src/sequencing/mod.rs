@@ -1712,6 +1712,9 @@ pub struct SeqData {
     /// listing doesn't touch AB1 files).
     pub read_opt: Option<Ab1Read>,
     pub seq_id_hits: Vec<SeqIdHit>,
+    /// Whether `seq_id_hits` come from an analysis of the file (possibly with none passing the
+    /// identity filter); `false` while nothing is known about the file yet.
+    pub analysed: bool,
     /// Whether the hits below [`MIN_SEQ_ID_IDENTITY`] were requested from the preview.
     pub more_hits: MoreHits,
 }
