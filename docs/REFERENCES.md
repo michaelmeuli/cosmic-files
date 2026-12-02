@@ -128,10 +128,11 @@ For every target and each source on its own: if the best hit is below 96 % ident
 (`NO_SPECIES_MATCH`). Otherwise the table below applies to hits of the family Mycobacteriaceae
 (NCBI taxid 1762: *Mycobacterium* and `MYCOBACTERIUM_SYNONYMS`, `is_mycobacteriaceae`). **A hit of
 any other family is shown by genus alone**, e.g. "Corynebacterium sp.", for every gene, in the
-reports, the preview hit lists and the alignment view (`display_description`). Where tied hits are
-named together (16S, rrs Mtb, rrl, rrl Mtb), the other genera follow the mycobacterial name,
-joined by "/": "M. kansasii complex/Nocardia sp.", "Corynebacterium sp./Nocardia sp.". The other
-genes name the best hit only.
+reports and the preview's species and identity lines (`display_description`). Only the preview's
+alignment links and the alignment view they open show the reference's own species name. Where tied
+hits are named together (16S, rrs Mtb, rrl, rrl Mtb), the other genera follow the mycobacterial
+name, joined by "/": "M. kansasii complex/Nocardia sp.", "Corynebacterium sp./Nocardia sp.". The
+other genes name the best hit only.
 
 | Target | Species call (per source) |
 |---|---|
