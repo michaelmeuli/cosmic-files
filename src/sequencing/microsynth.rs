@@ -27,7 +27,7 @@ pub const HOST: &str = "shop.microsynth.com";
 pub const PORT: u16 = 22;
 /// Keyring service name under which the webshop password is stored.
 const KEYRING_SERVICE: &str = "cosmic-files-microsynth";
-/// How often the app polls the server for new orders between the 2-hour full runs. A poll
+/// How often the app polls the server for new orders after the full sync at launch. A poll
 /// that writes no `.ab1` files doesn't start a scan.
 pub const POLL_INTERVAL: Duration = Duration::from_secs(15 * 60);
 /// Limit for logging in and opening the SFTP session.

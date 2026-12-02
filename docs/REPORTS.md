@@ -11,14 +11,13 @@ For where they go, see [CONFIGURATION.md](CONFIGURATION.md).
 |---|---|---|
 | [`ab1_susceptibility_report.csv` and `.pdf`](SUSCEPTIBILITY_REPORT.md) | after every scan | all reportable records, one row per file |
 | `rare_mutations.csv` | after every scan; deleted when empty | records with a rare or Mtb resistance mutation |
-| ntfy push | after every scan, if `ntfy_topic` is set | the main PDF |
 | `ab1_new_files_report.pdf` | after a scan with new Microsynth files | only those of the newest order |
 | `kansasii_complex_alignment.pdf` | same, if a new hsp65 file is in the *M. kansasii* complex | alignment of the new hsp65 reads to the complex |
-| Email | same, if SMTP is configured | the two PDFs above |
+| ntfy push and email | after the scans at launch and on new files, each if configured | the main PDFs of both directories, plus the two PDFs above when there are new files |
 
 The second scan directory writes the main report and the rare-mutation list with a `_2` suffix
-(`ab1_susceptibility_report_2.csv`, `ab1_susceptibility_report_2.pdf`, `rare_mutations_2.csv`)
-and pushes its PDF to the same ntfy topic. It has no new-files report and no email.
+(`ab1_susceptibility_report_2.csv`, `ab1_susceptibility_report_2.pdf`, `rare_mutations_2.csv`).
+Its PDF is sent along with the first one's. It has no new-files report.
 
 ## 2. `rare_mutations.csv`
 
@@ -56,16 +55,18 @@ later; they are still in the main report.
   from sanger-microsynth. Reads of other genes are left out. It is skipped when no new
   hsp65 read is in the complex.
 
-Both are emailed when SMTP is configured ([email_notify.rs](../src/sequencing/email_notify.rs),
-feature `russh`). Without SMTP they are only saved. Each new file is considered once, by the
+Both are sent with the main reports (section 4). Each new file is considered once, by the
 first scan after it was written that returned records.
 
-## 4. ntfy push
+## 4. ntfy push and email
 
-When `ntfy_topic` is set, the main PDF of each scan directory is sent after every scan
-([ntfy_notify.rs](../src/sequencing/ntfy_notify.rs)). The attachment is named
-`ab1_susceptibility_report.pdf`, or `ab1_susceptibility_report_2.pdf` for the second directory.
-A bare topic name goes to the public server `https://ntfy.sh`, where anyone who knows the topic
+Once the scans at launch, or those following new Microsynth files, have finished, the app sends
+`ab1_susceptibility_report.pdf`, `ab1_susceptibility_report_2.pdf` (if the second directory is
+configured) and, when there are new files, the two PDFs of section 3
+([report_outbox.rs](../src/sequencing/report_outbox.rs)). Email
+([email_notify.rs](../src/sequencing/email_notify.rs), feature `russh`) carries them in one
+message; ntfy ([ntfy_notify.rs](../src/sequencing/ntfy_notify.rs)) gets one push per PDF. Details:
+[NOTIFICATIONS.md](NOTIFICATIONS.md). A bare ntfy topic name goes to the public server `https://ntfy.sh`, where anyone who knows the topic
 can read the report, so the app logs a warning. Set the full URL of a private server to avoid
 that.
 

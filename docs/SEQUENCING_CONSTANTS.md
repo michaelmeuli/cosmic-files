@@ -183,7 +183,6 @@ can silently change calls.
 | `SCAN_CACHE_FILE_NAME_2` | `ab1_scan_cache_2.sqlite` | [batch.rs](../src/sequencing/batch.rs) | Cache of the second scan directory. |
 | `PREVIEW_CACHE_FILE_NAME` | `ab1_preview_cache.sqlite` | [batch.rs](../src/sequencing/batch.rs) | Cache of files analysed for the preview. |
 | *(literal)* scan threads | half the logical cores, 1–8 | `SCAN_POOL` in [batch.rs](../src/sequencing/batch.rs) | Alignment worker pool shared by both scans. |
-| *(literal)* scan interval | 2 h | [app.rs](../src/app.rs) | Timer for each configured scan directory. |
 | `AB1_SCAN_STALL_TIMEOUT` | 12 h | [app.rs](../src/app.rs) | A scan running longer is presumed stalled; the next request starts a new one. |
 
 ## 9. Network and notification
@@ -193,7 +192,7 @@ can silently change calls.
 | `HOST` | `shop.microsynth.com` | [microsynth.rs](../src/sequencing/microsynth.rs) | SFTP server. |
 | `PORT` | 22 | [microsynth.rs](../src/sequencing/microsynth.rs) | SFTP port. |
 | `MANIFEST_NAME` | `.microsynth_sync.json` | [microsynth.rs](../src/sequencing/microsynth.rs) | Records the archives already extracted. |
-| `POLL_INTERVAL` | 15 min | [microsynth.rs](../src/sequencing/microsynth.rs) | Interval of the Microsynth poll between the 2-hour full runs. |
+| `POLL_INTERVAL` | 15 min | [microsynth.rs](../src/sequencing/microsynth.rs) | Interval of the Microsynth poll after the sync at launch. |
 | `CONNECT_TIMEOUT` | 60 s | [microsynth.rs](../src/sequencing/microsynth.rs) | SSH connect and login. |
 | `LIST_TIMEOUT` | 5 min | [microsynth.rs](../src/sequencing/microsynth.rs) | Listing the order folders. |
 | `FETCH_TIMEOUT` | 10 min | [microsynth.rs](../src/sequencing/microsynth.rs) | Each archive download. |
