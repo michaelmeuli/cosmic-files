@@ -124,7 +124,13 @@ touches this folder.
 
 For every target and each source on its own: if the best hit is below 96 % identity
 (`MIN_SEQ_ID_IDENTITY`), no species is named and the call reads `no match >= 96%`
-(`NO_SPECIES_MATCH`). Otherwise:
+(`NO_SPECIES_MATCH`). Otherwise the table below applies to hits of the family Mycobacteriaceae
+(NCBI taxid 1762: *Mycobacterium* and `MYCOBACTERIUM_SYNONYMS`, `is_mycobacteriaceae`). **A hit of
+any other family is shown by genus alone**, e.g. "Corynebacterium sp.", for every gene, in the
+reports, the preview hit lists and the alignment view (`display_description`). Where tied hits are
+named together (16S, rrs Mtb, rrl, rrl Mtb), the other genera follow the mycobacterial name,
+joined by "/": "M. kansasii complex/Nocardia sp.", "Corynebacterium sp./Nocardia sp.". The other
+genes name the best hit only.
 
 | Target | Species call (per source) |
 |---|---|
@@ -148,12 +154,12 @@ rrl Mtb hits in the reports, from
 | *M. kansasii* complex | "M. kansasii complex" | curated list in cosmic-seq |
 | *M. chelonae* / *M. abscessus* | "M. chelonae/abscessus complex" | NCBI genus *Mycobacteroides* (taxid 670516) |
 | *M. fortuitum* complex | "M. fortuitum complex" | NCBI subgenus *Mycolicibacterium* (taxid 1866885) |
-| *Corynebacterium*, *Nocardia* | genus name | NCBI genus (taxid 1716, 1817) |
 | other complexes | e.g. "M. avium complex (MAC)" | NCBI species groups |
 
 Rules:
 
-- If any tied hit has a group, tied species without one are left out.
+- If any tied mycobacterial hit has a group, tied mycobacterial species without one are left out.
+- The table's *Corynebacterium* and *Nocardia* rows are not used: those hits are named "Genus sp.".
 - A tie across groups names none of them: "Mycobacterium sp.".
 - Ties without any group are joined by epithet: "Mycobacterium szulgai/malmoense".
 - The lookup reads NCBI's split genera (`MYCOBACTERIUM_SYNONYMS`: *Mycobacteroides*,

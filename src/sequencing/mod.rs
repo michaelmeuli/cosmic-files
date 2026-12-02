@@ -60,6 +60,7 @@ pub mod tb_data;
 pub use batch::SampleSusceptibilityRecord;
 
 use serde::{Deserialize, Serialize};
+use std::borrow::Cow;
 
 use erm41::{Erm41LofCall, Erm41Position28, Erm41SusceptibilityCalls};
 use pnca::{PncaSnpCall, PncaSusceptibilityCalls};
@@ -186,11 +187,11 @@ const REF_AMPLICON_RRL_MTB: &str =
 /// join the [`pnca`] pool.
 const REF_AMPLICON_PNCA: &str = include_str!("../../res/sequences/references/pncA_Ber.fasta");
 /// Species → species group (complex) lookup from cosmic-seq (`scripts/04_ncbi_species_groups.py`:
-/// NCBI species groups, NCBI genus Mycobacteroides as the chelonae-abscessus complex, NCBI genus
-/// Corynebacterium (label "Corynebacterium"), NCBI genus Nocardia (label "Nocardia"), NCBI
+/// NCBI species groups, NCBI genus Mycobacteroides as the chelonae-abscessus complex, NCBI
 /// subgenus Mycolicibacterium (taxid 1866885, label "M. fortuitum complex"), and the curated
-/// kansasii complex), copied here by `scripts/sync_cosmic_seq.py`. Tab-separated, columns include `label` and `species`; species use
-/// GTDB's genus *Mycobacterium*.
+/// kansasii complex; its Corynebacterium and Nocardia rows are unused, see
+/// [`display_description`]), copied here by `scripts/sync_cosmic_seq.py`. Tab-separated, columns
+/// include `label` and `species`; species use GTDB's genus *Mycobacterium*.
 const REF_SPECIES_GROUPS: &str = include_str!("../../res/sequences/references/species_groups.tsv");
 
 /// Genera split from *Mycobacterium* in 2018 (Gupta et al.). NCBI uses them, GTDB (and therefore
@@ -256,24 +257,60 @@ pub(crate) fn abscessus_subspecies_desc(description: &str) -> Option<&'static st
     }
 }
 
+/// `true` if a hit description is of the family Mycobacteriaceae (NCBI taxid 1762): genus
+/// *Mycobacterium* or one of [`MYCOBACTERIUM_SYNONYMS`], bracketed or not, or an old defline that
+/// abbreviates it ("M.vaccae").
+pub(crate) fn is_mycobacteriaceae(description: &str) -> bool {
+    let first = description.split_whitespace().next().unwrap_or("");
+    let genus = first.trim_start_matches('[').trim_end_matches(']');
+    genus == "Mycobacterium" || MYCOBACTERIUM_SYNONYMS.contains(&genus) || genus.starts_with("M.")
+}
+
+/// Genera that old NCBI deflines in `myco_rrs.fasta` abbreviate, e.g. "C.otitidis".
+const ABBREVIATED_GENERA: &[(&str, &str)] = &[
+    ("C.", "Corynebacterium"),
+    ("D.", "Dietzia"),
+    ("G.", "Gordonia"),
+    ("N.", "Nocardia"),
+    ("R.", "Rhodococcus"),
+    ("S.", "Skermania"),
+];
+
+/// A hit description as it is shown: unchanged for Mycobacteriaceae ([`is_mycobacteriaceae`]),
+/// else the genus alone, "Genus sp.", without brackets or a GTDB genus suffix ("Rhodococcus_F" →
+/// "Rhodococcus sp."). Only for naming and display: [`SeqIdHit::description`] keeps what the
+/// reference writes.
+pub(crate) fn display_description(description: &str) -> Cow<'_, str> {
+    if is_mycobacteriaceae(description) {
+        return Cow::Borrowed(description);
+    }
+    let Some(first) = description.split_whitespace().next() else {
+        return Cow::Borrowed(description);
+    };
+    let genus = first.trim_start_matches('[').trim_end_matches(']');
+    let genus = ABBREVIATED_GENERA
+        .iter()
+        .find(|(abbreviation, _)| genus.starts_with(abbreviation))
+        .map_or(genus, |&(_, full)| full);
+    let genus = match genus.rsplit_once('_') {
+        Some((base, suffix)) if suffix.chars().all(|c| c.is_ascii_uppercase()) => base,
+        _ => genus,
+    };
+    Cow::Owned(format!("{genus} sp."))
+}
+
 /// `species → label` from the cosmic-seq species group table; columns are found by header name.
-/// A group that is a whole genus (group name = the genus of its species, e.g. "Corynebacterium")
-/// is also keyed by the genus alone, for GTDB species NCBI does not list. Genus Mycobacteroides
-/// is no such group: the table writes its species as *Mycobacterium*.
 fn parse_species_groups(tsv: &str) -> std::collections::HashMap<String, &str> {
     let mut lines = tsv.lines();
     let header: Vec<&str> = lines.next().unwrap_or("").split('\t').collect();
     let column = |name: &str| header.iter().position(|h| h.trim() == name);
-    let (Some(group), Some(label), Some(species)) =
-        (column("group"), column("label"), column("species"))
-    else {
+    let (Some(label), Some(species)) = (column("label"), column("species")) else {
         return std::collections::HashMap::new();
     };
     let mut groups = std::collections::HashMap::new();
     for line in lines {
         let fields: Vec<&str> = line.split('\t').collect();
-        let (Some(group), Some(label), Some(species)) = (
-            fields.get(group).map(|g| g.trim()),
+        let (Some(label), Some(species)) = (
             fields.get(label).map(|l| l.trim()),
             fields.get(species).and_then(|s| canonical_binomial(s)),
         ) else {
@@ -281,9 +318,6 @@ fn parse_species_groups(tsv: &str) -> std::collections::HashMap<String, &str> {
         };
         if label.is_empty() {
             continue;
-        }
-        if species.split(' ').next() == Some(group) {
-            groups.insert(group.to_string(), label);
         }
         groups.insert(species, label);
     }
@@ -293,14 +327,12 @@ fn parse_species_groups(tsv: &str) -> std::collections::HashMap<String, &str> {
 /// Species group label (e.g. "M. kansasii complex") of a hit description. The lookup uses
 /// [`canonical_binomial`], so "Mycobacteroides abscessus subsp. massiliense" and
 /// "[Mycobacterium] chelonae" match the table's "Mycobacterium abscessus" / "... chelonae"; GTDB
-/// suffixes are already stripped by [`parse_multi_fasta`]. A species not in the table falls back
-/// to its genus when the genus is a group (Corynebacterium, Nocardia). `None` for species in no group.
+/// species suffixes are already stripped by [`parse_multi_fasta`]. `None` for species in no group.
+/// Species calls only use the groups of Mycobacteriaceae; other hits are named by
+/// [`display_description`].
 pub(crate) fn species_group(description: &str) -> Option<&'static str> {
-    let binomial = canonical_binomial(description)?;
-    let genus = binomial.split(' ').next().unwrap_or_default();
     SPECIES_GROUPS
-        .get(&binomial)
-        .or_else(|| SPECIES_GROUPS.get(genus))
+        .get(&canonical_binomial(description)?)
         .copied()
 }
 /// pncA CDS + 50bp upstream promoter flank for each M. tuberculosis complex member with a
@@ -1590,7 +1622,7 @@ impl SeqIdHit {
     pub fn format_pairwise_alignment(&self) -> String {
         format_pairwise_alignment(
             &self.accession,
-            &self.description,
+            &display_description(&self.description),
             self.identity,
             self.is_reverse,
             &self.aligned_query,

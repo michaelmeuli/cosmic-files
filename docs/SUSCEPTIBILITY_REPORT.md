@@ -83,6 +83,9 @@ row repeats on every page.
   [mixed read](RESISTANCE.md#4-mixed-read-warnings).
 - The PDF does not show identity values or the file date. The CSV does.
 
+Species outside the family Mycobacteriaceae are reported by genus alone ("Corynebacterium sp.") for
+every gene ([REFERENCES.md](REFERENCES.md#5-from-hits-to-a-species-name)).
+
 What each gene can report:
 
 | Gene | Species columns | Possible verdicts |
