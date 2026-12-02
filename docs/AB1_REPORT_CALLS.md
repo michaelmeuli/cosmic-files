@@ -7,9 +7,13 @@ How to read `ab1_susceptibility_report*.pdf`, written by the AB1 module of cosmi
 - The rules behind the verdicts: [RESISTANCE.md](RESISTANCE.md).
 - A worked example of two reads that disagree: [CASE_2025500636.md](CASE_2025500636.md).
 
-Written from the source in `src/sequencing/` (`ANALYSIS_VERSION` 50). The code decides.
+Written from the source in `src/sequencing/` (`ANALYSIS_VERSION` 52). The code decides.
 
 ## 1. The two columns in general
+
+In the species columns of every gene, a hit outside the family Mycobacteriaceae is named by genus
+alone, e.g. `Corynebacterium sp.`; tied genera are all listed, joined by `/`
+([REFERENCES.md](REFERENCES.md#5-from-hits-to-a-species-name)).
 
 ### Susceptible
 

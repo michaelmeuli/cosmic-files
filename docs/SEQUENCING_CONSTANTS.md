@@ -171,7 +171,7 @@ can silently change calls.
 
 | Name | Value | Defined in | Meaning |
 |---|---|---|---|
-| `ANALYSIS_VERSION` | 50 | [batch.rs](../src/sequencing/batch.rs) | Version of the analysis stored with cached records (see §1). |
+| `ANALYSIS_VERSION` | 52 | [batch.rs](../src/sequencing/batch.rs) | Version of the analysis stored with cached records (see §1). |
 | `MIN_REPORT_READ_LEN` | 100 | [batch.rs](../src/sequencing/batch.rs) | Fewer bases after quality trimming make a read poor: no species, verdict or calls in the reports. |
 | `MIN_REPORT_MEAN_QUALITY` | 20.0 | [batch.rs](../src/sequencing/batch.rs) | A lower mean quality of the trimmed read makes it poor. |
 | `SCHEMA_VERSION` | 1 | [disk_cache.rs](../src/sequencing/disk_cache.rs) | SQLite table layout. A database with another `user_version` is recreated. |

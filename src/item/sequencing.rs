@@ -20,7 +20,8 @@ use crate::sequencing::rrs_mtb::rrs_mtb_statement;
 use crate::sequencing::rrs3end::Rrs3EndPosition1248;
 use crate::sequencing::{
     Ab1Channels, Ab1Read, MAX_HITS_PER_SOURCE, MIN_SEQ_ID_IDENTITY, MoreHits, RefSource, SeqData,
-    SeqIdHit, SusceptibilityCalls, best_snp_hit, hits_from, parse_ab1_quality, parse_ab1_sequence,
+    SeqIdHit, SusceptibilityCalls, best_snp_hit, display_description, hits_from,
+    is_mycobacteriaceae, parse_ab1_quality, parse_ab1_sequence,
     tb_data::{DrVariant, TB_ECOLI_MAPPING},
     trim_to_min_quality,
 };
@@ -154,13 +155,18 @@ fn push_source_section<'a>(
     )));
     details = details.push(widget::text::body(format!(
         "Sequence identity to {}: {:.1}%",
-        best.description, best.identity
+        display_description(&best.description),
+        best.identity
     )));
     for hit in hits.iter().take(MAX_HITS_PER_SOURCE) {
         details = details.push(
-            widget::button::link(format!("{} ({:.1}%)", hit.description, hit.identity))
-                .on_press(Message::OpenSeqAlignment(Box::new((*hit).clone())))
-                .padding(0),
+            widget::button::link(format!(
+                "{} ({:.1}%)",
+                display_description(&hit.description),
+                hit.identity
+            ))
+            .on_press(Message::OpenSeqAlignment(Box::new((*hit).clone())))
+            .padding(0),
         );
     }
     details
@@ -381,15 +387,16 @@ impl Item {
             .sibling_16s_hits(items)
             .and_then(|hits| {
                 hits.first().map(|top| {
-                    top.description.contains("chelonae") || top.description.contains("abscessus")
+                    is_mycobacteriaceae(&top.description)
+                        && (top.description.contains("chelonae")
+                            || top.description.contains("abscessus"))
                 })
             })
             .unwrap_or(false);
         chelonae_abscessus_complex
-            && self
-                .seq_id_hits_cached()
-                .first()
-                .is_some_and(|top| top.description.contains("chelonae"))
+            && self.seq_id_hits_cached().first().is_some_and(|top| {
+                is_mycobacteriaceae(&top.description) && top.description.contains("chelonae")
+            })
     }
 
     pub fn is_marinum(&self, items: &[Item]) -> bool {
@@ -397,7 +404,9 @@ impl Item {
             .sibling_16s_hits(items)
             .and_then(|hits| {
                 hits.first().map(|top| {
-                    top.description.contains("marinum") || top.description.contains("ulcerans")
+                    is_mycobacteriaceae(&top.description)
+                        && (top.description.contains("marinum")
+                            || top.description.contains("ulcerans"))
                 })
             })
             .unwrap_or(false);
@@ -409,7 +418,9 @@ impl Item {
             .sibling_16s_hits(items)
             .and_then(|hits| {
                 hits.first().map(|top| {
-                    top.description.contains("ulcerans") || top.description.contains("marinum")
+                    is_mycobacteriaceae(&top.description)
+                        && (top.description.contains("ulcerans")
+                            || top.description.contains("marinum"))
                 })
             })
             .unwrap_or(false);
@@ -623,7 +634,8 @@ impl Item {
             let best = &hits[0];
             details = details.push(widget::text::body(format!(
                 "Sequence identity to {}: {:.1}%",
-                best.description, best.identity
+                display_description(&best.description),
+                best.identity
             )));
             if let Some(sequence_length_trimmed) = self.metadata.sequence_length_trimmed() {
                 details = details.push(widget::text::body(format!(
@@ -643,9 +655,13 @@ impl Item {
             ));
             for hit in hits.iter().take(MAX_HITS_PER_SOURCE) {
                 details = details.push(
-                    widget::button::link(format!("{}: {:.1}%", hit.description, hit.identity,))
-                        .on_press(Message::OpenSeqAlignment(Box::new(hit.clone())))
-                        .padding(0),
+                    widget::button::link(format!(
+                        "{}: {:.1}%",
+                        display_description(&hit.description),
+                        hit.identity,
+                    ))
+                    .on_press(Message::OpenSeqAlignment(Box::new(hit.clone())))
+                    .padding(0),
                 );
             }
             if self.metadata.is_abscessus_seq_id() || self.metadata.is_bolletii_seq_id() {
@@ -1582,7 +1598,8 @@ impl Item {
             let best = &hits[0];
             details = details.push(widget::text::body(format!(
                 "Sequence identity to {}: {:.1}%",
-                best.description, best.identity
+                display_description(&best.description),
+                best.identity
             )));
             if let Some(sequence_length_trimmed) = self.metadata.sequence_length_trimmed() {
                 details = details.push(widget::text::body(format!(

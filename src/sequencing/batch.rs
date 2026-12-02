@@ -24,10 +24,11 @@ use super::{
     MIN_SEQ_ID_IDENTITY, RefSource, SeqIdHit, SusceptibilityCalls, best_snp_hit,
     canonical_binomial,
     disk_cache::DiskCache,
+    display_description,
     erm41::{Erm41SusceptibilityCalls, identify_sequence_erm41, is_susceptible_erm41},
     hits_from,
     hsp65::identify_sequence_hsp65,
-    parse_ab1_quality, parse_ab1_sequence,
+    is_mycobacteriaceae, parse_ab1_quality, parse_ab1_sequence,
     pnca::{PncaSusceptibilityCalls, identify_sequence_pnca, is_susceptible_pnca},
     retain_cacheable,
     rpob::{RpobSusceptibilityCalls, identify_sequence_rpob, is_susceptible_rpob},
@@ -349,7 +350,9 @@ fn poor_read_reason(seq: Option<&[u8]>, qual: Option<&[u8]>) -> Option<String> {
 /// 50: poor reads (short or low quality) get no species, calls or verdict.
 /// 51: a best hit below 96 % names no species ([`NO_SPECIES_MATCH`]); NCBI rpoB pool adds the
 ///     *Tsukamurella* type strains.
-pub(crate) const ANALYSIS_VERSION: u32 = 51;
+/// 52: hits outside Mycobacteriaceae are named "Genus sp." for every gene; tied genera are all
+///     listed.
+pub(crate) const ANALYSIS_VERSION: u32 = 52;
 
 impl SampleSusceptibilityRecord {
     /// Highest identity over both reference sources; the report filters on this, so targets
@@ -402,7 +405,9 @@ pub(crate) fn species_call(gene: Option<Ab1Gene>, hits: &[&SeqIdHit]) -> Option<
         Some(Ab1Gene::Rrs3End) => species_from_16s3end(hits, &[]),
         Some(Ab1Gene::RpoB(_)) => species_from_rpob_hits(hits),
         Some(_) if named_from_all_hits(gene) => species_from_covering_hits(hits),
-        _ => hits.first().map(|h| h.description.clone()),
+        _ => hits
+            .first()
+            .map(|h| display_description(&h.description).into_owned()),
     }
 }
 
@@ -572,13 +577,30 @@ fn join_epithets(ties: &[&SeqIdHit]) -> Option<String> {
 /// matches MAC references.
 const UNGROUPED_16S_ACCESSIONS: &[&str] = &["GCF_003284975.1"];
 
-/// For 16S hits: 16S does not separate the members of a complex, so if any tied hit belongs to a
-/// species group ([`species_group`], cosmic-seq `species_groups.tsv`), the call is the group
-/// alone, e.g. "M. kansasii complex", and tied species in no group are left out. A tie that spans
-/// several groups reads "Mycobacterium sp.". Ties without any group are joined by epithet as in
-/// [`join_epithets`]. Hits in [`UNGROUPED_16S_ACCESSIONS`] count as having no group.
+/// For 16S hits: the tied Mycobacteriaceae hits are named by [`mycobacterial_call`], tied hits of
+/// other families by genus alone ([`display_description`], e.g. "Corynebacterium sp."), and all
+/// names are joined by "/", Mycobacteriaceae first.
 pub(crate) fn species_from_16s_hits(hits: &[&SeqIdHit]) -> Option<String> {
-    let ties = tied_hits(hits);
+    let (family, others): (Vec<&SeqIdHit>, Vec<&SeqIdHit>) = tied_hits(hits)
+        .into_iter()
+        .partition(|hit| is_mycobacteriaceae(&hit.description));
+    let mut names: Vec<String> = mycobacterial_call(&family).into_iter().collect();
+    for hit in others {
+        let name = display_description(&hit.description).into_owned();
+        if !names.contains(&name) {
+            names.push(name);
+        }
+    }
+    (!names.is_empty()).then(|| names.join("/"))
+}
+
+/// Name of tied Mycobacteriaceae 16S hits: 16S does not separate the members of a complex, so if
+/// any of them belongs to a species group ([`species_group`], cosmic-seq `species_groups.tsv`),
+/// the call is the group alone, e.g. "M. kansasii complex", and tied species in no group are left
+/// out. A tie that spans several groups reads "Mycobacterium sp.". Ties without any group are
+/// joined by epithet as in [`join_epithets`]. Hits in [`UNGROUPED_16S_ACCESSIONS`] count as
+/// having no group.
+fn mycobacterial_call(ties: &[&SeqIdHit]) -> Option<String> {
     let mut groups: Vec<&str> = Vec::new();
     for label in ties
         .iter()
@@ -590,7 +612,7 @@ pub(crate) fn species_from_16s_hits(hits: &[&SeqIdHit]) -> Option<String> {
         }
     }
     match groups.as_slice() {
-        [] => join_epithets(&ties),
+        [] => join_epithets(ties),
         [group] => Some((*group).to_string()),
         _ => Some("Mycobacterium sp.".to_string()),
     }
@@ -644,7 +666,7 @@ fn species_from_16s3end(hits: &[&SeqIdHit], sibling: &[&SeqIdHit]) -> Option<Str
         Some(Rrs3EndPosition1248::A1248) if supported => "Mycobacterium marinum",
         Some(Rrs3EndPosition1248::G1248) if supported => "Mycobacterium ulcerans",
         _ => {
-            let top = first.description.replacen("Mycobacterium ", "M. ", 1);
+            let top = display_description(&first.description).replacen("Mycobacterium ", "M. ", 1);
             return Some(format!("not diagnostic (top: {top})"));
         }
     };
@@ -699,11 +721,14 @@ fn resolve_rrs3end_species(records: &mut [SampleSusceptibilityRecord]) {
 
 /// For rpoB hits, the best hit's description as the reference writes it: rpoB resolves species
 /// and subspecies, so ties are not joined and no complex label is used. *M. abscessus*
-/// subspecies are named like erm(41) ([`super::abscessus_subspecies_desc`]).
+/// subspecies are named like erm(41) ([`super::abscessus_subspecies_desc`]), hits outside
+/// Mycobacteriaceae by genus alone ([`display_description`]).
 pub(crate) fn species_from_rpob_hits(hits: &[&SeqIdHit]) -> Option<String> {
     hits.first().map(|hit| {
-        super::abscessus_subspecies_desc(&hit.description)
-            .map_or_else(|| hit.description.clone(), str::to_string)
+        super::abscessus_subspecies_desc(&hit.description).map_or_else(
+            || display_description(&hit.description).into_owned(),
+            str::to_string,
+        )
     })
 }
 
@@ -1972,7 +1997,7 @@ mod tests {
         }
         assert_eq!(
             call(&[("Nocardia abscessus", 99.0)]),
-            Some("Nocardia abscessus".to_string())
+            Some("Nocardia sp.".to_string())
         );
         assert_eq!(call(&[]), None);
     }
@@ -2022,31 +2047,61 @@ mod tests {
     }
 
     #[test]
-    fn species_16s_corynebacterium_genus() {
+    fn species_outside_mycobacteriaceae_is_genus_sp() {
+        let corynebacterium = Some("Corynebacterium sp.".to_string());
         assert_eq!(
             call_16s(&[
                 ("Corynebacterium striatum", 99.5),
                 ("Corynebacterium simulans", 99.5)
             ]),
-            Some("Corynebacterium".to_string())
+            corynebacterium
         );
-        // A GTDB species NCBI does not list gets the genus group too.
+        // Old defline that abbreviates the genus.
+        assert_eq!(call_16s(&[("C.otitidis gene", 99.5)]), corynebacterium);
+        // GTDB genus suffix.
         assert_eq!(
-            species_group("Corynebacterium camporealense"),
-            Some("Corynebacterium")
+            call_16s(&[("Rhodococcus_F wratislaviensis", 99.5)]),
+            Some("Rhodococcus sp.".to_string())
         );
-        // Genus Mycobacteroides (written as Mycobacterium) does not make every Mycobacterium a group.
-        assert_eq!(species_group("Mycobacterium gordonae"), None);
-    }
-
-    #[test]
-    fn species_16s_nocardia_genus() {
+        // Tied genera are all listed, Mycobacteriaceae first.
         assert_eq!(
-            call_16s(&[("Nocardia asteroides", 99.5), ("Nocardia canadensis", 99.5)]),
-            Some("Nocardia".to_string())
+            call_16s(&[
+                ("Corynebacterium striatum", 99.5),
+                ("Nocardia asteroides", 99.5)
+            ]),
+            Some("Corynebacterium sp./Nocardia sp.".to_string())
         );
-        // A species missing from the table (e.g. GTDB-only) gets the genus group too.
-        assert_eq!(species_group("Nocardia notlisted"), Some("Nocardia"));
+        assert_eq!(
+            call_16s(&[
+                ("Nocardia asteroides", 99.5),
+                ("Mycobacterium kansasii", 99.5)
+            ]),
+            Some("M. kansasii complex/Nocardia sp.".to_string())
+        );
+        // rpoB, hsp65, erm(41), pncA and the 3'-end "top:" text.
+        let hits = [hit("Corynebacterium mastitidis", 99.0)];
+        let refs: Vec<&SeqIdHit> = hits.iter().collect();
+        for gene in [
+            Ab1Gene::RpoB(RpoBRegion::Ntm),
+            Ab1Gene::Hsp65,
+            Ab1Gene::Erm41,
+            Ab1Gene::PncA,
+        ] {
+            assert_eq!(species_call(Some(gene), &refs), corynebacterium);
+        }
+        assert_eq!(
+            species_from_16s3end(&refs, &[]).as_deref(),
+            Some("not diagnostic (top: Corynebacterium sp.)")
+        );
+        // Mycobacteriaceae keep their species.
+        for description in [
+            "Mycobacteroides chelonae",
+            "[Mycobacterium] chelonae",
+            "Mycolicibacter terrae",
+            "M.vaccae 16S",
+        ] {
+            assert_eq!(super::super::display_description(description), description);
+        }
     }
 
     #[test]
@@ -2117,7 +2172,7 @@ mod tests {
         // "abscessus" in another genus is no longer caught by a substring rule.
         assert_eq!(
             call_16s(&[("Gordonia abscessus", 99.0)]),
-            Some("Gordonia abscessus".to_string())
+            Some("Gordonia sp.".to_string())
         );
         assert_eq!(call_16s(&[]), None);
     }
