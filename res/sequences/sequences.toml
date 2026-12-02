@@ -66,6 +66,97 @@ locus_tag = "Rv0667"           # rpoB CDS — WHO catalogue codon numbering (RRD
 output    = "rpob/rpob_h37rv.fasta"
 
 
+# --- rpoB: Tsukamurella type strains ---
+# Appended to myco_rpob.fasta (NCBI source). The `type_material` query in build.rs misses them:
+# their rpoB sits in genome records above its 4500 bp length cap. Full rpoB CDS each.
+# T. hominis is missing: only a 284 bp partial rpoB was found.
+
+[[append]]
+accession = "NC_014158.1"          # T. paurometabola DSM 20162
+seq_start = 765706
+seq_stop  = 769218
+fasta     = "myco_rpob.fasta"
+
+[[append]]
+accession = "NZ_FNSA01000003.1"    # T. tyrosinosolvens DSM 44234
+seq_start = 703566
+seq_stop  = 707116
+fasta     = "myco_rpob.fasta"
+
+[[append]]
+accession = "NZ_CM200273.1"        # T. inchonensis ATCC 700082
+seq_start = 743542
+seq_stop  = 747092
+fasta     = "myco_rpob.fasta"
+
+[[append]]
+accession = "NZ_FNLF01000002.1"    # T. pulmonis DSM 44142
+seq_start = 4079759
+seq_stop  = 4083274
+strand    = 2
+fasta     = "myco_rpob.fasta"
+
+[[append]]
+accession = "NZ_VIGW01000002.1"    # T. asaccharolytica HKU71
+seq_start = 49841
+seq_stop  = 53391
+strand    = 2
+fasta     = "myco_rpob.fasta"
+
+[[append]]
+accession = "NZ_VIGX01000002.1"    # T. conjunctivitidis HKU72
+seq_start = 262756
+seq_stop  = 266306
+fasta     = "myco_rpob.fasta"
+
+[[append]]
+accession = "NZ_VIGV01000005.1"    # T. sputi HKU70
+seq_start = 105676
+seq_stop  = 109226
+strand    = 2
+fasta     = "myco_rpob.fasta"
+
+[[append]]
+accession = "NZ_JBTHRM010000003.1" # T. ocularis HKU63
+seq_start = 681796
+seq_stop  = 685346
+strand    = 2
+fasta     = "myco_rpob.fasta"
+
+[[append]]
+accession = "NZ_LSRE01000050.1"    # T. pseudospumae JCM 13375
+seq_start = 589075
+seq_stop  = 592593
+strand    = 2
+fasta     = "myco_rpob.fasta"
+
+[[append]]
+accession = "NZ_BAAGVH010000003.1" # T. serpentis JCM 31017
+seq_start = 310088
+seq_stop  = 313638
+fasta     = "myco_rpob.fasta"
+
+[[append]]
+accession = "NZ_JBHTGI010000001.1" # T. soli JCM 17688
+seq_start = 2877511
+seq_stop  = 2881101
+strand    = 2
+fasta     = "myco_rpob.fasta"
+
+[[append]]
+accession = "NZ_JAAXOQ010000002.1" # T. spumae DSM 44113
+seq_start = 250484
+seq_stop  = 254002
+fasta     = "myco_rpob.fasta"
+
+[[append]]
+accession = "NZ_BAAAII010000002.1" # T. strandjordii JCM 11487
+seq_start = 727882
+seq_stop  = 731394
+strand    = 2
+fasta     = "myco_rpob.fasta"
+
+
 # Direct accession (no locus_tag / coordinates) — fetches the accession as-is:
 # [[genome]]
 # accession = "AB123456.1"   # M. example strain — hsp65

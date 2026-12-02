@@ -844,6 +844,36 @@ mod tests {
         }
     }
 
+    /// The type-strain regions appended through `sequences.toml`; a failed fetch only warns at
+    /// build time.
+    #[test]
+    fn ntm_pool_has_tsukamurella_type_strains() {
+        for acc in [
+            "NC_014158.1",
+            "NZ_FNSA01000003.1",
+            "NZ_CM200273.1",
+            "NZ_FNLF01000002.1",
+            "NZ_VIGW01000002.1",
+            "NZ_VIGX01000002.1",
+            "NZ_VIGV01000005.1",
+            "NZ_JBTHRM010000003.1",
+            "NZ_LSRE01000050.1",
+            "NZ_BAAGVH010000003.1",
+            "NZ_JBHTGI010000001.1",
+            "NZ_JAAXOQ010000002.1",
+            "NZ_BAAAII010000002.1",
+        ] {
+            assert!(
+                RPOB_REFS_NTM.iter().any(|(source, a, desc, _)| {
+                    *source == RefSource::Ncbi
+                        && a.starts_with(acc)
+                        && desc.starts_with("Tsukamurella ")
+                }),
+                "{acc} missing from myco_rpob.fasta: check its [[append]] entry in sequences.toml"
+            );
+        }
+    }
+
     #[test]
     fn every_region_has_mtb_references() {
         for region in [

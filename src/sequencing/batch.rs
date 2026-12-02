@@ -347,7 +347,9 @@ fn poor_read_reason(seq: Option<&[u8]>, qual: Option<&[u8]>) -> Option<String> {
 /// 48: Mtb rrs reads are named by their species group like 16S reads, from all tied hits.
 /// 49: rrl and Mtb rrl reads are named like that too.
 /// 50: poor reads (short or low quality) get no species, calls or verdict.
-pub(crate) const ANALYSIS_VERSION: u32 = 50;
+/// 51: a best hit below 96 % names no species ([`NO_SPECIES_MATCH`]); NCBI rpoB pool adds the
+///     *Tsukamurella* type strains.
+pub(crate) const ANALYSIS_VERSION: u32 = 51;
 
 impl SampleSusceptibilityRecord {
     /// Highest identity over both reference sources; the report filters on this, so targets
@@ -383,8 +385,17 @@ impl SampleSusceptibilityRecord {
     }
 }
 
-/// Species call for `gene` from the hits of one reference source.
-fn species_call(gene: Option<Ab1Gene>, hits: &[&SeqIdHit]) -> Option<String> {
+/// Species call of a source whose best hit is below [`MIN_SEQ_ID_IDENTITY`]: the closest
+/// reference is too far from the read to name it. ASCII, for the PDF's built-in font.
+pub(crate) const NO_SPECIES_MATCH: &str = "no match >= 96%";
+
+/// Species call for `gene` from the hits of one reference source (sorted by identity, best
+/// first). `None` without hits, [`NO_SPECIES_MATCH`] if the best one is below
+/// [`MIN_SEQ_ID_IDENTITY`].
+pub(crate) fn species_call(gene: Option<Ab1Gene>, hits: &[&SeqIdHit]) -> Option<String> {
+    if hits.first()?.identity < MIN_SEQ_ID_IDENTITY {
+        return Some(NO_SPECIES_MATCH.to_string());
+    }
     match gene {
         Some(Ab1Gene::Rrs16S) => species_from_16s_hits(hits),
         // Without the sample's 16S read; `resolve_rrs3end_species` adds it after the scan.
@@ -1780,6 +1791,30 @@ mod tests {
             rrl_position_2058_2059_opt: None,
             rrl_hidden_peak_opt: None,
         }
+    }
+
+    #[test]
+    fn weak_best_hit_names_no_species() {
+        for gene in [
+            Ab1Gene::RpoB(RpoBRegion::Ntm),
+            Ab1Gene::Rrs16S,
+            Ab1Gene::Rrs3End,
+            Ab1Gene::Hsp65,
+        ] {
+            let weak = hit("Mycobacterium phocaicum", MIN_SEQ_ID_IDENTITY - 0.1);
+            assert_eq!(
+                species_call(Some(gene), &[&weak]).as_deref(),
+                Some(NO_SPECIES_MATCH),
+                "{gene:?}"
+            );
+            assert_eq!(species_call(Some(gene), &[]), None, "{gene:?}");
+        }
+        let enough = hit("Mycobacterium phocaicum", MIN_SEQ_ID_IDENTITY);
+        assert_eq!(
+            species_call(Some(Ab1Gene::RpoB(RpoBRegion::Ntm)), &[&enough]).as_deref(),
+            Some("Mycobacterium phocaicum")
+        );
+        assert!(NO_SPECIES_MATCH.contains(&format!("{MIN_SEQ_ID_IDENTITY:.0}%")));
     }
 
     #[test]

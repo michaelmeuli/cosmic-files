@@ -10,7 +10,9 @@ use super::{Item, ItemMetadata};
 use crate::fl;
 use crate::location::Location;
 use crate::sequencing::ab1_filename::Ab1GeneSet;
-use crate::sequencing::batch::{Ab1Gene, RpoBRegion, parse_ab1_filename};
+use crate::sequencing::batch::{
+    Ab1Gene, NO_SPECIES_MATCH, RpoBRegion, parse_ab1_filename, species_call,
+};
 use crate::sequencing::erm41::{Erm41SusceptibilityCalls, is_susceptible_erm41_by_lof_snps};
 use crate::sequencing::rrl::{RrlPosition2058_2059, RrlSusceptibilityCalls};
 use crate::sequencing::rrl_mtb::rrl_mtb_statement;
@@ -416,17 +418,17 @@ impl Item {
 
     /// Species call of the sample's sibling 16S read from the `source` references.
     pub fn species_from_16s_sibling(&self, items: &[Item], source: RefSource) -> Option<String> {
-        self.sibling_16s_hits(items).and_then(|hits| {
-            crate::sequencing::batch::species_from_16s_hits(&hits_from(&hits, source))
-        })
+        self.sibling_16s_hits(items)
+            .and_then(|hits| species_call(Some(Ab1Gene::Rrs16S), &hits_from(&hits, source)))
     }
 
     /// Species call of this rpoB read from the `source` references.
     pub fn species_from_rpob_hits(&self, source: RefSource) -> Option<String> {
-        crate::sequencing::batch::species_from_rpob_hits(&hits_from(
-            &self.seq_id_hits_cached(),
-            source,
-        ))
+        // The naming rule is the same for every rpoB region.
+        species_call(
+            Some(Ab1Gene::RpoB(RpoBRegion::Ntm)),
+            &hits_from(&self.seq_id_hits_cached(), source),
+        )
     }
 
     pub fn is_rrl_ntm(&self) -> bool {
@@ -864,13 +866,16 @@ impl Item {
                 self.species_from_16s_sibling(items, source)
             });
 
-            // The Mtb regions have GTDB references only; don't report a missing NCBI call.
+            // The Mtb regions have GTDB references only; don't report a missing NCBI call. For
+            // the NTM region both sources have references, so one without cached hits had none
+            // reaching the identity filter.
             let rpob_sources: Vec<RefSource> = RefSource::ALL
                 .into_iter()
-                .filter(|&s| hits.iter().any(|h| h.source == s))
+                .filter(|&s| !region.is_mtb() || hits.iter().any(|h| h.source == s))
                 .collect();
             details = push_species_calls(details, "rpoB", &rpob_sources, |source| {
                 self.species_from_rpob_hits(source)
+                    .or_else(|| (!region.is_mtb()).then(|| NO_SPECIES_MATCH.to_string()))
             });
 
             if self.is_chelonae(items) {
@@ -1003,7 +1008,7 @@ impl Item {
             }
 
             details = push_species_calls(details, "16S", &RefSource::ALL, |source| {
-                crate::sequencing::batch::species_from_16s_hits(&hits_from(&hits, source))
+                species_call(Some(Ab1Gene::Rrs16S), &hits_from(&hits, source))
             });
 
             details = push_source_section(details, &hits, RefSource::Ncbi, "16S");

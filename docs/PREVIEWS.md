@@ -52,7 +52,8 @@ length and quality. Each hit link opens the pairwise alignment as a text file.
 
 The heading of each pane is the lab's protocol number (without revision). In species panes, hits
 appear in separate **NCBI database** and **GTDB database** sections; a source without hits is
-left out.
+left out. A species call whose best hit is below 96 % reads `no match >= 96%`, also after **Show
+alignments below 96% identity**. The NTM rpoB pane shows this for a source with no cached hit.
 
 ## 4. What each pane shows
 
