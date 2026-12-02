@@ -160,13 +160,9 @@ fn push_source_section<'a>(
     )));
     for hit in hits.iter().take(MAX_HITS_PER_SOURCE) {
         details = details.push(
-            widget::button::link(format!(
-                "{} ({:.1}%)",
-                display_description(&hit.description),
-                hit.identity
-            ))
-            .on_press(Message::OpenSeqAlignment(Box::new((*hit).clone())))
-            .padding(0),
+            widget::button::link(format!("{} ({:.1}%)", hit.description, hit.identity))
+                .on_press(Message::OpenSeqAlignment(Box::new((*hit).clone())))
+                .padding(0),
         );
     }
     details
@@ -655,13 +651,9 @@ impl Item {
             ));
             for hit in hits.iter().take(MAX_HITS_PER_SOURCE) {
                 details = details.push(
-                    widget::button::link(format!(
-                        "{}: {:.1}%",
-                        display_description(&hit.description),
-                        hit.identity,
-                    ))
-                    .on_press(Message::OpenSeqAlignment(Box::new(hit.clone())))
-                    .padding(0),
+                    widget::button::link(format!("{}: {:.1}%", hit.description, hit.identity,))
+                        .on_press(Message::OpenSeqAlignment(Box::new(hit.clone())))
+                        .padding(0),
                 );
             }
             if self.metadata.is_abscessus_seq_id() || self.metadata.is_bolletii_seq_id() {

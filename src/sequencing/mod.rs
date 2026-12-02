@@ -278,10 +278,11 @@ const ABBREVIATED_GENERA: &[(&str, &str)] = &[
     ("S.", "Skermania"),
 ];
 
-/// A hit description as it is shown: unchanged for Mycobacteriaceae ([`is_mycobacteriaceae`]),
-/// else the genus alone, "Genus sp.", without brackets or a GTDB genus suffix ("Rhodococcus_F" →
-/// "Rhodococcus sp."). Only for naming and display: [`SeqIdHit::description`] keeps what the
-/// reference writes.
+/// A hit description as species calls and identity lines show it: unchanged for Mycobacteriaceae
+/// ([`is_mycobacteriaceae`]), else the genus alone, "Genus sp.", without brackets or a GTDB genus
+/// suffix ("Rhodococcus_F" → "Rhodococcus sp."). Only for naming and display:
+/// [`SeqIdHit::description`] keeps what the reference writes, and the preview's alignment links and
+/// the alignment view show that.
 pub(crate) fn display_description(description: &str) -> Cow<'_, str> {
     if is_mycobacteriaceae(description) {
         return Cow::Borrowed(description);
@@ -1668,7 +1669,7 @@ impl SeqIdHit {
     pub fn format_pairwise_alignment(&self) -> String {
         format_pairwise_alignment(
             &self.accession,
-            &display_description(&self.description),
+            &self.description,
             self.identity,
             self.is_reverse,
             &self.aligned_query,
