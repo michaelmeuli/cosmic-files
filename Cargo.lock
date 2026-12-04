@@ -1665,7 +1665,7 @@ dependencies = [
 
 [[package]]
 name = "cosmic-files"
-version = "1.11.0"
+version = "1.12.0"
 dependencies = [
  "anyhow",
  "async-ssh2-tokio",
@@ -1747,7 +1747,7 @@ dependencies = [
 
 [[package]]
 name = "cosmic-files-applet"
-version = "1.11.0"
+version = "1.12.0"
 dependencies = [
  "cosmic-files",
  "log",
@@ -1756,7 +1756,7 @@ dependencies = [
 
 [[package]]
 name = "cosmic-files-thumbnailer"
-version = "1.11.0"
+version = "1.12.0"
 dependencies = [
  "image",
  "pelite",
