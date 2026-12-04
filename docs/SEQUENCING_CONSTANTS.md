@@ -192,6 +192,7 @@ can silently change calls.
 | `HOST` | `shop.microsynth.com` | [microsynth.rs](../src/sequencing/microsynth.rs) | SFTP server. |
 | `PORT` | 22 | [microsynth.rs](../src/sequencing/microsynth.rs) | SFTP port. |
 | `MANIFEST_NAME` | `.microsynth_sync.json` | [microsynth.rs](../src/sequencing/microsynth.rs) | Records the archives already extracted. |
+| `PENDING_NAME` | `.microsynth_pending.json` | [microsynth.rs](../src/sequencing/microsynth.rs) | Synced `.ab1` files not yet in a new-files report; survives a restart. |
 | `POLL_INTERVAL` | 15 min | [microsynth.rs](../src/sequencing/microsynth.rs) | Interval of the Microsynth poll after the sync at launch. |
 | `CONNECT_TIMEOUT` | 60 s | [microsynth.rs](../src/sequencing/microsynth.rs) | SSH connect and login. |
 | `LIST_TIMEOUT` | 5 min | [microsynth.rs](../src/sequencing/microsynth.rs) | Listing the order folders. |

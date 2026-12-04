@@ -122,6 +122,12 @@ keeps its cache stamp and isn't aligned again.
   (see [`REPORTS.md`](REPORTS.md#3-new-microsynth-files)). Files that arrive during the scan stay
   in `pending_new_ab1` for the queued scan. A file is considered once, by the first scan that
   started after it was written and returned records.
+- **Restarts.** The sync also records each file it writes in
+  `ab1_scan_path/.microsynth_pending.json` (`microsynth::add_pending`), and the scan adds the
+  files listed there to `scanning_new_ab1` too. `report_new_files` drops the files it dealt with
+  from that list (`remove_pending`). If the app is closed between a sync and the end of its scan,
+  the next run's first scan still reports those files, even though its sync writes nothing (the
+  files are already on disk).
 - **Failed scans.** When the scan task fails (panics), the reports are left unchanged and its
   new files go back to `pending_new_ab1`. A scan that returns no records also keeps them there.
 - **Path changed during a scan.** `Ab1ScanComplete` carries the scanned path. When it no longer
@@ -163,6 +169,7 @@ minutes.
 | Disk preview cache (`ab1_preview_cache.sqlite`) | After a preview alignment | Preview | Never pruned |
 | In-memory `AB1_SEQ_CACHE` | Preload, every scan hit and miss, preview | UI thread when building file items | Process exit; stale stamps are ignored |
 | `.microsynth_sync.json` | End of every sync | Start of every sync | — |
+| `.microsynth_pending.json` | During a sync, after each archive or file that wrote `.ab1` files | Start of every scan of `ab1_scan_path` | Entries: by `report_new_files`; the file itself once empty |
 
 - **Startup preload** (`PreloadAb1Cache`) runs alongside the first sync. Cached results then
   show in the file list right away, while the startup sync may take a while. It opens the
