@@ -107,6 +107,7 @@ pub fn context_menu(
     let mut selected_mount_point = 0;
     let mut selected_client_point = 0;
     let mut selected_remote_paths: Vec<PathBuf> = Vec::new();
+    let mut selected_ab1 = 0;
     let mut any_trash_item = false;
     if let Some(items) = tab.items_opt() {
         for item in items {
@@ -116,6 +117,14 @@ pub fn context_menu(
                     selected_mount_point += i32::from(item.is_mount_point);
                     selected_client_point += i32::from(item.is_client_point);
                     selected_dir += 1;
+                }
+                if let Some(Location::Path(path) | Location::Desktop(path, ..)) = &item.location_opt
+                    && !item.metadata.is_dir()
+                    && path
+                        .extension()
+                        .is_some_and(|ext| ext.eq_ignore_ascii_case("ab1"))
+                {
+                    selected_ab1 += 1;
                 }
                 if let Some(Location::Remote(_, _, Some(path))) = &item.location_opt {
                     selected_remote_paths.push(path.clone());
@@ -223,6 +232,10 @@ pub fn context_menu(
                         fl!("open-item-location"),
                         Action::OpenItemLocation,
                     ));
+                }
+                if selected_ab1 == selected {
+                    children.push(menu::Item::Divider);
+                    children.push(menu_item(fl!("blast-at-ncbi"), Action::BlastAtNcbi));
                 }
                 // All selected items are directories
                 if selected == selected_dir && matches!(tab.mode, tab::Mode::App) {

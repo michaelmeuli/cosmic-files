@@ -148,6 +148,7 @@ pub enum Action {
     CosmicSettingsDesktop,
     CosmicSettingsDisplays,
     CosmicSettingsWallpaper,
+    BlastAtNcbi,
     DesktopViewOptions,
     Delete,
     DownloadTo,
@@ -230,6 +231,7 @@ impl Action {
             Self::CosmicSettingsDesktop => Message::CosmicSettings("desktop"),
             Self::CosmicSettingsDisplays => Message::CosmicSettings("displays"),
             Self::CosmicSettingsWallpaper => Message::CosmicSettings("wallpaper"),
+            Self::BlastAtNcbi => Message::BlastAtNcbi(entity_opt),
             Self::Delete => Message::Delete(entity_opt),
             Self::DesktopViewOptions => Message::DesktopViewOptions,
             Self::DownloadTo => Message::DownloadTo(entity_opt),
@@ -361,6 +363,8 @@ impl MenuAction for NavMenuAction {
 #[derive(Clone, Debug)]
 pub enum Message {
     AddToSidebar(Option<Entity>),
+    BlastAtNcbi(Option<Entity>),
+    BlastAtNcbiOpen(String),
     AppTheme(AppTheme),
     ClientItems(ClientKey, ClientItems),
     ClientResult(ClientKey, ClientItem, Result<bool, String>),
@@ -4570,6 +4574,29 @@ impl Application for App {
                 if self.core.main_window_id().is_none() && self.pending_operations.is_empty() {
                     // Exit if window is closed and there are no pending operations
                     process::exit(0);
+                }
+            }
+            Message::BlastAtNcbi(entity_opt) => {
+                let paths: Vec<PathBuf> = self.selected_paths(entity_opt).collect();
+                if !paths.is_empty() {
+                    return cosmic::task::future(async move {
+                        let fasta = tokio::task::spawn_blocking(move || {
+                            crate::sequencing::blast::fasta_for_ab1_files(&paths)
+                        })
+                        .await
+                        .unwrap_or_default();
+                        Message::BlastAtNcbiOpen(fasta)
+                    });
+                }
+            }
+            Message::BlastAtNcbiOpen(fasta) => {
+                if fasta.is_empty() {
+                    log::warn!("BLAST: no sequence in the selected AB1 files");
+                } else {
+                    let page = std::env::temp_dir().join("cosmic-files-blast.html");
+                    if let Err(err) = crate::sequencing::blast::open_ncbi_blast(&fasta, &page) {
+                        log::warn!("failed to open NCBI BLAST: {err}");
+                    }
                 }
             }
             Message::LaunchUrl(url) => match open::that_detached(&url) {
