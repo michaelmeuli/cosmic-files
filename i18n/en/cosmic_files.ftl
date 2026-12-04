@@ -416,6 +416,7 @@ sort-largest-to-smallest = Largest to smallest
 menu-tb-profiler-settings = TB profiler settings...
 tb-profiler-settings = TB profiler settings
 run-tb-profiler = Run TB-Profiler
+blast-at-ncbi = BLAST at NCBI
 delete-tb-profiler-results = Delete TB-Profiler results
 delete-remote-files = Delete Remote files
 delete-remote-file = Delete Remote file

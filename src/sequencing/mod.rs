@@ -37,6 +37,7 @@
 pub mod ab1_filename;
 pub mod batch;
 pub mod bed;
+pub mod blast;
 pub(crate) mod disk_cache;
 #[cfg(feature = "russh")]
 pub mod email_notify;
@@ -1425,12 +1426,14 @@ fn abif_tag_bytes(data: &[u8], name: &[u8]) -> Option<Vec<u8>> {
     find(2).or_else(|| find(1)).map(<[u8]>::to_vec)
 }
 
-/// Tries the edited basecalls (PBAS tag 2) first, falling back to raw basecalls (PBAS tag 1).
+/// Basecalls as called by the basecaller (PBAS tag 2), falling back to the user-edited
+/// basecalls (PBAS tag 1) when tag 2 is missing. Hand edits are therefore ignored when both exist.
 pub fn parse_ab1_sequence(data: &[u8]) -> Option<Vec<u8>> {
     abif_tag_bytes(data, b"PBAS")
 }
 
-/// Tries edited quality scores (PCON tag 2) first, falling back to raw (PCON tag 1).
+/// Quality values as called by the basecaller (PCON tag 2), falling back to the user-edited
+/// ones (PCON tag 1) when tag 2 is missing.
 /// Each byte is a Phred quality score corresponding to the base at the same index in PBAS.
 pub fn parse_ab1_quality(data: &[u8]) -> Option<Vec<u8>> {
     abif_tag_bytes(data, b"PCON")
@@ -1440,7 +1443,8 @@ impl Ab1Channels {
     /// Parse an AB1 chromatogram from raw file bytes.
     ///
     /// Returns `None` if the data is not a valid ABIF file or required tags are missing.
-    /// Prefers edited/analyzed data (PBAS 2, PLOC 2, DATA 9–12) over raw (PBAS 1, PLOC 1, DATA 1–4).
+    /// Prefers the basecaller's calls and peak locations (PBAS 2, PLOC 2) over the user-edited
+    /// ones (PBAS 1, PLOC 1), and the analyzed traces (DATA 9–12) over the raw traces (DATA 1–4).
     pub fn from_bytes(data: &[u8]) -> Option<Self> {
         let entries = abif_entries(data)?;
 
@@ -2107,7 +2111,7 @@ mod tests {
     use super::abif;
 
     #[test]
-    fn abif_tags_prefer_edited_and_read_inline_data() {
+    fn abif_tags_prefer_basecaller_and_read_inline_data() {
         let file = abif(&[
             (b"PBAS", 1, b"ACGTACGT"),
             (b"PBAS", 2, b"TTTTGGGG"),
@@ -2121,9 +2125,9 @@ mod tests {
             super::parse_ab1_quality(&file).as_deref(),
             Some(&b"\x14\x1e"[..])
         );
-        let raw_only = abif(&[(b"PBAS", 1, b"ACGTACGT")]);
+        let edited_only = abif(&[(b"PBAS", 1, b"ACGTACGT")]);
         assert_eq!(
-            super::parse_ab1_sequence(&raw_only).as_deref(),
+            super::parse_ab1_sequence(&edited_only).as_deref(),
             Some(&b"ACGTACGT"[..])
         );
         assert!(super::parse_ab1_sequence(b"not an ab1 file at all, just text....").is_none());
