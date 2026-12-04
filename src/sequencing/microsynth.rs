@@ -41,9 +41,14 @@ const FETCH_TIMEOUT: Duration = Duration::from_secs(10 * 60);
 const CLOSE_TIMEOUT: Duration = Duration::from_secs(10);
 /// File in `dest` recording which remote archives were already extracted.
 const MANIFEST_NAME: &str = ".microsynth_sync.json";
+/// File in `dest` listing the `.ab1` files a sync wrote that no new-files report has covered
+/// yet, so a restart between the sync and the end of the following scan doesn't lose them.
+const PENDING_NAME: &str = ".microsynth_pending.json";
+/// Serialises the read-modify-write of [`PENDING_NAME`] between the sync task and the app.
+static PENDING_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
 
 /// An `.ab1` file written by a sync.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct NewFile {
     /// Local path.
     pub path: PathBuf,
@@ -468,6 +473,75 @@ fn save_manifest(dest: &Path, manifest: &Manifest) {
     }
 }
 
+fn read_pending(dir: &Path) -> Vec<NewFile> {
+    std::fs::read_to_string(dir.join(PENDING_NAME))
+        .ok()
+        .and_then(|s| serde_json::from_str(&s).ok())
+        .unwrap_or_default()
+}
+
+fn write_pending(dir: &Path, files: &[NewFile]) {
+    let path = dir.join(PENDING_NAME);
+    let res = if files.is_empty() {
+        match std::fs::remove_file(&path) {
+            Err(e) if e.kind() != std::io::ErrorKind::NotFound => Err(e.into()),
+            _ => Ok(()),
+        }
+    } else {
+        serde_json::to_string_pretty(files)
+            .map_err(anyhow::Error::from)
+            .and_then(|s| write_file(&path, s.as_bytes(), 0))
+    };
+    if let Err(e) = res {
+        log::warn!("microsynth: writing {} failed: {e:#}", path.display());
+    }
+}
+
+/// The not yet reported new files recorded in `dir` (see [`PENDING_NAME`]).
+pub fn load_pending(dir: &Path) -> Vec<NewFile> {
+    let _guard = PENDING_LOCK
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    read_pending(dir)
+}
+
+/// Records `files` as not yet reported in `dir`; a file already listed takes the new entry
+/// (a re-delivered file belongs to its latest order).
+pub fn add_pending(dir: &Path, files: &[NewFile]) {
+    if files.is_empty() {
+        return;
+    }
+    let _guard = PENDING_LOCK
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    let mut pending = read_pending(dir);
+    pending.retain(|p| !files.iter().any(|f| f.path == p.path));
+    pending.extend(files.iter().cloned());
+    write_pending(dir, &pending);
+}
+
+/// Drops `files` from the not yet reported list in their directories, once a new-files report
+/// has dealt with them.
+pub fn remove_pending(files: &[NewFile]) {
+    let _guard = PENDING_LOCK
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    let mut dirs: Vec<&Path> = files.iter().filter_map(|f| f.path.parent()).collect();
+    dirs.sort_unstable();
+    dirs.dedup();
+    for dir in dirs {
+        let pending = read_pending(dir);
+        let len = pending.len();
+        let kept: Vec<NewFile> = pending
+            .into_iter()
+            .filter(|p| !files.iter().any(|f| f.path == p.path))
+            .collect();
+        if kept.len() != len {
+            write_pending(dir, &kept);
+        }
+    }
+}
+
 /// Logs in to the Microsynth SFTP server and opens an SFTP session.
 async fn connect(username: &str, password: &str) -> anyhow::Result<(Client, SftpSession)> {
     log::info!("microsynth: connecting to {HOST}:{PORT} as {username}");
@@ -495,6 +569,8 @@ async fn connect(username: &str, password: &str) -> anyhow::Result<(Client, Sftp
 /// (`dest/.microsynth_sync.json`) with the same size and mtime are not downloaded
 /// again; loose `.ab1` files are skipped when the local copy matches.
 /// A failure on a single file is logged and counted; it does not abort the sync.
+/// Every `.ab1` written is also recorded in `dest/.microsynth_pending.json` ([`add_pending`])
+/// until a new-files report covers it ([`remove_pending`]).
 pub async fn sync_ab1(
     username: &str,
     password: &str,
@@ -585,13 +661,18 @@ pub async fn sync_ab1(
         );
         summary.ab1_written += written.len();
         let order = order_folder(&file.relative);
-        summary
-            .new_files
-            .extend(written.into_iter().map(|path| NewFile {
+        let new: Vec<NewFile> = written
+            .into_iter()
+            .map(|path| NewFile {
                 path,
                 order: order.to_string(),
                 mtime: file.mtime,
-            }));
+            })
+            .collect();
+        // On disk right away: the next sync won't write these files again, so a restart
+        // before they are reported would otherwise lose them.
+        add_pending(dest, &new);
+        summary.new_files.extend(new);
         if let Err(e) = result {
             log::warn!("microsynth: {} failed: {e:#}", file.remote);
             summary.failed += 1;
@@ -619,6 +700,33 @@ pub async fn sync_ab1(
 mod tests {
     use super::*;
     use std::io::Write;
+
+    #[test]
+    fn pending_files_survive_until_removed() {
+        let dir = std::env::temp_dir().join(format!("microsynth_pending_{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let file = |name: &str, order: &str, mtime| NewFile {
+            path: dir.join(name),
+            order: order.to_string(),
+            mtime,
+        };
+        assert!(load_pending(&dir).is_empty());
+
+        add_pending(&dir, &[file("a.ab1", "1", 10), file("b.ab1", "1", 10)]);
+        // A re-delivered file replaces its entry.
+        add_pending(&dir, &[file("b.ab1", "2", 20)]);
+        assert_eq!(
+            load_pending(&dir),
+            vec![file("a.ab1", "1", 10), file("b.ab1", "2", 20)]
+        );
+
+        remove_pending(&[file("a.ab1", "1", 10)]);
+        assert_eq!(load_pending(&dir), vec![file("b.ab1", "2", 20)]);
+        remove_pending(&[file("b.ab1", "2", 20)]);
+        assert!(load_pending(&dir).is_empty());
+        assert!(!dir.join(PENDING_NAME).exists());
+        let _ = std::fs::remove_dir_all(&dir);
+    }
 
     #[test]
     fn sync_error_detects_rejected_login() {

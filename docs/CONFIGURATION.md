@@ -62,6 +62,7 @@ again.
 | `ab1_scan_cache_2.sqlite` | `ab1_cache_path_2`, else the user cache folder | Same, second scan directory |
 | `ab1_preview_cache.sqlite` | Next to the scan cache, else the user cache folder | Files analysed only for the preview |
 | `.microsynth_sync.json` | The scan directory | Microsynth archives already extracted |
+| `.microsynth_pending.json` | The scan directory | Synced `.ab1` files not yet in a new-files report; absent when there are none |
 | `*.ab1` | The scan directory, flat (no subfolders) | Extracted from Microsynth archives; on a name clash the newest file wins |
 | Reports (CSV, PDF) | See [SUSCEPTIBILITY_REPORT.md](SUSCEPTIBILITY_REPORT.md#1-the-files) and [REPORTS.md](REPORTS.md) | |
 

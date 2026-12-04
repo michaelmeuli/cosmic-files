@@ -2764,6 +2764,8 @@ impl App {
     /// sync wrote for the newest order (`microsynth::newest_order`) plus their kansasii-complex
     /// hsp65 alignment PDF, saves both to `out_dir` and puts them in the report outbox. New files
     /// of older orders are left out for good. Does nothing when the sync wrote no files.
+    /// The files dealt with are dropped from `.microsynth_pending.json`
+    /// (`microsynth::remove_pending`); after a scan without records they stay listed.
     #[cfg(feature = "russh")]
     fn report_new_files(
         &mut self,
@@ -2792,6 +2794,8 @@ impl App {
             self.pending_new_ab1 = later;
             return;
         }
+        // Dealt with from here on, whether or not they make it into the report.
+        microsynth::remove_pending(&new_files);
         let Some(order) = microsynth::newest_order(&new_files) else {
             return;
         };
@@ -7227,7 +7231,7 @@ impl Application for App {
                 #[cfg(feature = "russh")]
                 {
                     let root = std::path::Path::new(&scan_path);
-                    let (here, elsewhere): (Vec<_>, Vec<_>) =
+                    let (mut here, elsewhere): (Vec<_>, Vec<_>) =
                         std::mem::take(&mut self.pending_new_ab1)
                             .into_iter()
                             .partition(|f| f.path.starts_with(root));
@@ -7235,6 +7239,22 @@ impl Application for App {
                         log::info!(
                             "new Microsynth files: {} file(s) outside {scan_path} not reported",
                             elsewhere.len()
+                        );
+                    }
+                    // Files a sync wrote before the app was last closed, not reported yet.
+                    let mut restored = 0;
+                    for file in crate::sequencing::microsynth::load_pending(root) {
+                        if file.path.starts_with(root)
+                            && !here.iter().any(|f| f.path == file.path)
+                            && !self.scanning_new_ab1.iter().any(|f| f.path == file.path)
+                        {
+                            here.push(file);
+                            restored += 1;
+                        }
+                    }
+                    if restored > 0 {
+                        log::info!(
+                            "new Microsynth files: {restored} unreported file(s) from an earlier run"
                         );
                     }
                     self.scanning_new_ab1.extend(here);
