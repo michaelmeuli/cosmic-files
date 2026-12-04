@@ -58,11 +58,11 @@ png = "0.18"
 jxl-image-rs-integration = "0.8"
 num_cpus = "1.17.0"
 rayon = "1.12"
-async-ssh2-tokio = { version = "0.12.1", optional = true }
-russh-sftp = { version = "~2.1", optional = true }
+async-ssh2-tokio = { version = "0.14.0", optional = true }
+russh-sftp = { version = "2.3", optional = true }
 # The SSH library under async-ssh2-tokio, for its known_hosts lookup; renamed because the
 # crate has its own `russh` module.
-russh-core = { package = "russh", version = "0.55", default-features = false, optional = true }
+russh-core = { package = "russh", version = "0.65.2", default-features = false, optional = true }
 keyring = { version = "3", features = ["windows-native", "linux-native-sync-persistent", "apple-native", "crypto-rust"], optional = true }
 lettre = { version = "0.11", default-features = false, features = ["smtp-transport", "builder", "rustls-tls"], optional = true }
 mime = "0.3.17"
