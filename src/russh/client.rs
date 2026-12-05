@@ -25,7 +25,7 @@ use std::{
 };
 use tokio::sync::{Mutex, RwLock, mpsc};
 
-use super::{ClientAuth, ClientItem, ClientItems, ClientMessage, Connector};
+use super::{ClientAuth, ClientItem, ClientItems, ClientMessage, Connector, HostKeyPrompt};
 
 use crate::{
     config::IconSizes,
@@ -90,6 +90,66 @@ fn get_key_files() -> Result<(PathBuf, PathBuf), String> {
             ssh_dir.display()
         ))
     }
+}
+
+/// The user's `~/.ssh/known_hosts`. Passed to russh explicitly: its default on Windows is
+/// `~\ssh\known_hosts`, without the dot, which OpenSSH doesn't use.
+fn known_hosts_file() -> Result<PathBuf, String> {
+    dirs::home_dir()
+        .map(|home| home.join(".ssh").join("known_hosts"))
+        .ok_or_else(|| "Could not determine the user home directory".to_string())
+}
+
+/// How long an unknown server's host key waits for the user to accept it.
+const HOST_KEY_PROMPT_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(300);
+
+/// Fetches a server's host key by starting a handshake and rejecting the key, so nothing
+/// is authenticated or sent.
+async fn probe_host_key(host: &str, port: u16) -> Result<russh_core::keys::PublicKey, String> {
+    struct Probe(Arc<std::sync::Mutex<Option<russh_core::keys::PublicKey>>>);
+
+    impl russh_core::client::Handler for Probe {
+        type Error = russh_core::Error;
+
+        async fn check_server_key(
+            &mut self,
+            server_key: &russh_core::keys::PublicKeyOrCertificate,
+        ) -> Result<bool, Self::Error> {
+            if let russh_core::keys::PublicKeyOrCertificate::PublicKey { key, .. } = server_key {
+                *self.0.lock().unwrap() = Some(key.clone());
+            }
+            Ok(false)
+        }
+    }
+
+    let seen = Arc::new(std::sync::Mutex::new(None));
+    let handshake = russh_core::client::connect(
+        Arc::new(russh_core::client::Config::default()),
+        (host, port),
+        Probe(Arc::clone(&seen)),
+    );
+    // The handshake fails once the key is rejected; only the key matters.
+    let outcome = tokio::time::timeout(std::time::Duration::from_secs(30), handshake).await;
+    let key = seen.lock().unwrap().take();
+    key.ok_or_else(|| match outcome {
+        Err(_) => format!("Timed out reading the host key of {host}"),
+        Ok(Err(err)) => format!("Could not read the host key of {host}: {err}"),
+        Ok(Ok(_)) => format!("{host} did not present a plain host key"),
+    })
+}
+
+/// Text for a host-key mismatch, which OpenSSH would also refuse.
+fn host_key_changed_message(host: &str, port: u16) -> String {
+    let target = if port == 22 {
+        host.to_string()
+    } else {
+        format!("[{host}]:{port}")
+    };
+    format!(
+        "The host key of {host} does not match the one in ~/.ssh/known_hosts. Someone could \
+         be intercepting the connection, or the server was reinstalled. If you are sure it \
+         is the latter, remove the old key with `ssh-keygen -R {target}` and connect again."
+    )
 }
 
 pub async fn dir_info(
@@ -1273,6 +1333,7 @@ enum Event {
     ClientResult(ClientItem, Result<bool, String>),
     #[allow(dead_code)]
     RemoteAuth(String, ClientAuth, mpsc::Sender<ClientAuth>),
+    RemoteHostKey(HostKeyPrompt, mpsc::Sender<bool>),
     RemoteResult(String, Result<bool, String>),
     RunTbProfilerResult(String, Result<SlurmJobId, String>),
     DeleteRemoteFilesResult(String, Result<String, String>),
@@ -1453,16 +1514,19 @@ impl Worker {
             }
             None if if_unknown == IfUnknown::Connect => {
                 let (key_path, _) = get_key_files()?;
-                (
-                    AuthMethod::with_key_file(key_path, None),
-                    ServerCheckMethod::NoCheck,
-                )
+                let server_check = self.host_key_check(&key.host, key.port).await?;
+                (AuthMethod::with_key_file(key_path, None), server_check)
             }
             None => return Err(format!("Not connected to {key}")),
         };
         let client = open_session(&key, auth.clone(), server_check.clone())
             .await
-            .map_err(|err| format!("Connecting to {key} failed: {err}"))?;
+            .map_err(|err| match err {
+                async_ssh2_tokio::Error::ServerCheckFailed => {
+                    host_key_changed_message(&key.host, key.port)
+                }
+                err => format!("Connecting to {key} failed: {err}"),
+            })?;
         let client = Arc::new(client);
         self.sessions.write().await.insert(
             key,
@@ -1473,6 +1537,63 @@ impl Worker {
             },
         );
         Ok((client, true))
+    }
+
+    /// The host-key check for a new session with `host`: verification against
+    /// `~/.ssh/known_hosts`. A server not listed there yet is first shown to the user (key
+    /// type and SHA256 fingerprint, as `ssh` does) and its key recorded only if they accept,
+    /// so a session is never opened to a server whose identity nobody confirmed.
+    async fn host_key_check(&self, host: &str, port: u16) -> Result<ServerCheckMethod, String> {
+        let known_hosts = known_hosts_file()?;
+        let verify = ServerCheckMethod::KnownHostsFile(known_hosts.to_string_lossy().into_owned());
+        // An entry that can't be parsed also means "known": verify, and let it fail.
+        match russh_core::keys::known_hosts::known_host_keys_path(host, port, &known_hosts) {
+            Ok(keys) if keys.is_empty() => {}
+            _ => return Ok(verify),
+        }
+
+        let server_key = probe_host_key(host, port).await?;
+        let prompt = HostKeyPrompt {
+            host: if port == 22 {
+                host.to_string()
+            } else {
+                format!("{host}:{port}")
+            },
+            algorithm: server_key.algorithm().to_string(),
+            fingerprint: server_key
+                .fingerprint(russh_core::keys::HashAlg::Sha256)
+                .to_string(),
+        };
+        let (reply_tx, mut reply_rx) = mpsc::channel(1);
+        self.event_tx
+            .send(Event::RemoteHostKey(prompt, reply_tx))
+            .map_err(|_| "Could not ask whether to trust the server".to_string())?;
+        // Cancelling the dialog drops the sender, which reads as `None`.
+        let accepted = tokio::time::timeout(HOST_KEY_PROMPT_TIMEOUT, reply_rx.recv())
+            .await
+            .ok()
+            .flatten()
+            .unwrap_or(false);
+        if !accepted {
+            return Err(format!("The host key of {host} was not accepted"));
+        }
+        russh_core::keys::known_hosts::learn_known_hosts_path(
+            host,
+            port,
+            &server_key,
+            &known_hosts,
+        )
+        .map_err(|err| {
+            format!(
+                "Could not save the host key to {}: {err}",
+                known_hosts.display()
+            )
+        })?;
+        log::info!(
+            "Added the host key of {host}:{port} to {}",
+            known_hosts.display()
+        );
+        Ok(verify)
     }
 
     async fn live_client(&self, key: &SessionKey) -> Option<Arc<Client>> {
@@ -2205,6 +2326,10 @@ impl Connector for Russh {
                                     .unwrap(),
                                 Event::RemoteAuth(uri, auth, auth_tx) => output
                                     .send(ClientMessage::RemoteAuth(uri, auth, auth_tx))
+                                    .await
+                                    .unwrap(),
+                                Event::RemoteHostKey(prompt, reply_tx) => output
+                                    .send(ClientMessage::RemoteHostKey(prompt, reply_tx))
                                     .await
                                     .unwrap(),
                                 Event::RemoteResult(uri, res) => output

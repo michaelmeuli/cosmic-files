@@ -260,7 +260,9 @@ fn should_write(local: &Path, size: u64, mtime: u64) -> bool {
 }
 
 /// Picks the host-key check: verify against `~/.ssh/known_hosts` when it lists the
-/// Microsynth host, otherwise accept the key (matching the rest of the russh client).
+/// Microsynth host, otherwise accept the key. The sync runs unattended, so unlike the
+/// interactive russh client (`russh::client`, which asks before trusting a new server) it
+/// can't prompt for an unknown key.
 fn server_check() -> ServerCheckMethod {
     let check = dirs::home_dir().map_or(ServerCheckMethod::NoCheck, |home| {
         server_check_for(HOST, PORT, &home.join(".ssh").join("known_hosts"))

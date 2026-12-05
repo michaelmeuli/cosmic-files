@@ -129,11 +129,26 @@ pub struct SlurmJobId {
     pub running_tasks: usize,
 }
 
+/// The host key of a server that isn't in `~/.ssh/known_hosts` yet, shown to the user before
+/// it is trusted.
+#[derive(Clone, Debug)]
+pub struct HostKeyPrompt {
+    /// `host`, or `host:port` for a port other than 22.
+    pub host: String,
+    /// Key type, e.g. `ssh-ed25519`.
+    pub algorithm: String,
+    /// `SHA256:…`, as `ssh` and `ssh-keygen -lf` print it.
+    pub fingerprint: String,
+}
+
 #[derive(Clone, Debug)]
 pub enum ClientMessage {
     Items(ClientItems),
     ClientResult(ClientItem, Result<bool, String>),
     RemoteAuth(String, ClientAuth, mpsc::Sender<ClientAuth>),
+    /// Asks whether to trust an unknown server's host key; send `true` to trust it. Dropping
+    /// the sender rejects it.
+    RemoteHostKey(HostKeyPrompt, mpsc::Sender<bool>),
     RemoteResult(String, Result<bool, String>),
     RunTbProfilerResult(String, Result<SlurmJobId, String>),
     DeleteRemoteFilesResult(String, Result<String, String>),

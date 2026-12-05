@@ -207,6 +207,13 @@ network-drive-schemes =
     WebDAV,dav:// or davs://
 network-drive-error = Unable to access network drive
 remote-access-error = Unable to access remote server
+remote-host-key-title = Trust this server?
+remote-host-key-body = {$host} is not in your ~/.ssh/known_hosts yet, so its identity can't be confirmed automatically. Its {$algorithm} host key fingerprint is:
+
+    {$fingerprint}
+
+    Only continue if this matches the fingerprint published by the server's administrator. The key will be saved to ~/.ssh/known_hosts and checked on every later connection.
+remote-host-key-accept = Trust and connect
 password = Password
 remember-password = Remember password
 try-again = Try again
