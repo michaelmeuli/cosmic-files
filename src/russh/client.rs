@@ -58,37 +58,89 @@ struct SampleFiles {
 
 use super::SlurmJobId;
 
-fn get_key_files() -> Result<(PathBuf, PathBuf), String> {
-    let home_dir = dirs::home_dir().ok_or_else(|| {
-        "Could not determine the user home directory.\n\
-        This usually indicates that the HOME environment variable is missing or invalid.\n\
-        Please ensure HOME is set correctly before using SSH connections."
-            .to_string()
-    })?;
+/// Private keys in `~/.ssh` tried after ssh-agent, in the order `ssh` tries them. DSA keys
+/// are left out: OpenSSH removed DSA and servers refuse it.
+const DEFAULT_KEY_NAMES: &[&str] = &["id_rsa", "id_ecdsa", "id_ed25519"];
 
-    let ssh_dir = home_dir.join(".ssh");
-    if !ssh_dir.is_dir() {
+/// One way to log in. A new session tries them in turn until the server accepts one.
+#[derive(Clone, Debug, PartialEq, Eq)]
+enum Login {
+    /// The keys held by ssh-agent. Not on Windows: async-ssh2-tokio only reaches an agent
+    /// through `SSH_AUTH_SOCK`, not Pageant or the OpenSSH agent's named pipe.
+    #[cfg(not(windows))]
+    Agent,
+    KeyFile(PathBuf),
+}
+
+impl fmt::Display for Login {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            #[cfg(not(windows))]
+            Self::Agent => write!(f, "ssh-agent"),
+            Self::KeyFile(path) => write!(f, "{}", path.display()),
+        }
+    }
+}
+
+/// The logins to try: ssh-agent if one is running, then each default key in `~/.ssh`.
+fn login_candidates() -> Result<Vec<Login>, String> {
+    let home = dirs::home_dir().ok_or_else(|| {
+        "Could not determine the user home directory, so no SSH key can be found".to_string()
+    })?;
+    #[cfg(not(windows))]
+    let agent = std::env::var_os("SSH_AUTH_SOCK").is_some();
+    #[cfg(windows)]
+    let agent = false;
+    login_candidates_in(&home.join(".ssh"), agent)
+}
+
+fn login_candidates_in(ssh_dir: &Path, agent: bool) -> Result<Vec<Login>, String> {
+    let mut logins = Vec::new();
+    #[cfg(not(windows))]
+    if agent {
+        logins.push(Login::Agent);
+    }
+    #[cfg(windows)]
+    let _ = agent;
+    logins.extend(
+        DEFAULT_KEY_NAMES
+            .iter()
+            .map(|name| ssh_dir.join(name))
+            .filter(|path| path.is_file())
+            .map(Login::KeyFile),
+    );
+    if logins.is_empty() {
         return Err(format!(
-            "SSH configuration directory not found: {}.\n\
-            Please ensure ~/.ssh exists and contains your SSH keys.",
-            ssh_dir.display()
+            "No SSH key found in {} (looked for {}). Create one with \
+             `ssh-keygen -t ed25519` and add its .pub file to ~/.ssh/authorized_keys on the \
+             server.",
+            ssh_dir.display(),
+            DEFAULT_KEY_NAMES.join(", ")
         ));
     }
-    if ssh_dir.join("id_rsa").is_file() {
-        Ok((ssh_dir.join("id_rsa"), ssh_dir.join("id_rsa.pub")))
-    } else if ssh_dir.join("id_ed25519").is_file() {
-        Ok((ssh_dir.join("id_ed25519"), ssh_dir.join("id_ed25519.pub")))
-    } else if ssh_dir.join("id_ecdsa").is_file() {
-        Ok((ssh_dir.join("id_ecdsa"), ssh_dir.join("id_ecdsa.pub")))
-    } else if ssh_dir.join("id_dsa").is_file() {
-        Ok((ssh_dir.join("id_dsa"), ssh_dir.join("id_dsa.pub")))
-    } else {
-        Err(format!(
-            "No SSH key pair found in {}.\n\
-            Expected one of: id_rsa, id_ed25519, id_ecdsa, id_dsa.\n\
-            Please generate a key (e.g., with `ssh-keygen -t ed25519`) and try again.",
-            ssh_dir.display()
-        ))
+    Ok(logins)
+}
+
+/// Whether `err` means the server refused this login, so the next one is worth trying.
+fn is_login_refused(err: &async_ssh2_tokio::Error) -> bool {
+    use async_ssh2_tokio::Error as E;
+    matches!(
+        err,
+        E::KeyAuthFailed
+            | E::KeyInvalid(_)
+            | E::AgentAuthError(_)
+            | E::AgentConnectionFailed
+            | E::AgentRequestIdentitiesFailed
+            | E::AgentNoIdentities
+            | E::AgentAuthenticationFailed
+    )
+}
+
+/// The message for a failed connection to `key`.
+fn connect_error(key: &SessionKey, err: &async_ssh2_tokio::Error) -> String {
+    match err {
+        async_ssh2_tokio::Error::ServerCheckFailed => host_key_changed_message(&key.host, key.port),
+        err => format!("Connecting to {key} failed: {err}"),
     }
 }
 
@@ -100,8 +152,8 @@ fn known_hosts_file() -> Result<PathBuf, String> {
         .ok_or_else(|| "Could not determine the user home directory".to_string())
 }
 
-/// How long an unknown server's host key waits for the user to accept it.
-const HOST_KEY_PROMPT_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(300);
+/// How long a prompt (trust an unknown host key, unlock an SSH key) waits for the user.
+const PROMPT_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(300);
 
 /// Fetches a server's host key by starting a handshake and rejecting the key, so nothing
 /// is authenticated or sent.
@@ -192,7 +244,6 @@ async fn remote_sftp_list(
     sizes: IconSizes,
 ) -> Result<Vec<FileItem>, String> {
     let remote_file = uri.parse::<RemoteFile>().map_err(|e| e.to_string())?;
-    let force_dir = uri.starts_with("ssh:///");
     let path = remote_file.path.clone();
     let channel = client.get_channel().await.map_err(|e| e.to_string())?;
     channel
@@ -254,18 +305,14 @@ async fn remote_sftp_list(
             .buffer_unordered(LISTING_CONCURRENCY)
             .collect()
             .await;
-    let child_counts: HashMap<PathBuf, usize> = if force_dir {
-        HashMap::new()
-    } else {
-        futures_stream::iter(child_paths(true))
-            .map(|(local, remote)| {
-                let sftp = &sftp;
-                async move { (local, count_children(sftp, &remote).await) }
-            })
-            .buffer_unordered(LISTING_CONCURRENCY)
-            .collect()
-            .await
-    };
+    let child_counts: HashMap<PathBuf, usize> = futures_stream::iter(child_paths(true))
+        .map(|(local, remote)| {
+            let sftp = &sftp;
+            async move { (local, count_children(sftp, &remote).await) }
+        })
+        .buffer_unordered(LISTING_CONCURRENCY)
+        .collect()
+        .await;
 
     let mut items = Vec::new();
     let mut samples: HashMap<String, SampleFiles> = HashMap::new();
@@ -320,7 +367,7 @@ async fn remote_sftp_list(
             is_tbprofiler_groupable_raw_result_file = true;
         }
 
-        let metadata = if !force_dir {
+        let metadata = {
             let mtime = info
                 .modified()
                 .ok()
@@ -359,8 +406,6 @@ async fn remote_sftp_list(
                 sample_docx_path_opt: None,
                 is_susceptible,
             }
-        } else {
-            ItemMetadata::SimpleDir { entries: 0 }
         };
 
         let (mime, icon_handle_grid, icon_handle_list, icon_handle_list_condensed) =
@@ -660,9 +705,6 @@ async fn perform_download(
 ) -> Result<(), anyhow::Error> {
     let mut reserved = HashSet::new();
 
-    // Shell-safe single-quote escaping: replace ' with '\''
-    let sq = |s: &str| s.replace('\'', "'\\''");
-
     // Open one SFTP session to check whether each path is a directory.
     let channel = client.get_channel().await?;
     channel.request_subsystem(true, "sftp").await?;
@@ -693,26 +735,11 @@ async fn perform_download(
         let tmp_dir = create_remote_temp_dir(client).await?;
         let remote_zip = format!("{tmp_dir}/download.zip");
         let result = async {
-            // Each dir may live in a different parent, so cd into the right parent
-            // per entry and append to the same archive with `zip -r`.
-            let parts: Vec<String> = dirs
+            let remote_dirs: Vec<String> = dirs
                 .iter()
-                .map(|dir| {
-                    let parent = dir
-                        .parent()
-                        .unwrap_or_else(|| Path::new("/"))
-                        .to_string_lossy()
-                        .replace('\\', "/");
-                    let dir_name = dir.file_name().unwrap().to_string_lossy();
-                    format!(
-                        "(cd '{}' && zip -r '{}' '{}')",
-                        sq(&parent),
-                        sq(&remote_zip),
-                        sq(&dir_name),
-                    )
-                })
+                .map(|dir| dir.to_string_lossy().replace('\\', "/"))
                 .collect();
-            let zip_cmd = parts.join(" && ");
+            let zip_cmd = zip_dirs_command(&tmp_dir, &remote_zip, &remote_dirs);
 
             let res = client.execute(&zip_cmd).await?;
             if res.exit_status != 0 {
@@ -785,6 +812,58 @@ async fn create_remote_temp_dir(client: &Client) -> anyhow::Result<String> {
         .execute(r#"mktemp -d "${TMPDIR:-/tmp}/cosmic-files.XXXXXXXXXX""#)
         .await?;
     parse_mktemp_output(res.exit_status, &res.stdout, &res.stderr)
+}
+
+/// The shell command that zips the remote directories `dirs` into `zip`. Each directory
+/// is linked into `<tmp_dir>/stage` under its name in the archive ([`archive_names`]) and
+/// zipped from there; `zip` follows the links, as it follows any symlink without `-y`.
+/// Directories with the same name from different places therefore stay apart instead of
+/// merging into one folder of the archive.
+fn zip_dirs_command(tmp_dir: &str, zip: &str, dirs: &[String]) -> String {
+    let names = archive_names(dirs);
+    let stage = format!("{tmp_dir}/stage");
+    let mut cmd = format!("mkdir -- {}", shell_single_quote(&stage));
+    for (dir, name) in dirs.iter().zip(&names) {
+        cmd.push_str(&format!(
+            " && ln -s -- {} {}",
+            shell_single_quote(dir),
+            shell_single_quote(&format!("{stage}/{name}"))
+        ));
+    }
+    cmd.push_str(&format!(
+        " && cd {} && zip -r {}",
+        shell_single_quote(&stage),
+        shell_single_quote(zip)
+    ));
+    for name in &names {
+        // `./` keeps a name starting with `-` from being read as an option; zip drops it.
+        cmd.push_str(&format!(" {}", shell_single_quote(&format!("./{name}"))));
+    }
+    cmd
+}
+
+/// The top-level folder name of each of `dirs` in a downloaded zip: the directory's own
+/// name, with ` (2)`, ` (3)`, … added when an earlier one already has it.
+fn archive_names(dirs: &[String]) -> Vec<String> {
+    let mut used = HashSet::new();
+    dirs.iter()
+        .map(|dir| {
+            let base = dir
+                .trim_end_matches('/')
+                .rsplit('/')
+                .next()
+                .filter(|name| !name.is_empty())
+                .unwrap_or("root")
+                .to_string();
+            let mut name = base.clone();
+            let mut n = 2;
+            while !used.insert(name.clone()) {
+                name = format!("{base} ({n})");
+                n += 1;
+            }
+            name
+        })
+        .collect()
 }
 
 /// The directory `mktemp -d` printed, if it succeeded and printed one absolute path.
@@ -1179,35 +1258,6 @@ pub async fn delete_tbprofiler_results(
     Ok(res.stdout)
 }
 
-#[allow(dead_code)]
-fn request_password(uri: String, event_tx: mpsc::UnboundedSender<Event>) -> ClientAuth {
-    let auth = ClientAuth {
-        message: String::new(),
-        username_opt: Some(String::new()),
-        domain_opt: Some(String::new()),
-        password_opt: Some(String::new()),
-        remember_opt: Some(false),
-        anonymous_opt: Some(false),
-    };
-    let (auth_tx, mut auth_rx) = mpsc::channel(1);
-    event_tx
-        .send(Event::RemoteAuth(uri.clone(), auth, auth_tx))
-        .unwrap();
-
-    if let Some(auth) = auth_rx.blocking_recv() {
-        auth
-    } else {
-        ClientAuth {
-            message: "Authentication cancelled".into(),
-            username_opt: None,
-            domain_opt: None,
-            password_opt: None,
-            remember_opt: None,
-            anonymous_opt: None,
-        }
-    }
-}
-
 #[derive(Debug, Clone)]
 pub struct RemoteFile {
     pub host: String,
@@ -1349,7 +1399,7 @@ enum Event {
     Changed,
     Items(ClientItems),
     ClientResult(ClientItem, Result<bool, String>),
-    #[allow(dead_code)]
+    /// Asks for an SSH key's passphrase (the dialog's password field).
     RemoteAuth(String, ClientAuth, mpsc::Sender<ClientAuth>),
     RemoteHostKey(HostKeyPrompt, mpsc::Sender<bool>),
     RemoteResult(String, Result<bool, String>),
@@ -1525,26 +1575,22 @@ impl Worker {
             .await
             .get(&key)
             .map(|s| (s.auth.clone(), s.server_check.clone()));
-        let (auth, server_check) = match known {
-            Some(known) => {
+        let (client, auth, server_check) = match known {
+            Some((auth, server_check)) => {
                 log::info!("SSH session to {key} was closed, reconnecting");
-                known
+                // The login that worked before, so no passphrase is asked for again.
+                let client = open_session(&key, auth.clone(), server_check.clone())
+                    .await
+                    .map_err(|err| connect_error(&key, &err))?;
+                (client, auth, server_check)
             }
             None if if_unknown == IfUnknown::Connect => {
-                let (key_path, _) = get_key_files()?;
                 let server_check = self.host_key_check(&key.host, key.port).await?;
-                (AuthMethod::with_key_file(key_path, None), server_check)
+                let (client, auth) = self.log_in(&key, &server_check).await?;
+                (client, auth, server_check)
             }
             None => return Err(format!("Not connected to {key}")),
         };
-        let client = open_session(&key, auth.clone(), server_check.clone())
-            .await
-            .map_err(|err| match err {
-                async_ssh2_tokio::Error::ServerCheckFailed => {
-                    host_key_changed_message(&key.host, key.port)
-                }
-                err => format!("Connecting to {key} failed: {err}"),
-            })?;
         let client = Arc::new(client);
         self.sessions.write().await.insert(
             key,
@@ -1555,6 +1601,94 @@ impl Worker {
             },
         );
         Ok((client, true))
+    }
+
+    /// Opens a session to `key`, trying each login of [`login_candidates`] until the server
+    /// accepts one, like `ssh` does. Returns the session and the login that worked, which
+    /// reconnects reuse.
+    async fn log_in(
+        &self,
+        key: &SessionKey,
+        server_check: &ServerCheckMethod,
+    ) -> Result<(Client, AuthMethod), String> {
+        let mut refused = Vec::new();
+        for login in login_candidates()? {
+            let auth = match &login {
+                #[cfg(not(windows))]
+                Login::Agent => AuthMethod::with_agent(),
+                Login::KeyFile(path) => match self.unlock_key(key, path).await {
+                    Some(auth) => auth,
+                    None => {
+                        refused.push(format!("{login} (not unlocked)"));
+                        continue;
+                    }
+                },
+            };
+            match open_session(key, auth.clone(), server_check.clone()).await {
+                Ok(client) => return Ok((client, auth)),
+                Err(err) if is_login_refused(&err) => {
+                    log::info!("{key} refused login with {login}: {err}");
+                    refused.push(login.to_string());
+                }
+                Err(err) => return Err(connect_error(key, &err)),
+            }
+        }
+        Err(format!(
+            "{key} refused every login that was tried: {}. Check that one of these keys is in \
+             ~/.ssh/authorized_keys on the server.",
+            refused.join(", ")
+        ))
+    }
+
+    /// The login for the private key at `path`. A passphrase-protected key is unlocked by
+    /// asking the user (up to three tries); `None` if they cancel or the key can't be read.
+    async fn unlock_key(&self, key: &SessionKey, path: &Path) -> Option<AuthMethod> {
+        match russh_core::keys::load_secret_key(path, None) {
+            Ok(_) => return Some(AuthMethod::with_key_file(path, None)),
+            Err(russh_core::keys::Error::KeyIsEncrypted) => {}
+            Err(err) => {
+                log::warn!("Skipping SSH key {}: {err}", path.display());
+                return None;
+            }
+        }
+        let mut message = format!(
+            "Unlock SSH key\nEnter the passphrase of {} to log in to {key}.",
+            path.display()
+        );
+        for _ in 0..3 {
+            let passphrase = self.ask_passphrase(key, message).await?;
+            if russh_core::keys::load_secret_key(path, Some(&passphrase)).is_ok() {
+                return Some(AuthMethod::with_key_file(path, Some(&passphrase)));
+            }
+            message = format!(
+                "Unlock SSH key\nWrong passphrase for {}. Try again.",
+                path.display()
+            );
+        }
+        None
+    }
+
+    /// Asks the user for a passphrase with the remote-auth dialog (title and body in
+    /// `message`, separated by a newline). `None` if they cancel or don't answer in time.
+    async fn ask_passphrase(&self, key: &SessionKey, message: String) -> Option<String> {
+        let auth = ClientAuth {
+            message,
+            username_opt: None,
+            domain_opt: None,
+            password_opt: Some(String::new()),
+            remember_opt: None,
+            anonymous_opt: None,
+        };
+        let (auth_tx, mut auth_rx) = mpsc::channel(1);
+        self.event_tx
+            .send(Event::RemoteAuth(format!("ssh://{key}"), auth, auth_tx))
+            .ok()?;
+        // Cancelling the dialog drops the sender, which reads as `None`.
+        tokio::time::timeout(PROMPT_TIMEOUT, auth_rx.recv())
+            .await
+            .ok()
+            .flatten()
+            .and_then(|auth| auth.password_opt)
     }
 
     /// The host-key check for a new session with `host`: verification against
@@ -1587,7 +1721,7 @@ impl Worker {
             .send(Event::RemoteHostKey(prompt, reply_tx))
             .map_err(|_| "Could not ask whether to trust the server".to_string())?;
         // Cancelling the dialog drops the sender, which reads as `None`.
-        let accepted = tokio::time::timeout(HOST_KEY_PROMPT_TIMEOUT, reply_rx.recv())
+        let accepted = tokio::time::timeout(PROMPT_TIMEOUT, reply_rx.recv())
             .await
             .ok()
             .flatten()
@@ -1723,10 +1857,11 @@ impl Worker {
                     .send(Event::ClientResult(client_item, Ok(true)));
             }
             Err(err) => {
-                _ = result_tx.send(Err(anyhow::anyhow!("{err:?}")));
+                let message = connect_error(&key, &err);
+                _ = result_tx.send(Err(anyhow::anyhow!(message.clone())));
                 _ = self
                     .event_tx
-                    .send(Event::ClientResult(client_item, Err(format!("{err}"))));
+                    .send(Event::ClientResult(client_item, Err(message)));
             }
         }
     }
@@ -2085,10 +2220,21 @@ impl Russh {
     }
 }
 
+/// Hands `cmd` to the SSH worker thread. Returns `false`, after logging, if the worker has
+/// stopped (it only does so by panicking); the command's reply channels are then dropped,
+/// so callers waiting for an answer see the channel close instead of the UI panicking.
+fn send_cmd(command_tx: &mpsc::UnboundedSender<Cmd>, cmd: Cmd) -> bool {
+    let sent = command_tx.send(cmd).is_ok();
+    if !sent {
+        log::error!("SSH worker is not running; command dropped");
+    }
+    sent
+}
+
 impl Connector for Russh {
     fn items(&self, sizes: IconSizes) -> Option<ClientItems> {
         let (items_tx, mut items_rx) = mpsc::channel(1);
-        self.command_tx.send(Cmd::Items(sizes, items_tx)).unwrap();
+        send_cmd(&self.command_tx, Cmd::Items(sizes, items_tx));
         items_rx.blocking_recv()
     }
 
@@ -2098,7 +2244,7 @@ impl Connector for Russh {
             async move {
                 let (res_tx, res_rx) = tokio::sync::oneshot::channel();
 
-                command_tx.send(Cmd::Connect(item, res_tx)).unwrap();
+                send_cmd(&command_tx, Cmd::Connect(item, res_tx));
                 res_rx.await
             },
             |x| {
@@ -2115,7 +2261,7 @@ impl Connector for Russh {
             async move {
                 let (res_tx, res_rx) = tokio::sync::oneshot::channel();
 
-                command_tx.send(Cmd::RemoteDrive(uri, res_tx)).unwrap();
+                send_cmd(&command_tx, Cmd::RemoteDrive(uri, res_tx));
                 res_rx.await
             },
             |x| {
@@ -2143,16 +2289,11 @@ impl Connector for Russh {
                 let (res_tx, mut res_rx) = tokio::sync::oneshot::channel();
                 let (progress_tx, mut progress_rx) = tokio::sync::mpsc::unbounded_channel::<()>();
 
-                command_tx
-                    .send(Cmd::Download(
-                        paths,
-                        uris,
-                        to,
-                        zip_output,
-                        res_tx,
-                        progress_tx,
-                    ))
-                    .unwrap();
+                // If the worker is gone, `res_rx` ends at once and the download reports it.
+                send_cmd(
+                    &command_tx,
+                    Cmd::Download(paths, uris, to, zip_output, res_tx, progress_tx),
+                );
 
                 let result = loop {
                     tokio::select! {
@@ -2179,16 +2320,11 @@ impl Connector for Russh {
     fn remote_scan(&self, uri: &str, sizes: IconSizes) -> Option<Result<Vec<FileItem>, String>> {
         let (items_tx, mut items_rx) = mpsc::channel(1);
 
-        if let Err(e) = self
-            .command_tx
-            .send(Cmd::RemoteScan(uri.to_string(), sizes, items_tx))
-        {
-            log::error!(
-                "remote_scan: failed to send Cmd::RemoteScan for uri {}: {}",
-                uri,
-                e
-            );
-            return Some(Err("command channel closed".into()));
+        if !send_cmd(
+            &self.command_tx,
+            Cmd::RemoteScan(uri.to_string(), sizes, items_tx),
+        ) {
+            return Some(Err("SSH worker is not running".into()));
         }
 
         items_rx.blocking_recv()
@@ -2197,16 +2333,11 @@ impl Connector for Russh {
     fn remote_parent_item(&self, uri: &str, sizes: IconSizes) -> Option<Result<FileItem, String>> {
         let (items_tx, mut items_rx) = mpsc::channel(1);
 
-        if let Err(e) = self
-            .command_tx
-            .send(Cmd::RemoteParent(uri.to_string(), sizes, items_tx))
-        {
-            log::error!(
-                "remote_parent: failed to send Cmd::RemoteParent for uri {}: {}",
-                uri,
-                e
-            );
-            return Some(Err("command channel closed".into()));
+        if !send_cmd(
+            &self.command_tx,
+            Cmd::RemoteParent(uri.to_string(), sizes, items_tx),
+        ) {
+            return Some(Err("SSH worker is not running".into()));
         }
 
         items_rx.blocking_recv()
@@ -2214,16 +2345,14 @@ impl Connector for Russh {
 
     fn dir_info(&self, uri: &str) -> Option<(String, String, Option<PathBuf>)> {
         let (result_tx, mut result_rx) = mpsc::channel(1);
-        self.command_tx
-            .send(Cmd::DirInfo(uri.to_string(), result_tx))
-            .unwrap();
+        send_cmd(&self.command_tx, Cmd::DirInfo(uri.to_string(), result_tx));
         result_rx.blocking_recv().and_then(|res| res.ok())
     }
 
     fn disconnect(&self, item: ClientItem) -> Task<()> {
         let command_tx = self.command_tx.clone();
         Task::future(async move {
-            command_tx.send(Cmd::Disconnect(item)).unwrap();
+            send_cmd(&command_tx, Cmd::Disconnect(item));
         })
     }
 
@@ -2238,9 +2367,10 @@ impl Connector for Russh {
             async move {
                 let (res_tx, res_rx) = tokio::sync::oneshot::channel();
 
-                command_tx
-                    .send(Cmd::RunTbProfiler(paths, uris, tb_config, res_tx))
-                    .unwrap();
+                send_cmd(
+                    &command_tx,
+                    Cmd::RunTbProfiler(paths, uris, tb_config, res_tx),
+                );
 
                 res_rx.await
             },
@@ -2262,9 +2392,7 @@ impl Connector for Russh {
             async move {
                 let (res_tx, res_rx) = tokio::sync::oneshot::channel();
 
-                command_tx
-                    .send(Cmd::DeleteRemoteFiles(paths, uris, res_tx))
-                    .unwrap();
+                send_cmd(&command_tx, Cmd::DeleteRemoteFiles(paths, uris, res_tx));
 
                 res_rx.await
             },
@@ -2279,7 +2407,7 @@ impl Connector for Russh {
     fn poll_job_status(&self, job_id: usize, uri: String) -> Task<()> {
         let command_tx = self.command_tx.clone();
         Task::future(async move {
-            command_tx.send(Cmd::PollJobStatus(job_id, uri)).unwrap();
+            send_cmd(&command_tx, Cmd::PollJobStatus(job_id, uri));
         })
     }
 
@@ -2289,9 +2417,10 @@ impl Connector for Russh {
             async move {
                 let (res_tx, res_rx) = tokio::sync::oneshot::channel();
 
-                command_tx
-                    .send(Cmd::DeleteTbProfilerResults(uri, tb_config, res_tx))
-                    .unwrap();
+                send_cmd(
+                    &command_tx,
+                    Cmd::DeleteTbProfilerResults(uri, tb_config, res_tx),
+                );
 
                 res_rx.await
             },
@@ -2331,45 +2460,40 @@ impl Connector for Russh {
                     move |mut output: cosmic::iced::futures::channel::mpsc::Sender<
                         ClientMessage,
                     >| async move {
-                        command_tx.send(Cmd::Rescan).unwrap();
+                        send_cmd(&command_tx, Cmd::Rescan);
                         while let Some(event) = event_rx.lock().await.recv().await {
-                            match event {
-                                Event::Changed => command_tx.send(Cmd::Rescan).unwrap(),
-                                Event::Items(items) => {
-                                    output.send(ClientMessage::Items(items)).await.unwrap()
+                            let message = match event {
+                                Event::Changed => {
+                                    send_cmd(&command_tx, Cmd::Rescan);
+                                    continue;
                                 }
-                                Event::ClientResult(item, res) => output
-                                    .send(ClientMessage::ClientResult(item, res))
-                                    .await
-                                    .unwrap(),
-                                Event::RemoteAuth(uri, auth, auth_tx) => output
-                                    .send(ClientMessage::RemoteAuth(uri, auth, auth_tx))
-                                    .await
-                                    .unwrap(),
-                                Event::RemoteHostKey(prompt, reply_tx) => output
-                                    .send(ClientMessage::RemoteHostKey(prompt, reply_tx))
-                                    .await
-                                    .unwrap(),
-                                Event::RemoteResult(uri, res) => output
-                                    .send(ClientMessage::RemoteResult(uri, res))
-                                    .await
-                                    .unwrap(),
-                                Event::RunTbProfilerResult(uri, res) => output
-                                    .send(ClientMessage::RunTbProfilerResult(uri, res))
-                                    .await
-                                    .unwrap(),
-                                Event::DeleteRemoteFilesResult(uri, res) => output
-                                    .send(ClientMessage::DeleteRemoteFilesResult(uri, res))
-                                    .await
-                                    .unwrap(),
-                                Event::JobStatusUpdate(uri, array_id, running_tasks) => output
-                                    .send(ClientMessage::JobStatusUpdate(
-                                        uri,
-                                        array_id,
-                                        running_tasks,
-                                    ))
-                                    .await
-                                    .unwrap(),
+                                Event::Items(items) => ClientMessage::Items(items),
+                                Event::ClientResult(item, res) => {
+                                    ClientMessage::ClientResult(item, res)
+                                }
+                                Event::RemoteAuth(uri, auth, auth_tx) => {
+                                    ClientMessage::RemoteAuth(uri, auth, auth_tx)
+                                }
+                                Event::RemoteHostKey(prompt, reply_tx) => {
+                                    ClientMessage::RemoteHostKey(prompt, reply_tx)
+                                }
+                                Event::RemoteResult(uri, res) => {
+                                    ClientMessage::RemoteResult(uri, res)
+                                }
+                                Event::RunTbProfilerResult(uri, res) => {
+                                    ClientMessage::RunTbProfilerResult(uri, res)
+                                }
+                                Event::DeleteRemoteFilesResult(uri, res) => {
+                                    ClientMessage::DeleteRemoteFilesResult(uri, res)
+                                }
+                                Event::JobStatusUpdate(uri, array_id, running_tasks) => {
+                                    ClientMessage::JobStatusUpdate(uri, array_id, running_tasks)
+                                }
+                            };
+                            // The app dropped this subscription; a new one takes over the
+                            // event receiver.
+                            if output.send(message).await.is_err() {
+                                break;
                             }
                         }
                         pending().await
@@ -2425,6 +2549,58 @@ mod tests {
             0
         );
         assert!(count_unfinished_tasks(1, "", "slurm_load_jobs error: Socket timed out").is_err());
+    }
+
+    #[test]
+    fn archive_names_keep_same_named_folders_apart() {
+        let dirs = [
+            "/data/run1/fastq".to_string(),
+            "/data/run2/fastq".to_string(),
+            "/data/fastq (2)".to_string(),
+            "/data/run3/fastq/".to_string(),
+            "/data/results".to_string(),
+        ];
+        assert_eq!(
+            archive_names(&dirs),
+            [
+                "fastq",
+                "fastq (2)",
+                "fastq (2) (2)",
+                "fastq (3)",
+                "results"
+            ]
+        );
+    }
+
+    #[test]
+    fn zip_command_stages_each_folder_under_its_archive_name() {
+        let dirs = ["/a/x".to_string(), "/b/x".to_string()];
+        assert_eq!(
+            zip_dirs_command("/tmp/cf.1", "/tmp/cf.1/download.zip", &dirs),
+            "mkdir -- '/tmp/cf.1/stage' \
+             && ln -s -- '/a/x' '/tmp/cf.1/stage/x' \
+             && ln -s -- '/b/x' '/tmp/cf.1/stage/x (2)' \
+             && cd '/tmp/cf.1/stage' && zip -r '/tmp/cf.1/download.zip' './x' './x (2)'"
+        );
+    }
+
+    #[test]
+    fn logins_try_agent_then_default_keys_in_ssh_order() {
+        let dir = tempfile::tempdir().unwrap();
+        assert!(login_candidates_in(dir.path(), false).is_err());
+        for name in ["id_ed25519", "id_rsa", "id_dsa"] {
+            std::fs::write(dir.path().join(name), "").unwrap();
+        }
+        let keys = vec![
+            Login::KeyFile(dir.path().join("id_rsa")),
+            Login::KeyFile(dir.path().join("id_ed25519")),
+        ];
+        assert_eq!(login_candidates_in(dir.path(), false).unwrap(), keys);
+        #[cfg(not(windows))]
+        assert_eq!(
+            login_candidates_in(dir.path(), true).unwrap(),
+            [vec![Login::Agent], keys].concat()
+        );
     }
 
     #[test]
