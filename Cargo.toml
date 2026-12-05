@@ -64,6 +64,8 @@ russh-sftp = { version = "2.3", optional = true }
 # The SSH library under async-ssh2-tokio, for its known_hosts lookup; renamed because the
 # crate has its own `russh` module.
 russh-core = { package = "russh", version = "0.65.2", default-features = false, optional = true }
+# ~/.ssh/config (HostName, User, Port, IdentityFile, Include) for the russh client.
+ssh2-config = { version = "0.9", optional = true }
 keyring = { version = "3", features = ["windows-native", "linux-native-sync-persistent", "apple-native", "crypto-rust"], optional = true }
 lettre = { version = "0.11", default-features = false, features = ["smtp-transport", "builder", "rustls-tls"], optional = true }
 mime = "0.3.17"
@@ -156,6 +158,7 @@ russh = [
     "dep:async-ssh2-tokio",
     "dep:russh-core",
     "dep:russh-sftp",
+    "dep:ssh2-config",
     "dep:keyring",
     "dep:lettre",
 ]
