@@ -80,7 +80,8 @@ use crate::operation::{
     copy_unique_path,
 };
 use crate::russh::{
-    CLIENTS, ClientAuth, ClientItem, ClientItems, ClientKey, ClientMessage, SlurmJobId, same_uri,
+    CLIENTS, ClientAuth, ClientItem, ClientItems, ClientKey, ClientMessage, HostKeyPrompt,
+    SlurmJobId, same_uri,
 };
 use crate::sequencing::ab1_filename::Ab1Gene;
 use crate::spawn_detached::spawn_detached;
@@ -465,6 +466,7 @@ pub enum Message {
     RescanRecents,
     RescanTrash,
     RemoteAuth(ClientKey, String, ClientAuth, mpsc::Sender<ClientAuth>),
+    RemoteHostKey(HostKeyPrompt, mpsc::Sender<bool>),
     RemoteDriveInput(String),
     RemoteDriveOpenEntityAfterMount {
         entity: Entity,
@@ -685,6 +687,12 @@ pub enum DialogPage {
         uri: String,
         auth: ClientAuth,
         auth_tx: mpsc::Sender<ClientAuth>,
+    },
+    /// Trust an unknown server's host key? Completing sends `true`; cancelling drops the
+    /// sender, which the client reads as a rejection.
+    RemoteHostKey {
+        prompt: HostKeyPrompt,
+        reply_tx: mpsc::Sender<bool>,
     },
     NetworkError {
         mounter_key: MounterKey,
@@ -4250,6 +4258,16 @@ impl Application for App {
                                 cosmic::action::none()
                             }));
                         }
+                        DialogPage::RemoteHostKey {
+                            prompt: _,
+                            reply_tx,
+                        } => {
+                            tasks.push(Task::future(async move {
+                                // The client may have given up waiting; nothing to do then.
+                                let _ = reply_tx.send(true).await;
+                                cosmic::action::none()
+                            }));
+                        }
                         DialogPage::NetworkError {
                             mounter_key: _,
                             uri,
@@ -4887,6 +4905,11 @@ impl Application for App {
                     },
                     Some(self.dialog_text_input.clone()),
                 );
+            }
+            Message::RemoteHostKey(prompt, reply_tx) => {
+                return self
+                    .dialog_pages
+                    .push_back(DialogPage::RemoteHostKey { prompt, reply_tx });
             }
             Message::RemoteAuth(client_key, uri, auth, auth_tx) => {
                 return self.push_dialog(
@@ -8204,6 +8227,22 @@ impl Application for App {
                 .secondary_action(
                     widget::button::standard(fl!("cancel")).on_press(Message::DialogCancel),
                 ),
+            DialogPage::RemoteHostKey { prompt, .. } => widget::dialog()
+                .title(fl!("remote-host-key-title"))
+                .body(fl!(
+                    "remote-host-key-body",
+                    host = prompt.host.as_str(),
+                    algorithm = prompt.algorithm.as_str(),
+                    fingerprint = prompt.fingerprint.as_str()
+                ))
+                .icon(icon::from_name("dialog-warning").size(64))
+                .primary_action(
+                    widget::button::suggested(fl!("remote-host-key-accept"))
+                        .on_press(Message::DialogComplete),
+                )
+                .secondary_action(
+                    widget::button::standard(fl!("cancel")).on_press(Message::DialogCancel),
+                ),
             DialogPage::RemoteError {
                 client_key: _,
                 uri: _,
@@ -9450,6 +9489,9 @@ impl Application for App {
                         }
                         ClientMessage::RemoteAuth(uri, auth, auth_tx) => {
                             Message::RemoteAuth(key, uri, auth, auth_tx)
+                        }
+                        ClientMessage::RemoteHostKey(prompt, reply_tx) => {
+                            Message::RemoteHostKey(prompt, reply_tx)
                         }
                         ClientMessage::RemoteResult(uri, res) => {
                             Message::RemoteResult(key, uri, res)

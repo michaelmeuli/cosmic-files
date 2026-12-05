@@ -431,6 +431,13 @@ run-tb-profiler = TB-Profiler Starten
 delete-tb-profiler-results = TB-Profiler Resultate löschen
 delete-tb-profiler-results-title = TB-Profiler Resultate löschen?
 delete-tb-profiler-results-warning = Alle Dateien in {$dir} auf dem Server werden endgültig gelöscht.
+remote-host-key-title = Diesem Server vertrauen?
+remote-host-key-body = {$host} ist noch nicht in Ihrer ~/.ssh/known_hosts eingetragen, seine Identität kann daher nicht automatisch bestätigt werden. Der Fingerabdruck seines {$algorithm}-Hostschlüssels lautet:
+
+    {$fingerprint}
+
+    Fahren Sie nur fort, wenn er mit dem vom Administrator des Servers veröffentlichten Fingerabdruck übereinstimmt. Der Schlüssel wird in ~/.ssh/known_hosts gespeichert und bei jeder weiteren Verbindung geprüft.
+remote-host-key-accept = Vertrauen und verbinden
 delete-remote-files = Remote Dateien löschen
 delete-remote-file = Remote Datei löschen
 tb-profiler-error = TB Profiler Error
