@@ -251,6 +251,8 @@ pub struct TBConfig {
     pub email_from: String,
     /// Recipient addresses, comma separated.
     pub email_to: String,
+    /// Open `ab1_new_files_report.pdf` in the default PDF viewer after it is written.
+    pub open_new_files_report: bool,
 }
 
 /// Default cutoff for [`TBConfig::report_max_age_days`] and
@@ -286,6 +288,7 @@ impl Default for TBConfig {
             smtp_username: String::new(),
             email_from: String::new(),
             email_to: String::new(),
+            open_new_files_report: false,
         }
     }
 }

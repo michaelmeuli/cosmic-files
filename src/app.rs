@@ -552,6 +552,7 @@ pub enum Message {
     SetTbAb1OutDirCsv2(String),
     SetTbAb1OutDirPdf2(String),
     SetNtfyTopic(String),
+    SetOpenNewFilesReport(bool),
     SetTbReportMaxAgeDays(String),
     SetTbReportMaxAgeDays2(String),
     ScanAb1Directory,
@@ -2834,10 +2835,17 @@ impl App {
             (NEW_FILES_NAME, Some(&report.pdf)),
             (ALIGNMENT_NAME, report.alignment.as_ref()),
         ] {
-            if let Some(bytes) = bytes
-                && let Err(e) = std::fs::write(out_dir.join(name), bytes)
-            {
+            let Some(bytes) = bytes else {
+                continue;
+            };
+            let path = out_dir.join(name);
+            if let Err(e) = std::fs::write(&path, bytes) {
                 log::warn!("{name} write failed: {e}");
+            } else if name == NEW_FILES_NAME
+                && self.config.tb_config.open_new_files_report
+                && let Err(e) = open::that_detached(&path)
+            {
+                log::warn!("failed to open {}: {e}", path.display());
             }
         }
         self.report_outbox.new_files = Some(report);
@@ -2921,6 +2929,23 @@ impl App {
             return Message::SyncMicrosynth;
         }
         Message::ScanAb1Directory
+    }
+
+    #[cfg(feature = "russh")]
+    fn open_new_files_report_setting(&self) -> Option<Element<'_, Message>> {
+        Some(
+            widget::settings::item::builder("Open new-files report after Microsynth download")
+                .control(
+                    widget::toggler(self.config.tb_config.open_new_files_report)
+                        .on_toggle(Message::SetOpenNewFilesReport),
+                )
+                .into(),
+        )
+    }
+
+    #[cfg(not(feature = "russh"))]
+    fn open_new_files_report_setting(&self) -> Option<Element<'_, Message>> {
+        None
     }
 
     #[cfg(feature = "russh")]
@@ -3073,6 +3098,7 @@ impl App {
                 )
                 .add_maybe(self.microsynth_settings_username())
                 .add_maybe(self.microsynth_settings_password())
+                .add_maybe(self.open_new_files_report_setting())
                 .extend(self.email_settings())
                 .add(
                     widget::settings::item::builder("AB1 cache dir").control(
@@ -7210,6 +7236,12 @@ impl Application for App {
             Message::SetNtfyTopic(v) => {
                 let mut tb_config = self.config.tb_config.clone();
                 tb_config.ntfy_topic = v;
+                config_set!(tb_config, tb_config);
+                return self.update_config();
+            }
+            Message::SetOpenNewFilesReport(v) => {
+                let mut tb_config = self.config.tb_config.clone();
+                tb_config.open_new_files_report = v;
                 config_set!(tb_config, tb_config);
                 return self.update_config();
             }
