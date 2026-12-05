@@ -1301,55 +1301,178 @@ pub struct Russh {
 /// until the worker answers, so they must never wait behind such an operation.
 #[derive(Clone)]
 struct Worker {
-    clients: Arc<RwLock<HashMap<String, Arc<Client>>>>,
+    sessions: Arc<RwLock<HashMap<SessionKey, Session>>>,
     client_items: Arc<RwLock<Vec<ClientItem>>>,
-    /// Held while opening a session, so concurrent commands for a host share one.
+    /// Held while opening a session, so concurrent commands share one.
     connect_lock: Arc<Mutex<()>>,
     event_tx: mpsc::UnboundedSender<Event>,
 }
 
-impl Worker {
-    async fn client(&self, host: &str) -> Option<Arc<Client>> {
-        self.clients.read().await.get(host).cloned()
+/// Identifies one SSH session. The same host with another user or port gets its own, so
+/// `ssh://bob@host` never runs on a session that logged in as alice.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+struct SessionKey {
+    username: String,
+    host: String,
+    port: u16,
+}
+
+impl SessionKey {
+    fn of(remote_file: &RemoteFile) -> Result<Self, String> {
+        Ok(Self {
+            username: remote_file
+                .username
+                .clone()
+                .ok_or_else(|| "No username specified in URI".to_string())?,
+            host: remote_file.host.clone(),
+            port: remote_file.port,
+        })
     }
 
-    /// The session for `remote_file`'s host, opened with the user's key if there is none.
-    /// The flag is `true` when the session was opened by this call.
-    async fn get_or_connect(
+    fn of_item(item: &Item) -> Self {
+        Self {
+            username: item.username.clone(),
+            host: item.host.clone(),
+            port: item.port,
+        }
+    }
+}
+
+impl fmt::Display for SessionKey {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "{}@{}:{}", self.username, self.host, self.port)
+    }
+}
+
+/// An SSH session and how it was opened, so it can be opened again once it drops.
+struct Session {
+    client: Arc<Client>,
+    auth: AuthMethod,
+    server_check: ServerCheckMethod,
+}
+
+/// Keepalives let russh notice a dead link (sleep, VPN drop) and close the session, which
+/// [`Worker::session`] then replaces. A link is given up after about 90 s of silence.
+const KEEPALIVE_INTERVAL: std::time::Duration = std::time::Duration::from_secs(30);
+const KEEPALIVE_MAX: usize = 3;
+
+async fn open_session(
+    key: &SessionKey,
+    auth: AuthMethod,
+    server_check: ServerCheckMethod,
+) -> Result<Client, async_ssh2_tokio::Error> {
+    let config = async_ssh2_tokio::Config {
+        keepalive_interval: Some(KEEPALIVE_INTERVAL),
+        keepalive_max: KEEPALIVE_MAX,
+        ..Default::default()
+    };
+    Client::connect_with_config(
+        (key.host.as_str(), key.port),
+        key.username.as_str(),
+        auth,
+        server_check,
+        config,
+    )
+    .await
+}
+
+/// Whether [`Worker::session`] may open a session for a server not connected before.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum IfUnknown {
+    Connect,
+    Fail,
+}
+
+impl Worker {
+    /// The live session for `remote_file`'s user, host and port. A session that has
+    /// dropped is reopened with the credentials it was opened with; one that never
+    /// existed is opened with the user's SSH key if `if_unknown` allows it. The flag is
+    /// `true` when this call opened the session.
+    async fn session(
         &self,
         remote_file: &RemoteFile,
+        if_unknown: IfUnknown,
     ) -> Result<(Arc<Client>, bool), String> {
-        if let Some(client) = self.client(&remote_file.host).await {
+        let key = SessionKey::of(remote_file)?;
+        if let Some(client) = self.live_client(&key).await {
             return Ok((client, false));
         }
-        let username = remote_file
-            .username
-            .clone()
-            .ok_or_else(|| "No username specified in URI".to_string())?;
-        let (key_path, _) = get_key_files()?;
 
         let _guard = self.connect_lock.lock().await;
-        if let Some(client) = self.client(&remote_file.host).await {
+        // Another task may have opened it while this one waited for the lock.
+        if let Some(client) = self.live_client(&key).await {
             return Ok((client, false));
         }
-        let client = Client::connect(
-            (remote_file.host.as_str(), remote_file.port),
-            username.as_str(),
-            AuthMethod::with_key_file(key_path, None),
-            ServerCheckMethod::NoCheck,
-        )
-        .await
-        .map_err(|err| format!("Connecting fresh session failed: {err}"))?;
-        let client = Arc::new(client);
-        self.clients
-            .write()
+        let known = self
+            .sessions
+            .read()
             .await
-            .insert(remote_file.host.clone(), Arc::clone(&client));
+            .get(&key)
+            .map(|s| (s.auth.clone(), s.server_check.clone()));
+        let (auth, server_check) = match known {
+            Some(known) => {
+                log::info!("SSH session to {key} was closed, reconnecting");
+                known
+            }
+            None if if_unknown == IfUnknown::Connect => {
+                let (key_path, _) = get_key_files()?;
+                (
+                    AuthMethod::with_key_file(key_path, None),
+                    ServerCheckMethod::NoCheck,
+                )
+            }
+            None => return Err(format!("Not connected to {key}")),
+        };
+        let client = open_session(&key, auth.clone(), server_check.clone())
+            .await
+            .map_err(|err| format!("Connecting to {key} failed: {err}"))?;
+        let client = Arc::new(client);
+        self.sessions.write().await.insert(
+            key,
+            Session {
+                client: Arc::clone(&client),
+                auth,
+                server_check,
+            },
+        );
         Ok((client, true))
     }
 
-    /// The connected session for `uris`, which must all be on one host, and the first URI.
-    async fn client_for_uris(&self, uris: &[String]) -> anyhow::Result<(String, Arc<Client>)> {
+    async fn live_client(&self, key: &SessionKey) -> Option<Arc<Client>> {
+        self.sessions
+            .read()
+            .await
+            .get(key)
+            .filter(|s| !s.client.is_closed())
+            .map(|s| Arc::clone(&s.client))
+    }
+
+    /// Runs `op` on the session for `remote_file`. If it fails because the session
+    /// dropped while it ran (keepalives noticed a dead link), the session is reopened and
+    /// `op` runs once more. Only for operations that are safe to repeat.
+    async fn with_session<T, F, Fut>(
+        &self,
+        remote_file: &RemoteFile,
+        if_unknown: IfUnknown,
+        op: F,
+    ) -> Result<(T, bool), String>
+    where
+        F: Fn(Arc<Client>) -> Fut,
+        Fut: Future<Output = Result<T, String>>,
+    {
+        let (client, fresh) = self.session(remote_file, if_unknown).await?;
+        match op(Arc::clone(&client)).await {
+            Err(err) if !fresh && client.is_closed() => {
+                log::info!("SSH session dropped during an operation ({err}), retrying");
+                let (client, _) = self.session(remote_file, if_unknown).await?;
+                op(client).await.map(|value| (value, true))
+            }
+            result => result.map(|value| (value, fresh)),
+        }
+    }
+
+    /// The session for `uris`, which must all be on one session, and the first URI.
+    async fn session_for_uris(&self, uris: &[String]) -> anyhow::Result<(String, Arc<Client>)> {
         let remote_files = uris
             .iter()
             .map(|u| u.parse::<RemoteFile>().map_err(|e| anyhow::anyhow!(e)))
@@ -1357,14 +1480,32 @@ impl Worker {
         let (Some(uri), Some(first)) = (uris.first(), remote_files.first()) else {
             return Err(anyhow::anyhow!("No URIs provided"));
         };
-        if remote_files.iter().any(|rf| rf.host != first.host) {
-            return Err(anyhow::anyhow!("All URIs must be from the same host"));
+        let first_key = SessionKey::of(first).map_err(|e| anyhow::anyhow!(e))?;
+        for remote_file in &remote_files {
+            if SessionKey::of(remote_file).map_err(|e| anyhow::anyhow!(e))? != first_key {
+                return Err(anyhow::anyhow!(
+                    "All URIs must be from the same user, host and port"
+                ));
+            }
         }
-        let client = self
-            .client(&first.host)
+        let (client, _) = self
+            .session(first, IfUnknown::Fail)
             .await
-            .ok_or_else(|| anyhow::anyhow!("No client for host {}", first.host))?;
+            .map_err(|e| anyhow::anyhow!(e))?;
         Ok((uri.clone(), client))
+    }
+
+    /// Adds `item` to the sidebar unless its session already has an entry; `true` if added.
+    async fn add_client_item(&self, item: Item) -> bool {
+        let key = SessionKey::of_item(&item);
+        let mut items = self.client_items.write().await;
+        let has_item = items
+            .iter()
+            .any(|ci| matches!(ci, ClientItem::Russh(r) if SessionKey::of_item(r) == key));
+        if !has_item {
+            items.push(ClientItem::Russh(item));
+        }
+        !has_item
     }
 
     async fn connect(
@@ -1376,26 +1517,30 @@ impl Worker {
             _ = result_tx.send(Err(anyhow::anyhow!("No client item")));
             return;
         };
-        let res = Client::connect(
-            (item.host.as_str(), item.port),
-            item.username.as_str(),
-            item.auth.clone(),
-            item.server_check.clone(),
-        )
-        .await;
+        let key = SessionKey::of_item(item);
+        let res = {
+            let _guard = self.connect_lock.lock().await;
+            open_session(&key, item.auth.clone(), item.server_check.clone()).await
+        };
         match res {
             Ok(client) => {
-                self.clients
-                    .write()
-                    .await
-                    .insert(item.host.clone(), Arc::new(client));
-                self.client_items
-                    .write()
-                    .await
-                    .push(ClientItem::Russh(Item {
+                self.sessions.write().await.insert(
+                    key,
+                    Session {
+                        client: Arc::new(client),
+                        auth: item.auth.clone(),
+                        server_check: item.server_check.clone(),
+                    },
+                );
+                if self
+                    .add_client_item(Item {
                         is_connected: true,
                         ..item.clone()
-                    }));
+                    })
+                    .await
+                {
+                    _ = self.event_tx.send(Event::Changed);
+                }
                 _ = result_tx.send(Ok(()));
                 _ = self
                     .event_tx
@@ -1427,35 +1572,30 @@ impl Worker {
         };
         let norm_uri = remote_file.uri();
         let result: Result<(), String> = async {
-            let username = remote_file
-                .username
-                .clone()
-                .ok_or_else(|| "No username specified in URI".to_string())?;
-            let (key_path, _) = get_key_files()?;
-            self.get_or_connect(&remote_file).await?;
-            let client_item = ClientItem::Russh(Item {
-                name: remote_file.host.clone(),
-                is_connected: true,
-                icon_opt: None,
-                icon_symbolic_opt: None,
-                path_opt: Some(PathBuf::from(&remote_file.path)),
-                uri: norm_uri.clone(),
-                host: remote_file.host.clone(),
-                port: remote_file.port,
-                username,
-                auth: AuthMethod::with_key_file(key_path, None),
-                server_check: ServerCheckMethod::NoCheck,
-            });
-            let added = {
-                let mut items = self.client_items.write().await;
-                let has_item = items
-                    .iter()
-                    .any(|item| matches!(item, ClientItem::Russh(r) if r.host == remote_file.host));
-                if !has_item {
-                    items.push(client_item);
-                }
-                !has_item
-            };
+            let key = SessionKey::of(&remote_file)?;
+            self.session(&remote_file, IfUnknown::Connect).await?;
+            let (auth, server_check) = self
+                .sessions
+                .read()
+                .await
+                .get(&key)
+                .map(|s| (s.auth.clone(), s.server_check.clone()))
+                .ok_or_else(|| format!("Not connected to {key}"))?;
+            let added = self
+                .add_client_item(Item {
+                    name: remote_file.host.clone(),
+                    is_connected: true,
+                    icon_opt: None,
+                    icon_symbolic_opt: None,
+                    path_opt: Some(PathBuf::from(&remote_file.path)),
+                    uri: norm_uri.clone(),
+                    host: key.host,
+                    port: key.port,
+                    username: key.username,
+                    auth,
+                    server_check,
+                })
+                .await;
             if added {
                 _ = self.event_tx.send(Event::Changed);
             }
@@ -1468,6 +1608,9 @@ impl Worker {
             .send(Event::RemoteResult(norm_uri, result.map(|()| true)));
     }
 
+    /// Lists a remote directory. Failures, including a lost connection that could not be
+    /// reopened, are also reported to the UI as a `RemoteResult` error, so a failed listing
+    /// doesn't pass for an empty folder.
     async fn remote_scan(
         self,
         uri: String,
@@ -1482,10 +1625,15 @@ impl Worker {
             }
         };
         let norm_uri = remote_file.uri();
-        match self.get_or_connect(&remote_file).await {
-            Ok((client, fresh)) => {
-                let result = remote_sftp_list(&client, &norm_uri, sizes).await;
-                _ = items_tx.send(result).await;
+        let result = self
+            .with_session(&remote_file, IfUnknown::Connect, |client| {
+                let norm_uri = norm_uri.clone();
+                async move { remote_sftp_list(&client, &norm_uri, sizes).await }
+            })
+            .await;
+        match result {
+            Ok((items, fresh)) => {
+                _ = items_tx.send(Ok(items)).await;
                 if fresh {
                     _ = self.event_tx.send(Event::RemoteResult(norm_uri, Ok(true)));
                 }
@@ -1499,35 +1647,26 @@ impl Worker {
         }
     }
 
+    /// The item for a remote location itself. Always runs right after `remote_scan` of
+    /// the same location, which reports failures to the UI, so this one only returns them.
     async fn remote_parent(
         self,
         uri: String,
         sizes: IconSizes,
         items_tx: mpsc::Sender<Result<FileItem, String>>,
     ) {
-        let remote_file = match uri.parse::<RemoteFile>() {
-            Ok(rf) => rf,
-            Err(e) => {
-                _ = items_tx.send(Err(e.to_string())).await;
-                return;
-            }
-        };
-        let norm_uri = remote_file.uri();
-        match self.get_or_connect(&remote_file).await {
-            Ok((client, fresh)) => {
-                let result = remote_sftp_parent(&client, &norm_uri, sizes).await;
-                _ = items_tx.send(result).await;
-                if fresh {
-                    _ = self.event_tx.send(Event::RemoteResult(norm_uri, Ok(true)));
-                }
-            }
-            Err(err) => {
-                _ = self
-                    .event_tx
-                    .send(Event::RemoteResult(norm_uri, Err(err.clone())));
-                _ = items_tx.send(Err(err)).await;
-            }
+        let result = async {
+            let remote_file = uri.parse::<RemoteFile>().map_err(|e| e.to_string())?;
+            let norm_uri = remote_file.uri();
+            self.with_session(&remote_file, IfUnknown::Connect, |client| {
+                let norm_uri = norm_uri.clone();
+                async move { remote_sftp_parent(&client, &norm_uri, sizes).await }
+            })
+            .await
+            .map(|(item, _)| item)
         }
+        .await;
+        _ = items_tx.send(result).await;
     }
 
     #[allow(clippy::type_complexity)]
@@ -1537,15 +1676,17 @@ impl Worker {
         result_tx: mpsc::Sender<Result<(String, String, Option<PathBuf>), anyhow::Error>>,
     ) {
         let result = async {
-            let remote_file = uri.parse::<RemoteFile>().map_err(|e| anyhow::anyhow!(e))?;
-            let client = self.client(&remote_file.host).await.ok_or_else(|| {
-                anyhow::anyhow!("No SSH client connected for host: {}", remote_file.host)
-            })?;
-            dir_info(&client, &uri)
-                .await
-                .map_err(|e| anyhow::anyhow!(e))
+            let remote_file = uri.parse::<RemoteFile>().map_err(|e| e.to_string())?;
+            // Called on the UI thread: reopen a dropped session, but never open a new one.
+            self.with_session(&remote_file, IfUnknown::Fail, |client| {
+                let uri = uri.clone();
+                async move { dir_info(&client, &uri).await }
+            })
+            .await
+            .map(|(info, _)| info)
         }
-        .await;
+        .await
+        .map_err(|e: String| anyhow::anyhow!(e));
         _ = result_tx.send(result).await;
     }
 
@@ -1553,10 +1694,11 @@ impl Worker {
         let ClientItem::Russh(item) = client_item else {
             return;
         };
-        self.clients.write().await.remove(&item.host);
+        let key = SessionKey::of_item(&item);
+        self.sessions.write().await.remove(&key);
         self.client_items.write().await.retain(|ci| {
             if let ClientItem::Russh(r) = ci {
-                r.host != item.host
+                SessionKey::of_item(r) != key
             } else {
                 true
             }
@@ -1574,7 +1716,7 @@ impl Worker {
         progress_tx: tokio::sync::mpsc::UnboundedSender<()>,
     ) {
         let result = async {
-            let (_, client) = self.client_for_uris(&uris).await?;
+            let (_, client) = self.session_for_uris(&uris).await?;
             perform_download(&client, paths, to, zip_output, &progress_tx).await
         }
         .await;
@@ -1588,7 +1730,7 @@ impl Worker {
         tb_config: TBConfig,
         result_tx: tokio::sync::oneshot::Sender<anyhow::Result<SlurmJobId>>,
     ) {
-        let (uri, client) = match self.client_for_uris(&uris).await {
+        let (uri, client) = match self.session_for_uris(&uris).await {
             Ok(found) => found,
             Err(err) => {
                 _ = result_tx.send(Err(err));
@@ -1609,7 +1751,7 @@ impl Worker {
         uris: Vec<String>,
         result_tx: tokio::sync::oneshot::Sender<anyhow::Result<String>>,
     ) {
-        let (uri, client) = match self.client_for_uris(&uris).await {
+        let (uri, client) = match self.session_for_uris(&uris).await {
             Ok(found) => found,
             Err(err) => {
                 _ = result_tx.send(Err(err));
@@ -1631,17 +1773,15 @@ impl Worker {
         result_tx: tokio::sync::oneshot::Sender<anyhow::Result<String>>,
     ) {
         let result = async {
-            let remote_file = uri.parse::<RemoteFile>().map_err(|e| anyhow::anyhow!(e))?;
-            let client = self.client(&remote_file.host).await.ok_or_else(|| {
-                anyhow::anyhow!("No SSH client connected for host: {}", remote_file.host)
-            })?;
+            let (_, client) = self.session_for_uris(std::slice::from_ref(&uri)).await?;
             delete_tbprofiler_results(&client, tb_config).await
         }
         .await;
         _ = result_tx.send(result);
     }
 
-    /// Polls Slurm every 30 s until no task of `array_id` is pending or running.
+    /// Polls Slurm every 30 s until no task of `array_id` is pending or running. The
+    /// session is looked up for every poll, so polling survives a dropped connection.
     async fn poll_job_status(self, array_id: usize, uri: String) {
         let remote_file = match uri.parse::<RemoteFile>() {
             Ok(rf) => rf,
@@ -1650,15 +1790,18 @@ impl Worker {
                 return;
             }
         };
-        let Some(client) = self.client(&remote_file.host).await else {
-            log::warn!("PollJobStatus: no client for host {}", remote_file.host);
-            return;
-        };
         let mut failures = 0;
         loop {
             tokio::time::sleep(std::time::Duration::from_secs(30)).await;
-            let unfinished = match poll_unfinished_tasks(&client, array_id).await {
-                Ok(n) => {
+            let polled = self
+                .with_session(&remote_file, IfUnknown::Fail, |client| async move {
+                    poll_unfinished_tasks(&client, array_id)
+                        .await
+                        .map_err(|e| e.to_string())
+                })
+                .await;
+            let unfinished = match polled {
+                Ok((n, _)) => {
                     failures = 0;
                     n
                 }
@@ -1699,7 +1842,7 @@ impl Russh {
             let rt = Builder::new_current_thread().enable_all().build().unwrap();
             rt.block_on(async move {
                 let worker = Worker {
-                    clients: Arc::new(RwLock::new(HashMap::new())),
+                    sessions: Arc::new(RwLock::new(HashMap::new())),
                     client_items: Arc::new(RwLock::new(Vec::new())),
                     connect_lock: Arc::new(Mutex::new(())),
                     event_tx,
