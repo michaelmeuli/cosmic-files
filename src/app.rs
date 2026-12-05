@@ -4276,7 +4276,8 @@ impl Application for App {
                             auth_tx,
                         } => {
                             tasks.push(Task::future(async move {
-                                auth_tx.send(auth).await.unwrap();
+                                // The client may have given up waiting; nothing to do then.
+                                let _ = auth_tx.send(auth).await;
                                 cosmic::action::none()
                             }));
                         }
