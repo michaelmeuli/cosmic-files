@@ -8,7 +8,7 @@ use crate::item::{DirSize, Item, ItemMetadata, ItemState, ItemThumbnail};
 use crate::location::Location;
 use crate::mime_icon::mime_icon;
 use crate::sequencing::SusceptibilityCalls;
-use crate::sequencing::tb_data::TbProfilerJson;
+use crate::sequencing::tb_data::{TbProfilerJson, results_sample_id};
 
 /// Two-pass grouping: collect `.results.*` files into virtual sample items,
 /// mirroring the remote scan behaviour so `ToggleShowAsSamples` works locally.
@@ -53,7 +53,7 @@ pub fn group_tbprofiler_samples(tab_path: &PathBuf, items: &mut Vec<Item>, sizes
         } = &mut item.metadata
             && *is_tbprofiler_groupable_raw_result_file
         {
-            let sample_id = name.find('.').map(|i| &name[..i]);
+            let sample_id = results_sample_id(&name);
             if sample_id.is_none_or(|id| samples.get(id).is_none_or(|f| f.json.is_none())) {
                 *is_tbprofiler_groupable_raw_result_file = false;
             }
@@ -81,7 +81,7 @@ pub fn group_tbprofiler_samples(tab_path: &PathBuf, items: &mut Vec<Item>, sizes
             ..
         } = &mut item.metadata
             && *is_tbprofiler_groupable_raw_result_file
-            && let Some(id) = name.find('.').map(|i| &name[..i])
+            && let Some(id) = results_sample_id(&name)
             && let Some(&sus) = sample_susceptibility.get(id)
         {
             *is_susceptible = Some(sus);
