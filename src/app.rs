@@ -707,6 +707,10 @@ pub enum DialogPage {
         error: String,
     },
     TbProfilerConfigError,
+    DeleteTbProfilerResults {
+        uri: String,
+        tb_config: Box<TBConfig>,
+    },
     DeleteRemoteFilesSuccess {
         client_key: ClientKey,
         uri: String,
@@ -4249,6 +4253,11 @@ impl Application for App {
                             tasks.push(Task::future(async move { cosmic::action::none() }));
                         }
                         DialogPage::TbProfilerConfigError => {}
+                        DialogPage::DeleteTbProfilerResults { uri, tb_config } => {
+                            tasks.push(
+                                self.update(Message::DeleteTbProfilerResults(uri, *tb_config)),
+                            );
+                        }
                         DialogPage::DeleteRemoteFilesSuccess {
                             client_key: _,
                             uri: _,
@@ -5939,7 +5948,11 @@ impl Application for App {
                         }
                         tab::Command::DeleteTbProfilerResults(uri, tb_config) => {
                             commands.push(
-                                self.update(Message::DeleteTbProfilerResults(uri, *tb_config)),
+                                self.dialog_pages
+                                    .push_back(DialogPage::DeleteTbProfilerResults {
+                                        uri,
+                                        tb_config,
+                                    }),
                             );
                         }
                         tab::Command::AddToSidebar(path) => {
@@ -8202,6 +8215,20 @@ impl Application for App {
                 .primary_action(
                     widget::button::standard(fl!("ok")).on_press(Message::DialogCancel),
                 ),
+            DialogPage::DeleteTbProfilerResults { tb_config, .. } => {
+                let results_dir = format!("{}/results", tb_config.out_dir.trim_end_matches('/'));
+                widget::dialog()
+                    .title(fl!("delete-tb-profiler-results-title"))
+                    .body(fl!("delete-tb-profiler-results-warning", dir = results_dir))
+                    .icon(icon::from_name("dialog-warning").size(64))
+                    .primary_action(
+                        widget::button::destructive(fl!("delete-tb-profiler-results"))
+                            .on_press(Message::DialogComplete),
+                    )
+                    .secondary_action(
+                        widget::button::standard(fl!("cancel")).on_press(Message::DialogCancel),
+                    )
+            }
             DialogPage::DeleteRemoteFilesSuccess {
                 client_key: _,
                 uri: _,
@@ -8839,11 +8866,11 @@ impl Application for App {
             let title = if job_count == 1 {
                 let array_id = self.running_tasks.keys().next().copied().unwrap_or(0);
                 format!(
-                    "Job {array_id}: {completed}/{total_tasks} tasks completed ({total_running} running)"
+                    "Job {array_id}: {completed}/{total_tasks} tasks completed ({total_running} queued or running)"
                 )
             } else {
                 format!(
-                    "{job_count} jobs: {completed}/{total_tasks} tasks completed ({total_running} running)"
+                    "{job_count} jobs: {completed}/{total_tasks} tasks completed ({total_running} queued or running)"
                 )
             };
 
