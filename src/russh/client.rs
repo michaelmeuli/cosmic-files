@@ -82,8 +82,118 @@ impl fmt::Display for Login {
     }
 }
 
-/// The logins to try: ssh-agent if one is running, then each default key in `~/.ssh`.
-fn login_candidates() -> Result<Vec<Login>, String> {
+/// What `~/.ssh/config` says about one host, as far as this client uses it. Read through
+/// `ssh2-config`, which follows `Include` and `Host` patterns (first value wins, like
+/// `ssh`) but not `Match` blocks (skipped, see [`without_match_blocks`]) or `%` tokens.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+struct HostConfig {
+    /// `HostName`: the real host to connect to, when the URI names an alias.
+    host_name: Option<String>,
+    /// `Port`.
+    port: Option<u16>,
+    /// `User`: the login name when the URI has none.
+    user: Option<String>,
+    /// `IdentityFile`s, tried before the default keys.
+    identity_files: Vec<PathBuf>,
+    /// `IdentitiesOnly yes`: try only the `IdentityFile`s.
+    identities_only: bool,
+    /// `ProxyJump` or `ProxyCommand` is set, which this client can't follow.
+    proxied: bool,
+}
+
+/// The `~/.ssh/config` settings for `host`; empty if there is no config file. A file that
+/// can't be parsed is logged and ignored, like a missing one.
+fn host_config(host: &str) -> HostConfig {
+    let Some(path) = dirs::home_dir().map(|home| home.join(".ssh").join("config")) else {
+        return HostConfig::default();
+    };
+    let Ok(text) = std::fs::read_to_string(&path) else {
+        return HostConfig::default();
+    };
+    host_config_from(&text, host).unwrap_or_else(|err| {
+        log::warn!("Ignoring {}: {err}", path.display());
+        HostConfig::default()
+    })
+}
+
+fn host_config_from(text: &str, host: &str) -> Result<HostConfig, ssh2_config::SshParserError> {
+    use ssh2_config::{ParseRule, SshConfig};
+
+    let config = SshConfig::default().parse(
+        &mut without_match_blocks(text).as_bytes(),
+        ParseRule::ALLOW_UNKNOWN_FIELDS | ParseRule::ALLOW_UNSUPPORTED_FIELDS,
+    )?;
+    let params = config.query(host);
+    let yes = |field: &str| {
+        params
+            .unsupported_fields
+            .get(field)
+            .and_then(|args| args.first())
+            .is_some_and(|arg| arg.eq_ignore_ascii_case("yes"))
+    };
+    Ok(HostConfig {
+        host_name: params.host_name.clone(),
+        port: params.port,
+        user: params.user.clone(),
+        identity_files: params.identity_file.clone().unwrap_or_default(),
+        identities_only: yes("identitiesonly"),
+        proxied: params.proxy_jump.is_some()
+            || params.unsupported_fields.contains_key("proxycommand"),
+    })
+}
+
+/// `text` without its `Match` blocks (from a `Match` line up to the next `Host` line).
+/// `ssh2-config` doesn't know `Match` and would apply the block's settings to every host;
+/// leaving the block out is right whenever its condition doesn't hold. Blocks in
+/// `Include`d files are still read that way.
+fn without_match_blocks(text: &str) -> String {
+    let keyword = |line: &str| {
+        let line = line.trim_start();
+        let end = line
+            .find(|c: char| c.is_whitespace() || c == '=')
+            .unwrap_or(line.len());
+        line[..end].to_ascii_lowercase()
+    };
+    let mut in_match = false;
+    let mut kept = String::with_capacity(text.len());
+    for line in text.lines() {
+        match keyword(line).as_str() {
+            "match" => in_match = true,
+            "host" => in_match = false,
+            _ => {}
+        }
+        if !in_match {
+            kept.push_str(line);
+            kept.push('\n');
+        }
+    }
+    kept
+}
+
+/// Where a session actually connects: `HostName` and `Port` from `~/.ssh/config` applied to
+/// the URI's host and port. The URI can't tell an explicit `:22` from no port, so the
+/// config's `Port` is used whenever the URI's port is 22.
+#[derive(Clone, Debug, PartialEq, Eq)]
+struct Target {
+    host: String,
+    port: u16,
+}
+
+impl Target {
+    fn of(key: &SessionKey, config: &HostConfig) -> Self {
+        Self {
+            host: config.host_name.clone().unwrap_or_else(|| key.host.clone()),
+            port: match (key.port, config.port) {
+                (22, Some(port)) => port,
+                (port, _) => port,
+            },
+        }
+    }
+}
+
+/// The logins to try for a host: ssh-agent if one is running, then the host's
+/// `IdentityFile`s, then each default key in `~/.ssh` (unless `IdentitiesOnly`).
+fn login_candidates(config: &HostConfig) -> Result<Vec<Login>, String> {
     let home = dirs::home_dir().ok_or_else(|| {
         "Could not determine the user home directory, so no SSH key can be found".to_string()
     })?;
@@ -91,31 +201,59 @@ fn login_candidates() -> Result<Vec<Login>, String> {
     let agent = std::env::var_os("SSH_AUTH_SOCK").is_some();
     #[cfg(windows)]
     let agent = false;
-    login_candidates_in(&home.join(".ssh"), agent)
+    login_candidates_in(&home.join(".ssh"), agent, config)
 }
 
-fn login_candidates_in(ssh_dir: &Path, agent: bool) -> Result<Vec<Login>, String> {
+fn login_candidates_in(
+    ssh_dir: &Path,
+    agent: bool,
+    config: &HostConfig,
+) -> Result<Vec<Login>, String> {
     let mut logins = Vec::new();
+    // With `IdentitiesOnly`, `ssh` only offers agent keys that match an `IdentityFile`;
+    // this client can't match them, so it leaves the agent out.
     #[cfg(not(windows))]
-    if agent {
+    if agent && !config.identities_only {
         logins.push(Login::Agent);
     }
     #[cfg(windows)]
     let _ = agent;
-    logins.extend(
-        DEFAULT_KEY_NAMES
-            .iter()
-            .map(|name| ssh_dir.join(name))
-            .filter(|path| path.is_file())
-            .map(Login::KeyFile),
-    );
+    let configured = config.identity_files.iter().filter(|path| {
+        let exists = path.is_file();
+        if !exists {
+            log::warn!(
+                "IdentityFile {} from ~/.ssh/config not found",
+                path.display()
+            );
+        }
+        exists
+    });
+    let defaults = DEFAULT_KEY_NAMES
+        .iter()
+        .map(|name| ssh_dir.join(name))
+        .filter(|path| !config.identities_only && path.is_file());
+    for path in configured.cloned().chain(defaults) {
+        let login = Login::KeyFile(path);
+        if !logins.contains(&login) {
+            logins.push(login);
+        }
+    }
     if logins.is_empty() {
+        let looked_at = if config.identities_only {
+            "the IdentityFiles set in ~/.ssh/config (IdentitiesOnly)".to_string()
+        } else if config.identity_files.is_empty() {
+            format!("{} in {}", DEFAULT_KEY_NAMES.join(", "), ssh_dir.display())
+        } else {
+            format!(
+                "the IdentityFiles set in ~/.ssh/config and {} in {}",
+                DEFAULT_KEY_NAMES.join(", "),
+                ssh_dir.display()
+            )
+        };
         return Err(format!(
-            "No SSH key found in {} (looked for {}). Create one with \
+            "No SSH key found (looked for {looked_at}). Create one with \
              `ssh-keygen -t ed25519` and add its .pub file to ~/.ssh/authorized_keys on the \
-             server.",
-            ssh_dir.display(),
-            DEFAULT_KEY_NAMES.join(", ")
+             server."
         ));
     }
     Ok(logins)
@@ -136,10 +274,12 @@ fn is_login_refused(err: &async_ssh2_tokio::Error) -> bool {
     )
 }
 
-/// The message for a failed connection to `key`.
-fn connect_error(key: &SessionKey, err: &async_ssh2_tokio::Error) -> String {
+/// The message for a failed connection to `key` at `target`.
+fn connect_error(key: &SessionKey, target: &Target, err: &async_ssh2_tokio::Error) -> String {
     match err {
-        async_ssh2_tokio::Error::ServerCheckFailed => host_key_changed_message(&key.host, key.port),
+        async_ssh2_tokio::Error::ServerCheckFailed => {
+            host_key_changed_message(&target.host, target.port)
+        }
         err => format!("Connecting to {key} failed: {err}"),
     }
 }
@@ -1484,12 +1624,21 @@ struct SessionKey {
 }
 
 impl SessionKey {
+    /// The session for `remote_file`. A URI without a username takes `User` from
+    /// `~/.ssh/config`.
     fn of(remote_file: &RemoteFile) -> Result<Self, String> {
+        let username = match &remote_file.username {
+            Some(username) => username.clone(),
+            None => host_config(&remote_file.host).user.ok_or_else(|| {
+                format!(
+                    "No username for {}: put one in the address (ssh://user@{}) or set User \
+                     in ~/.ssh/config",
+                    remote_file.host, remote_file.host
+                )
+            })?,
+        };
         Ok(Self {
-            username: remote_file
-                .username
-                .clone()
-                .ok_or_else(|| "No username specified in URI".to_string())?,
+            username,
             host: remote_file.host.clone(),
             port: remote_file.port,
         })
@@ -1513,6 +1662,7 @@ impl fmt::Display for SessionKey {
 /// An SSH session and how it was opened, so it can be opened again once it drops.
 struct Session {
     client: Arc<Client>,
+    target: Target,
     auth: AuthMethod,
     server_check: ServerCheckMethod,
 }
@@ -1522,8 +1672,10 @@ struct Session {
 const KEEPALIVE_INTERVAL: std::time::Duration = std::time::Duration::from_secs(30);
 const KEEPALIVE_MAX: usize = 3;
 
+/// Opens a session for `key` at `target` (see [`Target`]).
 async fn open_session(
     key: &SessionKey,
+    target: &Target,
     auth: AuthMethod,
     server_check: ServerCheckMethod,
 ) -> Result<Client, async_ssh2_tokio::Error> {
@@ -1533,7 +1685,7 @@ async fn open_session(
         ..Default::default()
     };
     Client::connect_with_config(
-        (key.host.as_str(), key.port),
+        (target.host.as_str(), target.port),
         key.username.as_str(),
         auth,
         server_check,
@@ -1574,20 +1726,31 @@ impl Worker {
             .read()
             .await
             .get(&key)
-            .map(|s| (s.auth.clone(), s.server_check.clone()));
-        let (client, auth, server_check) = match known {
-            Some((auth, server_check)) => {
+            .map(|s| (s.target.clone(), s.auth.clone(), s.server_check.clone()));
+        let (client, target, auth, server_check) = match known {
+            Some((target, auth, server_check)) => {
                 log::info!("SSH session to {key} was closed, reconnecting");
                 // The login that worked before, so no passphrase is asked for again.
-                let client = open_session(&key, auth.clone(), server_check.clone())
+                let client = open_session(&key, &target, auth.clone(), server_check.clone())
                     .await
-                    .map_err(|err| connect_error(&key, &err))?;
-                (client, auth, server_check)
+                    .map_err(|err| connect_error(&key, &target, &err))?;
+                (client, target, auth, server_check)
             }
             None if if_unknown == IfUnknown::Connect => {
-                let server_check = self.host_key_check(&key.host, key.port).await?;
-                let (client, auth) = self.log_in(&key, &server_check).await?;
-                (client, auth, server_check)
+                let config = host_config(&key.host);
+                let target = Target::of(&key, &config);
+                if config.proxied {
+                    log::warn!(
+                        "~/.ssh/config sets ProxyJump or ProxyCommand for {}; connecting \
+                         directly to {}:{} instead",
+                        key.host,
+                        target.host,
+                        target.port
+                    );
+                }
+                let server_check = self.host_key_check(&target.host, target.port).await?;
+                let (client, auth) = self.log_in(&key, &target, &config, &server_check).await?;
+                (client, target, auth, server_check)
             }
             None => return Err(format!("Not connected to {key}")),
         };
@@ -1596,6 +1759,7 @@ impl Worker {
             key,
             Session {
                 client: Arc::clone(&client),
+                target,
                 auth,
                 server_check,
             },
@@ -1609,10 +1773,12 @@ impl Worker {
     async fn log_in(
         &self,
         key: &SessionKey,
+        target: &Target,
+        config: &HostConfig,
         server_check: &ServerCheckMethod,
     ) -> Result<(Client, AuthMethod), String> {
         let mut refused = Vec::new();
-        for login in login_candidates()? {
+        for login in login_candidates(config)? {
             let auth = match &login {
                 #[cfg(not(windows))]
                 Login::Agent => AuthMethod::with_agent(),
@@ -1624,13 +1790,13 @@ impl Worker {
                     }
                 },
             };
-            match open_session(key, auth.clone(), server_check.clone()).await {
+            match open_session(key, target, auth.clone(), server_check.clone()).await {
                 Ok(client) => return Ok((client, auth)),
                 Err(err) if is_login_refused(&err) => {
                     log::info!("{key} refused login with {login}: {err}");
                     refused.push(login.to_string());
                 }
-                Err(err) => return Err(connect_error(key, &err)),
+                Err(err) => return Err(connect_error(key, target, &err)),
             }
         }
         Err(format!(
@@ -1828,9 +1994,10 @@ impl Worker {
             return;
         };
         let key = SessionKey::of_item(item);
+        let target = Target::of(&key, &host_config(&key.host));
         let res = {
             let _guard = self.connect_lock.lock().await;
-            open_session(&key, item.auth.clone(), item.server_check.clone()).await
+            open_session(&key, &target, item.auth.clone(), item.server_check.clone()).await
         };
         match res {
             Ok(client) => {
@@ -1838,6 +2005,7 @@ impl Worker {
                     key,
                     Session {
                         client: Arc::new(client),
+                        target: target.clone(),
                         auth: item.auth.clone(),
                         server_check: item.server_check.clone(),
                     },
@@ -1857,7 +2025,7 @@ impl Worker {
                     .send(Event::ClientResult(client_item, Ok(true)));
             }
             Err(err) => {
-                let message = connect_error(&key, &err);
+                let message = connect_error(&key, &target, &err);
                 _ = result_tx.send(Err(anyhow::anyhow!(message.clone())));
                 _ = self
                     .event_tx
@@ -2587,7 +2755,8 @@ mod tests {
     #[test]
     fn logins_try_agent_then_default_keys_in_ssh_order() {
         let dir = tempfile::tempdir().unwrap();
-        assert!(login_candidates_in(dir.path(), false).is_err());
+        let none = HostConfig::default();
+        assert!(login_candidates_in(dir.path(), false, &none).is_err());
         for name in ["id_ed25519", "id_rsa", "id_dsa"] {
             std::fs::write(dir.path().join(name), "").unwrap();
         }
@@ -2595,11 +2764,130 @@ mod tests {
             Login::KeyFile(dir.path().join("id_rsa")),
             Login::KeyFile(dir.path().join("id_ed25519")),
         ];
-        assert_eq!(login_candidates_in(dir.path(), false).unwrap(), keys);
+        assert_eq!(login_candidates_in(dir.path(), false, &none).unwrap(), keys);
         #[cfg(not(windows))]
         assert_eq!(
-            login_candidates_in(dir.path(), true).unwrap(),
+            login_candidates_in(dir.path(), true, &none).unwrap(),
             [vec![Login::Agent], keys].concat()
+        );
+    }
+
+    #[test]
+    fn logins_put_identity_files_first_and_honour_identities_only() {
+        let dir = tempfile::tempdir().unwrap();
+        for name in ["id_ed25519", "cluster_key"] {
+            std::fs::write(dir.path().join(name), "").unwrap();
+        }
+        let mut config = HostConfig {
+            identity_files: vec![
+                dir.path().join("missing_key"),
+                dir.path().join("cluster_key"),
+                dir.path().join("id_ed25519"),
+            ],
+            ..HostConfig::default()
+        };
+        let configured = vec![
+            Login::KeyFile(dir.path().join("cluster_key")),
+            Login::KeyFile(dir.path().join("id_ed25519")),
+        ];
+        // Missing files are skipped and a default key that is also configured comes once.
+        assert_eq!(
+            login_candidates_in(dir.path(), false, &config).unwrap(),
+            configured
+        );
+        config.identities_only = true;
+        config.identity_files.truncate(2);
+        assert_eq!(
+            login_candidates_in(dir.path(), true, &config).unwrap(),
+            [Login::KeyFile(dir.path().join("cluster_key"))]
+        );
+        config.identity_files.truncate(1);
+        assert!(login_candidates_in(dir.path(), true, &config).is_err());
+    }
+
+    fn parse_host_config(config: &str, host: &str) -> HostConfig {
+        host_config_from(config, host).unwrap()
+    }
+
+    #[test]
+    fn host_config_reads_the_matching_host_block() {
+        let config = "\
+Host cluster
+    HostName login.cluster.example.org
+    User alice
+    Port 2222
+    IdentityFile /keys/cluster
+    IdentitiesOnly yes
+
+Host jumped
+    ProxyJump gateway
+
+Host proxied
+    ProxyCommand ssh -W %h:%p gateway
+
+Host *
+    User bob
+    ServerAliveInterval 60
+    AddKeysToAgent yes
+";
+        assert_eq!(
+            parse_host_config(config, "cluster"),
+            HostConfig {
+                host_name: Some("login.cluster.example.org".to_string()),
+                port: Some(2222),
+                user: Some("alice".to_string()),
+                identity_files: vec![PathBuf::from("/keys/cluster")],
+                identities_only: true,
+                proxied: false,
+            }
+        );
+        // `Host *` fills in only what no earlier block set.
+        assert_eq!(
+            parse_host_config(config, "other.example.org"),
+            HostConfig {
+                user: Some("bob".to_string()),
+                ..HostConfig::default()
+            }
+        );
+        assert!(parse_host_config(config, "jumped").proxied);
+        assert!(parse_host_config(config, "proxied").proxied);
+        assert_eq!(parse_host_config("", "cluster"), HostConfig::default());
+        // `Match` blocks are skipped, not a reason to ignore the whole file.
+        let with_match = format!("Match exec \"true\"\n    User carol\n\n{config}");
+        assert_eq!(
+            parse_host_config(&with_match, "cluster").user.as_deref(),
+            Some("alice")
+        );
+    }
+
+    #[test]
+    fn target_applies_host_name_and_port_from_the_config() {
+        let key = |port| SessionKey {
+            username: "alice".to_string(),
+            host: "cluster".to_string(),
+            port,
+        };
+        let config = HostConfig {
+            host_name: Some("login.example.org".to_string()),
+            port: Some(2222),
+            ..HostConfig::default()
+        };
+        let target = |host: &str, port| Target {
+            host: host.to_string(),
+            port,
+        };
+        assert_eq!(
+            Target::of(&key(22), &config),
+            target("login.example.org", 2222)
+        );
+        // A port in the URI wins over the config.
+        assert_eq!(
+            Target::of(&key(2200), &config),
+            target("login.example.org", 2200)
+        );
+        assert_eq!(
+            Target::of(&key(22), &HostConfig::default()),
+            target("cluster", 22)
         );
     }
 
