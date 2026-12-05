@@ -253,6 +253,9 @@ pub struct TBConfig {
     pub email_to: String,
     /// Open `ab1_new_files_report.pdf` in the default PDF viewer after it is written.
     pub open_new_files_report: bool,
+    /// Start with the main window minimized, so the app runs in the background (Microsynth
+    /// sync, AB1 scans, reports). Closing the window still quits.
+    pub start_minimized: bool,
 }
 
 /// Default cutoff for [`TBConfig::report_max_age_days`] and
@@ -289,6 +292,7 @@ impl Default for TBConfig {
             email_from: String::new(),
             email_to: String::new(),
             open_new_files_report: false,
+            start_minimized: false,
         }
     }
 }

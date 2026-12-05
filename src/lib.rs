@@ -149,7 +149,8 @@ pub fn desktop() -> Result<(), Box<dyn std::error::Error>> {
         state,
         mode: app::Mode::Desktop,
         locations,
-        uris: Vec::new()
+        uris: Vec::new(),
+        start_minimized: false,
     };
     cosmic::app::run::<App>(settings, flags)?;
 
@@ -181,11 +182,15 @@ pub fn main() -> Result<(), Box<dyn std::error::Error>> {
     let (state_handler, state) = State::load();
 
     let mut daemonize = std::io::stdin().is_terminal();
+    let mut start_minimized = false;
     let mut locations = Vec::new();
     let mut uris = Vec::new();
     for arg in env::args().skip(1) {
         let location = if &arg == "--no-daemon" {
             daemonize = false;
+            continue;
+        } else if &arg == "--minimized" {
+            start_minimized = true;
             continue;
         } else if &arg == "--trash" {
             Location::Trash
@@ -251,7 +256,8 @@ pub fn main() -> Result<(), Box<dyn std::error::Error>> {
         state,
         mode: app::Mode::App,
         locations,
-        uris
+        uris,
+        start_minimized,
     };
     cosmic::app::run::<App>(settings, flags)?;
 

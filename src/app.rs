@@ -135,6 +135,9 @@ pub struct Flags {
     pub mode: Mode,
     pub locations: Vec<Location>,
     pub uris: Vec<url::Url>,
+    /// `--minimized`: start with the main window minimized, regardless of
+    /// [`crate::config::TBConfig::start_minimized`].
+    pub start_minimized: bool,
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -555,6 +558,7 @@ pub enum Message {
     SetTbAb1OutDirPdf2(String),
     SetNtfyTopic(String),
     SetOpenNewFilesReport(bool),
+    SetStartMinimized(bool),
     SetTbReportMaxAgeDays(String),
     SetTbReportMaxAgeDays2(String),
     ScanAb1Directory,
@@ -1011,6 +1015,9 @@ pub struct App {
     /// `.ab1` files the running scan of `ab1_scan_path` reports (and clears) when it completes.
     #[cfg(feature = "russh")]
     scanning_new_ab1: Vec<crate::sequencing::microsynth::NewFile>,
+    /// The main window still has to be minimized at startup (`TBConfig::start_minimized` or
+    /// `--minimized`); cleared once the window has opened.
+    start_minimized_pending: bool,
     /// A Microsynth sync is running; another `SyncMicrosynth` / `PollMicrosynth` waits for it.
     #[cfg(feature = "russh")]
     microsynth_sync_running: bool,
@@ -3111,6 +3118,12 @@ impl App {
                 .add_maybe(self.microsynth_settings_username())
                 .add_maybe(self.microsynth_settings_password())
                 .add_maybe(self.open_new_files_report_setting())
+                .add(
+                    widget::settings::item::builder("Start minimized (run in background)").control(
+                        widget::toggler(self.config.tb_config.start_minimized)
+                            .on_toggle(Message::SetStartMinimized),
+                    ),
+                )
                 .extend(self.email_settings())
                 .add(
                     widget::settings::item::builder("AB1 cache dir").control(
@@ -3325,6 +3338,8 @@ impl Application for App {
         if matches!(flags.mode, Mode::Desktop) {
             core.set_auto_blur(Auto::Window | Auto::Popup);
         }
+        let start_minimized_pending = matches!(flags.mode, Mode::App)
+            && (flags.start_minimized || flags.config.tb_config.start_minimized);
         let mut app = Self {
             core,
             about,
@@ -3398,6 +3413,7 @@ impl Application for App {
             pending_new_ab1: Vec::new(),
             #[cfg(feature = "russh")]
             scanning_new_ab1: Vec::new(),
+            start_minimized_pending,
             #[cfg(feature = "russh")]
             microsynth_sync_running: false,
             #[cfg(feature = "russh")]
@@ -3421,6 +3437,12 @@ impl Application for App {
         }
 
         let mut commands = vec![app.update_config(), app.update(Message::CheckClipboard)];
+
+        if app.start_minimized_pending
+            && let Some(window_id) = app.core.main_window_id()
+        {
+            commands.push(window::minimize(window_id, true));
+        }
 
         // Before the scan: it may first wait for a Microsynth sync.
         commands.push(app.update(Message::PreloadAb1Cache));
@@ -6925,6 +6947,11 @@ impl Application for App {
             Message::Size(window_id, size) => {
                 if self.core.main_window_id() == Some(window_id) {
                     self.size = Some(size);
+                    // First event of the opened main window: minimize it now in case the
+                    // request from `init` came before the window existed.
+                    if std::mem::take(&mut self.start_minimized_pending) {
+                        return window::minimize(window_id, true);
+                    }
                 } else {
                     #[cfg(all(feature = "wayland", feature = "desktop-applet"))]
                     self.layer_sizes.insert(window_id, size);
@@ -7269,6 +7296,12 @@ impl Application for App {
             Message::SetOpenNewFilesReport(v) => {
                 let mut tb_config = self.config.tb_config.clone();
                 tb_config.open_new_files_report = v;
+                config_set!(tb_config, tb_config);
+                return self.update_config();
+            }
+            Message::SetStartMinimized(v) => {
+                let mut tb_config = self.config.tb_config.clone();
+                tb_config.start_minimized = v;
                 config_set!(tb_config, tb_config);
                 return self.update_config();
             }
