@@ -32,7 +32,7 @@ use crate::{
     fl,
     item::{DirSize, Item as FileItem, ItemMetadata, ItemState, ItemThumbnail},
     location::Location,
-    sequencing::tb_data::TbProfilerJson,
+    sequencing::tb_data::{TbProfilerJson, results_sample_id},
 };
 use mime_guess::MimeGuess;
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
@@ -354,18 +354,18 @@ async fn remote_sftp_list(
         });
     }
 
-    // Build susceptibility map from JSON items (already loaded via load_remote_json)
+    // Susceptibility of each sample, from its `.results.json` (read above). Both verdicts
+    // are kept, so a resistant sample's CSV and DOCX are marked resistant too.
     let sample_susceptibility: HashMap<String, bool> = items
         .iter()
         .filter_map(|item| {
             if let ItemMetadata::RusshPath {
                 is_tbprofiler_groupable_raw_result_file: true,
-                is_susceptible: Some(true),
+                is_susceptible: Some(susceptible),
                 ..
             } = &item.metadata
             {
-                let id = item.name.find('.').map(|i| item.name[..i].to_string())?;
-                Some((id, true))
+                Some((results_sample_id(&item.name)?.to_string(), *susceptible))
             } else {
                 None
             }
@@ -383,7 +383,7 @@ async fn remote_sftp_list(
         } = &mut item.metadata
             && *is_tbprofiler_groupable_raw_result_file
         {
-            let sample_id = name.find('.').map(|i| &name[..i]);
+            let sample_id = results_sample_id(&name);
             if sample_id.is_none_or(|id| samples.get(id).is_none_or(|f| f.json.is_none())) {
                 *is_tbprofiler_groupable_raw_result_file = false;
             } else if let Some(id) = sample_id

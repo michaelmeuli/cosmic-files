@@ -18,6 +18,14 @@ pub(crate) fn confidence_rank(conf: &str) -> u8 {
         _ => 5, // unknown / fallback
     }
 }
+
+/// The sample ID of a TB-Profiler output file named `<sample>.results.<ext>`, or `None` for
+/// any other file. Sample IDs may contain dots: `S1.2.results.json` belongs to `S1.2`.
+/// The local and the remote listing both group `.results.*` files with this.
+pub fn results_sample_id(file_name: &str) -> Option<&str> {
+    file_name.split_once(".results.").map(|(sample, _)| sample)
+}
+
 /// Top-level shape of a TBProfiler `*.results.json` report.
 #[derive(Debug, Deserialize, Clone)]
 pub struct TbProfilerJson {
@@ -131,3 +139,20 @@ pub static TB_ECOLI_MAPPING: LazyLock<HashMap<(String, String), String>> = LazyL
     }
     map
 });
+
+#[cfg(test)]
+mod tests {
+    use super::results_sample_id;
+
+    #[test]
+    fn sample_id_keeps_dots_in_the_sample_name() {
+        assert_eq!(results_sample_id("S1.results.json"), Some("S1"));
+        assert_eq!(results_sample_id("S1.2.results.csv"), Some("S1.2"));
+        assert_eq!(
+            results_sample_id("MM-24.007.results.docx"),
+            Some("MM-24.007")
+        );
+        assert_eq!(results_sample_id("S1_R1.fastq.gz"), None);
+        assert_eq!(results_sample_id("notes.json"), None);
+    }
+}
