@@ -126,40 +126,12 @@ pub async fn dir_info(
     Ok((resolved_uri, display_name, filepath))
 }
 
-pub async fn resolve_symlink(
-    client: &Client,
-    remotefile: &RemoteFile,
-) -> Result<RemoteFile, String> {
-    let channel = client.get_channel().await.map_err(|e| e.to_string())?;
-    channel
-        .request_subsystem(true, "sftp")
-        .await
-        .map_err(|e| e.to_string())?;
-    let sftp = SftpSession::new(channel.into_stream())
-        .await
-        .map_err(|e| e.to_string())?;
-
-    match sftp.read_link(&remotefile.path).await {
-        Ok(link_path) => {
-            // Build new URI using same host/username but new path
-            let new_uri = ssh_uri(
-                remotefile.username.as_deref(),
-                &remotefile.host,
-                remotefile.port,
-                &link_path,
-            );
-            new_uri.parse::<RemoteFile>().map_err(|e| e.to_string())
-        }
-        Err(_) => Ok(remotefile.clone()), // not a symlink → keep original
-    }
-}
-
 async fn remote_sftp_list(
     client: &Client,
     uri: &str,
     sizes: IconSizes,
 ) -> Result<Vec<FileItem>, String> {
-    let mut remote_file = uri.parse::<RemoteFile>().map_err(|e| e.to_string())?;
+    let remote_file = uri.parse::<RemoteFile>().map_err(|e| e.to_string())?;
     let force_dir = uri.starts_with("ssh:///");
     let path = remote_file.path.clone();
     let channel = client.get_channel().await.map_err(|e| e.to_string())?;
@@ -174,7 +146,29 @@ async fn remote_sftp_list(
         .read_dir(path.clone())
         .await
         .map_err(|e| format!("read_dir {path}: {e:?}"))?;
-    let entries: Vec<_> = entries.collect();
+
+    // `read_dir` describes a symlink itself, not what it points to. Stat each link's
+    // target so a link to a directory lists and opens as a directory and a link to a file
+    // shows the file's size and type; a dangling link keeps the link's own attributes.
+    let entries: Vec<_> = futures_stream::iter(entries)
+        .map(|entry| {
+            let (sftp, path) = (&sftp, &path);
+            async move {
+                let name = entry.file_name();
+                let attrs = entry.metadata();
+                if attrs.is_symlink() {
+                    let remote = format!("{}/{}", path.trim_end_matches('/'), name);
+                    match sftp.metadata(remote.as_str()).await {
+                        Ok(target) => return (name, target),
+                        Err(e) => log::info!("Could not follow symlink {remote}: {e}"),
+                    }
+                }
+                (name, attrs)
+            }
+        })
+        .buffered(LISTING_CONCURRENCY)
+        .collect()
+        .await;
 
     // Fetch what the items need up front, over this one SFTP session with several requests
     // in flight: every JSON file once (a sample's `.results.json` serves both its own item
@@ -182,8 +176,8 @@ async fn remote_sftp_list(
     let child_paths = |want_dir: bool| -> Vec<(PathBuf, String)> {
         entries
             .iter()
-            .filter(|e| e.metadata().is_dir() == want_dir)
-            .map(|e| e.file_name())
+            .filter(|(_, attrs)| attrs.is_dir() == want_dir)
+            .map(|(name, _)| name)
             .filter(|name| want_dir || is_json_path(Path::new(name)))
             .map(|name| {
                 let remote = format!("{}/{}", path.trim_end_matches('/'), name);
@@ -219,13 +213,9 @@ async fn remote_sftp_list(
     // ------------------------------------------------------------
     // First pass — collect samples & normal files
     // ------------------------------------------------------------
-    for entry in entries {
-        let child_path = PathBuf::from(entry.file_name());
-        let file_type = entry.file_type();
-        let info = entry.metadata();
-        if info.is_symlink() {
-            remote_file = resolve_symlink(client, &remote_file).await?;
-        }
+    for (entry_name, info) in entries {
+        let child_path = PathBuf::from(entry_name);
+        let file_type = info.file_type();
         let name = child_path
             .file_name()
             .and_then(|s| s.to_str())
