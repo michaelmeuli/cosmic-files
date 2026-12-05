@@ -6,7 +6,11 @@ use url::Url;
 
 use cosmic::{
     Task,
-    iced::{Subscription, futures::SinkExt, stream},
+    iced::{
+        Subscription,
+        futures::{SinkExt, StreamExt, stream as futures_stream},
+        stream,
+    },
     widget,
 };
 use std::{
@@ -170,6 +174,44 @@ async fn remote_sftp_list(
         .read_dir(path.clone())
         .await
         .map_err(|e| format!("read_dir {path}: {e:?}"))?;
+    let entries: Vec<_> = entries.collect();
+
+    // Fetch what the items need up front, over this one SFTP session with several requests
+    // in flight: every JSON file once (a sample's `.results.json` serves both its own item
+    // and the grouped sample item) and the child count of every subdirectory.
+    let child_paths = |want_dir: bool| -> Vec<(PathBuf, String)> {
+        entries
+            .iter()
+            .filter(|e| e.metadata().is_dir() == want_dir)
+            .map(|e| e.file_name())
+            .filter(|name| want_dir || is_json_path(Path::new(name)))
+            .map(|name| {
+                let remote = format!("{}/{}", path.trim_end_matches('/'), name);
+                (PathBuf::from(&path).join(name), remote)
+            })
+            .collect()
+    };
+    let mut jsons: HashMap<PathBuf, Result<TbProfilerJson, String>> =
+        futures_stream::iter(child_paths(false))
+            .map(|(local, remote)| {
+                let sftp = &sftp;
+                async move { (local, read_remote_json(sftp, &remote).await) }
+            })
+            .buffer_unordered(LISTING_CONCURRENCY)
+            .collect()
+            .await;
+    let child_counts: HashMap<PathBuf, usize> = if force_dir {
+        HashMap::new()
+    } else {
+        futures_stream::iter(child_paths(true))
+            .map(|(local, remote)| {
+                let sftp = &sftp;
+                async move { (local, count_children(sftp, &remote).await) }
+            })
+            .buffer_unordered(LISTING_CONCURRENCY)
+            .collect()
+            .await
+    };
 
     let mut items = Vec::new();
     let mut samples: HashMap<String, SampleFiles> = HashMap::new();
@@ -237,46 +279,21 @@ async fn remote_sftp_list(
                 .unwrap_or(0);
             let is_dir = info.is_dir();
             let size_opt = (!is_dir).then_some(info.size).flatten();
-            let mut children_opt = None;
-            let is_tbprofiler_json =
-                MimeGuess::from_path(&new_path).first_or_octet_stream() == mime::APPLICATION_JSON;
-            let _is_ab1 = new_path
-                .extension()
-                .map(|e| e.eq_ignore_ascii_case("ab1"))
-                .unwrap_or(false);
+            let children_opt = is_dir.then(|| child_counts.get(&new_path).copied().unwrap_or(0));
+            let is_tbprofiler_json = is_json_path(&new_path);
             let mut tbprofilerjson_opt = None;
             let mut is_susceptible = None;
             if is_tbprofiler_json {
-                match load_remote_json(client, &child_uri).await {
-                    Ok(json) => {
-                        let sus = json.dr_variants.iter().all(|v| v.is_susceptible());
-                        tbprofilerjson_opt = Some(json);
-                        is_susceptible = Some(sus);
+                match jsons.get(&new_path) {
+                    Some(Ok(json)) => {
+                        is_susceptible = Some(json.dr_variants.iter().all(|v| v.is_susceptible()));
+                        tbprofilerjson_opt = Some(json.clone());
                     }
-                    Err(e) => {
+                    Some(Err(e)) => {
                         log::info!("Failed to load JSON for {}: {}", new_path.display(), e);
                     }
+                    None => {}
                 }
-            }
-            if is_dir {
-                let mut count = 0;
-                match sftp.read_dir(new_path.to_string_lossy().to_string()).await {
-                    Ok(mut dir) => {
-                        for entry in dir.by_ref() {
-                            if entry.file_name() == "." || entry.file_name() == ".." {
-                                continue;
-                            }
-                            count += 1;
-                        }
-                    }
-                    Err(_) => {
-                        log::info!(
-                            "Could not read directory to count children: {}",
-                            new_path.display()
-                        );
-                    }
-                }
-                children_opt = Some(count);
             }
             let is_tbprofiler_result_as_sample = tbprofilerjson_opt.is_some();
             ItemMetadata::RusshPath {
@@ -398,19 +415,14 @@ async fn remote_sftp_list(
         let mut is_susceptible = None;
 
         if let Some(json_path) = &files.json {
-            let json_uri = ssh_uri(
-                remote_file.username.as_deref(),
-                &remote_file.host,
-                remote_file.port,
-                &json_path.to_string_lossy().replace('\\', "/"),
-            );
-            match load_remote_json(client, &json_uri).await {
-                Ok(json) => {
-                    let sus = json.dr_variants.iter().all(|v| v.is_susceptible());
+            // Read above with the other JSON files; the raw item kept its own copy.
+            match jsons.remove(json_path) {
+                Some(Ok(json)) => {
+                    is_susceptible = Some(json.dr_variants.iter().all(|v| v.is_susceptible()));
                     tbprofilerjson_opt = Some(json);
-                    is_susceptible = Some(sus);
                 }
-                Err(e) => log::warn!("Failed to load sample JSON: {}", e),
+                Some(Err(e)) => log::warn!("Failed to load sample JSON: {}", e),
+                None => {}
             }
         }
 
@@ -501,27 +513,11 @@ async fn remote_sftp_parent(
             .unwrap_or(0);
         let is_dir = metadata.is_dir();
         let size_opt = (!is_dir).then_some(metadata.size).flatten();
-        let mut children_opt = None;
-        if is_dir {
-            let mut count = 0;
-            match sftp.read_dir(remote_file.path.clone()).await {
-                Ok(mut dir) => {
-                    for entry in dir.by_ref() {
-                        if entry.file_name() == "." || entry.file_name() == ".." {
-                            continue;
-                        }
-                        count += 1;
-                    }
-                }
-                Err(_) => {
-                    log::info!(
-                        "Could not read directory to count children: {}",
-                        remote_file.path.clone()
-                    );
-                }
-            }
-            children_opt = Some(count);
-        }
+        let children_opt = if is_dir {
+            Some(count_children(&sftp, &remote_file.path).await)
+        } else {
+            None
+        };
         ItemMetadata::RusshPath {
             mtime,
             size_opt,
@@ -574,20 +570,32 @@ async fn remote_sftp_parent(
     Ok(item)
 }
 
-async fn load_remote_json(client: &Client, uri: &str) -> Result<TbProfilerJson, String> {
-    let remote_file = uri.parse::<RemoteFile>().map_err(|e| e.to_string())?;
-    let channel = client.get_channel().await.map_err(|e| e.to_string())?;
-    channel
-        .request_subsystem(true, "sftp")
-        .await
-        .map_err(|e| e.to_string())?;
-    let sftp = SftpSession::new(channel.into_stream())
-        .await
-        .map_err(|e| e.to_string())?;
-    let mut file = sftp
-        .open(remote_file.path.clone())
-        .await
-        .map_err(|e| e.to_string())?;
+/// SFTP requests a directory listing keeps in flight at once (JSON reads, child counts).
+/// Requests share one session, so this bounds open file handles and server load while
+/// hiding most of the round-trip latency.
+const LISTING_CONCURRENCY: usize = 16;
+
+/// Whether `path` is treated as a (possibly TB-Profiler) JSON file, by its extension.
+fn is_json_path(path: &Path) -> bool {
+    MimeGuess::from_path(path).first_or_octet_stream() == mime::APPLICATION_JSON
+}
+
+/// Number of entries in the remote directory `dir`, or 0 if it can't be read.
+async fn count_children(sftp: &SftpSession, dir: &str) -> usize {
+    match sftp.read_dir(dir).await {
+        Ok(entries) => entries
+            .filter(|e| e.file_name() != "." && e.file_name() != "..")
+            .count(),
+        Err(e) => {
+            log::info!("Could not read directory to count children: {dir}: {e}");
+            0
+        }
+    }
+}
+
+/// Reads and parses the TB-Profiler JSON report at the remote path `path`.
+async fn read_remote_json(sftp: &SftpSession, path: &str) -> Result<TbProfilerJson, String> {
+    let mut file = sftp.open(path).await.map_err(|e| e.to_string())?;
     let mut contents = String::new();
     file.read_to_string(&mut contents)
         .await
