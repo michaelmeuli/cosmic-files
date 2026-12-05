@@ -158,6 +158,46 @@ pub fn create_parent_dir(path: &Path) -> std::io::Result<()> {
     }
 }
 
+/// Writes `bytes` to `path` by way of a temporary file next to it that is then renamed over
+/// `path`, so readers never see a half-written report and a failed write (disk full, or `path`
+/// held open by a viewer that locks it on Windows) leaves the previous file intact. Creates
+/// missing parent directories. The error names `path`.
+pub fn write_file_atomic(path: &Path, bytes: &[u8]) -> std::io::Result<()> {
+    use std::io::Write as _;
+
+    create_parent_dir(path)?;
+    let Some(file_name) = path.file_name() else {
+        return Err(std::io::Error::new(
+            std::io::ErrorKind::InvalidInput,
+            format!("not a file path: {}", path.display()),
+        ));
+    };
+    let mut tmp_name = file_name.to_os_string();
+    tmp_name.push(format!(".{}.tmp", std::process::id()));
+    let tmp = path.with_file_name(tmp_name);
+
+    let result = (|| {
+        let mut file = std::fs::File::create(&tmp)?;
+        file.write_all(bytes)?;
+        file.sync_all()?;
+        drop(file);
+        std::fs::rename(&tmp, path)
+    })();
+    if result.is_err() {
+        let _ = std::fs::remove_file(&tmp);
+    }
+    result
+        .map_err(|e| std::io::Error::new(e.kind(), format!("cannot write {}: {e}", path.display())))
+}
+
+/// Removes `path`; a missing file is not an error.
+pub fn remove_file_if_exists(path: &Path) -> std::io::Result<()> {
+    match std::fs::remove_file(path) {
+        Err(e) if e.kind() != std::io::ErrorKind::NotFound => Err(e),
+        _ => Ok(()),
+    }
+}
+
 /// Location of a scan's disk cache for the `ab1_cache_path` setting, which may name a
 /// directory (the cache is `file_name` inside it) or a cache file ([`configured_output_file`]).
 /// A legacy `.json` cache file name maps to the same name with `.sqlite`. Empty →
@@ -1271,9 +1311,7 @@ pub fn write_ab1_csv(
 ) -> Result<(), Box<dyn std::error::Error>> {
     let now = SystemTime::now();
 
-    create_parent_dir(out_path)?;
-    let file = std::fs::File::create(out_path)?;
-    let mut wtr = csv::Writer::from_writer(file);
+    let mut wtr = csv::Writer::from_writer(Vec::new());
 
     wtr.write_record([
         "file_name",
@@ -1451,7 +1489,8 @@ pub fn write_ab1_csv(
         ])?;
     }
 
-    wtr.flush()?;
+    let bytes = wtr.into_inner().map_err(|e| e.into_error())?;
+    write_file_atomic(out_path, &bytes)?;
     Ok(())
 }
 
@@ -1490,15 +1529,10 @@ pub fn write_rare_mutations_csv(
         .collect();
 
     if rare.is_empty() {
-        return match std::fs::remove_file(out_path) {
-            Err(e) if e.kind() != std::io::ErrorKind::NotFound => Err(e.into()),
-            _ => Ok(()),
-        };
+        return Ok(remove_file_if_exists(out_path)?);
     }
 
-    create_parent_dir(out_path)?;
-    let file = std::fs::File::create(out_path)?;
-    let mut wtr = csv::Writer::from_writer(file);
+    let mut wtr = csv::Writer::from_writer(Vec::new());
 
     wtr.write_record([
         "file_name",
@@ -1651,7 +1685,8 @@ pub fn write_rare_mutations_csv(
         ])?;
     }
 
-    wtr.flush()?;
+    let bytes = wtr.into_inner().map_err(|e| e.into_error())?;
+    write_file_atomic(out_path, &bytes)?;
     Ok(())
 }
 
@@ -1746,6 +1781,44 @@ fn days_to_ymd(days: u32) -> (u32, u32, u32) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn write_file_atomic_replaces_the_file_and_leaves_no_temp() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("sub").join("report.pdf");
+        write_file_atomic(&path, b"old").unwrap();
+        write_file_atomic(&path, b"new").unwrap();
+        assert_eq!(std::fs::read(&path).unwrap(), b"new");
+        let names: Vec<_> = std::fs::read_dir(path.parent().unwrap())
+            .unwrap()
+            .map(|e| e.unwrap().file_name())
+            .collect();
+        assert_eq!(names, ["report.pdf"]);
+    }
+
+    #[test]
+    fn write_file_atomic_failure_keeps_the_old_file() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("report.pdf");
+        std::fs::write(&path, b"old").unwrap();
+        // A directory at the temp path makes the write fail before the rename.
+        let tmp = dir
+            .path()
+            .join(format!("report.pdf.{}.tmp", std::process::id()));
+        std::fs::create_dir(&tmp).unwrap();
+        assert!(write_file_atomic(&path, b"new").is_err());
+        assert_eq!(std::fs::read(&path).unwrap(), b"old");
+    }
+
+    #[test]
+    fn remove_file_if_exists_ignores_a_missing_file() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("gone.pdf");
+        remove_file_if_exists(&path).unwrap();
+        std::fs::write(&path, b"x").unwrap();
+        remove_file_if_exists(&path).unwrap();
+        assert!(!path.exists());
+    }
 
     #[test]
     fn missing_configured_directories_are_created() {

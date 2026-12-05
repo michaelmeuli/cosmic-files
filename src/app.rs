@@ -2835,11 +2835,15 @@ impl App {
             (NEW_FILES_NAME, Some(&report.pdf)),
             (ALIGNMENT_NAME, report.alignment.as_ref()),
         ] {
+            let path = out_dir.join(name);
             let Some(bytes) = bytes else {
+                // An alignment of an earlier order must not sit next to this order's report.
+                if let Err(e) = crate::sequencing::batch::remove_file_if_exists(&path) {
+                    log::warn!("cannot remove stale {}: {e}", path.display());
+                }
                 continue;
             };
-            let path = out_dir.join(name);
-            if let Err(e) = std::fs::write(&path, bytes) {
+            if let Err(e) = crate::sequencing::batch::write_file_atomic(&path, bytes) {
                 log::warn!("{name} write failed: {e}");
             } else if name == NEW_FILES_NAME
                 && self.config.tb_config.open_new_files_report
@@ -7418,9 +7422,7 @@ impl Application for App {
                 } else {
                     out_path.with_file_name("ab1_susceptibility_report.pdf")
                 };
-                if let Err(e) = crate::sequencing::batch::create_parent_dir(&pdf_path)
-                    .and_then(|()| std::fs::write(&pdf_path, &pdf_bytes))
-                {
+                if let Err(e) = crate::sequencing::batch::write_file_atomic(&pdf_path, &pdf_bytes) {
                     log::warn!("PDF write failed: {e}");
                 } else {
                     log::info!("PDF report → {}", pdf_path.display());
@@ -7585,8 +7587,7 @@ impl Application for App {
                 } else {
                     out_path.with_file_name("ab1_susceptibility_report_2.pdf")
                 };
-                if let Err(e) = crate::sequencing::batch::create_parent_dir(&pdf_path_2)
-                    .and_then(|()| std::fs::write(&pdf_path_2, &pdf_bytes))
+                if let Err(e) = crate::sequencing::batch::write_file_atomic(&pdf_path_2, &pdf_bytes)
                 {
                     log::warn!("PDF write failed: {e}");
                 } else {
