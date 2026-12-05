@@ -31,7 +31,7 @@ use crate::{
     sequencing::tb_data::TbProfilerJson,
 };
 use mime_guess::MimeGuess;
-use tokio::io::AsyncReadExt;
+use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::runtime::Builder;
 
 use crate::config::TBConfig;
@@ -695,9 +695,7 @@ async fn perform_download(
         };
         reserved.insert(local_target.clone());
 
-        let dl_result = client
-            .download_file(remote_zip.clone(), local_target.clone())
-            .await;
+        let dl_result = download_streaming(&sftp, &remote_zip, &local_target).await;
         let _ = client
             .execute(&format!("rm -f '{}'", sq(&remote_zip)))
             .await;
@@ -720,13 +718,58 @@ async fn perform_download(
         }
         reserved.insert(target.clone());
 
-        if let Err(err) = client.download_file(remote.clone(), target.clone()).await {
+        if let Err(err) = download_streaming(&sftp, &remote, &target).await {
             return Err(anyhow::anyhow!("Download failed for {}: {}", remote, err));
         }
         let _ = progress_tx.send(());
     }
 
     Ok(())
+}
+
+/// Bytes requested per SFTP read while downloading. Reads are sequential round trips and
+/// OpenSSH serves up to 255 KiB per request, so a large buffer keeps throughput up.
+const DOWNLOAD_CHUNK_LEN: usize = 256 * 1024;
+
+/// Streams the remote file `remote` to `local` chunk by chunk, so memory use doesn't grow
+/// with the file size (async-ssh2-tokio's `download_file` reads the whole file into memory
+/// first). Data goes to `<local>.part`, which is renamed to `local` only once complete, so
+/// a failed download leaves no truncated file under the real name.
+async fn download_streaming(
+    sftp: &SftpSession,
+    remote: &str,
+    local: &Path,
+) -> Result<(), anyhow::Error> {
+    let part = partial_download_path(local);
+    let result = async {
+        let mut remote_file = sftp.open(remote).await?;
+        let mut local_file = tokio::fs::File::create(&part).await?;
+        let mut buf = vec![0u8; DOWNLOAD_CHUNK_LEN];
+        loop {
+            let n = remote_file.read(&mut buf).await?;
+            if n == 0 {
+                break;
+            }
+            local_file.write_all(&buf[..n]).await?;
+        }
+        // Finish pending writes before the file is closed and renamed.
+        local_file.flush().await?;
+        drop(local_file);
+        tokio::fs::rename(&part, local).await?;
+        Ok(())
+    }
+    .await;
+    if result.is_err() {
+        let _ = tokio::fs::remove_file(&part).await;
+    }
+    result
+}
+
+/// `<local>.part`, where [`download_streaming`] writes until the download is complete.
+fn partial_download_path(local: &Path) -> PathBuf {
+    let mut part = local.as_os_str().to_owned();
+    part.push(".part");
+    PathBuf::from(part)
 }
 
 pub fn download_unique_path(from: &Path, to: &Path, reserved: &mut HashSet<PathBuf>) -> PathBuf {
@@ -2245,6 +2288,18 @@ mod tests {
             0
         );
         assert!(count_unfinished_tasks(1, "", "slurm_load_jobs error: Socket timed out").is_err());
+    }
+
+    #[test]
+    fn partial_download_keeps_full_name() {
+        assert_eq!(
+            partial_download_path(Path::new("/dl/S1_R1.fastq.gz")),
+            PathBuf::from("/dl/S1_R1.fastq.gz.part")
+        );
+        assert_eq!(
+            partial_download_path(Path::new("/dl/folders.zip")),
+            PathBuf::from("/dl/folders.zip.part")
+        );
     }
 
     #[test]
