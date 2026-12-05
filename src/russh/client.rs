@@ -690,72 +690,67 @@ async fn perform_download(
 
     // --- Multiple (or single) directories → one combined zip ---
     if !dirs.is_empty() {
-        let remote_zip = format!(
-            "/tmp/cosmic_files_{}.zip",
-            std::time::SystemTime::now()
-                .duration_since(std::time::UNIX_EPOCH)
-                .unwrap_or_default()
-                .as_millis()
-        );
+        let tmp_dir = create_remote_temp_dir(client).await?;
+        let remote_zip = format!("{tmp_dir}/download.zip");
+        let result = async {
+            // Each dir may live in a different parent, so cd into the right parent
+            // per entry and append to the same archive with `zip -r`.
+            let parts: Vec<String> = dirs
+                .iter()
+                .map(|dir| {
+                    let parent = dir
+                        .parent()
+                        .unwrap_or_else(|| Path::new("/"))
+                        .to_string_lossy()
+                        .replace('\\', "/");
+                    let dir_name = dir.file_name().unwrap().to_string_lossy();
+                    format!(
+                        "(cd '{}' && zip -r '{}' '{}')",
+                        sq(&parent),
+                        sq(&remote_zip),
+                        sq(&dir_name),
+                    )
+                })
+                .collect();
+            let zip_cmd = parts.join(" && ");
 
-        // Each dir may live in a different parent, so cd into the right parent
-        // per entry and append to the same archive with `zip -r`.
-        let parts: Vec<String> = dirs
-            .iter()
-            .map(|dir| {
-                let parent = dir
-                    .parent()
-                    .unwrap_or_else(|| Path::new("/"))
-                    .to_string_lossy()
-                    .replace('\\', "/");
-                let dir_name = dir.file_name().unwrap().to_string_lossy();
-                format!(
-                    "(cd '{}' && zip -r '{}' '{}')",
-                    sq(&parent),
-                    sq(&remote_zip),
-                    sq(&dir_name),
-                )
-            })
-            .collect();
-        let zip_cmd = parts.join(" && ");
-
-        let res = client.execute(&zip_cmd).await?;
-        if res.exit_status != 0 {
-            let _ = client
-                .execute(&format!("rm -f '{}'", sq(&remote_zip)))
-                .await;
-            return Err(anyhow::anyhow!(
-                "zip failed: stdout: {} stderr: {}",
-                res.stdout,
-                res.stderr
-            ));
-        }
-
-        // Use the user-chosen path when provided (SaveFile dialog), otherwise derive a name.
-        let local_target = if let Some(ref out) = zip_output {
-            out.clone()
-        } else {
-            let zip_name = if dirs.len() == 1 {
-                format!("{}.zip", dirs[0].file_name().unwrap().to_string_lossy())
-            } else {
-                "folders.zip".to_string()
-            };
-            let zip_stem_path = PathBuf::from(&zip_name);
-            let mut t = to.join(&zip_name);
-            if t.try_exists().unwrap_or(false) || reserved.contains(&t) {
-                t = download_unique_path(&zip_stem_path, &to, &mut reserved);
+            let res = client.execute(&zip_cmd).await?;
+            if res.exit_status != 0 {
+                return Err(anyhow::anyhow!(
+                    "zip failed: stdout: {} stderr: {}",
+                    res.stdout,
+                    res.stderr
+                ));
             }
-            t
-        };
-        reserved.insert(local_target.clone());
 
-        let dl_result = download_streaming(&sftp, &remote_zip, &local_target).await;
-        let _ = client
-            .execute(&format!("rm -f '{}'", sq(&remote_zip)))
-            .await;
-        if let Err(err) = dl_result {
-            return Err(anyhow::anyhow!("Download failed for zip: {}", err));
+            // Use the user-chosen path when provided (SaveFile dialog), otherwise derive a name.
+            let local_target = if let Some(ref out) = zip_output {
+                out.clone()
+            } else {
+                let zip_name = if dirs.len() == 1 {
+                    format!("{}.zip", dirs[0].file_name().unwrap().to_string_lossy())
+                } else {
+                    "folders.zip".to_string()
+                };
+                let zip_stem_path = PathBuf::from(&zip_name);
+                let mut t = to.join(&zip_name);
+                if t.try_exists().unwrap_or(false) || reserved.contains(&t) {
+                    t = download_unique_path(&zip_stem_path, &to, &mut reserved);
+                }
+                t
+            };
+            reserved.insert(local_target.clone());
+
+            download_streaming(&sftp, &remote_zip, &local_target)
+                .await
+                .map_err(|err| anyhow::anyhow!("Download failed for zip: {}", err))
         }
+        .await;
+        // Removed whether the zip was made and fetched or not.
+        let _ = client
+            .execute(&format!("rm -rf -- {}", shell_single_quote(&tmp_dir)))
+            .await;
+        result?;
         // Each directory in dirs counts as one completed item
         for _ in dirs.iter() {
             let _ = progress_tx.send(());
@@ -779,6 +774,29 @@ async fn perform_download(
     }
 
     Ok(())
+}
+
+/// Creates a private temporary directory on the server for a folder download's zip, in
+/// `$TMPDIR` or else `/tmp`. `mktemp -d` picks an unguessable name and mode 0700, so on a
+/// shared login node no other user can create the file first: `zip` would append to an
+/// existing archive, and a planted symlink could redirect it.
+async fn create_remote_temp_dir(client: &Client) -> anyhow::Result<String> {
+    let res = client
+        .execute(r#"mktemp -d "${TMPDIR:-/tmp}/cosmic-files.XXXXXXXXXX""#)
+        .await?;
+    parse_mktemp_output(res.exit_status, &res.stdout, &res.stderr)
+}
+
+/// The directory `mktemp -d` printed, if it succeeded and printed one absolute path.
+fn parse_mktemp_output(exit_status: u32, stdout: &str, stderr: &str) -> anyhow::Result<String> {
+    let dir = stdout.trim();
+    if exit_status != 0 || !dir.starts_with('/') || dir.contains('\n') {
+        return Err(anyhow::anyhow!(
+            "Could not create a temporary directory on the server (exit {exit_status}): {}",
+            stderr.trim()
+        ));
+    }
+    Ok(dir.to_string())
 }
 
 /// Bytes requested per SFTP read while downloading. Reads are sequential round trips and
@@ -2407,6 +2425,18 @@ mod tests {
             0
         );
         assert!(count_unfinished_tasks(1, "", "slurm_load_jobs error: Socket timed out").is_err());
+    }
+
+    #[test]
+    fn mktemp_output_must_be_one_absolute_path() {
+        assert_eq!(
+            parse_mktemp_output(0, "/scratch/u/cosmic-files.aB3dE5fG7h\n", "").unwrap(),
+            "/scratch/u/cosmic-files.aB3dE5fG7h"
+        );
+        assert!(parse_mktemp_output(1, "", "mktemp: No space left on device").is_err());
+        assert!(parse_mktemp_output(0, "", "").is_err());
+        assert!(parse_mktemp_output(0, "relative/dir\n", "").is_err());
+        assert!(parse_mktemp_output(0, "/a\n/b\n", "").is_err());
     }
 
     #[test]
