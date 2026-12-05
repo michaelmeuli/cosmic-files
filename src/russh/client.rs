@@ -303,34 +303,8 @@ async fn remote_sftp_list(
             ItemMetadata::SimpleDir { entries: 0 }
         };
 
-        let (mime, icon_handle_grid, icon_handle_list, icon_handle_list_condensed) = {
-            let mime = if metadata.is_dir() {
-                "inode/directory".parse().unwrap()
-            } else {
-                MimeGuess::from_path(&new_path).first_or_octet_stream()
-            };
-            let mime_clone = mime.clone();
-            let file_icon = |size| {
-                widget::icon::from_name(if metadata.is_dir() {
-                    "folder"
-                } else if mime_clone.type_() == mime::IMAGE {
-                    "image-x-generic"
-                } else if mime_clone == mime::APPLICATION_PDF {
-                    "application-pdf"
-                } else {
-                    "text-x-generic"
-                })
-                .size(size)
-                .handle()
-            };
-            (
-                // TODO: get mime from content_type?
-                mime,
-                file_icon(sizes.grid()),
-                file_icon(sizes.list()),
-                file_icon(sizes.list_condensed()),
-            )
-        };
+        let (mime, icon_handle_grid, icon_handle_list, icon_handle_list_condensed) =
+            remote_mime_and_icons(metadata.is_dir(), &new_path, sizes);
 
         // Check if item is hidden
         let hidden = name.starts_with('.');
@@ -522,23 +496,8 @@ async fn remote_sftp_parent(
             is_susceptible: None,
         }
     };
-    let (mime, icon_handle_grid, icon_handle_list, icon_handle_list_condensed) = {
-        let file_icon = |size| {
-            widget::icon::from_name(if metadata.is_dir() {
-                "folder"
-            } else {
-                "text-x-generic"
-            })
-            .size(size)
-            .handle()
-        };
-        (
-            "inode/directory".parse().unwrap(),
-            file_icon(sizes.grid()),
-            file_icon(sizes.list()),
-            file_icon(sizes.list_condensed()),
-        )
-    };
+    let (mime, icon_handle_grid, icon_handle_list, icon_handle_list_condensed) =
+        remote_mime_and_icons(metadata.is_dir(), Path::new(&remote_file.path), sizes);
     let hidden = name.starts_with('.');
     let item = FileItem {
         name: name.clone(),
@@ -558,6 +517,43 @@ async fn remote_sftp_parent(
         state: ItemState::default(),
     };
     Ok(item)
+}
+
+/// MIME type and grid/list/condensed icons of a remote entry, guessed from its name (a
+/// directory is `inode/directory`). Shared by the listing and the location's own item, so
+/// a remote file gets the same type whichever of the two produced it.
+fn remote_mime_and_icons(
+    is_dir: bool,
+    path: &Path,
+    sizes: IconSizes,
+) -> (
+    mime::Mime,
+    widget::icon::Handle,
+    widget::icon::Handle,
+    widget::icon::Handle,
+) {
+    // TODO: get mime from content_type?
+    let mime = if is_dir {
+        "inode/directory".parse().unwrap()
+    } else {
+        MimeGuess::from_path(path).first_or_octet_stream()
+    };
+    let icon_name = if is_dir {
+        "folder"
+    } else if mime.type_() == mime::IMAGE {
+        "image-x-generic"
+    } else if mime == mime::APPLICATION_PDF {
+        "application-pdf"
+    } else {
+        "text-x-generic"
+    };
+    let icon = |size| widget::icon::from_name(icon_name).size(size).handle();
+    (
+        mime,
+        icon(sizes.grid()),
+        icon(sizes.list()),
+        icon(sizes.list_condensed()),
+    )
 }
 
 /// SFTP requests a directory listing keeps in flight at once (JSON reads, child counts).
