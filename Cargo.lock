@@ -1698,6 +1698,7 @@ dependencies = [
  "open",
  "ordermap",
  "paste",
+ "percent-encoding",
  "png 0.18.1",
  "printpdf",
  "procfs",

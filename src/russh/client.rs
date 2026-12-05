@@ -1,4 +1,5 @@
 use async_ssh2_tokio::client::{AuthMethod, Client, ServerCheckMethod};
+use percent_encoding::percent_decode_str;
 use russh_sftp::client::SftpSession;
 use russh_sftp::protocol::FileType;
 use url::Url;
@@ -137,16 +138,11 @@ pub async fn resolve_symlink(
     match sftp.read_link(&remotefile.path).await {
         Ok(link_path) => {
             // Build new URI using same host/username but new path
-            let new_uri = format!(
-                "ssh://{}{}:{}{}",
-                remotefile
-                    .username
-                    .clone()
-                    .map(|u| u + "@")
-                    .unwrap_or_default(),
-                remotefile.host,
+            let new_uri = ssh_uri(
+                remotefile.username.as_deref(),
+                &remotefile.host,
                 remotefile.port,
-                link_path
+                &link_path,
             );
             new_uri.parse::<RemoteFile>().map_err(|e| e.to_string())
         }
@@ -194,20 +190,12 @@ async fn remote_sftp_list(
             .unwrap_or("")
             .to_string();
         let new_path = PathBuf::from(&path).join(&child_path);
-        let mut url = Url::parse(&format!(
-            "ssh://{}{}:{}",
-            remote_file
-                .username
-                .clone()
-                .map(|u| u + "@")
-                .unwrap_or_default(),
-            remote_file.host,
+        let child_uri = ssh_uri(
+            remote_file.username.as_deref(),
+            &remote_file.host,
             remote_file.port,
-        ))
-        .unwrap();
-        let url_path = format!("{}/{}", path.trim_end_matches('/'), name);
-        url.set_path(&url_path);
-        let child_uri = url.to_string();
+            &format!("{}/{}", path.trim_end_matches('/'), name),
+        );
         let location = Location::Remote(child_uri.clone(), name.clone(), Some(new_path.clone()));
 
         // Always register .results.* files in the samples map for grouped items,
@@ -410,21 +398,13 @@ async fn remote_sftp_list(
         let mut is_susceptible = None;
 
         if let Some(json_path) = &files.json {
-            let mut url = Url::parse(&format!(
-                "ssh://{}{}:{}",
-                remote_file
-                    .username
-                    .clone()
-                    .map(|u| u + "@")
-                    .unwrap_or_default(),
-                remote_file.host,
+            let json_uri = ssh_uri(
+                remote_file.username.as_deref(),
+                &remote_file.host,
                 remote_file.port,
-            ))
-            .unwrap();
-
-            let url_path = json_path.to_string_lossy().replace('\\', "/");
-            url.set_path(&url_path);
-            match load_remote_json(client, url.as_str()).await {
+                &json_path.to_string_lossy().replace('\\', "/"),
+            );
+            match load_remote_json(client, &json_uri).await {
                 Ok(json) => {
                     let sus = json.dr_variants.iter().all(|v| v.is_susceptible());
                     tbprofilerjson_opt = Some(json);
@@ -504,17 +484,7 @@ async fn remote_sftp_parent(
         .and_then(|s| s.to_str())
         .unwrap_or("")
         .to_string();
-    let child_uri = format!(
-        "ssh://{}{}:{}{}",
-        remote_file
-            .username
-            .clone()
-            .map(|u| u + "@")
-            .unwrap_or_default(),
-        remote_file.host,
-        remote_file.port,
-        remote_file.path.clone(),
-    );
+    let child_uri = remote_file.uri();
 
     let location = Location::Remote(
         child_uri.clone(),
@@ -869,6 +839,13 @@ pub async fn run_tbprofiler(
             ));
         }
     }
+    // The script splits its sample argument on commas.
+    if let Some(sample) = sample_map.keys().find(|s| s.contains(',')) {
+        return Err(anyhow::anyhow!(
+            "Sample name {sample:?} contains a comma, which TB-Profiler's job script \
+             uses to separate samples"
+        ));
+    }
     let sample_ids: Vec<String> = sample_map.keys().cloned().collect();
     let sample_ids_string = sample_ids.join(",");
     let array_end = sample_ids
@@ -897,10 +874,10 @@ pub async fn run_tbprofiler(
         first_parent.to_string_lossy().into_owned()
     };
 
-    // Unquoted like in the sbatch command, so both expand the path the same way.
-    let res = client
-        .execute(&format!("mkdir -p {}", tb_config.out_dir))
-        .await?;
+    // Quoted the same way here, in the sbatch command and in `delete_tbprofiler_results`,
+    // so all three see the same directory.
+    let out_dir = shell_quote_remote_path(&tb_config.out_dir);
+    let res = client.execute(&format!("mkdir -p -- {out_dir}")).await?;
     if res.exit_status != 0 {
         return Err(anyhow::anyhow!(
             "Failed to create output directory {} (exit {}):\nstderr:\n{}",
@@ -910,14 +887,11 @@ pub async fn run_tbprofiler(
         ));
     }
 
-    let command_run_tbprofiler = format!(
-        "sbatch --parsable --array 0-{} {} \"{}\" {} {} {}",
+    let command_run_tbprofiler = sbatch_tbprofiler_command(
         array_end,
-        tb_config.script_path,
-        sample_ids_string,
-        raw_sequence_dir_paired,
-        tb_config.out_dir,
-        tb_config.docx_template_path,
+        &tb_config,
+        &sample_ids_string,
+        &raw_sequence_dir_paired,
     );
     let res = client.execute(&command_run_tbprofiler).await?;
     if res.exit_status != 0 {
@@ -943,15 +917,41 @@ pub async fn run_tbprofiler(
     Ok(job_id)
 }
 
-async fn poll_running_tasks(client: &Client, array_id: usize) -> Result<usize, anyhow::Error> {
-    let cmd = format!(
-        "squeue -j {} -r -h -o \"%T\" 2>/dev/null | grep -c RUNNING || true",
-        array_id
-    );
+/// Slurm states of a task that has not finished yet. Counting only `RUNNING` would make a
+/// job whose tasks are all still queued look finished.
+const SLURM_UNFINISHED_STATES: &str = "PENDING,CONFIGURING,RUNNING,COMPLETING,SUSPENDED";
+
+/// Number of tasks of array job `array_id` that have not finished (pending or running).
+///
+/// Returns `Ok(0)` once Slurm no longer knows the job, and `Err` when `squeue` itself fails
+/// (e.g. the controller is busy), so a transient failure is not mistaken for completion.
+async fn poll_unfinished_tasks(client: &Client, array_id: usize) -> Result<usize, anyhow::Error> {
+    let cmd = format!("squeue -j {array_id} -r -h -t {SLURM_UNFINISHED_STATES} -o %i");
     let res = client.execute(&cmd).await?;
-    let count: usize = res.stdout.trim().parse().unwrap_or(0);
-    Ok(count)
+    count_unfinished_tasks(res.exit_status, &res.stdout, &res.stderr)
 }
+
+/// Interprets the output of the `squeue` call in [`poll_unfinished_tasks`].
+fn count_unfinished_tasks(
+    exit_status: u32,
+    stdout: &str,
+    stderr: &str,
+) -> Result<usize, anyhow::Error> {
+    if exit_status == 0 {
+        return Ok(stdout.lines().filter(|l| !l.trim().is_empty()).count());
+    }
+    // A job that has left the controller's memory is reported as an invalid id.
+    if stderr.contains("Invalid job id") {
+        return Ok(0);
+    }
+    Err(anyhow::anyhow!(
+        "squeue failed (exit {exit_status}): {}",
+        stderr.trim()
+    ))
+}
+
+/// Consecutive failed polls after which a job's status is no longer tracked.
+const MAX_POLL_FAILURES: u32 = 20;
 
 pub async fn delete_remote_files(
     client: &Client,
@@ -989,11 +989,70 @@ pub async fn delete_remote_files(
     Ok(filenames.join("\n"))
 }
 
+/// Quotes a configured remote path for the shell. A leading `~` or `~/` is kept expandable
+/// (as `"$HOME"`); the rest is single-quoted, so spaces and shell metacharacters stay part
+/// of the path instead of splitting it into several arguments.
+fn shell_quote_remote_path(path: &str) -> String {
+    if path == "~" {
+        "\"$HOME\"".to_string()
+    } else if let Some(rest) = path.strip_prefix("~/") {
+        format!("\"$HOME\"/{}", shell_single_quote(rest))
+    } else {
+        shell_single_quote(path)
+    }
+}
+
+/// Quotes `s` as one literal shell word.
+fn shell_single_quote(s: &str) -> String {
+    format!("'{}'", s.replace('\'', "'\\''"))
+}
+
+/// The `sbatch` command that submits one array task per sample. Every argument is quoted,
+/// so paths with spaces stay one argument and sample names taken from file names can't
+/// inject shell commands. Configured paths keep a leading `~` expandable.
+fn sbatch_tbprofiler_command(
+    array_end: usize,
+    tb_config: &TBConfig,
+    sample_ids: &str,
+    raw_sequence_dir: &str,
+) -> String {
+    format!(
+        "sbatch --parsable --array 0-{array_end} {} {} {} {} {}",
+        shell_quote_remote_path(&tb_config.script_path),
+        shell_single_quote(sample_ids),
+        shell_single_quote(raw_sequence_dir),
+        shell_quote_remote_path(&tb_config.out_dir),
+        shell_quote_remote_path(&tb_config.docx_template_path),
+    )
+}
+
+/// The `rm` command that empties `<out_dir>/results`, or an error if `out_dir` is unset
+/// or the filesystem root.
+fn delete_tbprofiler_results_command(out_dir: &str) -> Result<String, anyhow::Error> {
+    let out_dir = out_dir.trim();
+    let out_dir = if out_dir.len() > 1 {
+        out_dir.trim_end_matches('/')
+    } else {
+        out_dir
+    };
+    if out_dir.is_empty() || out_dir == "/" {
+        return Err(anyhow::anyhow!(
+            "Refusing to delete TB-Profiler results: output directory {out_dir:?} is not set \
+             or is the filesystem root"
+        ));
+    }
+    // The glob stays outside the quotes so the shell still expands it.
+    Ok(format!(
+        "rm -rf -- {}/results/*",
+        shell_quote_remote_path(out_dir)
+    ))
+}
+
 pub async fn delete_tbprofiler_results(
     client: &Client,
     tb_config: TBConfig,
 ) -> Result<String, anyhow::Error> {
-    let command = format!("rm -rf {}/results/*", tb_config.out_dir);
+    let command = delete_tbprofiler_results_command(&tb_config.out_dir)?;
     let res = client.execute(&command).await?;
     if res.exit_status != 0 {
         return Err(anyhow::anyhow!(
@@ -1044,13 +1103,25 @@ pub struct RemoteFile {
 
 impl RemoteFile {
     pub fn uri(&self) -> String {
-        let userpart = if let Some(user) = &self.username {
-            format!("{}@", user)
-        } else {
-            "".into()
-        };
-        format!("ssh://{}{}:{}{}", userpart, self.host, self.port, self.path)
+        ssh_uri(self.username.as_deref(), &self.host, self.port, &self.path)
     }
+}
+
+/// Builds an `ssh://` URI from a decoded username and remote path, percent-encoding both.
+///
+/// `RemoteFile::from_str` decodes them again, so a path with spaces, `#`, `?`, `%` or
+/// non-ASCII characters round-trips unchanged.
+pub fn ssh_uri(username: Option<&str>, host: &str, port: u16, path: &str) -> String {
+    let userpart = username.map(|u| format!("{u}@")).unwrap_or_default();
+    let Ok(mut url) = Url::parse(&format!("ssh://{host}:{port}")) else {
+        return format!("ssh://{userpart}{host}:{port}{path}");
+    };
+    if let Some(user) = username {
+        let _ = url.set_username(user);
+    }
+    // `set_path` leaves `%` alone (it may start an escape), so escape it first.
+    url.set_path(&path.replace('%', "%25"));
+    url.to_string()
 }
 
 #[derive(Debug)]
@@ -1085,12 +1156,21 @@ impl FromStr for RemoteFile {
             .ok_or(RemoteFileError::MissingHost)?
             .to_string();
         let port = url.port().unwrap_or(22);
+        // `Url` returns username and path percent-encoded; SFTP and SSH need them decoded.
         let username = if url.username().is_empty() {
             None
         } else {
-            Some(url.username().to_string())
+            Some(
+                percent_decode_str(url.username())
+                    .decode_utf8()
+                    .map_err(|e| RemoteFileError::InvalidUrl(e.to_string()))?
+                    .into_owned(),
+            )
         };
-        let mut path = url.path().to_string();
+        let mut path = percent_decode_str(url.path())
+            .decode_utf8()
+            .map_err(|e| RemoteFileError::InvalidUrl(e.to_string()))?
+            .into_owned();
         if path.is_empty() {
             path = "/".into();
         }
@@ -1213,6 +1293,404 @@ pub struct Russh {
     event_rx: Arc<Mutex<mpsc::UnboundedReceiver<Event>>>,
 }
 
+/// Shared state of the SSH worker thread.
+///
+/// Every command that talks to a server runs as its own task, so a long download or a
+/// slow directory listing doesn't hold up the others. `dir_info`, `items`,
+/// `remote_scan` and `remote_parent_item` block their caller (some on the UI thread)
+/// until the worker answers, so they must never wait behind such an operation.
+#[derive(Clone)]
+struct Worker {
+    clients: Arc<RwLock<HashMap<String, Arc<Client>>>>,
+    client_items: Arc<RwLock<Vec<ClientItem>>>,
+    /// Held while opening a session, so concurrent commands for a host share one.
+    connect_lock: Arc<Mutex<()>>,
+    event_tx: mpsc::UnboundedSender<Event>,
+}
+
+impl Worker {
+    async fn client(&self, host: &str) -> Option<Arc<Client>> {
+        self.clients.read().await.get(host).cloned()
+    }
+
+    /// The session for `remote_file`'s host, opened with the user's key if there is none.
+    /// The flag is `true` when the session was opened by this call.
+    async fn get_or_connect(
+        &self,
+        remote_file: &RemoteFile,
+    ) -> Result<(Arc<Client>, bool), String> {
+        if let Some(client) = self.client(&remote_file.host).await {
+            return Ok((client, false));
+        }
+        let username = remote_file
+            .username
+            .clone()
+            .ok_or_else(|| "No username specified in URI".to_string())?;
+        let (key_path, _) = get_key_files()?;
+
+        let _guard = self.connect_lock.lock().await;
+        if let Some(client) = self.client(&remote_file.host).await {
+            return Ok((client, false));
+        }
+        let client = Client::connect(
+            (remote_file.host.as_str(), remote_file.port),
+            username.as_str(),
+            AuthMethod::with_key_file(key_path, None),
+            ServerCheckMethod::NoCheck,
+        )
+        .await
+        .map_err(|err| format!("Connecting fresh session failed: {err}"))?;
+        let client = Arc::new(client);
+        self.clients
+            .write()
+            .await
+            .insert(remote_file.host.clone(), Arc::clone(&client));
+        Ok((client, true))
+    }
+
+    /// The connected session for `uris`, which must all be on one host, and the first URI.
+    async fn client_for_uris(&self, uris: &[String]) -> anyhow::Result<(String, Arc<Client>)> {
+        let remote_files = uris
+            .iter()
+            .map(|u| u.parse::<RemoteFile>().map_err(|e| anyhow::anyhow!(e)))
+            .collect::<anyhow::Result<Vec<_>>>()?;
+        let (Some(uri), Some(first)) = (uris.first(), remote_files.first()) else {
+            return Err(anyhow::anyhow!("No URIs provided"));
+        };
+        if remote_files.iter().any(|rf| rf.host != first.host) {
+            return Err(anyhow::anyhow!("All URIs must be from the same host"));
+        }
+        let client = self
+            .client(&first.host)
+            .await
+            .ok_or_else(|| anyhow::anyhow!("No client for host {}", first.host))?;
+        Ok((uri.clone(), client))
+    }
+
+    async fn connect(
+        self,
+        client_item: ClientItem,
+        result_tx: tokio::sync::oneshot::Sender<anyhow::Result<()>>,
+    ) {
+        let ClientItem::Russh(item) = &client_item else {
+            _ = result_tx.send(Err(anyhow::anyhow!("No client item")));
+            return;
+        };
+        let res = Client::connect(
+            (item.host.as_str(), item.port),
+            item.username.as_str(),
+            item.auth.clone(),
+            item.server_check.clone(),
+        )
+        .await;
+        match res {
+            Ok(client) => {
+                self.clients
+                    .write()
+                    .await
+                    .insert(item.host.clone(), Arc::new(client));
+                self.client_items
+                    .write()
+                    .await
+                    .push(ClientItem::Russh(Item {
+                        is_connected: true,
+                        ..item.clone()
+                    }));
+                _ = result_tx.send(Ok(()));
+                _ = self
+                    .event_tx
+                    .send(Event::ClientResult(client_item, Ok(true)));
+            }
+            Err(err) => {
+                _ = result_tx.send(Err(anyhow::anyhow!("{err:?}")));
+                _ = self
+                    .event_tx
+                    .send(Event::ClientResult(client_item, Err(format!("{err}"))));
+            }
+        }
+    }
+
+    async fn remote_drive(
+        self,
+        uri: String,
+        result_tx: tokio::sync::oneshot::Sender<anyhow::Result<()>>,
+    ) {
+        let remote_file = match uri.parse::<RemoteFile>() {
+            Ok(rf) => rf,
+            Err(err) => {
+                _ = result_tx.send(Err(anyhow::anyhow!("{err}")));
+                _ = self
+                    .event_tx
+                    .send(Event::RemoteResult(uri, Err(err.to_string())));
+                return;
+            }
+        };
+        let norm_uri = remote_file.uri();
+        let result: Result<(), String> = async {
+            let username = remote_file
+                .username
+                .clone()
+                .ok_or_else(|| "No username specified in URI".to_string())?;
+            let (key_path, _) = get_key_files()?;
+            self.get_or_connect(&remote_file).await?;
+            let client_item = ClientItem::Russh(Item {
+                name: remote_file.host.clone(),
+                is_connected: true,
+                icon_opt: None,
+                icon_symbolic_opt: None,
+                path_opt: Some(PathBuf::from(&remote_file.path)),
+                uri: norm_uri.clone(),
+                host: remote_file.host.clone(),
+                port: remote_file.port,
+                username,
+                auth: AuthMethod::with_key_file(key_path, None),
+                server_check: ServerCheckMethod::NoCheck,
+            });
+            let added = {
+                let mut items = self.client_items.write().await;
+                let has_item = items
+                    .iter()
+                    .any(|item| matches!(item, ClientItem::Russh(r) if r.host == remote_file.host));
+                if !has_item {
+                    items.push(client_item);
+                }
+                !has_item
+            };
+            if added {
+                _ = self.event_tx.send(Event::Changed);
+            }
+            Ok(())
+        }
+        .await;
+        _ = result_tx.send(result.clone().map_err(|e| anyhow::anyhow!(e)));
+        _ = self
+            .event_tx
+            .send(Event::RemoteResult(norm_uri, result.map(|()| true)));
+    }
+
+    async fn remote_scan(
+        self,
+        uri: String,
+        sizes: IconSizes,
+        items_tx: mpsc::Sender<Result<Vec<FileItem>, String>>,
+    ) {
+        let remote_file = match uri.parse::<RemoteFile>() {
+            Ok(rf) => rf,
+            Err(e) => {
+                _ = items_tx.send(Err(e.to_string())).await;
+                return;
+            }
+        };
+        let norm_uri = remote_file.uri();
+        match self.get_or_connect(&remote_file).await {
+            Ok((client, fresh)) => {
+                let result = remote_sftp_list(&client, &norm_uri, sizes).await;
+                _ = items_tx.send(result).await;
+                if fresh {
+                    _ = self.event_tx.send(Event::RemoteResult(norm_uri, Ok(true)));
+                }
+            }
+            Err(err) => {
+                _ = self
+                    .event_tx
+                    .send(Event::RemoteResult(norm_uri, Err(err.clone())));
+                _ = items_tx.send(Err(err)).await;
+            }
+        }
+    }
+
+    async fn remote_parent(
+        self,
+        uri: String,
+        sizes: IconSizes,
+        items_tx: mpsc::Sender<Result<FileItem, String>>,
+    ) {
+        let remote_file = match uri.parse::<RemoteFile>() {
+            Ok(rf) => rf,
+            Err(e) => {
+                _ = items_tx.send(Err(e.to_string())).await;
+                return;
+            }
+        };
+        let norm_uri = remote_file.uri();
+        match self.get_or_connect(&remote_file).await {
+            Ok((client, fresh)) => {
+                let result = remote_sftp_parent(&client, &norm_uri, sizes).await;
+                _ = items_tx.send(result).await;
+                if fresh {
+                    _ = self.event_tx.send(Event::RemoteResult(norm_uri, Ok(true)));
+                }
+            }
+            Err(err) => {
+                _ = self
+                    .event_tx
+                    .send(Event::RemoteResult(norm_uri, Err(err.clone())));
+                _ = items_tx.send(Err(err)).await;
+            }
+        }
+    }
+
+    #[allow(clippy::type_complexity)]
+    async fn dir_info(
+        self,
+        uri: String,
+        result_tx: mpsc::Sender<Result<(String, String, Option<PathBuf>), anyhow::Error>>,
+    ) {
+        let result = async {
+            let remote_file = uri.parse::<RemoteFile>().map_err(|e| anyhow::anyhow!(e))?;
+            let client = self.client(&remote_file.host).await.ok_or_else(|| {
+                anyhow::anyhow!("No SSH client connected for host: {}", remote_file.host)
+            })?;
+            dir_info(&client, &uri)
+                .await
+                .map_err(|e| anyhow::anyhow!(e))
+        }
+        .await;
+        _ = result_tx.send(result).await;
+    }
+
+    async fn disconnect(self, client_item: ClientItem) {
+        let ClientItem::Russh(item) = client_item else {
+            return;
+        };
+        self.clients.write().await.remove(&item.host);
+        self.client_items.write().await.retain(|ci| {
+            if let ClientItem::Russh(r) = ci {
+                r.host != item.host
+            } else {
+                true
+            }
+        });
+        _ = self.event_tx.send(Event::Changed);
+    }
+
+    async fn download(
+        self,
+        paths: Box<[PathBuf]>,
+        uris: Vec<String>,
+        to: PathBuf,
+        zip_output: Option<PathBuf>,
+        result_tx: tokio::sync::oneshot::Sender<anyhow::Result<()>>,
+        progress_tx: tokio::sync::mpsc::UnboundedSender<()>,
+    ) {
+        let result = async {
+            let (_, client) = self.client_for_uris(&uris).await?;
+            perform_download(&client, paths, to, zip_output, &progress_tx).await
+        }
+        .await;
+        _ = result_tx.send(result);
+    }
+
+    async fn run_tb_profiler(
+        self,
+        paths: Box<[PathBuf]>,
+        uris: Vec<String>,
+        tb_config: TBConfig,
+        result_tx: tokio::sync::oneshot::Sender<anyhow::Result<SlurmJobId>>,
+    ) {
+        let (uri, client) = match self.client_for_uris(&uris).await {
+            Ok(found) => found,
+            Err(err) => {
+                _ = result_tx.send(Err(err));
+                return;
+            }
+        };
+        let result = run_tbprofiler(&client, paths, tb_config).await;
+        let event_result = result.as_ref().copied().map_err(|e| e.to_string());
+        _ = result_tx.send(result);
+        _ = self
+            .event_tx
+            .send(Event::RunTbProfilerResult(uri, event_result));
+    }
+
+    async fn delete_remote_files(
+        self,
+        paths: Box<[PathBuf]>,
+        uris: Vec<String>,
+        result_tx: tokio::sync::oneshot::Sender<anyhow::Result<String>>,
+    ) {
+        let (uri, client) = match self.client_for_uris(&uris).await {
+            Ok(found) => found,
+            Err(err) => {
+                _ = result_tx.send(Err(err));
+                return;
+            }
+        };
+        let result = delete_remote_files(&client, &paths).await;
+        let event_result = result.as_ref().cloned().map_err(|e| e.to_string());
+        _ = result_tx.send(result);
+        _ = self
+            .event_tx
+            .send(Event::DeleteRemoteFilesResult(uri, event_result));
+    }
+
+    async fn delete_tb_profiler_results(
+        self,
+        uri: String,
+        tb_config: TBConfig,
+        result_tx: tokio::sync::oneshot::Sender<anyhow::Result<String>>,
+    ) {
+        let result = async {
+            let remote_file = uri.parse::<RemoteFile>().map_err(|e| anyhow::anyhow!(e))?;
+            let client = self.client(&remote_file.host).await.ok_or_else(|| {
+                anyhow::anyhow!("No SSH client connected for host: {}", remote_file.host)
+            })?;
+            delete_tbprofiler_results(&client, tb_config).await
+        }
+        .await;
+        _ = result_tx.send(result);
+    }
+
+    /// Polls Slurm every 30 s until no task of `array_id` is pending or running.
+    async fn poll_job_status(self, array_id: usize, uri: String) {
+        let remote_file = match uri.parse::<RemoteFile>() {
+            Ok(rf) => rf,
+            Err(e) => {
+                log::warn!("PollJobStatus: invalid URI {uri}: {e}");
+                return;
+            }
+        };
+        let Some(client) = self.client(&remote_file.host).await else {
+            log::warn!("PollJobStatus: no client for host {}", remote_file.host);
+            return;
+        };
+        let mut failures = 0;
+        loop {
+            tokio::time::sleep(std::time::Duration::from_secs(30)).await;
+            let unfinished = match poll_unfinished_tasks(&client, array_id).await {
+                Ok(n) => {
+                    failures = 0;
+                    n
+                }
+                Err(e) => {
+                    failures += 1;
+                    log::warn!(
+                        "Failed to poll job {array_id} ({failures}/{MAX_POLL_FAILURES}): {e}"
+                    );
+                    if failures < MAX_POLL_FAILURES {
+                        continue;
+                    }
+                    log::warn!("Giving up on job {array_id}; its progress is no longer shown");
+                    0
+                }
+            };
+            if self
+                .event_tx
+                .send(Event::JobStatusUpdate(uri.clone(), array_id, unfinished))
+                .is_err()
+            {
+                log::warn!(
+                    "PollJobStatus: event_tx send failed for job_id={array_id}, stopping poll loop"
+                );
+                break;
+            }
+            if unfinished == 0 {
+                break;
+            }
+        }
+    }
+}
+
 impl Russh {
     pub fn new() -> Self {
         let (command_tx, mut command_rx) = mpsc::unbounded_channel();
@@ -1220,597 +1698,62 @@ impl Russh {
         std::thread::spawn(move || {
             let rt = Builder::new_current_thread().enable_all().build().unwrap();
             rt.block_on(async move {
-                let clients = Arc::new(RwLock::new(HashMap::<String, Arc<Client>>::new()));
-                let mut client_items = Vec::<ClientItem>::new();
+                let worker = Worker {
+                    clients: Arc::new(RwLock::new(HashMap::new())),
+                    client_items: Arc::new(RwLock::new(Vec::new())),
+                    connect_lock: Arc::new(Mutex::new(())),
+                    event_tx,
+                };
                 while let Some(command) = command_rx.recv().await {
+                    let w = worker.clone();
                     match command {
                         Cmd::Items(_sizes, items_tx) => {
-                            items_tx.send(client_items.clone()).await.unwrap();
+                            let items = w.client_items.read().await.clone();
+                            _ = items_tx.send(items).await;
                         }
                         Cmd::Rescan => {
-                            event_tx.send(Event::Items(client_items.clone())).unwrap();
+                            let items = w.client_items.read().await.clone();
+                            _ = w.event_tx.send(Event::Items(items));
                         }
                         Cmd::Connect(client_item, result_tx) => {
-                            let client_item_clone = client_item.clone();
-                            let ClientItem::Russh(item) = client_item else {
-                                _ = result_tx.send(Err(anyhow::anyhow!("No client item")));
-                                continue;
-                            };
-                            let event_tx = event_tx.clone();
-
-                            let res = Client::connect(
-                                (item.host.as_str(), item.port),
-                                item.username.as_str(),
-                                item.auth.clone(),
-                                item.server_check.clone(),
-                            )
-                            .await;
-                            match res {
-                                Ok(client) => {
-                                    {
-                                        let mut write = clients.write().await;
-                                        write.insert(item.host.clone(), Arc::new(client));
-                                    }
-                                    client_items.push(ClientItem::Russh(Item {
-                                        name: item.name.clone(),
-                                        is_connected: true,
-                                        icon_opt: item.icon_opt.clone(),
-                                        icon_symbolic_opt: item.icon_symbolic_opt.clone(),
-                                        path_opt: item.path_opt.clone(),
-                                        uri: item.uri.clone(),
-                                        host: item.host.clone(),
-                                        port: item.port,
-                                        username: item.username.clone(),
-                                        auth: item.auth.clone(),
-                                        server_check: item.server_check.clone(),
-                                    }));
-                                    _ = result_tx.send(Ok(()));
-                                    event_tx
-                                        .send(Event::ClientResult(
-                                            client_item_clone.clone(),
-                                            Ok(true),
-                                        ))
-                                        .unwrap();
-                                }
-                                Err(err) => {
-                                    _ = result_tx.send(Err(anyhow::anyhow!("{err:?}")));
-                                    event_tx
-                                        .send(Event::ClientResult(
-                                            client_item_clone,
-                                            Err(format!("{err}")),
-                                        ))
-                                        .unwrap();
-                                }
-                            }
+                            tokio::spawn(w.connect(client_item, result_tx));
                         }
                         Cmd::RemoteDrive(uri, result_tx) => {
-                            let mut result_tx_opt = Some(result_tx);
-                            let event_tx = event_tx.clone();
-                            let remote_file =
-                                match uri.parse::<RemoteFile>().map_err(|e| e.to_string()) {
-                                    Ok(rf) => rf,
-                                    Err(err) => {
-                                        if let Some(result_tx) = result_tx_opt.take() {
-                                            _ = result_tx.send(Err(anyhow::anyhow!("{err:?}")));
-                                        }
-                                        let _ = event_tx
-                                            .send(Event::RemoteResult(uri, Err(err.to_string())));
-                                        continue;
-                                    }
-                                };
-                            let norm_uri = remote_file.uri();
-                            let host = remote_file.host.as_str();
-                            let port = remote_file.port;
-                            let username = match remote_file.username {
-                                Some(u) => u,
-                                None => {
-                                    let msg = "No username specified in URI";
-                                    if let Some(result_tx) = result_tx_opt.take() {
-                                        let _ = result_tx.send(Err(anyhow::anyhow!(msg)));
-                                    }
-                                    let _ = event_tx.send(Event::RemoteResult(
-                                        norm_uri.clone(),
-                                        Err(msg.to_string()),
-                                    ));
-                                    continue;
-                                }
-                            };
-                            let auth = match get_key_files() {
-                                Ok((key_path, _)) => AuthMethod::with_key_file(key_path, None),
-                                Err(err) => {
-                                    if let Some(result_tx) = result_tx_opt.take() {
-                                        let _ =
-                                            result_tx.send(Err(anyhow::anyhow!(err.to_string())));
-                                    }
-                                    let _ = event_tx.send(Event::RemoteResult(
-                                        norm_uri.clone(),
-                                        Err(err.to_string()),
-                                    ));
-                                    continue;
-                                }
-                            };
-                            let existing_client = {
-                                let read = clients.read().await;
-                                read.contains_key(host)
-                            };
-                            let client_item = ClientItem::Russh(Item {
-                                name: host.to_string(),
-                                is_connected: true,
-                                icon_opt: None,
-                                icon_symbolic_opt: None,
-                                path_opt: Some(PathBuf::from(remote_file.path.clone())),
-                                uri: norm_uri.clone(),
-                                host: host.to_string(),
-                                port,
-                                username: username.clone(),
-                                auth: auth.clone(),
-                                server_check: ServerCheckMethod::NoCheck,
-                            });
-                            if existing_client {
-                                let has_item = client_items.iter().any(|item| {
-                                    matches!(
-                                        item,
-                                        ClientItem::Russh(r) if r.host == host
-                                    )
-                                });
-                                if !has_item {
-                                    client_items.push(client_item);
-                                    let _ = event_tx.send(Event::Changed);
-                                }
-                                if let Some(result_tx) = result_tx_opt.take() {
-                                    let _ = result_tx.send(Ok(()));
-                                }
-                                let _ =
-                                    event_tx.send(Event::RemoteResult(norm_uri.clone(), Ok(true)));
-                                continue;
-                            }
-                            match Client::connect(
-                                (host, port),
-                                username.as_str(),
-                                auth,
-                                ServerCheckMethod::NoCheck,
-                            )
-                            .await
-                            {
-                                Ok(client) => {
-                                    {
-                                        let mut write = clients.write().await;
-                                        write.insert(host.to_string(), Arc::new(client));
-                                    }
-                                    client_items.push(client_item);
-                                    let _ = event_tx.send(Event::Changed);
-                                    if let Some(result_tx) = result_tx_opt.take() {
-                                        let _ = result_tx.send(Ok(()));
-                                    }
-                                    let _ = event_tx
-                                        .send(Event::RemoteResult(norm_uri.clone(), Ok(true)));
-                                }
-                                Err(err) => {
-                                    let msg = format!("Connecting fresh session failed: {}", err);
-                                    if let Some(result_tx) = result_tx_opt.take() {
-                                        let _ = result_tx.send(Err(anyhow::anyhow!(msg.clone())));
-                                    }
-                                    let _ = event_tx.send(Event::RemoteResult(
-                                        norm_uri.clone(),
-                                        Err(msg.clone()),
-                                    ));
-                                }
-                            }
+                            tokio::spawn(w.remote_drive(uri, result_tx));
                         }
                         Cmd::RemoteScan(uri, sizes, items_tx) => {
-                            let remote_file =
-                                match uri.parse::<RemoteFile>().map_err(|e| e.to_string()) {
-                                    Ok(rf) => rf,
-                                    Err(e) => {
-                                        let _ = items_tx.send(Err(e)).await;
-                                        continue;
-                                    }
-                                };
-                            let norm_uri = remote_file.uri();
-                            let host = remote_file.host.as_str();
-                            let port = remote_file.port;
-                            let username = match remote_file.username {
-                                Some(u) => u,
-                                None => {
-                                    event_tx
-                                        .send(Event::RemoteResult(
-                                            norm_uri,
-                                            Err("No username specified in URI".into()),
-                                        ))
-                                        .unwrap();
-                                    continue;
-                                }
-                            };
-
-                            let existing_client = {
-                                let read = clients.read().await;
-                                read.get(host).cloned()
-                            };
-                            if let Some(client) = existing_client {
-                                let result =
-                                    remote_sftp_list(&client, &norm_uri, sizes)
-                                        .await;
-                                let _ = items_tx.send(result).await;
-                            } else {
-                                let key_path = match get_key_files() {
-                                    Ok(key_pair) => key_pair.0,
-                                    Err(e) => {
-                                        event_tx
-                                            .send(Event::RemoteResult(norm_uri, Err(e)))
-                                            .unwrap();
-                                        continue;
-                                    }
-                                };
-                                let auth = AuthMethod::with_key_file(key_path, None);
-                                match Client::connect(
-                                    (host, port),
-                                    username.as_str(),
-                                    auth.clone(),
-                                    ServerCheckMethod::NoCheck,
-                                )
-                                .await
-                                {
-                                    Ok(client) => {
-                                        {
-                                            let mut write = clients.write().await;
-                                            write.insert(host.to_string(), Arc::new(client));
-                                        }
-                                        let client = {
-                                            let read = clients.read().await;
-                                            Arc::clone(read.get(host).unwrap())
-                                        };
-                                        let result = remote_sftp_list(
-                                            &client,
-                                            &norm_uri,
-                                            sizes,
-                                        )
-                                        .await;
-                                        let _ = items_tx.send(result).await;
-                                        event_tx
-                                            .send(Event::RemoteResult(norm_uri, Ok(true)))
-                                            .unwrap();
-                                    }
-                                    Err(err) => {
-                                        let msg =
-                                            format!("Connecting fresh session failed: {}", err);
-                                        event_tx
-                                            .send(Event::RemoteResult(norm_uri, Err(msg)))
-                                            .unwrap();
-                                    }
-                                }
-                            }
+                            tokio::spawn(w.remote_scan(uri, sizes, items_tx));
                         }
                         Cmd::RemoteParent(uri, sizes, items_tx) => {
-                            let remote_file =
-                                match uri.parse::<RemoteFile>().map_err(|e| e.to_string()) {
-                                    Ok(rf) => rf,
-                                    Err(e) => {
-                                        let _ = items_tx.send(Err(e)).await;
-                                        continue;
-                                    }
-                                };
-                            let norm_uri = remote_file.uri();
-                            let host = remote_file.host.as_str();
-                            let port = remote_file.port;
-                            let username = match remote_file.username {
-                                Some(u) => u,
-                                None => {
-                                    event_tx
-                                        .send(Event::RemoteResult(
-                                            norm_uri,
-                                            Err("No username specified in URI".into()),
-                                        ))
-                                        .unwrap();
-                                    continue;
-                                }
-                            };
-                            let existing_client = {
-                                let read = clients.read().await;
-                                read.get(host).cloned()
-                            };
-                            if let Some(client) = existing_client {
-                                let result = remote_sftp_parent(&client, &norm_uri, sizes).await;
-                                let _ = items_tx.send(result).await;
-                            } else {
-                                let key_path = match get_key_files() {
-                                    Ok(key_pair) => key_pair.0,
-                                    Err(e) => {
-                                        event_tx
-                                            .send(Event::RemoteResult(norm_uri, Err(e)))
-                                            .unwrap();
-                                        continue;
-                                    }
-                                };
-                                let auth = AuthMethod::with_key_file(key_path, None);
-                                match Client::connect(
-                                    (host, port),
-                                    username.as_str(),
-                                    auth.clone(),
-                                    ServerCheckMethod::NoCheck,
-                                )
-                                .await
-                                {
-                                    Ok(client) => {
-                                        {
-                                            let mut write = clients.write().await;
-                                            write.insert(host.to_string(), Arc::new(client));
-                                        }
-                                        let client = {
-                                            let read = clients.read().await;
-                                            Arc::clone(read.get(host).unwrap())
-                                        };
-                                        let result =
-                                            remote_sftp_parent(&client, &norm_uri, sizes).await;
-                                        let _ = items_tx.send(result).await;
-                                        event_tx
-                                            .send(Event::RemoteResult(norm_uri, Ok(true)))
-                                            .unwrap();
-                                    }
-                                    Err(err) => {
-                                        let msg =
-                                            format!("Connecting fresh session failed: {}", err);
-                                        event_tx
-                                            .send(Event::RemoteResult(norm_uri, Err(msg)))
-                                            .unwrap();
-                                    }
-                                }
-                            }
+                            tokio::spawn(w.remote_parent(uri, sizes, items_tx));
                         }
                         Cmd::DirInfo(uri, result_tx) => {
-                            let remote_file =
-                                match uri.parse::<RemoteFile>().map_err(|e| e.to_string()) {
-                                    Ok(rf) => rf,
-                                    Err(e) => {
-                                        let _ = result_tx.send(Err(anyhow::anyhow!(e))).await;
-                                        continue;
-                                    }
-                                };
-                            let host = remote_file.host.as_str();
-                            let client = {
-                                let read = clients.read().await;
-                                match read.get(host) {
-                                    Some(c) => Arc::clone(c),
-                                    None => {
-                                        let msg =
-                                            format!("No SSH client connected for host: {}", host);
-                                        let _ = result_tx.send(Err(anyhow::anyhow!(msg))).await;
-                                        continue;
-                                    }
-                                }
-                            };
-                            let result = dir_info(&client, &uri)
-                                .await
-                                .map_err(|e| anyhow::anyhow!(e));
-                            result_tx.send(result).await.unwrap();
+                            tokio::spawn(w.dir_info(uri, result_tx));
                         }
                         Cmd::Disconnect(client_item) => {
-                            let ClientItem::Russh(item) = client_item else {
-                                continue;
-                            };
-                            {
-                                let mut write = clients.write().await;
-                                write.remove(&item.host);
-                            }
-                            client_items.retain(|ci| {
-                                if let ClientItem::Russh(r) = ci {
-                                    r.host != item.host
-                                } else {
-                                    true
-                                }
-                            });
-                            let event_tx = event_tx.clone();
-                            let _ = event_tx.send(Event::Changed);
+                            tokio::spawn(w.disconnect(client_item));
                         }
-                        Cmd::Download(paths, uris, path, zip_output, result_tx, progress_tx) => {
-                            let result: Result<(), anyhow::Error> = async {
-                                let remote_files: Vec<_> = uris
-                                    .iter()
-                                    .map(|u| {
-                                        u.parse::<RemoteFile>().map_err(|e| anyhow::anyhow!(e))
-                                    })
-                                    .collect::<Result<_, anyhow::Error>>()?;
-                                let host = remote_files
-                                    .first()
-                                    .ok_or_else(|| anyhow::anyhow!("No URIs provided"))?
-                                    .host
-                                    .clone();
-                                if remote_files.iter().any(|rf| rf.host != host) {
-                                    return Err(anyhow::anyhow!(
-                                        "All download URIs must be from the same host"
-                                    ));
-                                }
-                                let client = {
-                                    let read = clients.read().await;
-                                    read.get(&host).cloned()
-                                }
-                                .ok_or_else(|| anyhow::anyhow!("No client for host {host}"))?;
-                                perform_download(&client, paths.clone(), path.clone(), zip_output.clone(), &progress_tx).await?;
-                                Ok(())
-                            }
-                            .await;
-                            let _ = result_tx.send(result);
+                        Cmd::Download(paths, uris, to, zip_output, result_tx, progress_tx) => {
+                            tokio::spawn(w.download(
+                                paths,
+                                uris,
+                                to,
+                                zip_output,
+                                result_tx,
+                                progress_tx,
+                            ));
                         }
                         Cmd::RunTbProfiler(paths, uris, tb_config, result_tx) => {
-                            let uri = uris
-                                .first()
-                                .cloned()
-                                .unwrap_or_else(|| "ssh:///".to_string());
-                            if uris.is_empty() {
-                                let err = anyhow::anyhow!("No URIs provided");
-                                let _ = result_tx.send(Err(err));
-                                continue;
-                            }
-                            let remote_files: Vec<_> = match uris
-                                .iter()
-                                .map(|u| u.parse::<RemoteFile>().map_err(|e| anyhow::anyhow!(e)))
-                                .collect::<Result<_, _>>()
-                            {
-                                Ok(v) => v,
-                                Err(err) => {
-                                    let _ = result_tx.send(Err(err));
-                                    continue;
-                                }
-                            };
-                            let host = match remote_files.first() {
-                                Some(rf) => rf.host.clone(),
-                                None => {
-                                    let _ =
-                                        result_tx.send(Err(anyhow::anyhow!("No URIs provided")));
-                                    continue;
-                                }
-                            };
-                            if remote_files.iter().any(|rf| rf.host != host) {
-                                let _ = result_tx.send(Err(anyhow::anyhow!(
-                                    "All URIs must be from the same host"
-                                )));
-                                continue;
-                            }
-                            let client = {
-                                let read = clients.read().await;
-                                read.get(&host).cloned()
-                            };
-                            let client = match client {
-                                Some(c) => c,
-                                None => {
-                                    let err = anyhow::anyhow!("No client for host {}", host);
-                                    let _ = result_tx.send(Err(err));
-                                    continue;
-                                }
-                            };
-                            let result = run_tbprofiler(&client, paths, tb_config).await;
-                            let event_result: Result<SlurmJobId, String> = result
-                                .as_ref()
-                                .copied()
-                                .map_err(|e| e.to_string());
-                            let _ = result_tx.send(result);
-                            event_tx
-                                .send(Event::RunTbProfilerResult(uri, event_result))
-                                .unwrap();
+                            tokio::spawn(w.run_tb_profiler(paths, uris, tb_config, result_tx));
                         }
                         Cmd::DeleteRemoteFiles(paths, uris, result_tx) => {
-                            let uri = uris
-                                .first()
-                                .cloned()
-                                .unwrap_or_else(|| "ssh:///".to_string());
-                            if uris.is_empty() {
-                                let err = anyhow::anyhow!("No URIs provided");
-                                let _ = result_tx.send(Err(err));
-                                continue;
-                            }
-                            let remote_files: Vec<_> = match uris
-                                .iter()
-                                .map(|u| u.parse::<RemoteFile>().map_err(|e| anyhow::anyhow!(e)))
-                                .collect::<Result<_, _>>()
-                            {
-                                Ok(v) => v,
-                                Err(err) => {
-                                    let _ = result_tx.send(Err(err));
-                                    continue;
-                                }
-                            };
-                            let host = match remote_files.first() {
-                                Some(rf) => rf.host.clone(),
-                                None => {
-                                    let _ =
-                                        result_tx.send(Err(anyhow::anyhow!("No URIs provided")));
-                                    continue;
-                                }
-                            };
-                            if remote_files.iter().any(|rf| rf.host != host) {
-                                let _ = result_tx.send(Err(anyhow::anyhow!(
-                                    "All URIs must be from the same host"
-                                )));
-                                continue;
-                            }
-                            let client = {
-                                let read = clients.read().await;
-                                read.get(&host).cloned()
-                            };
-                            let client = match client {
-                                Some(c) => c,
-                                None => {
-                                    let err = anyhow::anyhow!("No client for host {}", host);
-                                    let _ = result_tx.send(Err(err));
-                                    continue;
-                                }
-                            };
-                            let result = delete_remote_files(&client, &paths).await;
-                            let event_result: Result<String, String> = result
-                                .as_ref()
-                                .map(|s| s.clone())
-                                .map_err(|e| e.to_string());
-                            let _ = result_tx.send(result);
-                            event_tx
-                                .send(Event::DeleteRemoteFilesResult(uri, event_result))
-                                .unwrap();
+                            tokio::spawn(w.delete_remote_files(paths, uris, result_tx));
                         }
                         Cmd::DeleteTbProfilerResults(uri, tb_config, result_tx) => {
-                            let remote_file =
-                                match uri.parse::<RemoteFile>().map_err(|e| e.to_string()) {
-                                    Ok(rf) => rf,
-                                    Err(e) => {
-                                        let _ = result_tx.send(Err(anyhow::anyhow!(e)));
-                                        continue;
-                                    }
-                                };
-                            let host = remote_file.host.as_str();
-                            let client = {
-                                let read = clients.read().await;
-                                match read.get(host) {
-                                    Some(c) => Arc::clone(c),
-                                    None => {
-                                        let msg =
-                                            format!("No SSH client connected for host: {}", host);
-                                        let _ = result_tx.send(Err(anyhow::anyhow!(msg)));
-                                        continue;
-                                    }
-                                }
-                            };
-                            let result = delete_tbprofiler_results(&client, tb_config).await;
-                            let _ = result_tx.send(result);
+                            tokio::spawn(w.delete_tb_profiler_results(uri, tb_config, result_tx));
                         }
                         Cmd::PollJobStatus(array_id, uri) => {
-                            let remote_file = match uri.parse::<RemoteFile>() {
-                                Ok(rf) => rf,
-                                Err(e) => {
-                                    log::warn!("PollJobStatus: invalid URI {uri}: {e}");
-                                    continue;
-                                }
-                            };
-                            let client = {
-                                let read = clients.read().await;
-                                read.get(remote_file.host.as_str()).cloned()
-                            };
-                            let client = match client {
-                                Some(c) => c,
-                                None => {
-                                    log::warn!("PollJobStatus: no client for host {}", remote_file.host);
-                                    continue;
-                                }
-                            };
-                            let event_tx = event_tx.clone();
-                            tokio::spawn(async move {
-                                loop {
-                                    tokio::time::sleep(std::time::Duration::from_secs(30)).await;
-                                    let running = match poll_running_tasks(&client, array_id).await {
-                                        Ok(n) => n,
-                                        Err(e) => {
-                                            log::warn!("Failed to poll job {array_id}: {e}");
-                                            break;
-                                        }
-                                    };
-                                    if event_tx
-                                        .send(Event::JobStatusUpdate(uri.clone(), array_id, running))
-                                        .is_err()
-                                    {
-                                        log::warn!("PollJobStatus: event_tx send failed for job_id={array_id}, stopping poll loop");
-                                        break;
-                                    }
-                                    if running == 0 {
-                                        break;
-                                    }
-                                }
-                            });
+                            tokio::spawn(w.poll_job_status(array_id, uri));
                         }
                     }
                 }
@@ -2111,5 +2054,88 @@ impl Connector for Russh {
                 )
             },
         )
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn remote_file_decodes_path_and_username() {
+        let rf: RemoteFile = "ssh://j%40doe@host:2222/data/my%20run/%C3%BC"
+            .parse()
+            .unwrap();
+        assert_eq!(rf.username.as_deref(), Some("j@doe"));
+        assert_eq!(rf.port, 2222);
+        assert_eq!(rf.path, "/data/my run/ü");
+    }
+
+    #[test]
+    fn ssh_uri_round_trips_special_names() {
+        for path in [
+            "/",
+            "/data/my run",
+            "/data/ü/x",
+            "/a#b/c?d",
+            "/50% done",
+            "/literal%20escape",
+        ] {
+            let uri = ssh_uri(Some("user"), "host", 22, path);
+            let rf: RemoteFile = uri.parse().unwrap();
+            assert_eq!(rf.path, path, "uri {uri}");
+            assert_eq!(rf.uri(), uri);
+            assert_eq!(rf.username.as_deref(), Some("user"));
+        }
+    }
+
+    #[test]
+    fn unfinished_tasks_counts_pending_and_running() {
+        assert_eq!(
+            count_unfinished_tasks(0, "123_0\n123_1\n123_2\n", "").unwrap(),
+            3
+        );
+        assert_eq!(count_unfinished_tasks(0, "", "").unwrap(), 0);
+        assert_eq!(
+            count_unfinished_tasks(1, "", "slurm_load_jobs error: Invalid job id specified")
+                .unwrap(),
+            0
+        );
+        assert!(count_unfinished_tasks(1, "", "slurm_load_jobs error: Socket timed out").is_err());
+    }
+
+    #[test]
+    fn sbatch_command_quotes_every_argument() {
+        let tb_config = TBConfig {
+            script_path: "~/scripts/run tb.sh".into(),
+            out_dir: "/data/tb out".into(),
+            docx_template_path: "~/template.docx".into(),
+            ..TBConfig::default()
+        };
+        assert_eq!(
+            sbatch_tbprofiler_command(1, &tb_config, "S1,S$(rm -rf ~)2", "/data/fastq run"),
+            "sbatch --parsable --array 0-1 \"$HOME\"/'scripts/run tb.sh' 'S1,S$(rm -rf ~)2' \
+             '/data/fastq run' '/data/tb out' \"$HOME\"/'template.docx'"
+        );
+    }
+
+    #[test]
+    fn delete_results_command_quotes_out_dir() {
+        assert_eq!(
+            delete_tbprofiler_results_command("/data/my project/").unwrap(),
+            "rm -rf -- '/data/my project'/results/*"
+        );
+        assert_eq!(
+            delete_tbprofiler_results_command("~/tb out").unwrap(),
+            "rm -rf -- \"$HOME\"/'tb out'/results/*"
+        );
+        assert_eq!(
+            delete_tbprofiler_results_command("/x/it's").unwrap(),
+            r"rm -rf -- '/x/it'\''s'/results/*"
+        );
+        assert!(delete_tbprofiler_results_command("").is_err());
+        assert!(delete_tbprofiler_results_command("  ").is_err());
+        assert!(delete_tbprofiler_results_command("/").is_err());
+        assert!(delete_tbprofiler_results_command("//").is_err());
     }
 }

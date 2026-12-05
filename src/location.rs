@@ -204,7 +204,8 @@ impl Location {
                 if let Ok(mut url) = url::Url::parse(uri)
                     && let Some(path_str) = path.to_str()
                 {
-                    url.set_path(path_str);
+                    // Escape `%` so the russh client's percent-decoding gets the name back.
+                    url.set_path(&path_str.replace('%', "%25"));
                     let name = path
                         .file_name()
                         .and_then(|n| n.to_str())
