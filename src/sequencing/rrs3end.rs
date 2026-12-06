@@ -4,7 +4,7 @@
 //! Position 1248 discriminates *M. marinum* (A1248) from *M. ulcerans* (G1248) — a pair that
 //! aren't reliably separated by the rest of the 16S gene alone. The resistance SNPs use
 //! [`rrs`](super::rrs)'s catalogue, reference check and calls
-//! ([`rrs_snp_calls_for`](super::rrs::rrs_snp_calls_for)); only the reference pool (with the
+//! ([`rrs_snp_calls_for`]); only the reference pool (with the
 //! Bact1098s/Bact1525a amplicons) and the [`SeqIdHit`] field (`rrs_snp_calls_3end`) differ.
 
 use super::rrs::{RrsSnpCall, is_susceptible_rrs, rrs_mixed_warning, rrs_snp_calls_for};
@@ -71,6 +71,7 @@ fn find_position_1248(read: &[u8]) -> Option<(usize, bool)> {
 }
 
 impl Rrs3EndPosition1248 {
+    /// The call for the base read at 1248; anything but A/C/G/T is undetermined.
     fn from_base(base: u8) -> Self {
         match base.to_ascii_uppercase() {
             b'A' => Self::A1248,

@@ -42,6 +42,7 @@ impl EmailConfig {
         !self.host.is_empty() && !self.from.is_empty() && self.recipients().next().is_some()
     }
 
+    /// The comma-separated recipients of `to`, trimmed, without empty entries.
     fn recipients(&self) -> impl Iterator<Item = &str> {
         self.to.split(',').map(str::trim).filter(|s| !s.is_empty())
     }

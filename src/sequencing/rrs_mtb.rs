@@ -312,6 +312,11 @@ fn parse_substitution(mutation: &str) -> Option<(usize, u8, u8)> {
     Some((pos, wt, alt))
 }
 
+/// One empty call (no read yet) per site to check: every site of [`SITES`], then every other
+/// position with a catalogued rrs substitution (`outside_protocol`). Each lists the resistance
+/// bases with their drugs (and which are interim) and the uncertain ones. Rows that aren't
+/// single substitutions are ignored; ones with a base other than A/C/G/T, or that don't match
+/// H37Rv, are skipped with a warning.
 fn parse_catalogue(csv: &str, h37rv: &[u8]) -> Vec<RrsMtbSnpCall> {
     // `(position, alt)` → (drugs at resistance confidence, the interim ones); empty: only
     // uncertain.

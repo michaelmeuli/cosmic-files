@@ -1,4 +1,5 @@
-//! erm(41) loss-of-function calling for *M. abscessus* complex macrolide resistance.
+//! erm(41) for the *M. abscessus* complex: subspecies identification and macrolide resistance
+//! calls ([`identify_sequence_erm41`]).
 //!
 //! erm(41) confers inducible macrolide (clarithromycin/azithromycin) resistance unless it has
 //! been inactivated. Two independent lines of evidence feed [`is_susceptible_erm41`]:
@@ -39,6 +40,7 @@ struct LofAlt {
 /// One reference base where a single substitution gives a catalogued loss-of-function change.
 #[derive(Debug, Clone, PartialEq, Eq)]
 struct LofSite {
+    /// The reference base.
     wt_base: u8,
     /// 0-based reference index of the first base of the codon holding this base.
     codon_start: usize,

@@ -227,6 +227,8 @@ static PNCA_H37RV: LazyLock<Vec<u8>> = LazyLock::new(|| {
         .unwrap_or_default()
 });
 
+/// The catalogue's pncA substitutions by position: nucleotide changes (promoter and gene) and
+/// amino-acid changes per codon, each with its drugs and best confidence. Parsed on first use.
 static PNCA_RESISTANCE_SNPS: LazyLock<(PncaNtSnpMap, PncaAaSnpMap)> = LazyLock::new(|| {
     parse_pnca_resistance_snps(include_str!("../../tbprofiler/mutations.csv"), &PNCA_H37RV)
 });
@@ -267,6 +269,8 @@ fn parse_pnca_resistance_indels(csv: &str) -> PncaIndelMap {
     map
 }
 
+/// The catalogue's specific pncA indel rows by HGVS name, which a read's indels are looked up
+/// in. Parsed on first use.
 static PNCA_RESISTANCE_INDELS: LazyLock<PncaIndelMap> =
     LazyLock::new(|| parse_pnca_resistance_indels(include_str!("../../tbprofiler/mutations.csv")));
 
@@ -460,7 +464,9 @@ pub struct PncaSnpCall {
 /// written before it stopped being serialised still load.
 #[derive(Deserialize)]
 struct PncaSnpCallStored {
+    /// As [`PncaSnpCall::ref_pos`].
     ref_pos: usize,
+    /// As [`PncaSnpCall::kind`].
     kind: PncaCallKind,
     #[serde(default, rename = "resistance_alts")]
     _resistance_alts: serde::de::IgnoredAny,

@@ -106,6 +106,7 @@ type AltMap = BTreeMap<String, (Vec<String>, String)>;
 /// One codon the caller looks at.
 #[derive(Debug, Clone)]
 struct RifSite {
+    /// Codon number in the H37Rv rpoB CDS (1-based).
     codon: usize,
     /// Wild-type amino acid, translated from H37Rv.
     wt_aa: String,
@@ -118,6 +119,7 @@ struct RifSite {
 /// Parsed catalogue data for rpoB.
 #[derive(Debug)]
 struct RifCatalogue {
+    /// Every RRDR codon and every catalogued resistance codon outside it, by codon.
     sites: Vec<RifSite>,
     /// Confidence of the in-frame RRDR indel rule rows.
     indel_confidence: String,
@@ -247,6 +249,8 @@ fn parse_rpob_catalogue(csv: &str, h37rv: &[u8]) -> RifCatalogue {
     }
 }
 
+/// The rifampicin sites and indel rules from the WHO catalogue, checked against H37Rv. Parsed
+/// on first use.
 static RPOB_RIF_SITES: LazyLock<RifCatalogue> = LazyLock::new(|| {
     parse_rpob_catalogue(include_str!("../../tbprofiler/mutations.csv"), &RPOB_H37RV)
 });
@@ -294,6 +298,7 @@ pub struct RpobSnpCall {
 
 /// What the read showed at one site, for [`is_susceptible_rpob`].
 enum RpobEvidence {
+    /// Covered and wild type.
     Wildtype,
     /// Covered, differs from wildtype, but neither catalogued nor covered by a rule (or a
     /// probable read error such as a stop codon or frameshift).
@@ -475,6 +480,7 @@ impl RpobSnpCall {
         )
     }
 
+    /// `true` for a codon inside the RRDR (codons 426–452).
     fn is_rrdr_codon(&self) -> bool {
         matches!(
             &self.kind,
@@ -755,11 +761,14 @@ static RPOB_REFS_NTM: LazyLock<RefPool> = LazyLock::new(|| {
 /// than `MIN_RPOB_REF_LEN` by design (Xpert 146–192 bp, Tb176 365 bp), so no length filter.
 static RPOB_REFS_RRDR: LazyLock<RefPool> =
     LazyLock::new(|| ref_pool(&[], &[REF_AMPLICON_RPOB_RRDR], |_| true));
+/// Mtb 5′ region (Tb176f/Tb176r): GTDB amplicons only, as [`RPOB_REFS_RRDR`].
 static RPOB_REFS_5PRIME: LazyLock<RefPool> =
     LazyLock::new(|| ref_pool(&[], &[REF_AMPLICON_RPOB_5PRIME], |_| true));
+/// Mtb Xpert region: GTDB amplicons only, as [`RPOB_REFS_RRDR`].
 static RPOB_REFS_XPERT: LazyLock<RefPool> =
     LazyLock::new(|| ref_pool(&[], &[REF_AMPLICON_RPOB_XPERT], |_| true));
 
+/// The reference pool for a read of `region`.
 fn refs_for(region: RpoBRegion) -> &'static RefPool {
     match region {
         RpoBRegion::Ntm => &RPOB_REFS_NTM,

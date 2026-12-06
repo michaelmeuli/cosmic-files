@@ -1,5 +1,7 @@
-//! 23S rRNA (rrl) macrolide resistance calling for *M. abscessus*, *M. avium*, and
-//! *M. intracellulare*.
+//! 23S rRNA (rrl) of non-tuberculous mycobacteria (MCLR primers): species identification
+//! ([`identify_sequence_rrl_ntm`]) and macrolide resistance calls. The catalogue SNPs exist for
+//! *M. abscessus*, *M. avium* and *M. intracellulare*; *M. tuberculosis* complex reads are in
+//! [`rrl_mtb`](super::rrl_mtb).
 //!
 //! Mirrors [`erm41`](super::erm41)'s two-line-of-evidence structure: a fixed diagnostic position
 //! ([`RrlPosition2058_2059`], the wildtype-vs-mutant call at *E. coli* positions 2058/2059) plus
@@ -146,6 +148,9 @@ impl RrlPosition2058_2059 {
         }
     }
 
+    /// The bases at 2058 and 2059: the two bases right after [`RRL_ANCHOR_L`], if
+    /// [`RRL_ANCHOR_R`] follows them. Forward orientation only; `None` if the anchors aren't
+    /// found that way.
     fn call_position_2058_2059(read: &[u8]) -> Option<(u8, u8)> {
         let anchor_len = RRL_ANCHOR_L.len();
         let hit = read

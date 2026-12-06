@@ -6,7 +6,9 @@ use std::path::{Path, PathBuf};
 
 use super::{parse_ab1_quality, parse_ab1_sequence, trim_to_min_quality};
 
+/// NCBI web BLAST.
 const BLAST_URL: &str = "https://blast.ncbi.nlm.nih.gov/Blast.cgi";
+/// Database the form is pre-set to: NCBI's core nucleotide database.
 const BLAST_DATABASE: &str = "core_nt";
 /// Longest URL handed to the OS opener; Windows `ShellExecute` truncates URLs near 2 KB.
 /// Longer queries go through a local auto-submitting POST form instead.
@@ -56,6 +58,7 @@ pub fn fasta_for_ab1_files(paths: &[PathBuf]) -> String {
     fasta
 }
 
+/// Form fields of a blastn search for `fasta`, shared by the GET URL and the POST page.
 fn blast_params(fasta: &str) -> [(&'static str, &str); 5] {
     [
         ("PROGRAM", "blastn"),
@@ -73,6 +76,7 @@ pub fn ncbi_blast_url(fasta: &str) -> String {
         .into()
 }
 
+/// `s` escaped for an HTML attribute value or text.
 fn html_escape(s: &str) -> String {
     let mut out = String::with_capacity(s.len());
     for c in s.chars() {

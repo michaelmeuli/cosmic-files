@@ -100,6 +100,7 @@ impl Ab1Gene {
 /// gene, including ones added after the config was saved.
 #[derive(Clone, Copy, Debug, Default, Eq, Hash, PartialEq, Deserialize, Serialize)]
 pub struct Ab1GeneSet {
+    /// One bit per [`Ab1Gene`] that is *not* selected.
     deselected: u16,
 }
 

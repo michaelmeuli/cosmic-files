@@ -444,6 +444,11 @@ fn parse_substitution(mutation: &str) -> Option<(usize, u8, u8)> {
     Some((pos, wt, alt))
 }
 
+/// One empty call (no read yet) per site to check: every site of [`SITES`], then every other
+/// position with a catalogued linezolid substitution (`outside_protocol`). Each lists the
+/// catalogue's alternative bases by confidence. Rows that aren't single substitutions are
+/// ignored; ones with a base other than A/C/G/T, or that don't match H37Rv, are skipped with a
+/// warning.
 fn parse_catalogue(csv: &str, h37rv: &[u8]) -> Vec<RrlMtbSnpCall> {
     // `(position, alt)` → best (lowest) rank.
     let mut alts: BTreeMap<(usize, u8), u8> = BTreeMap::new();
