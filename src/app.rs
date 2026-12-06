@@ -415,6 +415,8 @@ pub enum Message {
     NavBarContext(Entity),
     NavMenuAction(NavMenuAction),
     DeleteRemoteFiles(Option<Entity>),
+    /// The user confirmed deleting these remote files: `(paths, uris)`.
+    DeleteRemoteFilesConfirmed(Box<[PathBuf]>, Vec<String>),
     NetworkAuth(MounterKey, String, MounterAuth, mpsc::Sender<MounterAuth>),
     NetworkDriveInput(String),
     NetworkDriveOpenEntityAfterMount {
@@ -723,6 +725,11 @@ pub enum DialogPage {
     DeleteTbProfilerResults {
         uri: String,
         tb_config: Box<TBConfig>,
+    },
+    /// Asks before deleting remote files, which has no trash.
+    DeleteRemoteFiles {
+        paths: Box<[PathBuf]>,
+        uris: Vec<String>,
     },
     DeleteRemoteFilesSuccess {
         client_key: ClientKey,
@@ -2394,35 +2401,10 @@ impl App {
         .into()
     }
 
+    /// Help text of the "Add remote drive" panel. Remote drives are SSH only, so it doesn't
+    /// list the network-drive protocols.
     fn remote_drive(&self) -> Element<'_, Message> {
-        let cosmic_theme::Spacing {
-            space_xxs, space_m, ..
-        } = theme::active().cosmic().spacing;
-        let mut table = widget::column::with_capacity(8);
-        for (i, line) in fl!("network-drive-schemes").lines().enumerate() {
-            let mut row = widget::row::with_capacity(2);
-            for part in line.split(',') {
-                row = row.push(
-                    widget::container(if i == 0 {
-                        widget::text::heading(part.to_string())
-                    } else {
-                        widget::text::body(part.to_string())
-                    })
-                    .width(Length::Fill)
-                    .padding(space_xxs),
-                );
-            }
-            table = table.push(row);
-            if i == 0 {
-                table = table.push(widget::divider::horizontal::light());
-            }
-        }
-        widget::column::with_children([
-            widget::text::body(fl!("network-drive-description")).into(),
-            table.into(),
-        ])
-        .spacing(space_m)
-        .into()
+        widget::text::body(fl!("remote-drive-description")).into()
     }
 
     fn desktop_view_options(&self) -> Element<'_, Message> {
@@ -4329,6 +4311,11 @@ impl Application for App {
                                 self.update(Message::DeleteTbProfilerResults(uri, *tb_config)),
                             );
                         }
+                        DialogPage::DeleteRemoteFiles { paths, uris } => {
+                            tasks.push(
+                                self.update(Message::DeleteRemoteFilesConfirmed(paths, uris)),
+                            );
+                        }
                         DialogPage::DeleteRemoteFilesSuccess {
                             client_key: _,
                             uri: _,
@@ -5055,11 +5042,18 @@ impl Application for App {
                     .push_back(DialogPage::TbProfilerConfigError);
             }
             Message::DeleteRemoteFiles(entity_opt) => {
+                let paths: Box<[_]> = self.selected_paths(entity_opt).collect();
+                let uris: Vec<_> = self.selected_uris(entity_opt).collect();
+                if !paths.is_empty() {
+                    return self
+                        .dialog_pages
+                        .push_back(DialogPage::DeleteRemoteFiles { paths, uris });
+                }
+            }
+            Message::DeleteRemoteFilesConfirmed(paths, uris) => {
                 if let Some((_client_key, client)) = CLIENTS.iter().next() {
-                    let selected_paths: Box<[_]> = self.selected_paths(entity_opt).collect();
-                    let selected_uris: Vec<_> = self.selected_uris(entity_opt).collect();
                     return client
-                        .delete_remote_files(selected_paths, selected_uris)
+                        .delete_remote_files(paths, uris)
                         .map(|()| cosmic::action::none());
                 }
             }
@@ -8321,8 +8315,11 @@ impl Application for App {
                 .primary_action(
                     widget::button::standard(fl!("ok")).on_press(Message::DialogCancel),
                 ),
-            DialogPage::DeleteTbProfilerResults { tb_config, .. } => {
-                let results_dir = format!("{}/results", tb_config.out_dir.trim_end_matches('/'));
+            DialogPage::DeleteTbProfilerResults { uri, tb_config } => {
+                let results_dir = crate::russh::tbprofiler_results_dir(uri, &tb_config.out_dir)
+                    .unwrap_or_else(|| {
+                        format!("{}/results", tb_config.out_dir.trim_end_matches('/'))
+                    });
                 widget::dialog()
                     .title(fl!("delete-tb-profiler-results-title"))
                     .body(fl!("delete-tb-profiler-results-warning", dir = results_dir))
@@ -8334,6 +8331,30 @@ impl Application for App {
                     .secondary_action(
                         widget::button::standard(fl!("cancel")).on_press(Message::DialogCancel),
                     )
+            }
+            DialogPage::DeleteRemoteFiles { paths, .. } => {
+                let target = if paths.len() == 1 {
+                    format!(
+                        "\"{}\"",
+                        paths[0].file_name().map_or_else(
+                            || paths[0].to_string_lossy(),
+                            std::ffi::OsStr::to_string_lossy
+                        )
+                    )
+                } else {
+                    fl!("selected-items", items = paths.len())
+                };
+                widget::dialog()
+                    .title(fl!("permanently-delete-question"))
+                    .icon(icon::from_name("dialog-warning").size(64))
+                    .primary_action(
+                        widget::button::destructive(fl!("delete"))
+                            .on_press(Message::DialogComplete),
+                    )
+                    .secondary_action(
+                        widget::button::standard(fl!("cancel")).on_press(Message::DialogCancel),
+                    )
+                    .control(widget::text(fl!("remote-delete-warning", target = target)))
             }
             DialogPage::DeleteRemoteFilesSuccess {
                 client_key: _,

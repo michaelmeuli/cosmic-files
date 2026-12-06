@@ -22,6 +22,9 @@ before a scan, the cache and report folders before writing. A cache path is a fi
 of the extensions above, a CSV or PDF output path only if it ends in `.csv` or `.pdf`; any other
 path is a folder. The remote TB Profiler output directory is created before a job is submitted.
 
+The settings at the top of the page (script path, output directory, DOCX template, pair suffixes)
+are for TB-Profiler jobs on a remote server and are described in [SSH.md](SSH.md#settings).
+
 A new scan path is first scanned at the next launch or Microsynth delivery, not right away.
 
 ### Notifications

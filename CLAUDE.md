@@ -39,7 +39,7 @@ The app follows a message-driven state machine (Elm-style) via `libcosmic` (Iced
 - **`dialog.rs`** — Modal dialogs for file conflicts, open-with, and confirmations.
 - **`config.rs`** — Persists settings via `cosmic_config::Config` (XDG on Linux, registry on Windows).
 - **`sequencing/`** — TB Profiler genomic analysis (see below).
-- **`russh/`** — Optional SSH/SFTP client (feature-gated).
+- **`russh/`** — Optional SSH/SFTP client (feature-gated): `Connector` trait and `CLIENTS` in `mod.rs`, the `Russh` worker in `client.rs` (OpenSSH keys/agent/`~/.ssh/config`/`known_hosts`, SFTP browsing and downloads, TB-Profiler Slurm jobs). See `docs/SSH.md`.
 - **`mounter/`** — GVFS mount management.
 - **`thumbnail_cacher.rs`** — Semaphore-limited (4 workers) async thumbnail generation with size-categorized JPEG caching.
 
