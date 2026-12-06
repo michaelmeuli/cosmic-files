@@ -1,14 +1,15 @@
 # Notifications: email and ntfy
 
 The app can send AB1 results in two independent ways: an **email** and an **ntfy push**. Both
-send the same PDFs at the same time: after the scans at launch, and after the scans that follow
-newly downloaded Microsynth files. Both are off until configured.
+send the same PDFs at the same time, and only after the scans that follow newly downloaded
+Microsynth files. A scan without new files, including the one at launch, sends nothing. Both are
+off until configured.
 
 ## 1. At a glance
 
 | | Email | ntfy push |
 |---|---|---|
-| Sent when | the scans at launch or after new Microsynth files have finished | same |
+| Sent when | the scans after new Microsynth files have finished | same |
 | Form | one message with all PDFs attached | one push per PDF |
 | Switched on by | SMTP host, sender and at least one recipient | an ntfy topic |
 | Build requirement | Cargo feature `russh` (default) | none |
@@ -24,7 +25,7 @@ There is no periodic rescan.
 
 | Trigger | First scan directory | Second scan directory | Sends |
 |---|---|---|---|
-| App launch | yes | yes | yes |
+| App launch | yes | yes | only if the launch sync downloaded `.ab1` files |
 | Microsynth poll, every 15 minutes | only if the poll downloaded `.ab1` files | same | only if it downloaded files |
 | Saving a new Microsynth password (starts a poll) | only if the poll downloaded `.ab1` files | same | only if it downloaded files |
 
@@ -39,15 +40,17 @@ new files are still waiting to be sent, the previous ones are sent at once.
 
 ### 2.1 What is sent
 
+Nothing is sent unless there are new Microsynth files (section 3). When there are:
+
 | File | Sent when |
 |---|---|
 | `ab1_susceptibility_report.pdf` | The first directory was scanned |
 | `ab1_susceptibility_report_2.pdf` | The second directory is configured and was scanned |
-| `ab1_new_files_report.pdf` | There are new Microsynth files (section 3) |
+| `ab1_new_files_report.pdf` | Always |
 | `kansasii_complex_alignment.pdf` | A new hsp65 read is in the *M. kansasii* complex |
 
 The file names are fixed, even if a configured PDF output has another name. A scan with no
-reportable records still sends a PDF with an empty table. The report of a failed scan is left
+reportable records still sends its susceptibility PDF, with an empty table. The report of a failed scan is left
 out. The rare-mutation list is never sent. A new-files report from an earlier round, still on
 disk, is not sent again.
 
@@ -79,8 +82,8 @@ downloaded, but only the newest one is announced.
 
 | Part | Text |
 |---|---|
-| Subject | With new files `New AB1 files from Microsynth - N file(s)`, else `AB1 susceptibility reports` |
-| Body | With new files `M new AB1 file(s) of order <order> were downloaded from Microsynth (N in the new-files report).`, else `AB1 scan complete.`; then a line naming the attachments |
+| Subject | `New AB1 files from Microsynth - N file(s)` |
+| Body | `M new AB1 file(s) of order <order> were downloaded from Microsynth (N in the new-files report).`, then a line naming the attachments |
 | `ab1_new_files_report.pdf` | The susceptibility table for the new files only. |
 | `kansasii_complex_alignment.pdf` | Only if a new hsp65 read has GTDB hits in the *M. kansasii* complex and is not a poor read. Alignment of each such read to the complex. |
 
@@ -158,7 +161,7 @@ subscribe to a *topic* receive what is published to it.
 ### 4.1 Why and when it is sent
 
 When a topic is configured, each PDF of section 2.1 is pushed, one after the other, at the times
-of section 2: at launch and after new Microsynth files.
+of section 2: only after new Microsynth files.
 
 ### 4.2 What is sent
 

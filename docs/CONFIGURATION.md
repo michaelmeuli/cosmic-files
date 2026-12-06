@@ -28,7 +28,7 @@ A new scan path is first scanned at the next launch or Microsynth delivery, not 
 
 | Setting (label) | Field | Effect |
 |---|---|---|
-| ntfy topic | `ntfy_topic` | Push the report PDFs after the scans at launch and on new files. A bare name uses the public `https://ntfy.sh`; give a full URL for a private server. |
+| ntfy topic | `ntfy_topic` | Push the report PDFs after scans with new Microsynth files (only then). A bare name uses the public `https://ntfy.sh`; give a full URL for a private server. |
 
 ### Microsynth download (feature `russh`)
 
