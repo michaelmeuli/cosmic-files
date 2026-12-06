@@ -83,6 +83,34 @@ cosmic-seq (`species_groups.tsv`), not here.
    [SUSCEPTIBILITY_REPORT.md](SUSCEPTIBILITY_REPORT.md), [REPORTS.md](REPORTS.md) and
    [SEQUENCING_INTERNALS.md](SEQUENCING_INTERNALS.md#1-module-map).
 
+## Update the WHO catalogue (tbdb `mutations.csv`)
+
+`tbprofiler/mutations.csv` is an unchanged copy of tbdb's `mutations.csv`, embedded at build time
+by pnca.rs, rpob.rs, rrs_mtb.rs and rrl_mtb.rs. Never edit it by hand.
+
+1. Pick the tbdb commit (full SHA from <https://github.com/jodyphelan/tbdb/commits>) and download
+   its file over ours:
+
+   ```bash
+   curl -fsSL -o tbprofiler/mutations.csv \
+     https://raw.githubusercontent.com/jodyphelan/tbdb/<sha>/mutations.csv
+   ```
+
+   For example `618cf0ff5f22886971bd437929d2c49defa6c7bf`, the current copy.
+2. Review `git diff tbprofiler/mutations.csv`. Only the `pncA`, `rpoB`, `rrs` and `rrl` rows are
+   read. Changes to the `comment` column don't matter. New kinds of rows (such as the rpoB rule
+   rows `disruptive_inframe_{deletion,insertion}_c.1276_1356` in `618cf0f`) or new mutation
+   notation may need parser work in the gene module: check that each new row is picked up.
+3. Set `TBDB_COMMIT` in `examples/tbgetconfidencetypes.rs` and run
+   `cargo run --example tbgetconfidencetypes`. Every confidence value it prints must be ranked in
+   `confidence_rank` ([tb_data.rs](../src/sequencing/tb_data.rs)).
+4. Regenerate `tbprofiler/filtered_mutations.csv`: `cargo run --example tbassocwr`.
+5. Run the sequencing tests (some rpob.rs tests read the catalogue directly).
+6. Raise `ANALYSIS_VERSION` if any call can change. If none can (e.g. only comments changed, or
+   a new row has the same grade as an existing one), leave it and say why in the commit message.
+7. Update the commit and its date in [RESISTANCE.md](RESISTANCE.md#2-per-gene).
+8. Commit with the old and new tbdb commit and a per-gene summary of what changed.
+
 ## Change a resistance rule or catalogue
 
 1. Edit the module (see [RESISTANCE.md](RESISTANCE.md) for which one).

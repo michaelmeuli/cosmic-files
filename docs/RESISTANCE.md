@@ -38,10 +38,8 @@ rrl Mtb, rpoB, pncA) align the read to an H37Rv reference and use its numbering.
 "WHO catalogue" is `tbprofiler/mutations.csv`, an unchanged copy of TBProfiler's
 [tbdb](https://github.com/jodyphelan/tbdb) `mutations.csv` at commit `618cf0f` (2026-03-11). It
 holds the WHO catalogue v2 rows (`source` = `WHO catalogue v2`) and tbdb's own literature rows
-(`source` = `tbdb`); rows without a `confidence` are ignored. To update it, download
-`https://raw.githubusercontent.com/jodyphelan/tbdb/<commit>/mutations.csv` over the file, set
-`TBDB_COMMIT` in `examples/tbgetconfidencetypes.rs`, rerun `cargo run --example tbassocwr`,
-run the sequencing tests and bump `ANALYSIS_VERSION` if any call changes.
+(`source` = `tbdb`); rows without a `confidence` are ignored. To update it, follow
+[MAINTENANCE.md](MAINTENANCE.md#update-the-who-catalogue-tbdb-mutationscsv).
 
 ### erm(41): inducible macrolide resistance
 
