@@ -815,6 +815,21 @@ impl PncaSusceptibilityCalls {
                 .filter_map(PncaSnpCall::resistance_evidence),
         )
     }
+
+    /// `(read, listed)`: how many of the catalogue's substitution sites the read covers, and
+    /// how many there are. Indels and changes at unlisted positions are not sites and are not
+    /// counted. Lets the preview tell "every site read as wild type" from "no site reached".
+    pub fn catalogue_sites_read(&self) -> (usize, usize) {
+        let sites = self.snp_calls.iter().filter_map(|call| match &call.kind {
+            _ if call.resistance_alts.is_empty() => None,
+            PncaCallKind::Nucleotide { query_base, .. } => Some(query_base.is_some()),
+            PncaCallKind::Codon { query_aa, .. } => Some(query_aa.is_some()),
+            PncaCallKind::Indel { .. } => None,
+        });
+        sites.fold((0, 0), |(read, listed), covered| {
+            (read + usize::from(covered), listed + 1)
+        })
+    }
 }
 
 /// Returns `Some(false)` when any covered site's allele matches a catalogued resistance-
@@ -1411,6 +1426,25 @@ mod tests {
     #[test]
     fn wildtype_read_is_susceptible() {
         assert_eq!(call_edited(|_| {}), (Some(true), vec![]));
+    }
+
+    #[test]
+    fn catalogue_sites_read_counts_covered_sites() {
+        let sites_read = |read: &[u8]| {
+            PncaSusceptibilityCalls {
+                snp_calls: identify_sequence_pnca(read).swap_remove(0).pnca_snp_calls,
+                is_susceptible: None,
+            }
+            .catalogue_sites_read()
+        };
+        let full = edited(|_| {});
+        let (read, listed) = sites_read(&full);
+        assert!(listed > 0);
+        assert_eq!(read, listed, "a full wild-type read covers every site");
+
+        let (read, partial_listed) = sites_read(&full[..300]);
+        assert_eq!(partial_listed, listed);
+        assert!(0 < read && read < listed, "{read} of {listed}");
     }
 
     #[test]
