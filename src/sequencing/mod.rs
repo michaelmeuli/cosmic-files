@@ -1891,18 +1891,11 @@ pub fn build_new_files_report_text(records: &[&batch::SampleSusceptibilityRecord
             );
             let mark = if warnings.is_empty() { "" } else { "(!) " };
             let mut block = format!("{mark}{}", rec.file_name);
-            let ids: Vec<String> = [
-                rec.gene.clone(),
-                rec.species.as_ref().map(|s| format!("NCBI: {s}")),
-                rec.species_gtdb.as_ref().map(|s| format!("GTDB: {s}")),
-            ]
-            .into_iter()
-            .flatten()
-            .filter(|s| !s.is_empty())
-            .collect();
-            if !ids.is_empty() {
+            if let Some(species) =
+                text_species_line(rec.species.as_deref(), rec.species_gtdb.as_deref())
+            {
                 block.push('\n');
-                block.push_str(&ids.join(" | "));
+                block.push_str(&species);
             }
             let verdict = format!("{susceptible}  {calls}");
             let verdict = verdict.trim();
@@ -1919,6 +1912,20 @@ pub fn build_new_files_report_text(records: &[&batch::SampleSusceptibilityRecord
         );
     }
     blocks.join("\n\n")
+}
+
+/// The species line of [`build_new_files_report_text`]: the species alone when NCBI and GTDB
+/// call exactly the same, else each source's call with its label; `None` without any call.
+fn text_species_line(ncbi: Option<&str>, gtdb: Option<&str>) -> Option<String> {
+    let ncbi = ncbi.filter(|s| !s.is_empty());
+    let gtdb = gtdb.filter(|s| !s.is_empty());
+    match (ncbi, gtdb) {
+        (Some(n), Some(g)) if n == g => Some(n.to_string()),
+        (Some(n), Some(g)) => Some(format!("NCBI: {n} | GTDB: {g}")),
+        (Some(n), None) => Some(format!("NCBI: {n}")),
+        (None, Some(g)) => Some(format!("GTDB: {g}")),
+        (None, None) => None,
+    }
 }
 
 /// Draws the report table for the already filtered records, with `title` as the document title
@@ -2222,11 +2229,30 @@ mod tests {
         let text = build_new_files_report_text(&[&good, &below, &poor]);
         assert_eq!(
             text,
-            "A1_hsp65.ab1\nhsp65 | NCBI: Mycobacterium kansasii\n\n\
-             (!) C3_hsp65.ab1\nhsp65 | NCBI: Mycobacterium kansasii\n\
+            "A1_hsp65.ab1\nNCBI: Mycobacterium kansasii\n\n\
+             (!) C3_hsp65.ab1\nNCBI: Mycobacterium kansasii\n\
              (!)  POOR READ: too short."
         );
         assert!(build_new_files_report_text(&[&below]).starts_with("No new file"));
+    }
+
+    #[test]
+    fn new_files_text_names_an_agreed_species_once() {
+        use super::text_species_line;
+        let kansasii = "Mycobacterium kansasii";
+        assert_eq!(
+            text_species_line(Some(kansasii), Some(kansasii)).as_deref(),
+            Some(kansasii)
+        );
+        assert_eq!(
+            text_species_line(Some(kansasii), Some("Mycobacterium persicum")).as_deref(),
+            Some("NCBI: Mycobacterium kansasii | GTDB: Mycobacterium persicum")
+        );
+        assert_eq!(
+            text_species_line(Some(""), Some(kansasii)).as_deref(),
+            Some("GTDB: Mycobacterium kansasii")
+        );
+        assert_eq!(text_species_line(None, None), None);
     }
 
     #[test]

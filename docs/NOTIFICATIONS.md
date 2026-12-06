@@ -178,15 +178,20 @@ One HTTP `POST` of plain text (`text/plain`, no Markdown) to the topic URL:
 
 ```
 (!) 24-1234_hsp65.ab1
-hsp65 | NCBI: Mycobacterium kansasii | GTDB: Mycobacterium kansasii
+Mycobacterium kansasii
 R (!)  WARNING … <calls>
 
-24-1235_rpoB.ab1
-rpoB RRDR | GTDB: Mycobacterium tuberculosis
+24-1235_hsp65.ab1
+NCBI: Mycobacterium kansasii | GTDB: Mycobacterium persicum
+
+24-1236_rpoB.ab1
+GTDB: Mycobacterium tuberculosis
 S
 ```
 
-A row that is red in the PDF starts with `(!)`. The second line leaves out empty parts; the third
+A row that is red in the PDF starts with `(!)`. The second line is the species: named once when
+the NCBI and GTDB calls are exactly the same, otherwise each call with its source (a missing call
+is left out, no line without any). The gene is not repeated; it is in the file name. The third
 (verdict and calls, as in the PDF's last two columns) is left out when both are empty. Without any
 row, the body says `No new file has a known gene with a hit >= 96 % identity.`
 
