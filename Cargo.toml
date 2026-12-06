@@ -36,6 +36,7 @@ tikv-jemallocator = { version = "0.7", optional = true }
 tokio = { version = "1", features = ["fs", "io-util", "process", "sync", "time"] }
 url = "2.5"
 walkdir = "2.5.0"
+wayland-client = { version = "0.31.15", optional = true }
 xdg = { version = "3.0", optional = true }
 xdg-mime = { git = "https://github.com/ebassi/xdg-mime-rs" }
 # Compression
@@ -165,7 +166,7 @@ russh = [
 io-uring = ["compio/io-uring"]
 jemalloc = ["dep:tikv-jemallocator"]
 notify = ["dep:notify-rust"]
-wayland = ["libcosmic/wayland", "dep:cctk"]
+wayland = ["libcosmic/wayland", "dep:cctk", "dep:wayland-client"]
 wgpu = ["libcosmic/wgpu"]
 # iced debug overlay (press F12): view/update/layout/draw/present timings
 debug = ["libcosmic/debug"]
