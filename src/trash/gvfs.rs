@@ -134,6 +134,7 @@ pub fn item_from_trash_entry(entry: TrashItem, size: TrashItemSize, sizes: IconS
         name,
         display_name,
         is_mount_point: false,
+        is_client_point: false,
         metadata: ItemMetadata::Trash { size, entry },
         hidden: false,
         location_opt,

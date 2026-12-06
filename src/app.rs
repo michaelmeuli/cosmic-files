@@ -3495,7 +3495,8 @@ impl Application for App {
 
         let nav_model = self.nav_model()?;
 
-        let nav = cosmic::widget::nav_bar(nav_model, |entity| {
+        #[cfg_attr(not(feature = "wayland"), allow(unused_mut))]
+        let mut nav = cosmic::widget::nav_bar(nav_model, |entity| {
             cosmic::Action::Cosmic(cosmic::app::Action::NavBar(entity))
         })
         .drag_id(self.nav_drag_id)

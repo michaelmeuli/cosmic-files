@@ -10,6 +10,8 @@ use compio::driver::ToSharedFd;
 use compio::driver::op::AsyncifyFd;
 use compio::io::{AsyncReadAt, AsyncWriteAtExt};
 use cosmic::iced::futures;
+#[cfg(feature = "gvfs")]
+use futures::{FutureExt, StreamExt};
 use std::cell::Cell;
 use std::collections::HashSet;
 use std::error::Error;
