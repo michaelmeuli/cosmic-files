@@ -98,7 +98,8 @@ impl ReportOutbox {
         );
         let ntfy = NtfyMessage {
             title: NTFY_TITLE.to_owned(),
-            body: new.text,
+            // Leading newline: a blank line between the title and the report in the push.
+            body: format!("\n{}", new.text),
         };
         files.push(ReportFile {
             name: NEW_FILES_NAME,
@@ -202,7 +203,7 @@ mod tests {
         .into_bundle()
         .unwrap();
         assert_eq!(bundle.ntfy.title, "New AB1 files from Microsynth:");
-        assert_eq!(bundle.ntfy.body, "A1_hsp65.ab1");
+        assert_eq!(bundle.ntfy.body, "\nA1_hsp65.ab1");
     }
 
     #[test]
