@@ -5,12 +5,12 @@
 use cosmic::desktop::fde::GenericEntry;
 use mime_guess::Mime;
 use rustc_hash::FxHashMap;
-#[cfg(not(windows))]
+#[cfg(all(feature = "desktop", not(windows)))]
 use std::fs;
 use std::path::Path;
 use std::process;
 use std::sync::{LazyLock, Mutex};
-#[cfg(not(windows))]
+#[cfg(all(feature = "desktop", not(windows)))]
 use std::time::Instant;
 
 #[derive(Clone, Debug)]
@@ -70,10 +70,10 @@ impl ThumbnailerCache {
         thumbnailer_cache
     }
 
-    #[cfg(windows)]
+    #[cfg(any(not(feature = "desktop"), windows))]
     pub fn reload(&mut self) {}
 
-    #[cfg(not(windows))]
+    #[cfg(all(feature = "desktop", not(windows)))]
     pub fn reload(&mut self) {
         let start = Instant::now();
 
