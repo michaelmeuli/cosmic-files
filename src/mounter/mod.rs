@@ -75,7 +75,8 @@ impl MounterItem {
         }
     }
 
-    pub fn icon(&self, _symbolic: bool) -> Option<widget::icon::Handle> {
+    #[cfg_attr(not(feature = "gvfs"), allow(unused_variables))]
+    pub fn icon(&self, symbolic: bool) -> Option<widget::icon::Handle> {
         match self {
             #[cfg(feature = "gvfs")]
             Self::Gvfs(item) => item.icon(symbolic),

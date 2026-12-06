@@ -72,8 +72,8 @@ pub fn mime_for_path(
 #[cfg(unix)]
 pub fn mime_for_path(
     path: impl AsRef<Path>,
-    _metadata_opt: Option<&fs::Metadata>,
-    _remote: bool,
+    metadata_opt: Option<&fs::Metadata>,
+    remote: bool,
 ) -> Mime {
     let path = path.as_ref();
 

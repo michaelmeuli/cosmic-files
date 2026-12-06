@@ -1864,7 +1864,8 @@ impl App {
             }
         }
         let icon_sizes = self.config.tab.icon_sizes;
-        let _mounter_items = self.mounter_items.clone();
+        #[cfg_attr(not(feature = "gvfs"), allow(unused_variables))]
+        let mounter_items = self.mounter_items.clone();
         let client_items = self.client_items.clone();
 
         Task::future(async move {
@@ -4117,7 +4118,8 @@ impl Application for App {
                 }
             }
             Message::DesktopViewOptions => {
-                let settings = window::Settings {
+                #[cfg_attr(not(target_os = "linux"), allow(unused_mut))]
+                let mut settings = window::Settings {
                     decorations: true,
                     min_size: Some(Size::new(360.0, 180.0)),
                     resizable: true,
@@ -4142,7 +4144,8 @@ impl Application for App {
                 if matches!(self.mode, Mode::Desktop) {
                     if show {
                         //TODO: would it be better to make this a layer surface?
-                        let settings = window::Settings {
+                        #[cfg_attr(not(target_os = "linux"), allow(unused_mut))]
+                        let mut settings = window::Settings {
                             decorations: false,
                             level: window::Level::AlwaysOnTop,
                             max_size: Some(Size::new(1280.0, 640.0)),
@@ -5696,7 +5699,8 @@ impl Application for App {
                         };
 
                         if let Some(preview_kind) = preview_kind {
-                            let settings = window::Settings {
+                            #[cfg_attr(not(target_os = "linux"), allow(unused_mut))]
+                            let mut settings = window::Settings {
                                 decorations: true,
                                 min_size: Some(Size::new(360.0, 180.0)),
                                 resizable: true,
