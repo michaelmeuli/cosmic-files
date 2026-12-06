@@ -260,7 +260,8 @@ impl<M: Send + 'static> Dialog<M> {
         let (config_handler, config) = Config::load();
         let (state_handler, state) = State::load();
 
-        let settings = window::Settings {
+        #[cfg_attr(not(target_os = "linux"), allow(unused_mut))]
+        let mut settings = window::Settings {
             decorations: false,
             exit_on_close_request: false,
             min_size: Some(Size::new(360.0, 180.0)),
@@ -739,6 +740,7 @@ impl App {
     fn rescan_tab(&self, selection_paths: Option<Vec<PathBuf>>) -> Task<Message> {
         let location = self.tab.location.clone();
         let icon_sizes = self.tab.config.icon_sizes;
+        #[cfg_attr(not(feature = "gvfs"), allow(unused_variables))]
         let mounter_items = self.mounter_items.clone();
         let client_items = self.client_items.clone();
         Task::future(async move {

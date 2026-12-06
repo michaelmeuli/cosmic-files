@@ -2529,6 +2529,7 @@ impl Tab {
                 )),
                 // Shift permissions on all selected items
                 None => {
+                    #[cfg_attr(not(unix), allow(unused_mut))]
                     let mut permissions = Vec::new();
                     for item in self.items_opt().map_or(Vec::new(), |items| {
                         items.iter().filter(|item| item.state.selected).collect()
@@ -4940,11 +4941,16 @@ impl Tab {
 
         let mut total_size: u64 = 0;
         let mut mime_type_counts: BTreeMap<String, u64> = BTreeMap::new();
-        let _user_name: BTreeSet<String> = BTreeSet::new();
-        let _mode_user: BTreeSet<u32> = BTreeSet::new();
-        let _group_name: BTreeSet<String> = BTreeSet::new();
-        let _mode_group: BTreeSet<u32> = BTreeSet::new();
-        let _mode_other: BTreeSet<u32> = BTreeSet::new();
+        #[cfg_attr(not(unix), allow(unused_mut, unused_variables))]
+        let mut user_name: BTreeSet<String> = BTreeSet::new();
+        #[cfg_attr(not(unix), allow(unused_mut, unused_variables))]
+        let mut mode_user: BTreeSet<u32> = BTreeSet::new();
+        #[cfg_attr(not(unix), allow(unused_mut, unused_variables))]
+        let mut group_name: BTreeSet<String> = BTreeSet::new();
+        #[cfg_attr(not(unix), allow(unused_mut, unused_variables))]
+        let mut mode_group: BTreeSet<u32> = BTreeSet::new();
+        #[cfg_attr(not(unix), allow(unused_mut, unused_variables))]
+        let mut mode_other: BTreeSet<u32> = BTreeSet::new();
         let mut calculating_dir_size = false;
         let mut dir_size_error: Option<String> = None;
         let mut show_size = true;
