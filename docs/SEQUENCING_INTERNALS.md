@@ -44,7 +44,7 @@ the optional Microsynth download, the ntfy push and the email.
 | [`kansasii_align_pdf.rs`](../src/sequencing/kansasii_align_pdf.rs) | *M. kansasii* complex alignment PDF for the new-files email. |
 | [`microsynth.rs`](../src/sequencing/microsynth.rs) | *(feature `russh`)* SFTP download of AB1 archives from Microsynth. |
 | [`email_notify.rs`](../src/sequencing/email_notify.rs) | *(feature `russh`)* SMTP email of the report PDFs. |
-| [`ntfy_notify.rs`](../src/sequencing/ntfy_notify.rs) | Sends a report PDF to an ntfy topic. |
+| [`ntfy_notify.rs`](../src/sequencing/ntfy_notify.rs) | Sends the new-files report as a text message to an ntfy topic. |
 | [`report_outbox.rs`](../src/sequencing/report_outbox.rs) | Collects the PDFs of one round of scans and builds what is sent. |
 
 Outside the module, [`item/sequencing.rs`](../src/item/sequencing.rs) holds the preview panes and

@@ -1,5 +1,5 @@
-//! Collects the PDFs of one round of AB1 scans, so that email and ntfy each send them together
-//! once both scan directories are done.
+//! Collects the reports of one round of AB1 scans, so that email (all PDFs) and ntfy (one text
+//! message on the new files) each send them together once both scan directories are done.
 
 /// File name of the sent report of `ab1_scan_path`.
 pub const REPORT_NAME: &str = "ab1_susceptibility_report.pdf";
@@ -14,8 +14,6 @@ pub const ALIGNMENT_NAME: &str = "kansasii_complex_alignment.pdf";
 #[derive(Clone, Debug)]
 pub struct ScanReport {
     pub pdf: Vec<u8>,
-    /// All records of the scan.
-    pub records: usize,
 }
 
 /// The reports on the files a Microsynth sync has just downloaded.
@@ -28,20 +26,27 @@ pub struct NewFilesReport {
     /// Microsynth order folder; empty for the remote root.
     pub order: String,
     pub pdf: Vec<u8>,
+    /// The PDF's rows as plain text, for the ntfy push ([`super::build_new_files_report_text`]).
+    pub text: String,
     /// `None` when no new read is in the *M. kansasii* complex.
     pub alignment: Option<Vec<u8>>,
 }
 
-/// One PDF to send.
+/// One PDF to send by email.
 #[derive(Debug)]
 pub struct ReportFile {
     pub name: &'static str,
-    /// Title of the ntfy push.
-    pub title: String,
     pub pdf: Vec<u8>,
 }
 
-/// What one round sends: one email with all `files`, one ntfy push per file.
+/// The ntfy push of one round: the new-files report as text, readable on a phone.
+#[derive(Debug)]
+pub struct NtfyMessage {
+    pub title: String,
+    pub body: String,
+}
+
+/// What one round sends: one email with all `files`, one ntfy push.
 #[derive(Debug)]
 pub struct Bundle {
     /// Email subject.
@@ -49,6 +54,7 @@ pub struct Bundle {
     /// Email body.
     pub body: String,
     pub files: Vec<ReportFile>,
+    pub ntfy: NtfyMessage,
 }
 
 /// Reports waiting for the running scans to finish.
@@ -62,8 +68,9 @@ pub struct ReportOutbox {
 }
 
 impl ReportOutbox {
-    /// The email text and the files to send; `None` without new Microsynth files, so a scan
-    /// alone sends nothing. With new files, the susceptibility reports go along too.
+    /// The email text, the files to send and the ntfy message; `None` without new Microsynth
+    /// files, so a scan alone sends nothing. With new files, the susceptibility reports go along
+    /// in the email too.
     pub fn into_bundle(self) -> Option<Bundle> {
         let new = self.new_files?;
         let mut files = Vec::new();
@@ -71,7 +78,6 @@ impl ReportOutbox {
             if let Some(report) = report {
                 files.push(ReportFile {
                     name,
-                    title: format!("AB1 scan complete ({} records)", report.records),
                     pdf: report.pdf,
                 });
             }
@@ -87,15 +93,17 @@ impl ReportOutbox {
              report).\n",
             new.files, new.in_report
         );
+        let ntfy = NtfyMessage {
+            title: subject.clone(),
+            body: format!("{body}\n{}", new.text),
+        };
         files.push(ReportFile {
             name: NEW_FILES_NAME,
-            title: subject.clone(),
             pdf: new.pdf,
         });
         match new.alignment {
             Some(pdf) => files.push(ReportFile {
                 name: ALIGNMENT_NAME,
-                title: "M. kansasii complex hsp65 alignment".to_string(),
                 pdf,
             }),
             None => body
@@ -107,6 +115,7 @@ impl ReportOutbox {
             subject,
             body,
             files,
+            ntfy,
         })
     }
 }
@@ -115,10 +124,9 @@ impl ReportOutbox {
 mod tests {
     use super::*;
 
-    fn report(records: usize) -> Option<ScanReport> {
+    fn report() -> Option<ScanReport> {
         Some(ScanReport {
             pdf: b"%PDF".to_vec(),
-            records,
         })
     }
 
@@ -128,6 +136,7 @@ mod tests {
             in_report: 2,
             order: "123".into(),
             pdf: b"%PDF".to_vec(),
+            text: "A1_hsp65.ab1".into(),
             alignment: alignment.then(|| b"%PDF".to_vec()),
         })
     }
@@ -144,8 +153,8 @@ mod tests {
     #[test]
     fn scan_without_new_files_sends_nothing() {
         let outbox = ReportOutbox {
-            main: report(5),
-            second: report(7),
+            main: report(),
+            second: report(),
             new_files: None,
         };
         assert!(outbox.into_bundle().is_none());
@@ -154,20 +163,19 @@ mod tests {
     #[test]
     fn new_files_bring_both_susceptibility_reports_along() {
         let bundle = ReportOutbox {
-            main: report(5),
-            second: report(7),
+            main: report(),
+            second: report(),
             new_files: new_files(false),
         }
         .into_bundle()
         .unwrap();
         assert_eq!(names(&bundle), [REPORT_NAME, REPORT_NAME_2, NEW_FILES_NAME]);
-        assert_eq!(bundle.files[1].title, "AB1 scan complete (7 records)");
     }
 
     #[test]
     fn new_files_are_announced_and_attached_after_the_reports() {
         let bundle = ReportOutbox {
-            main: report(5),
+            main: report(),
             second: None,
             new_files: new_files(true),
         }
@@ -179,6 +187,23 @@ mod tests {
         );
         assert_eq!(bundle.subject, "New AB1 files from Microsynth - 2 file(s)");
         assert!(bundle.body.contains("3 new AB1 file(s) of order 123"));
+    }
+
+    #[test]
+    fn ntfy_gets_the_new_files_as_text() {
+        let bundle = ReportOutbox {
+            main: report(),
+            second: report(),
+            new_files: new_files(true),
+        }
+        .into_bundle()
+        .unwrap();
+        assert_eq!(bundle.ntfy.title, bundle.subject);
+        assert_eq!(
+            bundle.ntfy.body,
+            "3 new AB1 file(s) of order 123 were downloaded from Microsynth (2 in the new-files \
+             report).\n\nA1_hsp65.ab1"
+        );
     }
 
     #[test]

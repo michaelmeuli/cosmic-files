@@ -13,7 +13,8 @@ For where they go, see [CONFIGURATION.md](CONFIGURATION.md).
 | `rare_mutations.csv` | after every scan; deleted when empty | records with a rare or Mtb resistance mutation |
 | `ab1_new_files_report.pdf` | after a scan with new Microsynth files | only those of the newest order |
 | `kansasii_complex_alignment.pdf` | same, if a new hsp65 file is in the *M. kansasii* complex | alignment of the new hsp65 reads to the complex |
-| ntfy push and email | only after scans with new Microsynth files, each if configured | the two PDFs above plus the main PDFs of both directories |
+| email | only after scans with new Microsynth files, if configured | the two PDFs above plus the main PDFs of both directories |
+| ntfy push | same, if configured | the new-files report as one text message |
 
 The second scan directory writes the main report and the rare-mutation list with a `_2` suffix
 (`ab1_susceptibility_report_2.csv`, `ab1_susceptibility_report_2.pdf`, `rare_mutations_2.csv`).
@@ -62,12 +63,13 @@ first scan after it was written that returned records.
 ## 4. ntfy push and email
 
 Only when there are new Microsynth files: once the scans following them have finished, the app
-sends the two PDFs of section 3 together with `ab1_susceptibility_report.pdf` and
-`ab1_susceptibility_report_2.pdf` (if the second directory is configured). A scan without new
-files, including the one at launch, sends nothing
+sends a report. A scan without new files, including the one at launch, sends nothing
 ([report_outbox.rs](../src/sequencing/report_outbox.rs)). Email
-([email_notify.rs](../src/sequencing/email_notify.rs), feature `russh`) carries them in one
-message; ntfy ([ntfy_notify.rs](../src/sequencing/ntfy_notify.rs)) gets one push per PDF. Details:
+([email_notify.rs](../src/sequencing/email_notify.rs), feature `russh`) carries the two PDFs of
+section 3 together with `ab1_susceptibility_report.pdf` and `ab1_susceptibility_report_2.pdf` (if
+the second directory is configured) in one message. ntfy
+([ntfy_notify.rs](../src/sequencing/ntfy_notify.rs)) gets one plain-text message with the rows of
+the new-files report, readable on a phone; no PDFs. Details:
 [NOTIFICATIONS.md](NOTIFICATIONS.md). A bare ntfy topic name goes to the public server `https://ntfy.sh`, where anyone who knows the topic
 can read the report, so the app logs a warning. Set the full URL of a private server to avoid
 that.
