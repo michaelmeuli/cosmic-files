@@ -1650,14 +1650,12 @@ impl Item {
             details = push_mixed_warning(details, pnca.warning());
             match pnca.is_susceptible {
                 Some(true) => {
-                    details = details.push(widget::text::heading(
-                        "Predicted pyrazinamide susceptible.",
-                    ))
+                    details =
+                        details.push(widget::text::heading("Predicted pyrazinamide susceptible."))
                 }
                 Some(false) => {
-                    details = details.push(widget::text::heading(
-                        "Predicted pyrazinamide resistance.",
-                    ))
+                    details =
+                        details.push(widget::text::heading("Predicted pyrazinamide resistance."))
                 }
                 None => {}
             }
