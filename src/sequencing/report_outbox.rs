@@ -39,6 +39,9 @@ pub struct ReportFile {
     pub pdf: Vec<u8>,
 }
 
+/// Title of the ntfy push; the body is only the new-files report text.
+const NTFY_TITLE: &str = "New AB1 files from Microsynth:";
+
 /// The ntfy push of one round: the new-files report as text, readable on a phone.
 #[derive(Debug)]
 pub struct NtfyMessage {
@@ -94,8 +97,8 @@ impl ReportOutbox {
             new.files, new.in_report
         );
         let ntfy = NtfyMessage {
-            title: subject.clone(),
-            body: format!("{body}\n{}", new.text),
+            title: NTFY_TITLE.to_owned(),
+            body: new.text,
         };
         files.push(ReportFile {
             name: NEW_FILES_NAME,
@@ -198,12 +201,8 @@ mod tests {
         }
         .into_bundle()
         .unwrap();
-        assert_eq!(bundle.ntfy.title, bundle.subject);
-        assert_eq!(
-            bundle.ntfy.body,
-            "3 new AB1 file(s) of order 123 were downloaded from Microsynth (2 in the new-files \
-             report).\n\nA1_hsp65.ab1"
-        );
+        assert_eq!(bundle.ntfy.title, "New AB1 files from Microsynth:");
+        assert_eq!(bundle.ntfy.body, "A1_hsp65.ab1");
     }
 
     #[test]
