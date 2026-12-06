@@ -108,6 +108,7 @@ pub struct Drugs {
 /// One row of `res/tb_ecoli_mapping.csv`.
 #[derive(Debug, Deserialize, Clone)]
 struct TBMappingRow {
+    /// The mutation in *E. coli* numbering, shown instead of the TB one.
     ecoli: String,
 
     #[serde(rename = "Mutation")]

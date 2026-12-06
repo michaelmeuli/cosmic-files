@@ -156,9 +156,12 @@ pub fn store_password(username: &str, password: &str) -> anyhow::Result<()> {
     Ok(())
 }
 
+/// What the sync does with a remote file.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum RemoteKind {
+    /// A loose `.ab1` file: downloaded as it is.
     Ab1,
+    /// An order archive: downloaded once, its `.ab1` files extracted (tracked in the manifest).
     Zip,
 }
 
@@ -169,7 +172,9 @@ struct RemoteFile {
     remote: String,
     /// Path relative to the remote root, used to place output under `dest`.
     relative: String,
+    /// Size in bytes, as the server lists it.
     size: u64,
+    /// Modification time (Unix seconds), as the server lists it.
     mtime: u64,
     kind: RemoteKind,
 }
@@ -177,6 +182,7 @@ struct RemoteFile {
 /// Remote archives already extracted: remote relative path → (size, mtime).
 type Manifest = HashMap<String, (u64, u64)>;
 
+/// Whether `name` has the extension `ext` (case-insensitive).
 fn has_ext(name: &str, ext: &str) -> bool {
     Path::new(name)
         .extension()
@@ -188,6 +194,7 @@ fn is_ab1(name: &str) -> bool {
     has_ext(name, "ab1")
 }
 
+/// How a remote file named `name` is handled; `None` for files the sync ignores.
 fn remote_kind(name: &str) -> Option<RemoteKind> {
     if is_ab1(name) {
         Some(RemoteKind::Ab1)
@@ -459,6 +466,8 @@ fn extract_ab1_from_zip(
     Ok(())
 }
 
+/// The manifest in `dest` ([`MANIFEST_NAME`]); empty if it is missing or unreadable, so every
+/// archive is extracted again.
 fn load_manifest(dest: &Path) -> Manifest {
     std::fs::read_to_string(dest.join(MANIFEST_NAME))
         .ok()
@@ -466,6 +475,8 @@ fn load_manifest(dest: &Path) -> Manifest {
         .unwrap_or_default()
 }
 
+/// Writes the manifest to `dest`. A failure is only logged: the next sync extracts the
+/// archives again.
 fn save_manifest(dest: &Path, manifest: &Manifest) {
     let res = serde_json::to_string_pretty(manifest)
         .map_err(anyhow::Error::from)
@@ -475,6 +486,8 @@ fn save_manifest(dest: &Path, manifest: &Manifest) {
     }
 }
 
+/// The files listed in `dir`'s pending list ([`PENDING_NAME`]); empty if it is missing or
+/// unreadable.
 fn read_pending(dir: &Path) -> Vec<NewFile> {
     std::fs::read_to_string(dir.join(PENDING_NAME))
         .ok()
@@ -482,6 +495,8 @@ fn read_pending(dir: &Path) -> Vec<NewFile> {
         .unwrap_or_default()
 }
 
+/// Replaces `dir`'s pending list with `files`, deleting the file when `files` is empty.
+/// Failures are logged.
 fn write_pending(dir: &Path, files: &[NewFile]) {
     let path = dir.join(PENDING_NAME);
     let res = if files.is_empty() {

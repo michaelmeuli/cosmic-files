@@ -74,6 +74,7 @@ static SCAN_POOL: LazyLock<Option<rayon::ThreadPool>> = LazyLock::new(|| {
 pub(crate) struct CachedHits {
     /// `(mtime_secs, file_size)` from [`file_stamp`].
     stamp: (u64, u64),
+    /// The hits of that analysis.
     pub(crate) hits: Vec<SeqIdHit>,
 }
 
@@ -93,6 +94,7 @@ pub(crate) fn cached_hits(path: &Path, meta: &std::fs::Metadata) -> Option<Vec<S
     (entry.stamp == file_stamp(Some(meta))).then(|| entry.hits.clone())
 }
 
+/// Stores `hits` for `canonical_path` in [`AB1_SEQ_CACHE`], replacing any older entry.
 fn insert_hits(canonical_path: PathBuf, stamp: (u64, u64), hits: Vec<SeqIdHit>) {
     if let Ok(mut guard) = AB1_SEQ_CACHE.write() {
         guard.insert(canonical_path, CachedHits { stamp, hits });
@@ -1732,6 +1734,8 @@ fn pnca_snp_calls_str(calls: &[super::pnca::PncaSnpCall]) -> String {
         .join("; ")
 }
 
+/// The rpoB calls for the CSV "Calls" column, `<site>: <tag>` separated by `; `; calls without
+/// a tag are left out.
 fn rpob_snp_calls_str(calls: &[super::rpob::RpobSnpCall]) -> String {
     calls
         .iter()

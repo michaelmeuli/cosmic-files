@@ -30,35 +30,51 @@ const SPECIES_ORDER: [&str; 7] = [
     "ostraviense",
     "gastri",
 ];
-/// Same thresholds as `refalign.py::ReadResult` (`min_identity`, `min_margin`).
+/// Below this identity to the closest reference the read is called "divergent". Same as
+/// `refalign.py::ReadResult.min_identity`.
 const MIN_IDENTITY: f64 = 0.98;
+/// With fewer extra differences than this between the closest species and the runner-up the
+/// read is called "ambiguous". Same as `refalign.py::ReadResult.min_margin`.
 const MIN_MARGIN: usize = 2;
+/// Read bases per line of the alignment.
 const BLOCK: usize = 80;
 
+/// Page width in mm: A4 landscape.
 const PAGE_W: f32 = 297.0;
+/// Page height in mm: A4 landscape.
 const PAGE_H: f32 = 210.0;
+/// Page margin in mm, all sides.
 const MARGIN: f32 = 10.0;
+/// Font size of the alignment, in pt.
 const FONT_PT: f32 = 6.5;
 /// Advance width of one Courier character in mm (0.6 em).
 const CHAR_W: f32 = FONT_PT * 0.6 * 0.352_778;
+/// Distance between alignment lines, in mm.
 const LINE_H: f32 = 3.0;
+/// Width of the row labels in the alignment, in characters; longer labels are cut.
 const LABEL_CHARS: usize = 36;
-/// Outline of a difference-matrix field.
+/// Outline of a difference-matrix field, in pt.
 const BORDER_PT: f32 = 0.25;
+/// Colour of that outline.
 const BORDER_RGB: (f32, f32, f32) = (0.45, 0.45, 0.45);
 
 /// One row of the alignment: a reference strain laid over the read.
 #[derive(Debug, Clone, PartialEq, Eq)]
 struct RefRow {
+    /// Row label, `M. <species> <accession>`.
     label: String,
+    /// Species epithet, e.g. `kansasii`; one row per species is kept.
     species: String,
     /// Reference base per read position (`-` = gap/not covered, `N` = ambiguous).
     cols: Vec<u8>,
+    /// Columns where read and reference have different ACGT bases.
     diffs: usize,
+    /// Columns where both have an ACGT base.
     compared: usize,
 }
 
 impl RefRow {
+    /// Share of compared columns that agree (0–1); 0 when nothing could be compared.
     fn identity(&self) -> f64 {
         if self.compared == 0 {
             0.0
@@ -71,12 +87,15 @@ impl RefRow {
 /// A read with its per-species reference rows, best first.
 #[derive(Debug, Clone, PartialEq, Eq)]
 struct ReadAlignment {
+    /// The read's bases, in the orientation of its best complex hit's alignment.
     read: Vec<u8>,
     /// Best row per species, sorted best (fewest differences per compared base) first.
     by_quality: Vec<RefRow>,
 }
 
 impl ReadAlignment {
+    /// The call, as `refalign.py` writes it: `no_hit`, `divergent` (closest below
+    /// [`MIN_IDENTITY`]), `ambiguous` (runner-up within [`MIN_MARGIN`] differences) or `ok`.
     fn status(&self) -> &'static str {
         let Some(best) = self.by_quality.first() else {
             return "no_hit";
@@ -128,6 +147,7 @@ fn revcomp(s: &[u8]) -> Vec<u8> {
         .collect()
 }
 
+/// Whether `b` is an unambiguous base (upper case).
 fn is_base(b: u8) -> bool {
     matches!(b, b'A' | b'C' | b'G' | b'T')
 }
@@ -145,6 +165,7 @@ fn diff(a: &[u8], b: &[u8]) -> (usize, usize) {
     (d, m)
 }
 
+/// Second word of a hit description (the species epithet), or `unknown`.
 fn epithet(description: &str) -> String {
     description
         .split_whitespace()
@@ -261,6 +282,8 @@ fn quality_key(r: &RefRow) -> Quality {
     )
 }
 
+/// Sort key of a row ([`quality_key`]): differences per compared base, then the negated number
+/// of compared columns. Smaller is better.
 #[derive(Debug, Clone, Copy, PartialEq)]
 struct Quality(f64, i64);
 
@@ -271,6 +294,7 @@ impl PartialOrd for Quality {
 }
 
 impl Quality {
+    /// Total order on both fields (`f64::total_cmp` for the rate).
     fn total_cmp_pair(&self, other: &Self) -> std::cmp::Ordering {
         self.0.total_cmp(&other.0).then(self.1.cmp(&other.1))
     }
@@ -311,19 +335,29 @@ pub fn build_kansasii_alignment_pdf(records: &[&SampleSusceptibilityRecord]) -> 
     pdf.doc.save_to_bytes().ok()
 }
 
+/// The document being drawn, with its fonts and a cursor. Coordinates in the drawing helpers
+/// are mm from the page's top left; [`Pdf::text`] and [`Pdf::polygon`] convert to PDF's
+/// bottom-left origin.
 struct Pdf {
     doc: PdfDocumentReference,
+    /// The current page's only layer.
     layer: PdfLayerReference,
+    /// Courier, for the alignment.
     font: IndirectFontRef,
+    /// Courier bold.
     bold: IndirectFontRef,
+    /// Helvetica, for headings and the matrix.
     sans: IndirectFontRef,
+    /// Helvetica bold.
     sans_bold: IndirectFontRef,
     /// Current y from the top of the page, mm.
     y: f32,
+    /// Pages so far, for the layer names.
     pages: usize,
 }
 
 impl Pdf {
+    /// Starts a new page and moves the cursor to its top margin.
     fn new_page(&mut self) {
         self.pages += 1;
         let (page, layer) =
@@ -333,6 +367,7 @@ impl Pdf {
         self.y = MARGIN;
     }
 
+    /// Sets the fill colour, which is also the text colour.
     fn set_fill(&self, rgb: (f32, f32, f32)) {
         self.layer
             .set_fill_color(Color::Rgb(Rgb::new(rgb.0, rgb.1, rgb.2, None)));
@@ -359,6 +394,7 @@ impl Pdf {
         self.polygon(x, y_top, w, h, rgb, PaintMode::FillStroke);
     }
 
+    /// Rectangle with its top-left corner at `x`, `y_top`, painted with `mode`.
     fn polygon(&self, x: f32, y_top: f32, w: f32, h: f32, rgb: (f32, f32, f32), mode: PaintMode) {
         self.set_fill(rgb);
         let y0 = PAGE_H - y_top - h;
@@ -376,6 +412,7 @@ impl Pdf {
     }
 }
 
+/// `s` cut to `max` characters, with `..` appended when it was longer.
 fn truncate(s: &str, max: usize) -> String {
     match s.char_indices().nth(max) {
         Some((cut, _)) => format!("{}..", &s[..cut]),
@@ -383,10 +420,14 @@ fn truncate(s: &str, max: usize) -> String {
     }
 }
 
+/// Bases as text.
 fn ascii(s: &[u8]) -> String {
     String::from_utf8_lossy(s).into_owned()
 }
 
+/// Draws one read's section from the cursor: heading with the closest species and call, the
+/// difference matrix, and the alignment in blocks of [`BLOCK`] bases, starting new pages as
+/// needed.
 fn draw_section(pdf: &mut Pdf, rec: &SampleSusceptibilityRecord, aln: &ReadAlignment) {
     let (rows, best) = aln.display_rows();
     let closest = &aln.by_quality[0];

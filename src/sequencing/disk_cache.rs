@@ -27,6 +27,7 @@ const FLUSH_EVERY_ROWS: usize = 20;
 /// A queued row also triggers a write once this long has passed since the last attempt.
 const FLUSH_AFTER: Duration = Duration::from_secs(5);
 
+/// Inserts a record, or replaces the row of the same path.
 const UPSERT_SQL: &str = "INSERT INTO ab1_record (path, mtime_secs, file_size, version, record)
      VALUES (?1, ?2, ?3, ?4, ?5)
      ON CONFLICT(path) DO UPDATE SET
@@ -39,8 +40,13 @@ const UPSERT_SQL: &str = "INSERT INTO ab1_record (path, mtime_secs, file_size, v
 /// mid-write and corrupt the database.
 const SYNCED_FOLDER_MARKERS: [&str; 4] = ["OneDrive", "Dropbox", "Google Drive", "iCloud"];
 
+/// One open cache database (table `ab1_record`: path, mtime, size, `ANALYSIS_VERSION` and the
+/// record as JSON). Writes are queued and flushed in batches ([`DiskCache::queue`],
+/// [`DiskCache::flush`]). A corrupt database is moved aside and started afresh, one that can't
+/// be opened is not used: analysis never depends on the cache.
 pub(crate) struct DiskCache {
     conn: Connection,
+    /// The database file, for log messages.
     path: PathBuf,
     /// Rows from [`DiskCache::queue`] not yet written.
     pending: Vec<PendingRow>,
@@ -50,9 +56,13 @@ pub(crate) struct DiskCache {
 
 /// A serialised record waiting to be written.
 struct PendingRow {
+    /// Canonical path of the AB1 file.
     key: String,
+    /// The file's modification time (Unix seconds) and size when it was analysed; a row whose
+    /// file has changed since is stale.
     mtime_secs: u64,
     file_size: u64,
+    /// The record as JSON.
     json: String,
 }
 
@@ -168,6 +178,8 @@ impl DiskCache {
             .flatten()
     }
 
+    /// Opens `path`, checks its integrity and (re)creates the table if the schema version
+    /// differs. Errors go to the caller, which decides whether to start over with a new file.
     fn try_open(path: &Path) -> rusqlite::Result<Self> {
         let conn = Connection::open(path)?;
         conn.busy_timeout(Duration::from_secs(5))?;
@@ -194,6 +206,7 @@ impl DiskCache {
         Ok(Self::new(conn, path))
     }
 
+    /// A cache on an open connection, with nothing queued.
     fn new(conn: Connection, path: &Path) -> Self {
         Self {
             conn,
@@ -375,6 +388,7 @@ impl DiskCache {
         &self.path
     }
 
+    /// The database path, for log messages.
     fn display(&self) -> std::path::Display<'_> {
         self.path.display()
     }

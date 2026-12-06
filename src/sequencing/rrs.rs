@@ -1,5 +1,6 @@
-//! 16S rRNA (rrs) species identification and aminoglycoside resistance calling for
-//! *M. abscessus*, *M. avium*, and *M. intracellulare*.
+//! 16S rRNA (rrs) species identification ([`identify_sequence_16s`]) and aminoglycoside
+//! resistance calls. The catalogue SNPs exist for *M. abscessus*, *M. avium* and
+//! *M. intracellulare*.
 //!
 //! Unlike [`rrl`](super::rrl) and [`erm41`](super::erm41), rrs has no single well-characterized
 //! diagnostic position — resistance is called purely from the SNP catalogue
@@ -29,6 +30,7 @@ struct ResistanceVariant {
     mutation: String,
     #[serde(rename = "drug")]
     drug: String,
+    /// Only rows where this is `"drug_resistance"` are relevant here.
     #[serde(rename = "type")]
     confers: String,
     #[serde(rename = "E.coli-nomenclature", default)]
