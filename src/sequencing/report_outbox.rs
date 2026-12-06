@@ -62,8 +62,10 @@ pub struct ReportOutbox {
 }
 
 impl ReportOutbox {
-    /// The email text and the files to send; `None` when nothing was collected.
+    /// The email text and the files to send; `None` without new Microsynth files, so a scan
+    /// alone sends nothing. With new files, the susceptibility reports go along too.
     pub fn into_bundle(self) -> Option<Bundle> {
+        let new = self.new_files?;
         let mut files = Vec::new();
         for (name, report) in [(REPORT_NAME, self.main), (REPORT_NAME_2, self.second)] {
             if let Some(report) = report {
@@ -74,42 +76,32 @@ impl ReportOutbox {
                 });
             }
         }
-        let (subject, mut body) = match self.new_files {
-            Some(new) => {
-                let subject = format!("New AB1 files from Microsynth - {} file(s)", new.in_report);
-                let source = if new.order.is_empty() {
-                    String::new()
-                } else {
-                    format!(" of order {}", new.order)
-                };
-                let mut body = format!(
-                    "{} new AB1 file(s){source} were downloaded from Microsynth ({} in the \
-                     new-files report).\n",
-                    new.files, new.in_report
-                );
-                files.push(ReportFile {
-                    name: NEW_FILES_NAME,
-                    title: subject.clone(),
-                    pdf: new.pdf,
-                });
-                match new.alignment {
-                    Some(pdf) => files.push(ReportFile {
-                        name: ALIGNMENT_NAME,
-                        title: "M. kansasii complex hsp65 alignment".to_string(),
-                        pdf,
-                    }),
-                    None => body.push_str(
-                        "No M. kansasii complex hsp65 reads among them, so no alignment PDF.\n",
-                    ),
-                }
-                (subject, body)
-            }
-            None if files.is_empty() => return None,
-            None => (
-                "AB1 susceptibility reports".to_string(),
-                "AB1 scan complete.\n".to_string(),
-            ),
+        let subject = format!("New AB1 files from Microsynth - {} file(s)", new.in_report);
+        let source = if new.order.is_empty() {
+            String::new()
+        } else {
+            format!(" of order {}", new.order)
         };
+        let mut body = format!(
+            "{} new AB1 file(s){source} were downloaded from Microsynth ({} in the new-files \
+             report).\n",
+            new.files, new.in_report
+        );
+        files.push(ReportFile {
+            name: NEW_FILES_NAME,
+            title: subject.clone(),
+            pdf: new.pdf,
+        });
+        match new.alignment {
+            Some(pdf) => files.push(ReportFile {
+                name: ALIGNMENT_NAME,
+                title: "M. kansasii complex hsp65 alignment".to_string(),
+                pdf,
+            }),
+            None => body.push_str(
+                "No M. kansasii complex hsp65 reads among them, so no alignment PDF.\n",
+            ),
+        }
         let names: Vec<&str> = files.iter().map(|f| f.name).collect();
         body.push_str(&format!("Attached: {}.", names.join(", ")));
         Some(Bundle {
@@ -151,16 +143,25 @@ mod tests {
     }
 
     #[test]
-    fn scan_without_new_files_sends_the_susceptibility_reports() {
-        let bundle = ReportOutbox {
+    fn scan_without_new_files_sends_nothing() {
+        let outbox = ReportOutbox {
             main: report(5),
             second: report(7),
             new_files: None,
+        };
+        assert!(outbox.into_bundle().is_none());
+    }
+
+    #[test]
+    fn new_files_bring_both_susceptibility_reports_along() {
+        let bundle = ReportOutbox {
+            main: report(5),
+            second: report(7),
+            new_files: new_files(false),
         }
         .into_bundle()
         .unwrap();
-        assert_eq!(names(&bundle), [REPORT_NAME, REPORT_NAME_2]);
-        assert_eq!(bundle.subject, "AB1 susceptibility reports");
+        assert_eq!(names(&bundle), [REPORT_NAME, REPORT_NAME_2, NEW_FILES_NAME]);
         assert_eq!(bundle.files[1].title, "AB1 scan complete (7 records)");
     }
 
