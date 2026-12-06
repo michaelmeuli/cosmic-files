@@ -98,9 +98,8 @@ impl ReportOutbox {
                 title: "M. kansasii complex hsp65 alignment".to_string(),
                 pdf,
             }),
-            None => body.push_str(
-                "No M. kansasii complex hsp65 reads among them, so no alignment PDF.\n",
-            ),
+            None => body
+                .push_str("No M. kansasii complex hsp65 reads among them, so no alignment PDF.\n"),
         }
         let names: Vec<&str> = files.iter().map(|f| f.name).collect();
         body.push_str(&format!("Attached: {}.", names.join(", ")));
