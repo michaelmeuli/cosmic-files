@@ -1628,8 +1628,16 @@ impl Item {
             details = details.push(widget::text::body(""));
             details = details.push(widget::text::heading("Pyrazinamide resistance calls"));
             details = details.push(widget::text::body("(pncA, WHO mutation catalogue):"));
-            if called.is_empty() {
-                details = details.push(widget::text::body("No catalogued sites covered."));
+            let (sites_read, sites_listed) = pnca.catalogue_sites_read();
+            details = details.push(widget::text::body(format!(
+                "    Catalogue sites read: {sites_read} of {sites_listed}"
+            )));
+            if sites_read == 0 && called.is_empty() {
+                details = details.push(widget::text::body("    No catalogued sites covered."));
+            } else if called.is_empty() {
+                details = details.push(widget::text::body(
+                    "    All sites read are wild type; no other change found.",
+                ));
             } else {
                 for snp in &called {
                     details = details.push(widget::text::body(format!(
