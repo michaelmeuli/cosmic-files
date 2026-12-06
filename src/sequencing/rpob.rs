@@ -574,9 +574,7 @@ pub fn rpob_statement(calls: &[RpobSnpCall]) -> String {
                 .to_string();
         }
         Some(false) => {
-            return "rpoB mutation meets WHO-catalogue resistance confidence. Predicted rifampicin \
-                    resistance."
-                .to_string();
+            return "Predicted rifampicin resistance.".to_string();
         }
         None => {}
     }

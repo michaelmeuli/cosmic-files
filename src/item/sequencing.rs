@@ -1651,12 +1651,12 @@ impl Item {
             match pnca.is_susceptible {
                 Some(true) => {
                     details = details.push(widget::text::heading(
-                        "No pncA mutation at or above WHO-catalogue resistance confidence. Predicted pyrazinamide susceptible.",
+                        "Predicted pyrazinamide susceptible.",
                     ))
                 }
                 Some(false) => {
                     details = details.push(widget::text::heading(
-                        "pncA mutation meets WHO-catalogue resistance confidence. Predicted pyrazinamide resistance.",
+                        "Predicted pyrazinamide resistance.",
                     ))
                 }
                 None => {}
