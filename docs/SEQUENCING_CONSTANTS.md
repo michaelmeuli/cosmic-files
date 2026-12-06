@@ -199,7 +199,7 @@ can silently change calls.
 | `FETCH_TIMEOUT` | 10 min | [microsynth.rs](../src/sequencing/microsynth.rs) | Each archive download. |
 | `KEYRING_SERVICE` | `cosmic-files-microsynth` | [microsynth.rs](../src/sequencing/microsynth.rs) | Keyring entry of the webshop password. |
 | `KEYRING_SERVICE` | `cosmic-files-smtp` | [email_notify.rs](../src/sequencing/email_notify.rs) | Keyring entry of the SMTP password. |
-| `PUSH_TIMEOUT` | 60 s | [ntfy_notify.rs](../src/sequencing/ntfy_notify.rs) | Each ntfy push. |
+| `PUSH_TIMEOUT` | 60 s | [ntfy_notify.rs](../src/sequencing/ntfy_notify.rs) | The ntfy push. |
 | `SMTPS_PORT` | 465 | [email_notify.rs](../src/sequencing/email_notify.rs) | This port uses implicit TLS; every other port uses STARTTLS. |
 
 A bare ntfy topic name is sent to the public server `https://ntfy.sh`

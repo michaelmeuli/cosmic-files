@@ -2,21 +2,22 @@
 
 use std::time::Duration;
 
-/// Limit for one push, so a server that never answers can't hold up the remaining PDFs.
+/// Limit for one push, so a server that never answers can't hold up the app's task.
 const PUSH_TIMEOUT: Duration = Duration::from_secs(60);
 
-/// Push `pdf_bytes` to an ntfy topic as a PDF file attachment named `file_name`.
+/// Push a plain-text message to an ntfy topic, readable in the ntfy app without a download.
 ///
-/// `topic` may be a bare topic name (sent to `https://ntfy.sh/{topic}`) or a full URL.
+/// `topic` may be a bare topic name (sent to `https://ntfy.sh/{topic}`) or a full URL. A body
+/// with a warned row (a line starting with `(!)`) is tagged `warning`. ntfy.sh turns bodies
+/// over 4096 bytes into a text attachment.
 ///
-/// The report lists lab numbers and resistance calls. On the public ntfy.sh server anyone who
+/// The message lists lab numbers and resistance calls. On the public ntfy.sh server anyone who
 /// knows or guesses the topic name can read it, so a bare topic logs a warning; a self-hosted
 /// server URL (or an access-controlled one) avoids that.
-pub async fn send_report_ntfy(
+pub async fn send_text_ntfy(
     topic: &str,
-    file_name: &'static str,
     title: &str,
-    pdf_bytes: Vec<u8>,
+    body: String,
 ) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
     let url = if topic.starts_with("http://") || topic.starts_with("https://") {
         topic.to_string()
@@ -31,28 +32,31 @@ pub async fn send_report_ntfy(
         log::warn!("ntfy: {url} is unencrypted http; the report is sent in clear text");
     }
 
-    put_pdf(&url, file_name, title, pdf_bytes, PUSH_TIMEOUT).await
+    post_text(&url, title, body, PUSH_TIMEOUT).await
 }
 
-/// Uploads the PDF to `url`, failing after `timeout`.
-async fn put_pdf(
+/// Whether `body` has a row the reports mark as warned.
+fn has_warning(body: &str) -> bool {
+    body.lines().any(|l| l.starts_with("(!)"))
+}
+
+/// Posts `body` as the message to `url`, failing after `timeout`.
+async fn post_text(
     url: &str,
-    file_name: &'static str,
     title: &str,
-    pdf_bytes: Vec<u8>,
+    body: String,
     timeout: Duration,
 ) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
-    reqwest::Client::builder()
+    let mut request = reqwest::Client::builder()
         .timeout(timeout)
         .build()?
-        .put(url)
-        .header("Content-Type", "application/pdf")
-        .header("Filename", file_name)
-        .header("Title", title)
-        .body(pdf_bytes)
-        .send()
-        .await?
-        .error_for_status()?;
+        .post(url)
+        .header("Content-Type", "text/plain; charset=utf-8")
+        .header("Title", title);
+    if has_warning(&body) {
+        request = request.header("Tags", "warning");
+    }
+    request.body(body).send().await?.error_for_status()?;
 
     Ok(())
 }
@@ -60,6 +64,12 @@ async fn put_pdf(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn warned_rows_are_detected() {
+        assert!(has_warning("intro\n\n(!) A1.ab1\nR (!)  x"));
+        assert!(!has_warning("intro\n\nA1.ab1\nS"));
+    }
 
     #[test]
     fn push_to_a_silent_server_times_out() {
@@ -70,11 +80,10 @@ mod tests {
             .enable_all()
             .build()
             .unwrap();
-        let result = rt.block_on(put_pdf(
+        let result = rt.block_on(post_text(
             &url,
-            "r.pdf",
             "title",
-            b"%PDF".to_vec(),
+            "body".to_string(),
             Duration::from_millis(500),
         ));
         let error = result.unwrap_err();

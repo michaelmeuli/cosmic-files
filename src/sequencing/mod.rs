@@ -1876,6 +1876,51 @@ pub fn build_new_files_report_pdf(records: &[&batch::SampleSusceptibilityRecord]
     build_report_pdf_inner(&filtered, "AB1 Report - new Microsynth files")
 }
 
+/// The rows of [`build_new_files_report_pdf`] as plain text for a phone (the ntfy push): one
+/// block per record, separated by a blank line. A warned row (red in the PDF) starts with `(!)`.
+pub fn build_new_files_report_text(records: &[&batch::SampleSusceptibilityRecord]) -> String {
+    let blocks: Vec<String> = records
+        .iter()
+        .filter(|r| r.is_listed())
+        .map(|rec| {
+            let warnings = rec.warnings();
+            let (susceptible, calls) = pdf_verdict_and_calls(
+                rec.is_susceptible,
+                &warnings,
+                rec.susceptibility_calls.to_string(),
+            );
+            let mark = if warnings.is_empty() { "" } else { "(!) " };
+            let mut block = format!("{mark}{}", rec.file_name);
+            let ids: Vec<String> = [
+                rec.gene.clone(),
+                rec.species.as_ref().map(|s| format!("NCBI: {s}")),
+                rec.species_gtdb.as_ref().map(|s| format!("GTDB: {s}")),
+            ]
+            .into_iter()
+            .flatten()
+            .filter(|s| !s.is_empty())
+            .collect();
+            if !ids.is_empty() {
+                block.push('\n');
+                block.push_str(&ids.join(" | "));
+            }
+            let verdict = format!("{susceptible}  {calls}");
+            let verdict = verdict.trim();
+            if !verdict.is_empty() {
+                block.push('\n');
+                block.push_str(verdict);
+            }
+            block
+        })
+        .collect();
+    if blocks.is_empty() {
+        return format!(
+            "No new file has a known gene with a hit >= {MIN_SEQ_ID_IDENTITY} % identity."
+        );
+    }
+    blocks.join("\n\n")
+}
+
 /// Draws the report table for the already filtered records, with `title` as the document title
 /// and heading. Rows whose calls carry a warning are highlighted from the "Susceptible" column
 /// on ([`PDF_FIRST_HIGHLIGHT_COL`]).
@@ -2146,6 +2191,42 @@ mod tests {
         assert!(!mutant.contains("G1403G"), "{mutant}");
         // Uncovered sites are no wild-type calls.
         assert_eq!(report(&[], 1450, true), "C1483?, G1484?");
+    }
+
+    fn text_record(name: &str, identity: f32) -> super::batch::SampleSusceptibilityRecord {
+        super::batch::SampleSusceptibilityRecord {
+            sample_id: name.to_string(),
+            gene: Some("hsp65".to_string()),
+            file_name: format!("{name}_hsp65.ab1"),
+            file_path: std::path::PathBuf::from(name),
+            file_created: None,
+            susceptibility_calls: super::SusceptibilityCalls::default(),
+            species: Some("Mycobacterium kansasii".to_string()),
+            identity: Some(identity),
+            species_gtdb: None,
+            identity_gtdb: None,
+            is_susceptible: None,
+            seq_id_hits: Vec::new(),
+            analysis_version: super::batch::ANALYSIS_VERSION,
+            poor_read: None,
+        }
+    }
+
+    #[test]
+    fn new_files_text_lists_one_block_per_listed_record() {
+        use super::build_new_files_report_text;
+        let good = text_record("A1", 99.5);
+        let below = text_record("B2", 80.0);
+        let mut poor = text_record("C3", 50.0);
+        poor.poor_read = Some("too short".to_string());
+        let text = build_new_files_report_text(&[&good, &below, &poor]);
+        assert_eq!(
+            text,
+            "A1_hsp65.ab1\nhsp65 | NCBI: Mycobacterium kansasii\n\n\
+             (!) C3_hsp65.ab1\nhsp65 | NCBI: Mycobacterium kansasii\n\
+             (!)  POOR READ: too short."
+        );
+        assert!(build_new_files_report_text(&[&below]).starts_with("No new file"));
     }
 
     #[test]

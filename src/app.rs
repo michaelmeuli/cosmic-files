@@ -2776,7 +2776,7 @@ impl App {
         out_dir: &std::path::Path,
     ) {
         use crate::sequencing::{
-            build_new_files_report_pdf,
+            build_new_files_report_pdf, build_new_files_report_text,
             kansasii_align_pdf::build_kansasii_alignment_pdf,
             microsynth,
             report_outbox::{ALIGNMENT_NAME, NEW_FILES_NAME, NewFilesReport},
@@ -2827,6 +2827,7 @@ impl App {
             in_report: selected.len(),
             order: order.to_string(),
             pdf: build_new_files_report_pdf(&selected),
+            text: build_new_files_report_text(&selected),
             alignment: build_kansasii_alignment_pdf(&selected),
         };
         for (name, bytes) in [
@@ -2866,8 +2867,8 @@ impl App {
         self.send_reports(outbox);
     }
 
-    /// Sends the reports by ntfy (one push per PDF) and by email (all PDFs in one message),
-    /// each if configured.
+    /// Sends the reports by ntfy (the new files as one text message) and by email (all PDFs in
+    /// one message), each if configured.
     fn send_reports(&self, outbox: crate::sequencing::report_outbox::ReportOutbox) {
         let Some(bundle) = outbox.into_bundle() else {
             return;
@@ -2875,19 +2876,12 @@ impl App {
 
         let topic = self.config.tb_config.ntfy_topic.clone();
         if !topic.is_empty() {
-            let pushes: Vec<_> = bundle
-                .files
-                .iter()
-                .map(|f| (f.name, f.title.clone(), f.pdf.clone()))
-                .collect();
+            let crate::sequencing::report_outbox::NtfyMessage { title, body } = bundle.ntfy;
             tokio::spawn(async move {
-                for (name, title, pdf) in pushes {
-                    if let Err(e) =
-                        crate::sequencing::ntfy_notify::send_report_ntfy(&topic, name, &title, pdf)
-                            .await
-                    {
-                        log::warn!("ntfy notification of {name} failed: {e}");
-                    }
+                if let Err(e) =
+                    crate::sequencing::ntfy_notify::send_text_ntfy(&topic, &title, body).await
+                {
+                    log::warn!("ntfy notification failed: {e}");
                 }
             });
         }
@@ -7491,10 +7485,8 @@ impl Application for App {
                     self.send_reports(self.report_outbox.clone());
                     self.report_outbox.new_files = None;
                 }
-                self.report_outbox.main = Some(crate::sequencing::report_outbox::ScanReport {
-                    pdf: pdf_bytes,
-                    records: records.len(),
-                });
+                self.report_outbox.main =
+                    Some(crate::sequencing::report_outbox::ScanReport { pdf: pdf_bytes });
                 #[cfg(feature = "russh")]
                 if let Some(dir) = pdf_path.parent() {
                     self.report_new_files(&records, dir);
@@ -7650,10 +7642,8 @@ impl Application for App {
                     log::info!("PDF report → {}", pdf_path_2.display());
                 }
 
-                self.report_outbox.second = Some(crate::sequencing::report_outbox::ScanReport {
-                    pdf: pdf_bytes,
-                    records: records.len(),
-                });
+                self.report_outbox.second =
+                    Some(crate::sequencing::report_outbox::ScanReport { pdf: pdf_bytes });
                 let mut tasks = vec![self.refresh_ab1_items()];
                 if rescan {
                     tasks.push(self.update(Message::ScanAb1Directory2));

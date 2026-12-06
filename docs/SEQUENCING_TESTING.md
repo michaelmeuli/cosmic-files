@@ -67,8 +67,7 @@ files.
 | [rrs3end.rs](../src/sequencing/rrs3end.rs) | 5 | Position 1248 in both orientations, anchors, resistance SNPs |
 | [item/sequencing.rs](../src/item/sequencing.rs) | 8 | File reading, which files get a gene preview, 16S sibling lookup, verdict texts |
 
-These files have no tests of their own: `bed.rs`, `ntfy_notify.rs`, `serde_helpers.rs` and
-`tb_data.rs`.
+These files have no tests of their own: `bed.rs`, `serde_helpers.rs` and `tb_data.rs`.
 
 ## 4. Test data and techniques
 
