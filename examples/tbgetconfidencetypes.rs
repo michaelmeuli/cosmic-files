@@ -1,7 +1,7 @@
 use serde::{Deserialize, Serialize};
 use std::collections::HashSet;
 
-const TBDB_COMMIT: &str = "72ef6fa";
+const TBDB_COMMIT: &str = "618cf0f";
 
 #[derive(Debug, Deserialize, Serialize)]
 struct Record {

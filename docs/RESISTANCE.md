@@ -35,6 +35,14 @@ rrl Mtb, rpoB, pncA) align the read to an H37Rv reference and use its numbering.
 | rpoB, Mtb regions | [rpob.rs](../src/sequencing/rpob.rs) | WHO catalogue | RRDR codons 426–452, V170F, I491F, RRDR indels | susceptible, resistant, none |
 | hsp65, rpoB NTM | — | — | nothing | none |
 
+"WHO catalogue" is `tbprofiler/mutations.csv`, an unchanged copy of TBProfiler's
+[tbdb](https://github.com/jodyphelan/tbdb) `mutations.csv` at commit `618cf0f` (2026-03-11). It
+holds the WHO catalogue v2 rows (`source` = `WHO catalogue v2`) and tbdb's own literature rows
+(`source` = `tbdb`); rows without a `confidence` are ignored. To update it, download
+`https://raw.githubusercontent.com/jodyphelan/tbdb/<commit>/mutations.csv` over the file, set
+`TBDB_COMMIT` in `examples/tbgetconfidencetypes.rs`, rerun `cargo run --example tbassocwr`,
+run the sequencing tests and bump `ANALYSIS_VERSION` if any call changes.
+
 ### erm(41): inducible macrolide resistance
 
 1. The primers are trimmed (`ERM41_FWD_START` / `_END`).

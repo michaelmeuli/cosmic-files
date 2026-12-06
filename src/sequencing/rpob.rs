@@ -173,8 +173,18 @@ fn parse_rpob_catalogue(csv: &str, h37rv: &[u8]) -> RifCatalogue {
             rule_confidence = Some(confidence);
             continue;
         }
-        if m.starts_with("conservative_inframe_") && m.ends_with("c.1276_1356") {
-            indel_confidence = Some(confidence);
+        // In-frame RRDR indel rule rows: tbdb has `conservative_inframe_*` and (since 618cf0f)
+        // `disruptive_inframe_*` rows; the strongest grade among them applies to every
+        // in-frame RRDR indel.
+        if (m.starts_with("conservative_inframe_") || m.starts_with("disruptive_inframe_"))
+            && m.ends_with("c.1276_1356")
+        {
+            if indel_confidence
+                .as_deref()
+                .is_none_or(|best| confidence_rank(&confidence) < confidence_rank(best))
+            {
+                indel_confidence = Some(confidence);
+            }
             continue;
         }
         if INDEL_RE.is_match(m) {
@@ -226,7 +236,7 @@ fn parse_rpob_catalogue(csv: &str, h37rv: &[u8]) -> RifCatalogue {
     });
     if indel_confidence.is_none() {
         log::warn!(
-            "WHO catalogue rpoB: no conservative_inframe_*_c.1276_1356 rule rows; in-frame RRDR \
+            "WHO catalogue rpoB: no conservative_/disruptive_inframe_*_c.1276_1356 rule rows; in-frame RRDR \
              indels use {rule}"
         );
     }
@@ -980,6 +990,32 @@ mod tests {
             assert!(site.resistance_alts.contains_key(alt), "{codon}{alt}");
         }
         assert_eq!(cat.indel_confidence, "Assoc w R - Interim");
+    }
+
+    #[test]
+    fn disruptive_inframe_rule_rows_set_the_indel_confidence() {
+        let header = "Gene,Mutation,type,drug,original_mutation,confidence,source,comment\n";
+        for (rows, want) in [
+            (
+                "rpoB,disruptive_inframe_deletion_c.1276_1356,drug_resistance,rifampicin,x,Assoc w R,s,\n",
+                "Assoc w R",
+            ),
+            (
+                "rpoB,conservative_inframe_deletion_c.1276_1356,drug_resistance,rifampicin,x,Assoc w R - Interim,s,\n\
+                 rpoB,disruptive_inframe_insertion_c.1276_1356,drug_resistance,rifampicin,x,Assoc w R,s,\n",
+                "Assoc w R",
+            ),
+            (
+                "rpoB,disruptive_inframe_insertion_c.1276_1356,drug_resistance,rifampicin,x,Assoc w R,s,\n\
+                 rpoB,conservative_inframe_deletion_c.1276_1356,drug_resistance,rifampicin,x,Assoc w R - Interim,s,\n",
+                "Assoc w R",
+            ),
+        ] {
+            let cat = parse_rpob_catalogue(&format!("{header}{rows}"), &RPOB_H37RV);
+            assert_eq!(cat.indel_confidence, want, "{rows}");
+        }
+        let csv = include_str!("../../tbprofiler/mutations.csv");
+        assert!(csv.contains("disruptive_inframe_deletion_c.1276_1356"));
     }
 
     #[test]
