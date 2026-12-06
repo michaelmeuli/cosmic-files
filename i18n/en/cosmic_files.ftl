@@ -205,6 +205,9 @@ network-drive-schemes =
     Server Message Block,smb://
     SSH File Transfer Protocol,sftp:// or ssh://
     WebDAV,dav:// or davs://
+remote-drive-description =
+    Enter an SSH address: ssh://[user@]host[:port][/path], for example ssh://alice@cluster.example.org/home/alice. sftp:// works too.
+    You log in with your SSH key (ssh-agent, ~/.ssh/config or ~/.ssh/id_*), not a password.
 network-drive-error = Unable to access network drive
 remote-access-error = Unable to access remote server
 remote-host-key-title = Trust this server?
@@ -427,6 +430,7 @@ blast-at-ncbi = BLAST at NCBI
 delete-tb-profiler-results = Delete TB-Profiler results
 delete-tb-profiler-results-title = Delete TB-Profiler results?
 delete-tb-profiler-results-warning = All files in {$dir} on the server will be permanently deleted.
+remote-delete-warning = {$target} will be permanently deleted from the server. There is no trash, so this can't be undone.
 delete-remote-files = Delete Remote files
 delete-remote-file = Delete Remote file
 tb-profiler-error = TB Profiler Error

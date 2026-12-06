@@ -4809,11 +4809,13 @@ impl Tab {
                     .padding([0, 0, 7, 0]),
                 );
             }
-            Location::Remote(uri, _display_name, path)
-                if path.as_ref().is_some_and(|p| {
-                    let expected = Path::new(&self.tb_config.out_dir).join("results");
-                    p == &expected
-                }) =>
+            // Only in the results folder itself. `out_dir` may be relative to the remote
+            // home, so compare with it resolved on this server.
+            Location::Remote(uri, _display_name, Some(path))
+                if crate::russh::tbprofiler_results_dir(uri, &self.tb_config.out_dir)
+                    .is_some_and(|expected| {
+                        path.to_string_lossy().replace('\\', "/") == expected
+                    }) =>
             {
                 tab_column = tab_column.push(
                     widget::layer_container(widget::row::with_children([

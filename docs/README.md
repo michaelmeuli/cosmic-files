@@ -3,7 +3,8 @@
 This fork of the COSMIC file manager analyses the lab's mycobacterial Sanger reads (`.ab1`
 files). The code is in [`src/sequencing/`](../src/sequencing/), and the preview panes are in
 [`src/item/sequencing.rs`](../src/item/sequencing.rs). The pages here are about that module, except
-[RELEASE.md](RELEASE.md), which covers the whole app.
+[RELEASE.md](RELEASE.md), which covers the whole app, and [SSH.md](SSH.md), which covers remote
+servers and TB-Profiler jobs.
 
 ## Where to start
 
@@ -20,6 +21,7 @@ files). The code is in [`src/sequencing/`](../src/sequencing/), and the preview 
 | Know which references a species call rests on | [REFERENCES.md](REFERENCES.md), [NCBI.md](NCBI.md) |
 | Change the code | [SEQUENCING_INTERNALS.md](SEQUENCING_INTERNALS.md), then [MAINTENANCE.md](MAINTENANCE.md) |
 | Run or write tests | [SEQUENCING_TESTING.md](SEQUENCING_TESTING.md) |
+| Browse a server over SSH, or run TB-Profiler on a Slurm cluster | [SSH.md](SSH.md) |
 | Publish a new Windows `.exe`, or keep it running on a PC | [RELEASE.md](RELEASE.md) |
 
 ## All pages
@@ -38,6 +40,8 @@ files). The code is in [`src/sequencing/`](../src/sequencing/), and the preview 
 - [REPORTS.md](REPORTS.md): the rare-mutation list, the new-files PDFs and email, and the ntfy push.
 - [NOTIFICATIONS.md](NOTIFICATIONS.md): email and ntfy: configuration, when and why reports are
   sent, privacy and troubleshooting.
+- [SSH.md](SSH.md): remote servers: connecting (keys, host keys, `~/.ssh/config`), browsing,
+  downloading, and the TB-Profiler settings, jobs and results.
 
 **Science and data**
 

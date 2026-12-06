@@ -196,6 +196,9 @@ network-drive-schemes =
     Server Message Block,smb://
     SSH File Transfer Protocol,sftp:// oder ssh://
     WebDav,dav:// oder davs://
+remote-drive-description =
+    Geben Sie eine SSH-Adresse ein: ssh://[benutzer@]host[:port][/pfad], zum Beispiel ssh://alice@cluster.example.org/home/alice. sftp:// funktioniert auch.
+    Die Anmeldung erfolgt mit Ihrem SSH-Schlüssel (ssh-agent, ~/.ssh/config oder ~/.ssh/id_*), nicht mit einem Passwort.
 network-drive-error = Zugriff auf Netzlaufwerk nicht möglich
 password = Passwort
 remember-password = Passwort merken
@@ -438,6 +441,7 @@ remote-host-key-body = {$host} ist noch nicht in Ihrer ~/.ssh/known_hosts einget
 
     Fahren Sie nur fort, wenn er mit dem vom Administrator des Servers veröffentlichten Fingerabdruck übereinstimmt. Der Schlüssel wird in ~/.ssh/known_hosts gespeichert und bei jeder weiteren Verbindung geprüft.
 remote-host-key-accept = Vertrauen und verbinden
+remote-delete-warning = {$target} wird endgültig vom Server gelöscht. Es gibt keinen Papierkorb, dies kann nicht rückgängig gemacht werden.
 delete-remote-files = Remote Dateien löschen
 delete-remote-file = Remote Datei löschen
 tb-profiler-error = TB Profiler Error

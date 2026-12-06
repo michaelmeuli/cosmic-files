@@ -1,3 +1,43 @@
+//! The SSH/SFTP [`Connector`]: [`Russh`], built on `async-ssh2-tokio` (sessions and remote
+//! commands), `russh-sftp` (file access) and `russh` (host keys, private keys).
+//!
+//! # Threads
+//!
+//! [`Russh::new`] starts one worker thread with a single-threaded Tokio runtime. The app's
+//! [`Connector`] calls become [`Cmd`]s on a channel; the worker answers each on the reply
+//! channel inside the command and reports everything else as [`Event`]s, which
+//! [`Connector::subscription`] turns into [`ClientMessage`]s. Every command that talks to
+//! a server runs as its own task, so a long download doesn't hold up a directory listing.
+//!
+//! # Sessions
+//!
+//! One session per [`SessionKey`] (user, host, port), shared by all commands and held in
+//! [`Worker`]. Opening one ([`Worker::session`]):
+//!
+//! 1. `~/.ssh/config` is read for the host ([`host_config`]): `HostName` and `Port` give
+//!    the [`Target`], `User` fills in a URI without a user, `IdentityFile` and
+//!    `IdentitiesOnly` choose the keys. `ProxyJump`/`ProxyCommand` are not followed.
+//! 2. The host key is checked against `~/.ssh/known_hosts` ([`Worker::host_key_check`]).
+//!    An unknown server is shown to the user first ([`HostKeyPrompt`]) and saved only if
+//!    they accept; a changed key is refused.
+//! 3. Each login of [`login_candidates`] is tried in turn ([`Worker::log_in`]): ssh-agent,
+//!    the configured `IdentityFile`s, then `~/.ssh/id_{rsa,ecdsa,ed25519}`. An encrypted
+//!    key is unlocked by asking for its passphrase ([`Worker::unlock_key`]).
+//!
+//! The login that worked is kept, so a session that drops (keepalives notice a dead link)
+//! is reopened without asking again; [`Worker::with_session`] retries an operation once
+//! when its session dropped while it ran. Passwords are not supported.
+//!
+//! # TB-Profiler
+//!
+//! A directory listing reads every JSON file in it as a TB-Profiler report and adds one
+//! grouped item per sample ([`remote_sftp_list`]). [`run_tbprofiler`] submits a Slurm
+//! array job, [`poll_unfinished_tasks`] follows it, [`delete_tbprofiler_results`] empties
+//! the output folder. Everything run on the server goes through a shell, so every argument
+//! is quoted ([`shell_single_quote`], [`shell_quote_remote_path`]).
+//!
+//! User-facing description: `docs/SSH.md`.
+
 use async_ssh2_tokio::client::{AuthMethod, Client, ServerCheckMethod};
 use percent_encoding::percent_decode_str;
 use russh_sftp::client::SftpSession;
@@ -52,8 +92,8 @@ struct SampleFiles {
     csv: Option<PathBuf>,
     /// Path to the DOCX report (`<sample>.results.docx`), if present.
     docx: Option<PathBuf>,
+    /// Modification time (Unix seconds) of the first of the sample's files in the listing.
     mtime: u64,
-    size: Option<u64>,
 }
 
 use super::SlurmJobId;
@@ -344,6 +384,8 @@ fn host_key_changed_message(host: &str, port: u16) -> String {
     )
 }
 
+/// `(normalised uri, display name, remote path)` of `uri`, after checking over SFTP that
+/// the path exists. The display name is the last path component.
 pub async fn dir_info(
     client: &Client,
     uri: &str,
@@ -378,6 +420,18 @@ pub async fn dir_info(
     Ok((resolved_uri, display_name, filepath))
 }
 
+/// Lists the remote directory of `uri` over a new SFTP channel of `client`.
+///
+/// Symlinks are listed as what they point to. Besides one item per entry, it adds the
+/// TB-Profiler view:
+///
+/// - every JSON file (by extension) is read and parsed as a TB-Profiler report; it shows as
+///   susceptible when all its `dr_variants` are susceptible;
+/// - files named `<sample>.results.<ext>` are grouped by sample. A sample with a `.json`
+///   gets one extra item (named after the sample, `is_tbprofiler_result_as_sample`) that
+///   links its JSON, CSV and DOCX, and its raw files are flagged
+///   `is_tbprofiler_groupable_raw_result_file` and given the JSON's verdict, so the view
+///   can show either the grouped or the raw files without listing again.
 async fn remote_sftp_list(
     client: &Client,
     uri: &str,
@@ -494,7 +548,6 @@ async fn remote_sftp_list(
                     .and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok())
                     .map(|d| d.as_secs())
                     .unwrap_or(0),
-                size: None,
             });
 
             match suffix {
@@ -679,6 +732,7 @@ async fn remote_sftp_list(
     Ok(items)
 }
 
+/// The item for the remote location of `uri` itself (no TB-Profiler fields).
 async fn remote_sftp_parent(
     client: &Client,
     uri: &str,
@@ -836,6 +890,15 @@ async fn read_remote_json(sftp: &SftpSession, path: &str) -> Result<TbProfilerJs
     Ok(parsed)
 }
 
+/// Downloads the remote `paths` into the local directory `to`, sending one `()` on
+/// `progress_tx` per finished file or folder.
+///
+/// All directories among `paths` go into one zip built on the server
+/// ([`zip_dirs_command`], in a private temp dir from [`create_remote_temp_dir`] that is
+/// removed afterwards): saved at `zip_output` if given, otherwise as `<dir>.zip` or
+/// `folders.zip` in `to`. Plain files are fetched one by one ([`download_streaming`]). A
+/// name that already exists locally gets a free one from [`download_unique_path`]. Needs
+/// `zip`, `mktemp` and a POSIX shell on the server for folders. Stops at the first error.
 async fn perform_download(
     client: &Client,
     paths: Box<[PathBuf]>,
@@ -1063,6 +1126,9 @@ fn partial_download_path(local: &Path) -> PathBuf {
     PathBuf::from(part)
 }
 
+/// A path in `to` for the file name of `from` that neither exists nor is in `reserved`,
+/// and reserves it: the name itself, else `<stem> (copy N).<ext>` (localised "copy").
+/// Compound extensions such as `.tar.gz` stay together.
 pub fn download_unique_path(from: &Path, to: &Path, reserved: &mut HashSet<PathBuf>) -> PathBuf {
     // List of compound extensions to check
     const COMPOUND_EXTENSIONS: &[&str] = &[
@@ -1130,6 +1196,14 @@ pub fn download_unique_path(from: &Path, to: &Path, reserved: &mut HashSet<PathB
     unreachable!()
 }
 
+/// Submits TB-Profiler for the paired FASTQ files `paths` as one Slurm array job.
+///
+/// Every file name must end in `tb_config.pair1_suffix` or `pair2_suffix`; the part before
+/// it is the sample name. Each sample needs both files, no name may contain a comma, and
+/// all files must be in one directory. `out_dir` is created, then
+/// [`sbatch_tbprofiler_command`] submits `script_path` as an array of one task per sample,
+/// passing the sorted, comma-separated sample names, the FASTQ directory, `out_dir` and
+/// `docx_template_path`. Returns the job with all tasks counted as running.
 pub async fn run_tbprofiler(
     client: &Client,
     paths: Box<[PathBuf]>,
@@ -1287,6 +1361,8 @@ fn count_unfinished_tasks(
 /// Consecutive failed polls after which a job's status is no longer tracked.
 const MAX_POLL_FAILURES: u32 = 20;
 
+/// Deletes the remote `paths` with one `rm -rf` (recursive, permanent). Returns their file
+/// names, one per line.
 pub async fn delete_remote_files(
     client: &Client,
     paths: &[PathBuf],
@@ -1360,33 +1436,26 @@ fn sbatch_tbprofiler_command(
     )
 }
 
-/// The `rm` command that empties `<out_dir>/results`, or an error if `out_dir` is unset
-/// or the filesystem root.
-fn delete_tbprofiler_results_command(out_dir: &str) -> Result<String, anyhow::Error> {
-    let out_dir = out_dir.trim();
-    let out_dir = if out_dir.len() > 1 {
-        out_dir.trim_end_matches('/')
-    } else {
-        out_dir
-    };
-    if out_dir.is_empty() || out_dir == "/" {
+/// The `rm` command that empties the results folder `results_dir`, an absolute path ending
+/// in `/results` as [`super::results_dir_in`] gives it; an error for any other path.
+fn delete_tbprofiler_results_command(results_dir: &str) -> Result<String, anyhow::Error> {
+    if !results_dir.starts_with('/') || !results_dir.ends_with("/results") {
         return Err(anyhow::anyhow!(
-            "Refusing to delete TB-Profiler results: output directory {out_dir:?} is not set \
-             or is the filesystem root"
+            "Refusing to delete TB-Profiler results in {results_dir:?}: not an absolute path \
+             to a results folder"
         ));
     }
     // The glob stays outside the quotes so the shell still expands it.
-    Ok(format!(
-        "rm -rf -- {}/results/*",
-        shell_quote_remote_path(out_dir)
-    ))
+    Ok(format!("rm -rf -- {}/*", shell_single_quote(results_dir)))
 }
 
+/// Deletes everything in the results folder `results_dir` on the server (see
+/// [`delete_tbprofiler_results_command`]). Returns the command's stdout.
 pub async fn delete_tbprofiler_results(
     client: &Client,
-    tb_config: TBConfig,
+    results_dir: &str,
 ) -> Result<String, anyhow::Error> {
-    let command = delete_tbprofiler_results_command(&tb_config.out_dir)?;
+    let command = delete_tbprofiler_results_command(results_dir)?;
     let res = client.execute(&command).await?;
     if res.exit_status != 0 {
         return Err(anyhow::anyhow!(
@@ -1398,15 +1467,22 @@ pub async fn delete_tbprofiler_results(
     Ok(res.stdout)
 }
 
+/// A parsed `ssh://[user@]host[:port]/path` URI (`sftp://` is accepted too), with the user
+/// and path percent-decoded.
+/// Parse one with [`str::parse`]; [`RemoteFile::uri`] builds it again.
 #[derive(Debug, Clone)]
 pub struct RemoteFile {
     pub host: String,
+    /// 22 when the URI has no port.
     pub port: u16,
+    /// `None` when the URI has none; the session then takes `User` from `~/.ssh/config`.
     pub username: Option<String>,
+    /// Absolute remote path without a trailing slash; `/` for the root.
     pub path: String,
 }
 
 impl RemoteFile {
+    /// The normalised URI (explicit port, percent-encoded user and path).
     pub fn uri(&self) -> String {
         ssh_uri(self.username.as_deref(), &self.host, self.port, &self.path)
     }
@@ -1429,6 +1505,7 @@ pub fn ssh_uri(username: Option<&str>, host: &str, port: u16, path: &str) -> Str
     url.to_string()
 }
 
+/// Why a string isn't a usable `ssh://` URI.
 #[derive(Debug)]
 pub enum RemoteFileError {
     InvalidUrl(String),
@@ -1453,7 +1530,8 @@ impl FromStr for RemoteFile {
 
     fn from_str(uri: &str) -> Result<Self, Self::Err> {
         let url = Url::parse(uri).map_err(|e| RemoteFileError::InvalidUrl(e.to_string()))?;
-        if url.scheme() != "ssh" {
+        // `sftp://` names the same thing; `uri()` writes it back as `ssh://`.
+        if !matches!(url.scheme(), "ssh" | "sftp") {
             return Err(RemoteFileError::UnsupportedScheme(url.scheme().to_string()));
         }
         let host = url
@@ -1491,8 +1569,11 @@ impl FromStr for RemoteFile {
     }
 }
 
+/// A request from [`Russh`] to the worker thread, one per [`Connector`] method. Each
+/// carries the channel its answer goes back on.
 enum Cmd {
     Items(IconSizes, mpsc::Sender<ClientItems>),
+    /// Send the sidebar items as an [`Event::Items`].
     Rescan,
     Connect(ClientItem, tokio::sync::oneshot::Sender<anyhow::Result<()>>),
     RemoteDrive(String, tokio::sync::oneshot::Sender<anyhow::Result<()>>),
@@ -1535,7 +1616,10 @@ enum Cmd {
     PollJobStatus(usize, String),
 }
 
+/// What the worker reports to the app; mapped one-to-one onto [`ClientMessage`] by
+/// [`Connector::subscription`], except `Changed`.
 enum Event {
+    /// The sidebar items changed; the subscription asks for them with [`Cmd::Rescan`].
     Changed,
     Items(ClientItems),
     ClientResult(ClientItem, Result<bool, String>),
@@ -1548,6 +1632,8 @@ enum Event {
     JobStatusUpdate(String, usize, usize),
 }
 
+/// A server in the sidebar, with the login and host-key check its session was opened
+/// with, so [`Connector::connect`] can open it again.
 #[derive(Clone, Debug)]
 pub struct Item {
     name: String,
@@ -1594,9 +1680,63 @@ impl Item {
     }
 }
 
+/// The SSH connector. A handle to the worker thread that does the work (see the module
+/// documentation); cloning the channels is all [`Connector`] calls do on the caller's
+/// thread.
 pub struct Russh {
     command_tx: mpsc::UnboundedSender<Cmd>,
     event_rx: Arc<Mutex<mpsc::UnboundedReceiver<Event>>>,
+    /// Shared with the worker, read without waiting for it ([`Connector::home_dir`]).
+    homes: Homes,
+}
+
+/// Remote home directories of the open sessions, by [`HomeKey`]. A plain (not async) lock,
+/// so the UI thread can read it; it is never held across an `await`.
+type Homes = Arc<std::sync::RwLock<HashMap<HomeKey, String>>>;
+
+/// A server as a URI names it. Unlike [`SessionKey`] the user may be missing (then it is
+/// `User` from `~/.ssh/config`), so a URI can be looked up without reading that file.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+struct HomeKey {
+    username: Option<String>,
+    host: String,
+    port: u16,
+}
+
+impl HomeKey {
+    fn of(remote_file: &RemoteFile) -> Self {
+        Self {
+            username: remote_file.username.clone(),
+            host: remote_file.host.clone(),
+            port: remote_file.port,
+        }
+    }
+
+    fn of_session(key: &SessionKey) -> Self {
+        Self {
+            username: Some(key.username.clone()),
+            host: key.host.clone(),
+            port: key.port,
+        }
+    }
+}
+
+/// The remote `$HOME`, which the shell commands expand `~` to.
+async fn remote_home(client: &Client) -> Result<String, String> {
+    let res = client
+        .execute(r#"printf '%s' "$HOME""#)
+        .await
+        .map_err(|e| e.to_string())?;
+    parse_remote_home(res.exit_status, &res.stdout)
+}
+
+/// The home directory `printf '%s' "$HOME"` printed, if it is one absolute path.
+fn parse_remote_home(exit_status: u32, stdout: &str) -> Result<String, String> {
+    let home = stdout.trim_end_matches('/');
+    if exit_status != 0 || !stdout.starts_with('/') || stdout.contains('\n') {
+        return Err(format!("unexpected $HOME {stdout:?} (exit {exit_status})"));
+    }
+    Ok(if home.is_empty() { "/" } else { home }.to_string())
 }
 
 /// Shared state of the SSH worker thread.
@@ -1612,6 +1752,8 @@ struct Worker {
     /// Held while opening a session, so concurrent commands share one.
     connect_lock: Arc<Mutex<()>>,
     event_tx: mpsc::UnboundedSender<Event>,
+    /// Filled by [`Worker::remember_home`] whenever a session is used.
+    homes: Homes,
 }
 
 /// Identifies one SSH session. The same host with another user or port gets its own, so
@@ -1670,6 +1812,7 @@ struct Session {
 /// Keepalives let russh notice a dead link (sleep, VPN drop) and close the session, which
 /// [`Worker::session`] then replaces. A link is given up after about 90 s of silence.
 const KEEPALIVE_INTERVAL: std::time::Duration = std::time::Duration::from_secs(30);
+/// Unanswered keepalives after which the session is closed.
 const KEEPALIVE_MAX: usize = 3;
 
 /// Opens a session for `key` at `target` (see [`Target`]).
@@ -1697,7 +1840,10 @@ async fn open_session(
 /// Whether [`Worker::session`] may open a session for a server not connected before.
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum IfUnknown {
+    /// Open it (host-key check, logins, prompts as needed).
     Connect,
+    /// Fail with "Not connected": for calls that must not show prompts, e.g. on the UI
+    /// thread, or for operations on a server the user has disconnected.
     Fail,
 }
 
@@ -1705,13 +1851,66 @@ impl Worker {
     /// The live session for `remote_file`'s user, host and port. A session that has
     /// dropped is reopened with the credentials it was opened with; one that never
     /// existed is opened with the user's SSH key if `if_unknown` allows it. The flag is
-    /// `true` when this call opened the session.
+    /// `true` when this call opened the session. Also records the server's home directory
+    /// ([`Worker::remember_home`]).
     async fn session(
         &self,
         remote_file: &RemoteFile,
         if_unknown: IfUnknown,
     ) -> Result<(Arc<Client>, bool), String> {
         let key = SessionKey::of(remote_file)?;
+        let (client, fresh) = self.open_or_reuse(&key, if_unknown).await?;
+        self.remember_home(&key, Some(remote_file), &client).await;
+        Ok((client, fresh))
+    }
+
+    /// Stores the remote `$HOME` of `key`'s session under the session and under the way
+    /// `remote_file` names the server, asking the server only the first time.
+    async fn remember_home(
+        &self,
+        key: &SessionKey,
+        remote_file: Option<&RemoteFile>,
+        client: &Client,
+    ) {
+        let full = HomeKey::of_session(key);
+        let typed = remote_file.map(HomeKey::of);
+        let known = self.homes.read().unwrap().get(&full).cloned();
+        if known.is_some() && typed.as_ref().is_none_or(|typed| *typed == full) {
+            return;
+        }
+        let home = match known {
+            Some(home) => home,
+            None => match remote_home(client).await {
+                Ok(home) => home,
+                Err(err) => {
+                    log::warn!("Could not read the home directory on {key}: {err}");
+                    return;
+                }
+            },
+        };
+        let mut homes = self.homes.write().unwrap();
+        if let Some(typed) = typed {
+            homes.insert(typed, home.clone());
+        }
+        homes.insert(full, home);
+    }
+
+    /// The home directory of the session for `remote_file`, if recorded.
+    fn home_of(&self, remote_file: &RemoteFile) -> Option<String> {
+        self.homes
+            .read()
+            .unwrap()
+            .get(&HomeKey::of(remote_file))
+            .cloned()
+    }
+
+    /// The part of [`Worker::session`] that finds or opens the session.
+    async fn open_or_reuse(
+        &self,
+        key: &SessionKey,
+        if_unknown: IfUnknown,
+    ) -> Result<(Arc<Client>, bool), String> {
+        let key = key.clone();
         if let Some(client) = self.live_client(&key).await {
             return Ok((client, false));
         }
@@ -1914,6 +2113,7 @@ impl Worker {
         Ok(verify)
     }
 
+    /// The session for `key` if there is one and it hasn't closed.
     async fn live_client(&self, key: &SessionKey) -> Option<Arc<Client>> {
         self.sessions
             .read()
@@ -1984,6 +2184,7 @@ impl Worker {
         !has_item
     }
 
+    /// [`Connector::connect`]: reopens a sidebar item's session with its stored login.
     async fn connect(
         self,
         client_item: ClientItem,
@@ -2001,10 +2202,14 @@ impl Worker {
         };
         match res {
             Ok(client) => {
+                let client = Arc::new(client);
+                let remote_file = item.uri.parse::<RemoteFile>().ok();
+                self.remember_home(&key, remote_file.as_ref(), &client)
+                    .await;
                 self.sessions.write().await.insert(
                     key,
                     Session {
-                        client: Arc::new(client),
+                        client,
                         target: target.clone(),
                         auth: item.auth.clone(),
                         server_check: item.server_check.clone(),
@@ -2034,6 +2239,8 @@ impl Worker {
         }
     }
 
+    /// [`Connector::remote_drive`]: opens (or reuses) the session for `uri` and adds the
+    /// server to the sidebar, at the URI's path.
     async fn remote_drive(
         self,
         uri: String,
@@ -2169,12 +2376,22 @@ impl Worker {
         _ = result_tx.send(result).await;
     }
 
+    /// [`Connector::disconnect`]: forgets the session and its sidebar item. Later commands
+    /// for that server that use [`IfUnknown::Fail`] fail until it is connected again.
     async fn disconnect(self, client_item: ClientItem) {
         let ClientItem::Russh(item) = client_item else {
             return;
         };
         let key = SessionKey::of_item(&item);
         self.sessions.write().await.remove(&key);
+        self.homes.write().unwrap().retain(|home_key, _| {
+            home_key.host != key.host
+                || home_key.port != key.port
+                || home_key
+                    .username
+                    .as_ref()
+                    .is_some_and(|u| *u != key.username)
+        });
         self.client_items.write().await.retain(|ci| {
             if let ClientItem::Russh(r) = ci {
                 SessionKey::of_item(r) != key
@@ -2253,7 +2470,24 @@ impl Worker {
     ) {
         let result = async {
             let (_, client) = self.session_for_uris(std::slice::from_ref(&uri)).await?;
-            delete_tbprofiler_results(&client, tb_config).await
+            let remote_file = uri.parse::<RemoteFile>().map_err(|e| anyhow::anyhow!(e))?;
+            let expected =
+                super::results_dir_in(&tb_config.out_dir, self.home_of(&remote_file).as_deref())
+                    .ok_or_else(|| {
+                        anyhow::anyhow!(
+                            "Refusing to delete TB-Profiler results: the output directory {:?} \
+                             is not set, is the filesystem root, or can't be resolved",
+                            tb_config.out_dir
+                        )
+                    })?;
+            if remote_file.path != expected {
+                return Err(anyhow::anyhow!(
+                    "Refusing to delete TB-Profiler results: {} is not the results folder {}",
+                    remote_file.path,
+                    expected
+                ));
+            }
+            delete_tbprofiler_results(&client, &expected).await
         }
         .await;
         _ = result_tx.send(result);
@@ -2314,9 +2548,13 @@ impl Worker {
 }
 
 impl Russh {
+    /// Starts the worker thread and returns the handle to it. The thread runs until its
+    /// command channel closes, which in practice is when the app exits.
     pub fn new() -> Self {
         let (command_tx, mut command_rx) = mpsc::unbounded_channel();
         let (event_tx, event_rx) = mpsc::unbounded_channel();
+        let homes = Homes::default();
+        let worker_homes = Arc::clone(&homes);
         std::thread::spawn(move || {
             let rt = Builder::new_current_thread().enable_all().build().unwrap();
             rt.block_on(async move {
@@ -2325,6 +2563,7 @@ impl Russh {
                     client_items: Arc::new(RwLock::new(Vec::new())),
                     connect_lock: Arc::new(Mutex::new(())),
                     event_tx,
+                    homes: worker_homes,
                 };
                 while let Some(command) = command_rx.recv().await {
                     let w = worker.clone();
@@ -2384,6 +2623,7 @@ impl Russh {
         Self {
             command_tx,
             event_rx: Arc::new(Mutex::new(event_rx)),
+            homes,
         }
     }
 }
@@ -2598,6 +2838,15 @@ impl Connector for Russh {
                 Err(err) => log::error!("Channel error: {err}"),
             },
         )
+    }
+
+    fn home_dir(&self, uri: &str) -> Option<String> {
+        let remote_file = uri.parse::<RemoteFile>().ok()?;
+        self.homes
+            .read()
+            .unwrap()
+            .get(&HomeKey::of(&remote_file))
+            .cloned()
     }
 
     fn subscription(&self) -> Subscription<ClientMessage> {
@@ -2931,22 +3180,38 @@ Host *
     }
 
     #[test]
-    fn delete_results_command_quotes_out_dir() {
+    fn delete_results_command_quotes_results_dir() {
         assert_eq!(
-            delete_tbprofiler_results_command("/data/my project/").unwrap(),
-            "rm -rf -- '/data/my project'/results/*"
+            delete_tbprofiler_results_command("/data/my project/results").unwrap(),
+            "rm -rf -- '/data/my project/results'/*"
         );
         assert_eq!(
-            delete_tbprofiler_results_command("~/tb out").unwrap(),
-            "rm -rf -- \"$HOME\"/'tb out'/results/*"
-        );
-        assert_eq!(
-            delete_tbprofiler_results_command("/x/it's").unwrap(),
-            r"rm -rf -- '/x/it'\''s'/results/*"
+            delete_tbprofiler_results_command("/x/it's/results").unwrap(),
+            r"rm -rf -- '/x/it'\''s/results'/*"
         );
         assert!(delete_tbprofiler_results_command("").is_err());
-        assert!(delete_tbprofiler_results_command("  ").is_err());
         assert!(delete_tbprofiler_results_command("/").is_err());
-        assert!(delete_tbprofiler_results_command("//").is_err());
+        assert!(delete_tbprofiler_results_command("~/tb/results").is_err());
+        assert!(delete_tbprofiler_results_command("/data/tb").is_err());
+    }
+
+    #[test]
+    fn sftp_scheme_is_read_as_ssh() {
+        let rf: RemoteFile = "sftp://alice@host/data/".parse().unwrap();
+        assert_eq!(rf.username.as_deref(), Some("alice"));
+        assert_eq!(rf.path, "/data");
+        assert_eq!(rf.uri(), "ssh://alice@host:22/data");
+        assert!("ftp://host/".parse::<RemoteFile>().is_err());
+    }
+
+    #[test]
+    fn remote_home_must_be_one_absolute_path() {
+        assert_eq!(parse_remote_home(0, "/home/alice").unwrap(), "/home/alice");
+        assert_eq!(parse_remote_home(0, "/home/alice/").unwrap(), "/home/alice");
+        assert_eq!(parse_remote_home(0, "/").unwrap(), "/");
+        assert!(parse_remote_home(0, "").is_err());
+        assert!(parse_remote_home(0, "home").is_err());
+        assert!(parse_remote_home(1, "/home/alice").is_err());
+        assert!(parse_remote_home(0, "/a\n/b").is_err());
     }
 }
