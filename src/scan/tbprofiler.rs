@@ -1,7 +1,7 @@
 use mime_guess::mime;
 use std::collections::HashMap;
 use std::fs;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use crate::config::IconSizes;
 use crate::item::{DirSize, Item, ItemMetadata, ItemState, ItemThumbnail};
@@ -12,7 +12,7 @@ use crate::sequencing::tb_data::{TbProfilerJson, results_sample_id};
 
 /// Two-pass grouping: collect `.results.*` files into virtual sample items,
 /// mirroring the remote scan behaviour so `ToggleShowAsSamples` works locally.
-pub fn group_tbprofiler_samples(tab_path: &PathBuf, items: &mut Vec<Item>, sizes: IconSizes) {
+pub fn group_tbprofiler_samples(tab_path: &Path, items: &mut Vec<Item>, sizes: IconSizes) {
     struct LocalSampleFiles {
         json: Option<PathBuf>,
         csv: Option<PathBuf>,
