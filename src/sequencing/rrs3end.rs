@@ -10,7 +10,8 @@
 use super::rrs::{RrsSnpCall, is_susceptible_rrs, rrs_mixed_warning, rrs_snp_calls_for};
 use super::{
     REF_AMPLICON_RRS3END, REF_MYCO_RRS, RRS3END_ANCHOR_L, RRS3END_ANCHOR_R, RefPool, SeqIdHit,
-    align_to_ref, ref_pool, reverse_complement, trim_alignment_ends,
+    align_to_ref, find_base_between_anchors, ref_pool, reverse_complement, site_display_window,
+    trim_alignment_ends,
 };
 use serde::{Deserialize, Serialize};
 use std::sync::LazyLock;
@@ -44,30 +45,11 @@ impl std::fmt::Display for Rrs3EndPosition1248 {
     }
 }
 
-/// Index in `read` of the single base between `left` and `right` (case-insensitive, no
-/// mismatches). Every occurrence of `left` is tried, so a stray copy elsewhere doesn't hide the
-/// real site.
-fn base_between(read: &[u8], left: &[u8], right: &[u8]) -> Option<usize> {
-    read.windows(left.len())
-        .enumerate()
-        .filter(|(_, w)| w.eq_ignore_ascii_case(left))
-        .map(|(i, _)| i + left.len())
-        .find(|&pos| {
-            read.get(pos + 1..pos + 1 + right.len())
-                .is_some_and(|r| r.eq_ignore_ascii_case(right))
-        })
-}
-
 /// Index in `read` of position 1248 and whether the read is reverse-complemented there: the
-/// forward anchors `RRS3END_ANCHOR_L` + base + `RRS3END_ANCHOR_R`, else their reverse
-/// complement. The call and the chromatogram window both use this, so they agree.
+/// exact anchors `RRS3END_ANCHOR_L` + base + `RRS3END_ANCHOR_R`, either orientation
+/// ([`find_base_between_anchors`]).
 fn find_position_1248(read: &[u8]) -> Option<(usize, bool)> {
-    if let Some(pos) = base_between(read, RRS3END_ANCHOR_L, RRS3END_ANCHOR_R) {
-        return Some((pos, false));
-    }
-    let rc_left = reverse_complement(RRS3END_ANCHOR_R);
-    let rc_right = reverse_complement(RRS3END_ANCHOR_L);
-    base_between(read, &rc_left, &rc_right).map(|pos| (pos, true))
+    find_base_between_anchors(read, RRS3END_ANCHOR_L, RRS3END_ANCHOR_R)
 }
 
 impl Rrs3EndPosition1248 {
@@ -141,28 +123,18 @@ pub fn is_susceptible_rrs_by_snp_calls_rare_3end(snp_calls: &[RrsSnpCall3End]) -
     is_susceptible_rrs_3end(snp_calls)
 }
 
-/// Locates the chromatogram window to display around rrs position 1248.
+/// Locates the chromatogram window to display around rrs position 1248: 10 bases on each side
+/// ([`site_display_window`]).
 ///
-/// Finds the position with [`find_position_1248`] (both anchors, either orientation), the same
-/// search the call uses, and converts it to a peak-index window via [`super::scan_window`].
-/// Returns `(start, end, is_reverse, position_1248_index)`, or `None` if the anchors aren't
-/// found or the window runs off the trace.
+/// The anchors are searched with up to two mismatches, mixed basecalls counting as matches, so the
+/// window is shown also when a mixed call or a species variant inside an anchor leaves the
+/// position without a call ([`Rrs3EndPosition1248::from_single_read`] needs exact anchors).
+/// Returns `(start, end, is_reverse, position_1248_index)`, or `None` if no site is found.
 pub(super) fn find_16s3end_display_window(
     bases: &[u8],
     peak_locs: &[u16],
 ) -> Option<(u16, u16, bool, u16)> {
-    // Flanking bases to show: 10 before position 1248, 10 after
-    const LEFT: usize = 10;
-    const RIGHT: usize = 10;
-
-    let (pos1248, is_reverse) = find_position_1248(bases)?;
-    let (left, right) = if is_reverse {
-        (RIGHT, LEFT)
-    } else {
-        (LEFT, RIGHT)
-    };
-    let (start, end) = super::scan_window(pos1248, left, right, peak_locs)?;
-    Some((start, end, is_reverse, u16::try_from(pos1248).ok()?))
+    site_display_window(bases, peak_locs, RRS3END_ANCHOR_L, RRS3END_ANCHOR_R)
 }
 
 /// Align `query` against every Mycobacteriaceae 16S rRNA reference in [`REF_MYCO_RRS`] and
@@ -207,6 +179,7 @@ pub fn identify_sequence_16s3end(query: &[u8]) -> Vec<SeqIdHit> {
                 ref_start: ga.ref_start,
                 erm41_position_28_opt: None,
                 rrs3end_position_1248_opt,
+                rrs_position_403_opt: None,
                 rrl_position_2058_2059_opt: None,
                 rrl_hidden_peak_opt: None,
             }
@@ -308,10 +281,40 @@ mod tests {
                 rev_pos as u16
             ))
         );
-        // Left anchor only: no call, so no window either.
+        // Left anchor only: no call, and no window either.
         let mut read = RRS3END_ANCHOR_L.to_vec();
         read.extend_from_slice(b"AGATTACAGATTACAGATTACA");
         assert_eq!(Rrs3EndPosition1248::from_single_read(&read), None);
+        assert_eq!(find_16s3end_display_window(&read, &peaks(read.len())), None);
+    }
+
+    #[test]
+    fn display_window_tolerates_anchor_variants() {
+        let peaks = |n: usize| (0..n).map(|i| (i * 10) as u16).collect::<Vec<u16>>();
+        let pos = 14 + RRS3END_ANCHOR_L.len();
+        let other = |base: u8| if base == b'A' { b'T' } else { b'A' };
+        // A mixed basecall and a mismatch in the anchors: no call, but the window is shown.
+        let mut read = read_with(b'A');
+        read[pos + 3] = crate::sequencing::iupac_pair(read[pos + 3], other(read[pos + 3]));
+        read[pos - 5] = other(read[pos - 5]);
+        read[pos + 8] = other(read[pos + 8]);
+        assert_eq!(Rrs3EndPosition1248::from_single_read(&read), None);
+        assert_eq!(
+            find_16s3end_display_window(&read, &peaks(read.len())),
+            Some((
+                ((pos - 10) * 10) as u16,
+                ((pos + 10) * 10) as u16,
+                false,
+                pos as u16
+            ))
+        );
+        let rev = reverse_complement(&read);
+        assert_eq!(
+            find_16s3end_display_window(&rev, &peaks(rev.len())).map(|w| (w.2, w.3)),
+            Some((true, (rev.len() - 1 - pos) as u16))
+        );
+        // A third mismatch: no window.
+        read[pos - 7] = other(read[pos - 7]);
         assert_eq!(find_16s3end_display_window(&read, &peaks(read.len())), None);
     }
 

@@ -7,15 +7,103 @@
 //! ([`RRS_RESISTANCE_SNPS`], [`RrsSnpCall`]) parsed from ntm-db's per-species `variants.csv`.
 //! See [`rrs3end`](super::rrs3end) for the companion module covering the 3' end of the gene
 //! (position 1248).
+//!
+//! Position 403 ([`RrsPosition403`]) is a species marker, not a resistance site: it is the only
+//! 16S base that separates *M. intracellulare* subsp. *chimaera* (T) from subsp.
+//! *intracellulare* (C), and names those subspecies in the 16S species call
+//! (`batch::m_intracellulare_call`).
 
 use super::{
-    GappedAlignment, REF_AMPLICON_RRS, REF_MYCO_RRS, RefPool, ResistanceEvidence, SeqIdHit,
-    align_to_ref, base_at_ref_pos, ecoli_prefix, iupac_bases, mixed_resistance_warning,
-    mixed_with_susceptible, ref_pool, reverse_complement, trim_alignment_ends,
+    GappedAlignment, REF_AMPLICON_RRS, REF_MYCO_RRS, RRS403_ANCHOR_L, RRS403_ANCHOR_R, RefPool,
+    ResistanceEvidence, SeqIdHit, align_to_ref, base_at_ref_pos, ecoli_prefix,
+    find_base_between_anchors, iupac_bases, mixed_resistance_warning, mixed_with_susceptible,
+    ref_pool, reverse_complement, site_display_window, trim_alignment_ends,
 };
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, HashSet};
 use std::sync::LazyLock;
+
+/// The base observed at 16S position 403 (numbering of Soetaert et al. 2016; H37Rv rrs nt 455),
+/// read between [`RRS403_ANCHOR_L`] and [`RRS403_ANCHOR_R`]. It separates
+/// *M. intracellulare* subsp. *chimaera* (T403) from subsp. *intracellulare* (C403), but names
+/// neither on its own: other *M. avium* complex species carry T or C too, so the species call
+/// also needs the top hit (`batch::m_intracellulare_call`). [`Display`](std::fmt::Display)
+/// gives the base only.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub enum RrsPosition403 {
+    /// *M. intracellulare* subsp. *intracellulare*.
+    C403,
+    /// *M. intracellulare* subsp. *chimaera*.
+    T403,
+    A403,
+    G403,
+    /// Both anchors were found but the base between them is not A/C/G/T (`N` or a mixed
+    /// basecall). [`SeqIdHit::rrs_position_403_opt`] is `None` when the anchors weren't found.
+    Undetermined,
+}
+
+impl std::fmt::Display for RrsPosition403 {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::C403 => write!(f, "C403"),
+            Self::T403 => write!(f, "T403"),
+            Self::A403 => write!(f, "A403"),
+            Self::G403 => write!(f, "G403"),
+            Self::Undetermined => write!(f, "Position 403 undetermined"),
+        }
+    }
+}
+
+impl RrsPosition403 {
+    /// The call for the base read at 403; anything but A/C/G/T is undetermined.
+    fn from_base(base: u8) -> Self {
+        match base.to_ascii_uppercase() {
+            b'A' => Self::A403,
+            b'C' => Self::C403,
+            b'G' => Self::G403,
+            b'T' => Self::T403,
+            _ => Self::Undetermined,
+        }
+    }
+
+    /// The position-403 call of a read in either orientation (exact anchors,
+    /// [`find_base_between_anchors`]): `None` when the anchors aren't found,
+    /// [`Undetermined`](Self::Undetermined) when the base between them isn't A/C/G/T.
+    pub fn from_single_read(read: &[u8]) -> Option<Self> {
+        let (pos, is_reverse) =
+            find_base_between_anchors(read, RRS403_ANCHOR_L, RRS403_ANCHOR_R)?;
+        let base = read[pos];
+        let base = if is_reverse {
+            reverse_complement(&[base])[0]
+        } else {
+            base
+        };
+        Some(Self::from_base(base))
+    }
+
+    /// The base alone, for the preview: "C", "T", … or "undetermined".
+    #[must_use]
+    pub fn base_label(self) -> &'static str {
+        match self {
+            Self::A403 => "A",
+            Self::C403 => "C",
+            Self::G403 => "G",
+            Self::T403 => "T",
+            Self::Undetermined => "undetermined",
+        }
+    }
+}
+
+/// Locates the chromatogram window to display around 16S position 403: 10 bases on each side
+/// ([`site_display_window`]; anchors searched with up to two mismatches, so the site is shown
+/// also when the exact search of [`RrsPosition403::from_single_read`] makes no call). Returns
+/// `(start, end, is_reverse, position_403_index)`, or `None` if no site is found.
+pub(super) fn find_16s_403_display_window(
+    bases: &[u8],
+    peak_locs: &[u16],
+) -> Option<(u16, u16, bool, u16)> {
+    site_display_window(bases, peak_locs, RRS403_ANCHOR_L, RRS403_ANCHOR_R)
+}
 
 /// Maps a reference position to `(wt_base, alts)` where `alts` maps each resistance alt to
 /// `(drugs, E.coli nomenclature)`.
@@ -384,6 +472,7 @@ pub(super) fn rrs_snp_calls_for(
 ///    the query base aligned there.
 pub fn identify_sequence_16s(query: &[u8]) -> Vec<SeqIdHit> {
     let rc = reverse_complement(query);
+    let rrs_position_403_opt = RrsPosition403::from_single_read(query);
     let mut hits: Vec<SeqIdHit> = RRS_REFS
         .iter()
         .map(|(source, accession, description, refseq)| {
@@ -415,6 +504,7 @@ pub fn identify_sequence_16s(query: &[u8]) -> Vec<SeqIdHit> {
                 ref_start: ga.ref_start,
                 erm41_position_28_opt: None,
                 rrs3end_position_1248_opt: None,
+                rrs_position_403_opt,
                 rrl_position_2058_2059_opt: None,
                 rrl_hidden_peak_opt: None,
             }
@@ -427,6 +517,123 @@ pub fn identify_sequence_16s(query: &[u8]) -> Vec<SeqIdHit> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// `pad` + left anchor + `base` + right anchor + `pad` around position 403.
+    fn read_403(base: u8) -> Vec<u8> {
+        let mut read = b"GATTACAGATTACA".to_vec();
+        read.extend_from_slice(RRS403_ANCHOR_L);
+        read.push(base);
+        read.extend_from_slice(RRS403_ANCHOR_R);
+        read.extend_from_slice(b"GATTACAGATTACA");
+        read
+    }
+
+    #[test]
+    fn position_403_in_both_orientations() {
+        assert_eq!(
+            RrsPosition403::from_single_read(&read_403(b'T')),
+            Some(RrsPosition403::T403)
+        );
+        assert_eq!(
+            RrsPosition403::from_single_read(&reverse_complement(&read_403(b'C'))),
+            Some(RrsPosition403::C403)
+        );
+        assert_eq!(
+            RrsPosition403::from_single_read(&read_403(b'c').to_ascii_lowercase()),
+            Some(RrsPosition403::C403)
+        );
+    }
+
+    #[test]
+    fn position_403_unclear_base_and_missing_anchor() {
+        for base in [b'N', b'Y'] {
+            for read in [read_403(base), reverse_complement(&read_403(base))] {
+                assert_eq!(
+                    RrsPosition403::from_single_read(&read),
+                    Some(RrsPosition403::Undetermined)
+                );
+            }
+        }
+        // One mismatch in the left anchor: no call.
+        let mut read = read_403(b'T');
+        read[16] = if read[16] == b'A' { b'T' } else { b'A' };
+        assert_eq!(RrsPosition403::from_single_read(&read), None);
+        // H37Rv differs in the right anchor: no call for M. tuberculosis.
+        let h37rv = crate::sequencing::parse_fasta_seq(crate::sequencing::REF_RRS_H37RV);
+        assert_eq!(
+            RrsPosition403::from_single_read(&h37rv.to_ascii_uppercase()),
+            None
+        );
+    }
+
+    #[test]
+    fn position_403_display_window() {
+        let peaks = |n: usize| (0..n).map(|i| (i * 10) as u16).collect::<Vec<u16>>();
+        let pos = 14 + RRS403_ANCHOR_L.len();
+        let fwd = read_403(b'T');
+        assert_eq!(
+            find_16s_403_display_window(&fwd, &peaks(fwd.len())),
+            Some((
+                ((pos - 10) * 10) as u16,
+                ((pos + 10) * 10) as u16,
+                false,
+                pos as u16
+            ))
+        );
+        let rev = reverse_complement(&fwd);
+        assert_eq!(
+            find_16s_403_display_window(&rev, &peaks(rev.len())).map(|w| (w.2, w.3)),
+            Some((true, (rev.len() - 1 - pos) as u16))
+        );
+        // A mixed basecall in an anchor: no call, but the window is shown.
+        let mut mixed = fwd.clone();
+        mixed[pos + 2] = crate::sequencing::iupac_pair(mixed[pos + 2], b'A');
+        assert_eq!(RrsPosition403::from_single_read(&mixed), None);
+        assert_eq!(
+            find_16s_403_display_window(&mixed, &peaks(mixed.len())).map(|w| w.3),
+            Some(pos as u16)
+        );
+    }
+
+    /// End to end on the GTDB 16S amplicon of *M. intracellulare* ATCC 13950 (C403): the read
+    /// itself is subsp. *intracellulare*, with T403 subsp. *chimaera*.
+    #[test]
+    fn m_intracellulare_subspecies_from_gtdb_amplicon() {
+        use crate::sequencing::batch::species_call;
+        use crate::sequencing::{
+            DESC_SUBSP_CHIMAERA, DESC_SUBSP_INTRACELLULARE, RefSource, ab1_filename::Ab1Gene,
+            hits_from,
+        };
+        let amplicon = RRS_REFS
+            .iter()
+            .find(|(source, acc, desc, seq)| {
+                *source == RefSource::Gtdb
+                    && acc.starts_with("GCF_000277125.1")
+                    && desc == "Mycobacterium intracellulare"
+                    && RrsPosition403::from_single_read(seq).is_some()
+            })
+            .map(|(_, _, _, seq)| seq.to_ascii_uppercase())
+            .expect("a GTDB M. intracellulare 16S amplicon spanning position 403");
+        let (pos, is_reverse) =
+            find_base_between_anchors(&amplicon, RRS403_ANCHOR_L, RRS403_ANCHOR_R).unwrap();
+        assert!(!is_reverse);
+        assert_eq!(amplicon[pos], b'C');
+
+        let gtdb_call = |read: &[u8]| {
+            let hits = identify_sequence_16s(read);
+            let position_403 = RrsPosition403::from_single_read(read);
+            assert!(hits.iter().all(|h| h.rrs_position_403_opt == position_403));
+            species_call(Some(Ab1Gene::Rrs16S), &hits_from(&hits, RefSource::Gtdb))
+        };
+        assert_eq!(gtdb_call(&amplicon).as_deref(), Some(DESC_SUBSP_INTRACELLULARE));
+        let mut chimaera = amplicon.clone();
+        chimaera[pos] = b'T';
+        assert_eq!(gtdb_call(&chimaera).as_deref(), Some(DESC_SUBSP_CHIMAERA));
+        assert_eq!(
+            gtdb_call(&reverse_complement(&chimaera)).as_deref(),
+            Some(DESC_SUBSP_CHIMAERA)
+        );
+    }
 
     fn call(query_base: Option<u8>) -> RrsSnpCall {
         RrsSnpCall {

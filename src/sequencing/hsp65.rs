@@ -74,6 +74,7 @@ pub fn identify_sequence_hsp65(query: &[u8]) -> Vec<SeqIdHit> {
                 ref_start: ga.ref_start,
                 erm41_position_28_opt: None,
                 rrs3end_position_1248_opt: None,
+                rrs_position_403_opt: None,
                 rrl_position_2058_2059_opt: None,
                 rrl_hidden_peak_opt: None,
             }

@@ -77,18 +77,26 @@ complement is tried.
 | erm(41) position 28 (`ERM41_ANCHOR_L` / `_R`) | `GCCAACGGTCGCGACGCCAG` | 1 base | `GGGGCTGGTATCCGCTCACT` |
 | rrl 2058/2059 (`RRL_ANCHOR_L` / `_R`) | `CGTTACGCGCGGCAGGACGA` | 2 bases | `AGACCCCGGGACCTTCACTA` |
 | rrs 1248 (`RRS3END_ANCHOR_L` / `_R`) | `ACATGCTACAATGGCCGGT` | 1 base | `CAAAGGGCTGCGATGCCGCG` |
+| rrs 403 (`RRS403_ANCHOR_L` / `_R`) | `CTTTCACCATCGACGAAGGT` | 1 base | `CGGGTTTTCTCGGATTGACG` |
+
+rrs 403 is the numbering of Soetaert et al. 2016 (J Med Microbiol 65:1307); it is H37Rv rrs nt 455. It is the only 16S
+difference between *M. intracellulare* ATCC 13950 (C) and the *M. chimaera* type-strain genomes (T). The anchors are
+conserved in the GTDB *M. avium* complex genomes; H37Rv differs in the right one.
 
 All anchors are defined in [mod.rs](../src/sequencing/mod.rs).
 
 ### Chromatogram display windows
 
-Bases shown around the diagnostic position. These affect the view only, not the calls.
+Bases shown around the diagnostic position. These affect the view only, not the calls. The 16S windows (rrs 403,
+rrs 1248) search the anchors with up to `ANCHOR_DISPLAY_MAX_MISMATCHES` (2) mismatches, mixed basecalls counting as
+matches ([mod.rs](../src/sequencing/mod.rs)).
 
 | Position | `LEFT` | `RIGHT` | Function |
 |---|---|---|---|
 | erm(41) 28 | 9 | 11 | `find_erm41_display_window` ([erm41.rs](../src/sequencing/erm41.rs)) |
 | rrl 2058/2059 | 9 | 10 | `find_rrl_ntm_display_window` ([rrl.rs](../src/sequencing/rrl.rs)) |
 | rrs 1248 | 10 | 10 | `find_16s3end_display_window` ([rrs3end.rs](../src/sequencing/rrs3end.rs)) |
+| rrs 403 | 10 | 10 | `find_16s_403_display_window` ([rrs.rs](../src/sequencing/rrs.rs)) |
 
 ## 5. Resistance calling
 

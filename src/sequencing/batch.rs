@@ -20,7 +20,8 @@ use walkdir::WalkDir;
 
 pub use super::ab1_filename::{Ab1Gene, RpoBRegion, parse_ab1_filename};
 use super::{
-    Ab1Channels, DESC_MASSILIENSE, MAX_HITS_PER_SOURCE, MIN_RRS3END_SPECIES_IDENTITY,
+    Ab1Channels, DESC_M_INTRACELLULARE, DESC_MASSILIENSE, DESC_SUBSP_CHIMAERA,
+    DESC_SUBSP_INTRACELLULARE, MAX_HITS_PER_SOURCE, MIN_RRS3END_SPECIES_IDENTITY,
     MIN_SEQ_ID_IDENTITY, RefSource, SeqIdHit, SusceptibilityCalls, best_snp_hit,
     canonical_binomial,
     disk_cache::DiskCache,
@@ -28,7 +29,8 @@ use super::{
     erm41::{Erm41SusceptibilityCalls, identify_sequence_erm41, is_susceptible_erm41},
     hits_from,
     hsp65::identify_sequence_hsp65,
-    is_m_avium, is_mycobacteriaceae, parse_ab1_quality, parse_ab1_sequence,
+    is_m_avium, is_m_chimaera, is_m_intracellulare, is_m_intracellulare_subsp_intracellulare,
+    is_mycobacteriaceae, parse_ab1_quality, parse_ab1_sequence,
     pnca::{PncaSusceptibilityCalls, identify_sequence_pnca, is_susceptible_pnca},
     retain_cacheable,
     rpob::{RpobSusceptibilityCalls, identify_sequence_rpob, is_susceptible_rpob},
@@ -38,7 +40,7 @@ use super::{
     },
     rrl_mtb::{RrlMtbSusceptibilityCalls, identify_sequence_rrl_mtb, is_susceptible_rrl_mtb},
     rrs::{
-        RrsSusceptibilityCalls, identify_sequence_16s, is_susceptible_rrs,
+        RrsPosition403, RrsSusceptibilityCalls, identify_sequence_16s, is_susceptible_rrs,
         is_susceptible_rrs_by_snp_calls_rare,
     },
     rrs_mtb::{
@@ -396,7 +398,10 @@ fn poor_read_reason(seq: Option<&[u8]>, qual: Option<&[u8]>) -> Option<String> {
 ///     listed.
 /// 53: 16S ties beyond the top 10 and the hits behind the SNP and 3'-end calls are kept;
 ///     rrl / Mtb rrs species coverage is measured against the longest span.
-pub(crate) const ANALYSIS_VERSION: u32 = 55;
+/// 56: 16S reads whose top hits are all *M. intracellulare* (taxid 1767) are named
+///     "Mycobacterium intracellulare", by subspecies (chimaera / intracellulare) when 16S
+///     position 403 agrees with the hits (`m_intracellulare_call`).
+pub(crate) const ANALYSIS_VERSION: u32 = 56;
 
 impl SampleSusceptibilityRecord {
     /// Highest identity over both reference sources; the report filters on this, so targets
@@ -444,7 +449,9 @@ pub(crate) fn species_call(gene: Option<Ab1Gene>, hits: &[&SeqIdHit]) -> Option<
         return Some(NO_SPECIES_MATCH.to_string());
     }
     match gene {
-        Some(Ab1Gene::Rrs16S) => species_from_16s_hits(hits),
+        Some(Ab1Gene::Rrs16S) => {
+            m_intracellulare_call(hits).or_else(|| species_from_16s_hits(hits))
+        }
         // Without the sample's 16S read; `resolve_rrs3end_species` adds it after the scan.
         Some(Ab1Gene::Rrs3End) => species_from_16s3end(hits, &[]),
         Some(Ab1Gene::RpoB(_)) => species_from_rpob_hits(hits),
@@ -463,6 +470,42 @@ fn m_avium_call(hits: &[&SeqIdHit]) -> Option<String> {
     let ties = tied_hits(hits);
     (!ties.is_empty() && ties.iter().all(|hit| is_m_avium(&hit.description)))
         .then(|| "Mycobacterium avium".to_string())
+}
+
+/// *M. intracellulare* (NCBI taxid 1767) call of a 16S read, by subspecies from position 403
+/// ([`RrsPosition403`]). `None` unless every top tied hit ([`tied_hits`]) is in taxid 1767
+/// ([`is_m_intracellulare`], any subspecies; like [`m_avium_call`], a tie with another species
+/// keeps the complex label); the read is then named:
+///
+/// - [`DESC_SUBSP_CHIMAERA`] for T403 with a top tied hit that supports chimaera: subsp.
+///   *chimaera* (NCBI), or, from GTDB, whose *M. intracellulare* includes chimaera, a hit of
+///   subsp. *intracellulare*;
+/// - [`DESC_SUBSP_INTRACELLULARE`] for C403 with a top tied subsp. *intracellulare* hit;
+/// - [`DESC_M_INTRACELLULARE`] otherwise: the base disagrees with the hits (e.g. T403 on an
+///   NCBI subsp. *intracellulare* hit), is mixed, `N`, A or G, or the read lacks the anchors.
+///
+/// The base alone names nothing: other *M. avium* complex species carry T or C as well, and
+/// in GTDB genomes the alleles don't follow the NCBI subspecies labels throughout.
+fn m_intracellulare_call(hits: &[&SeqIdHit]) -> Option<String> {
+    let ties = tied_hits(hits);
+    if ties.is_empty() || !ties.iter().all(|hit| is_m_intracellulare(&hit.description)) {
+        return None;
+    }
+    let supports_chimaera = |hit: &&SeqIdHit| {
+        is_m_chimaera(&hit.description)
+            || (hit.source == RefSource::Gtdb
+                && is_m_intracellulare_subsp_intracellulare(&hit.description))
+    };
+    let supports_intracellulare =
+        |hit: &&SeqIdHit| is_m_intracellulare_subsp_intracellulare(&hit.description);
+    let name = match ties.first()?.rrs_position_403_opt {
+        Some(RrsPosition403::T403) if ties.iter().any(supports_chimaera) => DESC_SUBSP_CHIMAERA,
+        Some(RrsPosition403::C403) if ties.iter().any(supports_intracellulare) => {
+            DESC_SUBSP_INTRACELLULARE
+        }
+        _ => DESC_M_INTRACELLULARE,
+    };
+    Some(name.to_string())
 }
 
 /// `true` for the genes whose species call ([`species_from_covering_hits`]) needs all hits of
@@ -1925,6 +1968,7 @@ mod tests {
             ref_start: 0,
             erm41_position_28_opt: None,
             rrs3end_position_1248_opt: None,
+            rrs_position_403_opt: None,
             rrl_position_2058_2059_opt: None,
             rrl_hidden_peak_opt: None,
         }
@@ -2150,6 +2194,119 @@ mod tests {
         );
     }
 
+    /// A 16S hit of `source` with the given position-403 call.
+    fn hit_403(
+        description: &str,
+        source: RefSource,
+        position_403: Option<RrsPosition403>,
+    ) -> SeqIdHit {
+        SeqIdHit {
+            source,
+            rrs_position_403_opt: position_403,
+            ..hit(description, 99.9)
+        }
+    }
+
+    #[test]
+    fn m_intracellulare_named_by_subspecies_from_position_403() {
+        use RrsPosition403::{A403, C403, T403, Undetermined};
+        let call = |hits: &[SeqIdHit]| {
+            species_call(Some(Ab1Gene::Rrs16S), &hits.iter().collect::<Vec<_>>())
+        };
+        let ncbi = |description: &str, position_403| {
+            hit_403(description, RefSource::Ncbi, position_403)
+        };
+        let gtdb = |description: &str, position_403| {
+            hit_403(description, RefSource::Gtdb, position_403)
+        };
+        let chimaera = Some(DESC_SUBSP_CHIMAERA);
+        let intracellulare = Some(DESC_SUBSP_INTRACELLULARE);
+        let species = Some(DESC_M_INTRACELLULARE);
+
+        // NCBI: the top hit and the base must agree.
+        for desc in [
+            "Mycobacterium chimaera",
+            "Mycobacterium intracellulare subsp. chimaera",
+        ] {
+            assert_eq!(call(&[ncbi(desc, Some(T403))]).as_deref(), chimaera, "{desc}");
+            assert_eq!(call(&[ncbi(desc, Some(C403))]).as_deref(), species, "{desc}");
+        }
+        for desc in [
+            "Mycobacterium intracellulare",
+            "Mycobacterium intracellulare subsp. intracellulare",
+        ] {
+            assert_eq!(
+                call(&[ncbi(desc, Some(C403))]).as_deref(),
+                intracellulare,
+                "{desc}"
+            );
+            assert_eq!(call(&[ncbi(desc, Some(T403))]).as_deref(), species, "{desc}");
+        }
+        // A tie of both subspecies: the base decides.
+        let tie = |position_403| {
+            [
+                ncbi("Mycobacterium intracellulare", position_403),
+                ncbi("Mycobacterium chimaera", position_403),
+            ]
+        };
+        assert_eq!(call(&tie(Some(T403))).as_deref(), chimaera);
+        assert_eq!(call(&tie(Some(C403))).as_deref(), intracellulare);
+        // Mixed / N, another base or no anchors: the species only.
+        for position_403 in [Some(Undetermined), Some(A403), None] {
+            assert_eq!(call(&tie(position_403)).as_deref(), species, "{position_403:?}");
+        }
+        // Subsp. yongonense names the species only, whatever the base.
+        assert_eq!(
+            call(&[ncbi("Mycobacterium intracellulare subsp. yongonense", Some(C403))]).as_deref(),
+            species
+        );
+
+        // GTDB's M. intracellulare includes chimaera: the base decides.
+        assert_eq!(
+            call(&[gtdb("Mycobacterium intracellulare", Some(T403))]).as_deref(),
+            chimaera
+        );
+        assert_eq!(
+            call(&[gtdb("Mycobacterium intracellulare", Some(C403))]).as_deref(),
+            intracellulare
+        );
+        assert_eq!(
+            call(&[gtdb("Mycobacterium intracellulare", None)]).as_deref(),
+            species
+        );
+
+        // Other MAC species, alone or tied with M. intracellulare: the complex.
+        let mac = Some("M. avium complex (MAC)");
+        for other in [
+            "Mycobacterium paraintracellulare",
+            "Mycobacterium marseillense",
+        ] {
+            assert_eq!(call(&[ncbi(other, Some(T403))]).as_deref(), mac, "{other}");
+            assert_eq!(
+                call(&[
+                    ncbi("Mycobacterium chimaera", Some(T403)),
+                    ncbi(other, Some(T403))
+                ])
+                .as_deref(),
+                mac,
+                "{other}"
+            );
+        }
+        // A weaker M. intracellulare hit doesn't count.
+        let mut second = ncbi("Mycobacterium chimaera", Some(T403));
+        second.identity = 99.0;
+        assert_eq!(
+            call(&[ncbi("Mycobacterium marseillense", Some(T403)), second]).as_deref(),
+            mac
+        );
+        // Not for other genes.
+        let hits = [ncbi("Mycobacterium chimaera", Some(T403))];
+        assert_eq!(
+            species_call(Some(Ab1Gene::Rrl), &hits.iter().collect::<Vec<_>>()).as_deref(),
+            Some("M. avium complex (MAC)")
+        );
+    }
+
     fn call_16s(hits: &[(&str, f32)]) -> Option<String> {
         let hits: Vec<SeqIdHit> = hits.iter().map(|&(d, i)| hit(d, i)).collect();
         species_from_16s_hits(&hits.iter().collect::<Vec<_>>())
@@ -2182,6 +2339,12 @@ mod tests {
         assert_eq!(
             call_16s(&[("Mycobacterium yongonense", 99.0)]),
             Some("M. avium complex (MAC)".to_string())
+        );
+        // The 16S species call names M. intracellulare (`m_intracellulare_call`) ahead of these.
+        let hits: Vec<SeqIdHit> = vec![hit("Mycobacterium yongonense", 99.0)];
+        assert_eq!(
+            species_call(Some(Ab1Gene::Rrs16S), &hits.iter().collect::<Vec<_>>()).as_deref(),
+            Some(DESC_M_INTRACELLULARE)
         );
         assert_eq!(
             call_16s(&[("Mycobacteroides abscessus subsp. massiliense", 99.0)]),
@@ -2557,6 +2720,7 @@ mod tests {
                 ref_start: 0,
                 erm41_position_28_opt: None,
                 rrs3end_position_1248_opt: None,
+                rrs_position_403_opt: None,
                 rrl_position_2058_2059_opt: None,
                 rrl_hidden_peak_opt: None,
             }],

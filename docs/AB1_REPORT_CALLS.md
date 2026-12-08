@@ -195,6 +195,20 @@ empty both for wild-type reads and for reads that do not reach the sites (the us
 
 **Susceptible**: `R` if a resistance allele is read, otherwise empty. Never `S`.
 
+**Species columns**: as in 2.2, except for *M. intracellulare* (NCBI taxid 1767, any subspecies, also under the old
+names *M. chimaera* and *M. yongonense*). If every tied top hit is *M. intracellulare*, the column names the species,
+and the subspecies from 16S position 403 (Soetaert et al. 2016; H37Rv rrs nt 455), read between two fixed flanks like
+the position calls above:
+
+| Position 403 | Tied top hits | Species column |
+|---|---|---|
+| `T` | include subsp. *chimaera* (NCBI), or *M. intracellulare* (GTDB, whose species includes chimaera) | `Mycobacterium intracellulare subsp. chimaera` |
+| `C` | include subsp. *intracellulare* or *M. intracellulare* without subspecies | `Mycobacterium intracellulare subsp. intracellulare` |
+| anything else: the base disagrees with the hits, is mixed, `N`, `A` or `G`, the flanks are missing, or the hits are subsp. *yongonense* | | `Mycobacterium intracellulare` |
+
+The base alone names nothing: other MAC species (for example *M. marseillense*) also carry `T`, so a tie with another
+species keeps `M. avium complex (MAC)`.
+
 ### 2.4 16S 3'-End
 
 **Calls**: position 1248, then the same aminoglycoside sites and tag forms as in 2.3.
