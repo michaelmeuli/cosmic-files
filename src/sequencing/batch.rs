@@ -401,7 +401,9 @@ fn poor_read_reason(seq: Option<&[u8]>, qual: Option<&[u8]>) -> Option<String> {
 /// 56: 16S reads whose top hits are all *M. intracellulare* (taxid 1767) are named
 ///     "Mycobacterium intracellulare", by subspecies (chimaera / intracellulare) when 16S
 ///     position 403 agrees with the hits (`m_intracellulare_call`).
-pub(crate) const ANALYSIS_VERSION: u32 = 56;
+/// 57: the MAC label only for exact ties between different MAC species; a single best MAC
+///     species is named (`mycobacterial_call`).
+pub(crate) const ANALYSIS_VERSION: u32 = 57;
 
 impl SampleSusceptibilityRecord {
     /// Highest identity over both reference sources; the report filters on this, so targets
@@ -694,13 +696,37 @@ pub(crate) fn species_from_16s_hits(hits: &[&SeqIdHit]) -> Option<String> {
     (!names.is_empty()).then(|| names.join("/"))
 }
 
-/// Name of tied Mycobacteriaceae 16S hits: 16S does not separate the members of a complex, so if
-/// any of them belongs to a species group ([`species_group`], cosmic-seq `species_groups.tsv`),
-/// the call is the group alone, e.g. "M. kansasii complex", and tied species in no group are left
-/// out. A tie that spans several groups reads "Mycobacterium sp.". Ties without any group are
-/// joined by epithet as in [`join_epithets`]. Hits in [`UNGROUPED_16S_ACCESSIONS`] count as
-/// having no group.
+/// Species of a hit for telling tied species apart: *M. avium* (taxid 1764) and
+/// *M. intracellulare* (taxid 1767) count as one species whatever subspecies or former species
+/// name the defline uses; others by [`canonical_binomial`].
+fn species_key(hit: &SeqIdHit) -> Option<String> {
+    if is_m_avium(&hit.description) {
+        Some("Mycobacterium avium".to_string())
+    } else if is_m_intracellulare(&hit.description) {
+        Some(DESC_M_INTRACELLULARE.to_string())
+    } else {
+        canonical_binomial(&hit.description)
+    }
+}
+
+/// Name of tied Mycobacteriaceae hits (exact ties, [`TIE_IDENTITY`]). If they are all one
+/// species ([`species_key`]) of the *M. avium* complex, that species is named, e.g.
+/// "Mycobacterium colombiense": the MAC label is only the fallback for a tie between different
+/// species. Otherwise, since 16S does not separate the members of a complex, if any of them
+/// belongs to a species group ([`species_group`], cosmic-seq `species_groups.tsv`), the call is
+/// the group alone, e.g. "M. kansasii complex", and tied species in no group are left out. A tie
+/// that spans several groups reads "Mycobacterium sp.". Ties without any group are joined by
+/// epithet as in [`join_epithets`]. Hits in [`UNGROUPED_16S_ACCESSIONS`] count as having no
+/// group (but as a species of their own, so a tie with them stays a tie).
 fn mycobacterial_call(ties: &[&SeqIdHit]) -> Option<String> {
+    let mut keys: Vec<Option<String>> = ties.iter().map(|hit| species_key(hit)).collect();
+    keys.dedup();
+    if let [Some(key)] = keys.as_slice()
+        && species_group(key).is_some()
+        && species_group(key) == species_group("Mycobacterium avium")
+    {
+        return Some(key.clone());
+    }
     let mut groups: Vec<&str> = Vec::new();
     for label in ties
         .iter()
@@ -2275,13 +2301,17 @@ mod tests {
             species
         );
 
-        // Other MAC species, alone or tied with M. intracellulare: the complex.
+        // Other MAC species: named alone, the complex when tied with M. intracellulare.
         let mac = Some("M. avium complex (MAC)");
         for other in [
             "Mycobacterium paraintracellulare",
             "Mycobacterium marseillense",
         ] {
-            assert_eq!(call(&[ncbi(other, Some(T403))]).as_deref(), mac, "{other}");
+            assert_eq!(
+                call(&[ncbi(other, Some(T403))]).as_deref(),
+                Some(other),
+                "{other}"
+            );
             assert_eq!(
                 call(&[
                     ncbi("Mycobacterium chimaera", Some(T403)),
@@ -2297,14 +2327,68 @@ mod tests {
         second.identity = 99.0;
         assert_eq!(
             call(&[ncbi("Mycobacterium marseillense", Some(T403)), second]).as_deref(),
-            mac
+            Some("Mycobacterium marseillense")
         );
-        // Not for other genes.
+        // Other genes name the species, without the subspecies.
         let hits = [ncbi("Mycobacterium chimaera", Some(T403))];
         assert_eq!(
             species_call(Some(Ab1Gene::Rrl), &hits.iter().collect::<Vec<_>>()).as_deref(),
-            Some("M. avium complex (MAC)")
+            species
         );
+    }
+
+    #[test]
+    fn mac_label_only_for_ties_of_different_species() {
+        let mac = Some("M. avium complex (MAC)");
+        for gene in [
+            Ab1Gene::Rrs16S,
+            Ab1Gene::Rrl,
+            Ab1Gene::RrlMtb,
+            Ab1Gene::RrsMtb,
+        ] {
+            let call = |hits: &[(&str, f32)]| {
+                let hits: Vec<SeqIdHit> = hits.iter().map(|&(d, i)| hit(d, i)).collect();
+                species_call(Some(gene), &hits.iter().collect::<Vec<_>>())
+            };
+            for species in [
+                "Mycobacterium colombiense",
+                "Mycobacterium marseillense",
+                "Mycobacterium paraintracellulare",
+            ] {
+                assert_eq!(
+                    call(&[(species, 99.5)]).as_deref(),
+                    Some(species),
+                    "{gene:?}"
+                );
+                // The same species twice is still one species.
+                assert_eq!(
+                    call(&[(species, 99.5), (species, 99.5)]).as_deref(),
+                    Some(species),
+                    "{gene:?}"
+                );
+                // A weaker second MAC species doesn't make a tie.
+                assert_eq!(
+                    call(&[(species, 99.5), ("Mycobacterium arosiense", 99.4)]).as_deref(),
+                    Some(species),
+                    "{gene:?}"
+                );
+            }
+            assert_eq!(
+                call(&[
+                    ("Mycobacterium colombiense", 99.5),
+                    ("Mycobacterium marseillense", 99.5),
+                ])
+                .as_deref(),
+                mac,
+                "{gene:?}"
+            );
+            // Other complexes keep their label for a single species.
+            assert_eq!(
+                call(&[("Mycobacterium kansasii", 99.5)]).as_deref(),
+                Some("M. kansasii complex"),
+                "{gene:?}"
+            );
+        }
     }
 
     fn call_16s(hits: &[(&str, f32)]) -> Option<String> {
@@ -2321,24 +2405,25 @@ mod tests {
             ]),
             Some("M. kansasii complex".to_string())
         );
+        // A single best MAC species is named; the MAC label is for ties of different species.
         assert_eq!(
             call_16s(&[
                 ("Mycobacterium intracellulare", 99.5),
                 ("Mycobacterium szulgai", 98.0)
             ]),
-            Some("M. avium complex (MAC)".to_string())
+            Some(DESC_M_INTRACELLULARE.to_string())
         );
-        // NCBI subspecies still named as species in old deflines belong to the species' group.
+        // NCBI subspecies still named as species in old deflines count as their species.
         assert_eq!(
             call_16s(&[
                 ("Mycobacterium intracellulare", 99.6),
                 ("Mycobacterium chimaera", 99.6)
             ]),
-            Some("M. avium complex (MAC)".to_string())
+            Some(DESC_M_INTRACELLULARE.to_string())
         );
         assert_eq!(
             call_16s(&[("Mycobacterium yongonense", 99.0)]),
-            Some("M. avium complex (MAC)".to_string())
+            Some(DESC_M_INTRACELLULARE.to_string())
         );
         // The 16S species call names M. intracellulare (`m_intracellulare_call`) ahead of these.
         let hits: Vec<SeqIdHit> = vec![hit("Mycobacterium yongonense", 99.0)];
