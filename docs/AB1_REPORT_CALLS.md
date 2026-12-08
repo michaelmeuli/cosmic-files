@@ -182,7 +182,10 @@ A resistance allele at 2057, 2069 or 2082 with wild-type 2058/2059 gives `R` and
 
 **Species columns**: the complex of the tied top hits (for example `M. avium complex (MAC)` or
 `M. chelonae/abscessus complex`, without a subspecies), `Mycobacterium sp.` if the tie spans several complexes, and the
-tied species only when none belongs to a complex. If every tied top hit is *M. avium* (NCBI taxid 1764, any
+tied species only when none belongs to a complex. `M. avium complex (MAC)` is used only when different MAC species tie
+exactly; if the tied top hits are all one MAC species, the column names it (for example `Mycobacterium colombiense`;
+*M. intracellulare* deflines of any subspecies count as `Mycobacterium intracellulare`). If every tied top hit is
+*M. avium* (NCBI taxid 1764, any
 subspecies), the column reads `Mycobacterium avium` instead of the MAC label; the same holds for every gene except the
 16S 3′ end.
 
