@@ -289,6 +289,22 @@ fn canonical_binomial(description: &str) -> Option<String> {
     Some(format!("{genus} {epithet}"))
 }
 
+/// [`canonical_binomial`] forms of NCBI taxon *Mycobacterium avium* (taxid 1764): the species
+/// ("Mycobacterium avium subsp. …" reduces to it) and the former species names of its subspecies
+/// hominissuis, paratuberculosis and silvaticum (`ncbi_name` column of `species_groups.tsv`).
+const M_AVIUM_TAXON: &[&str] = &[
+    "Mycobacterium avium",
+    "Mycobacterium hominissuis",
+    "Mycobacterium paratuberculosis",
+    "Mycobacterium silvaticum",
+];
+
+/// `true` for a hit description of *M. avium* (NCBI taxid 1764, [`M_AVIUM_TAXON`]), any
+/// subspecies; other members of the *M. avium* complex give `false`.
+pub(crate) fn is_m_avium(description: &str) -> bool {
+    canonical_binomial(description).is_some_and(|b| M_AVIUM_TAXON.contains(&b.as_str()))
+}
+
 /// Species whose resistance catalogue applies to a hit description: its [`canonical_binomial`],
 /// with NCBI's species names for the *M. abscessus* subspecies ("Mycobacterium massiliense",
 /// "Mycobacterium bolletii") mapped to *M. abscessus*.

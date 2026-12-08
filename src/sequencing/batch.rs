@@ -28,7 +28,7 @@ use super::{
     erm41::{Erm41SusceptibilityCalls, identify_sequence_erm41, is_susceptible_erm41},
     hits_from,
     hsp65::identify_sequence_hsp65,
-    is_mycobacteriaceae, parse_ab1_quality, parse_ab1_sequence,
+    is_m_avium, is_mycobacteriaceae, parse_ab1_quality, parse_ab1_sequence,
     pnca::{PncaSusceptibilityCalls, identify_sequence_pnca, is_susceptible_pnca},
     retain_cacheable,
     rpob::{RpobSusceptibilityCalls, identify_sequence_rpob, is_susceptible_rpob},
@@ -396,7 +396,7 @@ fn poor_read_reason(seq: Option<&[u8]>, qual: Option<&[u8]>) -> Option<String> {
 ///     listed.
 /// 53: 16S ties beyond the top 10 and the hits behind the SNP and 3'-end calls are kept;
 ///     rrl / Mtb rrs species coverage is measured against the longest span.
-pub(crate) const ANALYSIS_VERSION: u32 = 54;
+pub(crate) const ANALYSIS_VERSION: u32 = 55;
 
 impl SampleSusceptibilityRecord {
     /// Highest identity over both reference sources; the report filters on this, so targets
@@ -449,10 +449,20 @@ pub(crate) fn species_call(gene: Option<Ab1Gene>, hits: &[&SeqIdHit]) -> Option<
         Some(Ab1Gene::Rrs3End) => species_from_16s3end(hits, &[]),
         Some(Ab1Gene::RpoB(_)) => species_from_rpob_hits(hits),
         Some(_) if named_from_all_hits(gene) => species_from_covering_hits(hits),
-        _ => hits
-            .first()
-            .map(|h| display_description(&h.description).into_owned()),
+        _ => m_avium_call(hits).or_else(|| {
+            hits.first()
+                .map(|h| display_description(&h.description).into_owned())
+        }),
     }
+}
+
+/// "Mycobacterium avium" if every top tied hit ([`tied_hits`]) is *M. avium* (NCBI taxid 1764,
+/// any subspecies; [`is_m_avium`]), whatever the gene. `None` otherwise, e.g. for a tie that
+/// also holds another *M. avium* complex species.
+fn m_avium_call(hits: &[&SeqIdHit]) -> Option<String> {
+    let ties = tied_hits(hits);
+    (!ties.is_empty() && ties.iter().all(|hit| is_m_avium(&hit.description)))
+        .then(|| "Mycobacterium avium".to_string())
 }
 
 /// `true` for the genes whose species call ([`species_from_covering_hits`]) needs all hits of
@@ -625,6 +635,9 @@ const UNGROUPED_16S_ACCESSIONS: &[&str] = &["GCF_003284975.1"];
 /// other families by genus alone ([`display_description`], e.g. "Corynebacterium sp."), and all
 /// names are joined by "/", Mycobacteriaceae first.
 pub(crate) fn species_from_16s_hits(hits: &[&SeqIdHit]) -> Option<String> {
+    if let Some(avium) = m_avium_call(hits) {
+        return Some(avium);
+    }
     let (family, others): (Vec<&SeqIdHit>, Vec<&SeqIdHit>) = tied_hits(hits)
         .into_iter()
         .partition(|hit| is_mycobacteriaceae(&hit.description));
@@ -775,6 +788,9 @@ fn resolve_rrs3end_species(records: &mut [SampleSusceptibilityRecord]) {
 /// subspecies are named like erm(41) ([`super::abscessus_subspecies_desc`]), hits outside
 /// Mycobacteriaceae by genus alone ([`display_description`]).
 pub(crate) fn species_from_rpob_hits(hits: &[&SeqIdHit]) -> Option<String> {
+    if let Some(avium) = m_avium_call(hits) {
+        return Some(avium);
+    }
     hits.first().map(|hit| {
         super::abscessus_subspecies_desc(&hit.description).map_or_else(
             || display_description(&hit.description).into_owned(),
@@ -2076,6 +2092,64 @@ mod tests {
         }
     }
 
+    #[test]
+    fn species_m_avium_when_all_top_hits_are_taxid_1764() {
+        let call = |gene: Ab1Gene, hits: &[(&str, f32)]| {
+            let hits: Vec<SeqIdHit> = hits.iter().map(|&(d, i)| hit(d, i)).collect();
+            species_call(Some(gene), &hits.iter().collect::<Vec<_>>())
+        };
+        let avium = Some("Mycobacterium avium".to_string());
+        assert_eq!(
+            call(
+                Ab1Gene::Rrs16S,
+                &[
+                    ("Mycobacterium avium", 100.0),
+                    ("Mycobacterium avium subsp. paratuberculosis", 100.0),
+                    ("Mycobacterium intracellulare", 99.0),
+                ]
+            ),
+            avium
+        );
+        // Another MAC species in the tie keeps the complex.
+        assert_eq!(
+            call(
+                Ab1Gene::Rrs16S,
+                &[
+                    ("Mycobacterium avium", 100.0),
+                    ("Mycobacterium intracellulare", 100.0),
+                ]
+            ),
+            Some("M. avium complex (MAC)".to_string())
+        );
+        assert_eq!(
+            call(
+                Ab1Gene::RpoB(RpoBRegion::Ntm),
+                &[("Mycobacterium avium subsp. hominissuis", 99.5)]
+            ),
+            avium
+        );
+        assert_eq!(
+            call(
+                Ab1Gene::Hsp65,
+                &[
+                    ("Mycobacterium avium", 99.0),
+                    ("Mycobacterium hominissuis", 99.0),
+                ]
+            ),
+            avium
+        );
+        assert_eq!(
+            call(
+                Ab1Gene::RpoB(RpoBRegion::Ntm),
+                &[
+                    ("Mycobacterium avium subsp. hominissuis", 99.0),
+                    ("Mycobacterium colombiense", 99.0),
+                ]
+            ),
+            Some("Mycobacterium avium subsp. hominissuis".to_string())
+        );
+    }
+
     fn call_16s(hits: &[(&str, f32)]) -> Option<String> {
         let hits: Vec<SeqIdHit> = hits.iter().map(|&(d, i)| hit(d, i)).collect();
         species_from_16s_hits(&hits.iter().collect::<Vec<_>>())
@@ -2092,7 +2166,7 @@ mod tests {
         );
         assert_eq!(
             call_16s(&[
-                ("Mycobacterium avium", 99.5),
+                ("Mycobacterium intracellulare", 99.5),
                 ("Mycobacterium szulgai", 98.0)
             ]),
             Some("M. avium complex (MAC)".to_string())

@@ -162,6 +162,7 @@ without a named constant.
 | `DESC_MASSILIENSE` | `M. abscessus subsp. massiliense` | [mod.rs](../src/sequencing/mod.rs) | Same. A top hit with exactly this description is reported susceptible. |
 | `MYCOBACTERIUM_SYNONYMS` | `Mycobacteroides`, `Mycolicibacterium`, `Mycolicibacter`, `Mycolicibacillus` | [mod.rs](../src/sequencing/mod.rs) | Genera read as *Mycobacterium* in the species-group lookup. Keep in sync with cosmic-seq `cosmic_seq/names.py`. |
 | `UNGROUPED_16S_ACCESSIONS` | `GCF_003284975.1` | [batch.rs](../src/sequencing/batch.rs) | References whose group-named species calls (16S, rrs Mtb, rrl) get no species group (GTDB *M. europaeum_A*, see [REFERENCES.md](REFERENCES.md#species-groups-16s-rrs-mtb-and-rrl)). |
+| `M_AVIUM_TAXON` | *M. avium*, *hominissuis*, *paratuberculosis*, *silvaticum* | [mod.rs](../src/sequencing/mod.rs) | NCBI taxid 1764 (*M. avium* and its subspecies): when every tied top hit is one of them, the species call is "Mycobacterium avium" (all genes but the 16S 3′ end). |
 | `MIN_SPECIES_SPAN_SHARE` | 0.95 | [batch.rs](../src/sequencing/batch.rs) | Share of the longest reference span (among hits ≥ 96 %) a hit needs to count for an rrs Mtb or rrl species call. |
 
 The `DESC_*` strings are compared exactly, in the verdicts and in the preview code. Changing one
@@ -171,7 +172,7 @@ can silently change calls.
 
 | Name | Value | Defined in | Meaning |
 |---|---|---|---|
-| `ANALYSIS_VERSION` | 53 | [batch.rs](../src/sequencing/batch.rs) | Version of the analysis stored with cached records (see §1). |
+| `ANALYSIS_VERSION` | 55 | [batch.rs](../src/sequencing/batch.rs) | Version of the analysis stored with cached records (see §1). |
 | `MIN_REPORT_READ_LEN` | 100 | [batch.rs](../src/sequencing/batch.rs) | Fewer bases after quality trimming make a read poor: no species, verdict or calls in the reports. |
 | `MIN_REPORT_MEAN_QUALITY` | 20.0 | [batch.rs](../src/sequencing/batch.rs) | A lower mean quality of the trimmed read makes it poor. |
 | `SCHEMA_VERSION` | 1 | [disk_cache.rs](../src/sequencing/disk_cache.rs) | SQLite table layout. A database with another `user_version` is recreated. |

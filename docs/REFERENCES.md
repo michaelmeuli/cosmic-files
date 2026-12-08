@@ -160,6 +160,9 @@ rrl Mtb hits in the reports, from
 
 Rules:
 
+- If all tied hits are *M. avium* (NCBI taxid 1764, any subspecies: `M_AVIUM_TAXON`), the call is
+  "Mycobacterium avium", not the MAC label. The same applies to every other gene except the 16S
+  3′ end, so rpoB and hsp65 subspecies hits also read "Mycobacterium avium".
 - If any tied mycobacterial hit has a group, tied mycobacterial species without one are left out.
 - The table's *Corynebacterium* and *Nocardia* rows are not used: those hits are named "Genus sp.".
 - A tie across groups names none of them: "Mycobacterium sp.".
