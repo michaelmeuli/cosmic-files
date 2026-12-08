@@ -41,7 +41,7 @@ line for the new version to the history in the constant's doc comment. More chec
 | `RRL_SECONDARY_PEAK_RATIO` | 0.25 | [rrl.rs](../src/sequencing/rrl.rs) | A second trace peak at rrl 2058/2059 of at least this fraction of the stronger signal gives a mixed-read warning. Set on few reads. |
 | `PEAK_SEARCH_SCANS` | 3 scans | [rrl.rs](../src/sequencing/rrl.rs) | Scans on either side of a called peak searched for each channel's local maximum. |
 | `MAX_HITS_PER_SOURCE` | 10 | [mod.rs](../src/sequencing/mod.rs) | Top hits kept per reference source (NCBI, GTDB); `truncate_per_source` adds the hits the calls need. The preview lists at most this many. |
-| `TIE_IDENTITY` | 0.1 | [batch.rs](../src/sequencing/batch.rs) | Hits within this many percentage points of the best 16S hit are reported together. |
+| `TIE_IDENTITY` | 0 | [batch.rs](../src/sequencing/batch.rs) | Hits within this many percentage points of the best 16S hit are reported together (0: only exact ties). |
 | `MIN_H37RV_IDENTITY` | 80 | [rpob.rs](../src/sequencing/rpob.rs), [rrl_mtb.rs](../src/sequencing/rrl_mtb.rs), [rrs_mtb.rs](../src/sequencing/rrs_mtb.rs) | Minimum identity to the H37Rv reference for any Mtb call; one constant per module. NTM reads align at about 85–92 % and are still called, flagged by `species_validated`. Independent of `MIN_SEQ_ID_IDENTITY`. |
 | `MIN_RPOB_REF_LEN` | 400 bp | [mod.rs](../src/sequencing/mod.rs) | Minimum length of NTM-region rpoB references. Not applied to the Mtb regions, whose amplicons are shorter by design. |
 | `MIN_PNCA_REF_LEN` | 500 bp | [mod.rs](../src/sequencing/mod.rs) | Minimum length of pncA references. |
