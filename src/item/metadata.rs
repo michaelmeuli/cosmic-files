@@ -3,6 +3,7 @@ use std::path::PathBuf;
 use std::time::{Duration, SystemTime};
 
 use crate::sequencing::erm41::Erm41Position28;
+use crate::sequencing::rrs::RrsPosition403;
 use crate::sequencing::rrl::RrlPosition2058_2059;
 use crate::sequencing::rrs3end::Rrs3EndPosition1248;
 use crate::sequencing::tb_data::TbProfilerJson;
@@ -228,6 +229,17 @@ impl ItemMetadata {
                 .and_then(|s| s.seq_id_hits.first()?.rrs3end_position_1248_opt)
                 .unwrap_or(Rrs3EndPosition1248::Undetermined),
             _ => Rrs3EndPosition1248::Undetermined,
+        }
+    }
+
+    /// 16S position-403 call of the read (the same on every hit), or `None` if the read has no
+    /// such site (anchors not found, not a 16S read, or no sequence data yet).
+    pub fn rrs_position_403_call(&self) -> Option<RrsPosition403> {
+        match self {
+            Self::Path { sequence_opt, .. } => {
+                sequence_opt.as_ref()?.seq_id_hits.first()?.rrs_position_403_opt
+            }
+            _ => None,
         }
     }
 

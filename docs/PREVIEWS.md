@@ -62,7 +62,7 @@ alignments below 96% identity**. The NTM rpoB pane shows this for a source with 
 | **erm(41)** | Identity to the three *M. abscessus* subspecies references | Position 28, loss-of-function SNPs, chromatogram around position 28 | Macrolide: susceptible or inducible resistance, with overrides |
 | **hsp65** | 16S call of the same sample; NCBI and GTDB hits | none | none |
 | **rpoB** | 16S call of the same sample; rpoB call per source; *M. chelonae* note when 16S and rpoB support it | Mtb regions only: WHO-catalogue sites | Mtb regions only: rifampicin |
-| **16S** | Own 16S call per source; NCBI and GTDB hits | Covered rrs aminoglycoside SNPs, between the two sections; if none is covered, a note that resistance is not assessed | none |
+| **16S** | Own 16S call per source; NCBI and GTDB hits | Position 403 (*M. intracellulare* subsp. *chimaera* T / subsp. *intracellulare* C) with its chromatogram, for reads that reach it; covered rrs aminoglycoside SNPs, between the two sections; if none is covered, a note that resistance is not assessed | none |
 | **16S 3′ end** | 16S call of the same sample; *marinum* / *ulcerans* note | Position 1248, rrs SNPs, chromatogram, hits per source | none |
 | **rrs Mtb** | Hits per source | WHO-catalogue bases at H37Rv 1401, 1402, 1403, 1483, 1484 | Aminoglycoside / capreomycin: resistant, or "no resistance mutation found" without a verdict |
 | **rrl Mtb** | Hits per source | H37Rv rrl positions from the WHO catalogue and protocol 32.43604 | Linezolid: resistant (with the source), or "no resistance mutation found" without a verdict |
@@ -84,8 +84,13 @@ Notes:
 
 ## 5. Chromatogram views
 
-The erm(41), rrl and 16S 3′-end panes show the trace around their diagnostic position. The
-window is found with the same anchors as the call, so it is missing when the anchor isn't found.
+The erm(41), rrl, 16S (position 403) and 16S 3′-end panes show the trace around their
+diagnostic position. erm(41) and rrl find the window with the same exact anchors as the call, so
+it is missing when an anchor isn't found. The two 16S windows (positions 403 and 1248) allow up to
+two mismatches over both anchors, a mixed basecall that includes the anchor base counting as a
+match (`find_base_between_anchors_tolerant` in `mod.rs`): real reads often have a mixed call or a
+species variant inside an anchor. There the trace is shown even if the call (exact anchors) is
+missing or "undetermined".
 Window sizes are listed in
 [SEQUENCING_CONSTANTS.md](SEQUENCING_CONSTANTS.md#chromatogram-display-windows). The view state
 (`*_view_state_opt` in `Ab1Channels`) lets the pane zoom to the position.

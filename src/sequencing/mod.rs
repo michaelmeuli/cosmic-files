@@ -100,7 +100,7 @@ use pnca::{PncaSnpCall, PncaSusceptibilityCalls};
 use rpob::{RpobSnpCall, RpobSusceptibilityCalls};
 use rrl::{RrlPosition2058_2059, RrlSnpCall, RrlSusceptibilityCalls};
 use rrl_mtb::{RrlMtbSnpCall, RrlMtbSusceptibilityCalls};
-use rrs::{RrsSnpCall, RrsSusceptibilityCalls};
+use rrs::{RrsPosition403, RrsSnpCall, RrsSusceptibilityCalls};
 use rrs_mtb::{RrsMtbSnpCall, RrsMtbSusceptibilityCalls};
 use rrs3end::{Rrs3EndPosition1248, RrsSnpCall3End, RrsSusceptibilityCalls3End};
 
@@ -165,6 +165,17 @@ const ERM41_ANCHOR_R: &[u8] = b"GGGGCTGGTATCCGCTCACT";
 const RRS3END_ANCHOR_L: &[u8] = b"ACATGCTACAATGGCCGGT";
 /// Flanks 16S position 1248 on the right.
 const RRS3END_ANCHOR_R: &[u8] = b"CAAAGGGCTGCGATGCCGCG";
+
+/// Flanks 16S position 403 on the left. Position 403 is the numbering of Soetaert et al. 2016
+/// (J Med Microbiol 65:1307); in H37Rv rrs (`res/sequences/rrs/rrs_h37rv.fasta`) it is nt 455.
+/// The base between the two anchors is the only 16S difference between
+/// *M. intracellulare* subsp. *intracellulare* (C, ATCC 13950) and subsp. *chimaera* (T, type
+/// strain genomes GCF_002219285.1, GCF_001938095.1, GCF_025822785.1, GCF_002101575.1).
+/// Both anchors are conserved in the GTDB *M. avium* complex genomes; H37Rv differs in the
+/// right one, so *M. tuberculosis* complex reads get no call.
+const RRS403_ANCHOR_L: &[u8] = b"CTTTCACCATCGACGAAGGT";
+/// Flanks 16S position 403 on the right.
+const RRS403_ANCHOR_R: &[u8] = b"CGGGTTTTCTCGGATTGACG";
 
 /// Flanks 23S positions 2058/2059 (*E. coli* numbering) on the left: the two bases after it are
 /// read as the macrolide-resistance position call ([`rrl`]).
@@ -304,6 +315,45 @@ const M_AVIUM_TAXON: &[&str] = &[
 pub(crate) fn is_m_avium(description: &str) -> bool {
     canonical_binomial(description).is_some_and(|b| M_AVIUM_TAXON.contains(&b.as_str()))
 }
+
+/// [`canonical_binomial`] forms of NCBI taxon *Mycobacterium intracellulare* (taxid 1767): the
+/// species ("Mycobacterium intracellulare subsp. …" reduces to it) and the former species names
+/// of its subspecies chimaera and yongonense (`ncbi_name` column of `species_groups.tsv`).
+/// *M. paraintracellulare* is a species of its own and not listed.
+const M_INTRACELLULARE_TAXON: &[&str] = &[
+    "Mycobacterium intracellulare",
+    "Mycobacterium chimaera",
+    "Mycobacterium yongonense",
+];
+
+/// `true` for a hit description of *M. intracellulare* (NCBI taxid 1767,
+/// [`M_INTRACELLULARE_TAXON`]), any subspecies.
+pub(crate) fn is_m_intracellulare(description: &str) -> bool {
+    canonical_binomial(description).is_some_and(|b| M_INTRACELLULARE_TAXON.contains(&b.as_str()))
+}
+
+/// `true` for a hit description of *M. intracellulare* subsp. *chimaera*, by its current name
+/// or as "Mycobacterium chimaera".
+pub(crate) fn is_m_chimaera(description: &str) -> bool {
+    is_m_intracellulare(description) && description.contains("chimaera")
+}
+
+/// `true` for a hit description of *M. intracellulare* that names neither subsp. *chimaera* nor
+/// subsp. *yongonense*: subsp. *intracellulare*, or the species without a subspecies (e.g. the
+/// type strain ATCC 13950).
+pub(crate) fn is_m_intracellulare_subsp_intracellulare(description: &str) -> bool {
+    is_m_intracellulare(description)
+        && !description.contains("chimaera")
+        && !description.contains("yongonense")
+}
+
+/// Species call of a 16S read whose top hit is *M. intracellulare* (taxid 1767) when position
+/// 403 can't settle the subspecies.
+pub const DESC_M_INTRACELLULARE: &str = "Mycobacterium intracellulare";
+/// Species call of a 16S read of *M. intracellulare* with T403.
+pub const DESC_SUBSP_CHIMAERA: &str = "Mycobacterium intracellulare subsp. chimaera";
+/// Species call of a 16S read of *M. intracellulare* with C403.
+pub const DESC_SUBSP_INTRACELLULARE: &str = "Mycobacterium intracellulare subsp. intracellulare";
 
 /// Species whose resistance catalogue applies to a hit description: its [`canonical_binomial`],
 /// with NCBI's species names for the *M. abscessus* subspecies ("Mycobacterium massiliense",
@@ -1414,6 +1464,92 @@ fn scan_window(center: usize, left: usize, right: usize, peak_locs: &[u16]) -> O
     Some((start_scan, end_scan))
 }
 
+/// Index in `read` of the single base between `left` and `right` (case-insensitive, exact
+/// match), and whether the read is reverse-complemented there: the forward anchors first, then
+/// their reverse complements. Every occurrence of the left anchor is tried, so a stray copy
+/// elsewhere doesn't hide the real site. Used for the position calls (16S 1248, 16S 403).
+fn find_base_between_anchors(read: &[u8], left: &[u8], right: &[u8]) -> Option<(usize, bool)> {
+    let exact = |read: &[u8], left: &[u8], right: &[u8]| {
+        read.windows(left.len())
+            .enumerate()
+            .filter(|(_, w)| w.eq_ignore_ascii_case(left))
+            .map(|(i, _)| i + left.len())
+            .find(|&pos| {
+                read.get(pos + 1..pos + 1 + right.len())
+                    .is_some_and(|r| r.eq_ignore_ascii_case(right))
+            })
+    };
+    if let Some(pos) = exact(read, left, right) {
+        return Some((pos, false));
+    }
+    exact(read, &reverse_complement(right), &reverse_complement(left)).map(|pos| (pos, true))
+}
+
+/// Mismatches [`find_base_between_anchors_tolerant`] allows over both anchors together.
+const ANCHOR_DISPLAY_MAX_MISMATCHES: usize = 2;
+
+/// Like [`find_base_between_anchors`], but for placing a chromatogram window only: up to
+/// [`ANCHOR_DISPLAY_MAX_MISMATCHES`] anchor bases may differ, and a mixed basecall (IUPAC code)
+/// that includes the anchor base counts as a match. Real reads often carry a mixed call or a
+/// species variant inside an anchor, so the exact search finds no site and the preview would
+/// show no chromatogram. The site with the fewest mismatches wins (forward first on a tie).
+fn find_base_between_anchors_tolerant(
+    read: &[u8],
+    left: &[u8],
+    right: &[u8],
+) -> Option<(usize, bool)> {
+    let span = left.len() + 1 + right.len();
+    let matches = |base: u8, anchor: u8| {
+        let anchor = anchor.to_ascii_uppercase();
+        iupac_bases(base).contains(&anchor)
+    };
+    let best = |read: &[u8], left: &[u8], right: &[u8]| {
+        read.windows(span)
+            .enumerate()
+            .filter_map(|(i, w)| {
+                let anchors = w[..left.len()]
+                    .iter()
+                    .zip(left)
+                    .chain(w[left.len() + 1..].iter().zip(right));
+                let mut mismatches = 0;
+                for (&base, &anchor) in anchors {
+                    if !matches(base, anchor) {
+                        mismatches += 1;
+                        if mismatches > ANCHOR_DISPLAY_MAX_MISMATCHES {
+                            return None;
+                        }
+                    }
+                }
+                Some((mismatches, i + left.len()))
+            })
+            .min_by_key(|&(mismatches, _)| mismatches)
+    };
+    let fwd = best(read, left, right);
+    let rev = best(read, &reverse_complement(right), &reverse_complement(left));
+    match (fwd, rev) {
+        (Some((f, pos)), Some((r, _))) if f <= r => Some((pos, false)),
+        (_, Some((_, pos))) => Some((pos, true)),
+        (Some((_, pos)), None) => Some((pos, false)),
+        (None, None) => None,
+    }
+}
+
+/// Chromatogram window around a single-base site found by
+/// [`find_base_between_anchors_tolerant`]: 10 bases on each side ([`scan_window`]; the anchors
+/// are longer than that, so a site that is found always has them). Returns
+/// `(start, end, is_reverse, base index)`.
+fn site_display_window(
+    bases: &[u8],
+    peak_locs: &[u16],
+    left_anchor: &[u8],
+    right_anchor: &[u8],
+) -> Option<(u16, u16, bool, u16)> {
+    const FLANK: usize = 10;
+    let (pos, is_reverse) = find_base_between_anchors_tolerant(bases, left_anchor, right_anchor)?;
+    let (start, end) = scan_window(pos, FLANK, FLANK, peak_locs)?;
+    Some((start, end, is_reverse, u16::try_from(pos).ok()?))
+}
+
 /// One entry of an ABIF file's tag directory.
 struct AbifEntry<'a> {
     /// Four-character tag name, e.g. `PBAS` (basecalls) or `DATA` (trace channels).
@@ -1594,6 +1730,14 @@ impl Ab1Channels {
             },
         );
 
+        let rrs403_view_state_opt = rrs::find_16s_403_display_window(&bases, &peak_locs).map(
+            |(start, end, is_reverse, pos403_base_idx)| Rrs403ViewState {
+                window: (start, end),
+                is_reverse,
+                pos403_base_idx,
+            },
+        );
+
         let rrl_ntm_view_state_opt = rrl::find_rrl_ntm_display_window(&bases, &peak_locs).map(
             |(start, end, is_reverse, snp_base_idx)| RrlNtmViewState {
                 window: (start, end),
@@ -1610,6 +1754,7 @@ impl Ab1Channels {
             erm41_view_state_opt,
             rrs3end_view_state_opt,
             rrl_ntm_view_state_opt,
+            rrs403_view_state_opt,
         })
     }
 }
@@ -1646,6 +1791,22 @@ pub struct Rrs3EndViewState {
     pub pos1248_base_idx: u16,
 }
 
+/// Chromatogram display parameters for 16S position 403 (*M. intracellulare* subsp.
+/// *chimaera* / subsp. *intracellulare*).
+///
+/// Built in [`Ab1Channels::from_bytes`] via [`rrs::find_16s_403_display_window`] when the
+/// [`RRS403_ANCHOR_L`] / [`RRS403_ANCHOR_R`] site is found in the basecall sequence. Stored
+/// inside [`Ab1Channels`] and used by the 16S preview.
+#[derive(Clone, Copy, Debug)]
+pub struct Rrs403ViewState {
+    /// Scan-index range (inclusive start, exclusive end) of the display window.
+    pub window: (u16, u16),
+    /// `true` when the reverse complement matched the anchors.
+    pub is_reverse: bool,
+    /// Index into `bases` / `peak_locs` that corresponds to position 403.
+    pub pos403_base_idx: u16,
+}
+
 /// Chromatogram display parameters for the rrl / NTM macrolide-resistance region.
 ///
 /// Built in [`Ab1Channels::from_bytes`] via [`rrl::find_rrl_ntm_display_window`]
@@ -1680,6 +1841,8 @@ pub struct Ab1Channels {
     pub rrs3end_view_state_opt: Option<Rrs3EndViewState>,
     /// Rrl/NTM view state; `None` when the anchor was not found in the basecall sequence.
     pub rrl_ntm_view_state_opt: Option<RrlNtmViewState>,
+    /// 16S position-403 view state; `None` when the site was not found in the basecall sequence.
+    pub rrs403_view_state_opt: Option<Rrs403ViewState>,
 }
 
 impl Ab1Channels {
@@ -1740,6 +1903,11 @@ pub struct SeqIdHit {
     /// 16S 3'-End position 1248 call (marinum/ulcerans discrimination); `None` for non-rrs3end
     /// targets.
     pub rrs3end_position_1248_opt: Option<Rrs3EndPosition1248>,
+    /// 16S position 403 call (*M. intracellulare* subsp. *chimaera* / subsp. *intracellulare*
+    /// discrimination, [`RrsPosition403`]), the same on every hit of a 16S read; `None` for other
+    /// targets and for 16S reads without both anchors.
+    #[serde(default)]
+    pub rrs_position_403_opt: Option<RrsPosition403>,
     /// rrl position 2058/2059 call; `None` for non-rrl targets.
     pub rrl_position_2058_2059_opt: Option<RrlPosition2058_2059>,
     /// A second trace peak at rrl 2058/2059 that the basecall doesn't show. A property of the
@@ -2390,6 +2558,7 @@ mod tests {
             ref_start: 0,
             erm41_position_28_opt: None,
             rrs3end_position_1248_opt: None,
+            rrs_position_403_opt: None,
             rrl_position_2058_2059_opt: None,
             rrl_hidden_peak_opt: None,
         };
@@ -2441,6 +2610,7 @@ mod tests {
             ref_start: 0,
             erm41_position_28_opt: None,
             rrs3end_position_1248_opt: None,
+            rrs_position_403_opt: None,
             rrl_position_2058_2059_opt: None,
             rrl_hidden_peak_opt: None,
         }

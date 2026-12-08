@@ -17,6 +17,7 @@ use crate::sequencing::erm41::{Erm41SusceptibilityCalls, is_susceptible_erm41_by
 use crate::sequencing::rrl::{RrlPosition2058_2059, RrlSusceptibilityCalls};
 use crate::sequencing::rrl_mtb::rrl_mtb_statement;
 use crate::sequencing::rrs_mtb::rrs_mtb_statement;
+use crate::sequencing::rrs::RrsPosition403;
 use crate::sequencing::rrs3end::Rrs3EndPosition1248;
 use crate::sequencing::{
     Ab1Channels, Ab1Read, MAX_HITS_PER_SOURCE, MIN_SEQ_ID_IDENTITY, MoreHits, RefSource, SeqData,
@@ -959,6 +960,57 @@ impl Item {
         details
     }
 
+    /// Position 403 of a 16S read (*M. intracellulare* subsp. *chimaera* T / subsp.
+    /// *intracellulare* C): the base and its chromatogram. Nothing for reads without the site
+    /// (other species, or a read that doesn't reach it).
+    fn push_position_403<'a>(&'a self, mut details: Details<'a>) -> Details<'a> {
+        let chrom = self
+            .metadata
+            .ab1_chromatogram()
+            .and_then(|c| Some((c, c.rrs403_view_state_opt?)));
+        let call = self.metadata.rrs_position_403_call();
+        if call.is_none() && chrom.is_none() {
+            return details;
+        }
+        details = details.push(widget::text::body(""));
+        // The base only: the species line above names the subspecies, and only when the top
+        // hits are M. intracellulare (`batch::m_intracellulare_call`).
+        let base = call.map_or("undetermined", RrsPosition403::base_label);
+        details = details.push(widget::text::heading(format!(
+            "16S position 403 = {base} (T: subsp. chimaera, C: subsp. intracellulare)"
+        )));
+        if let Some((chrom, view_state)) = chrom {
+            details = details.push(widget::text::body(
+                "Shown are 10 bases on each side of position 403 (Soetaert et al. 2016; H37Rv rrs \
+                 455), which is in bold.",
+            ));
+            if view_state.is_reverse {
+                details = details.push(widget::text::body("reverse complement"));
+            }
+            details = details.push(widget::text::body(""));
+            let canvas = widget::Canvas::new(ChromatogramProgram {
+                is_reverse: view_state.is_reverse,
+                display_window: Some(view_state.window),
+                highlighted_scans: chrom
+                    .peak_locs
+                    .get(view_state.pos403_base_idx as usize)
+                    .copied()
+                    .map(|v| vec![v])
+                    .unwrap_or_default(),
+                chrom,
+            })
+            .width(Length::Fill)
+            .height(Length::Fixed(200.0));
+            details = details.push(canvas);
+        } else {
+            details = details.push(widget::text::body(chromatogram_placeholder(
+                &self.metadata,
+                "16S position 403",
+            )));
+        }
+        details
+    }
+
     pub fn preview_16s(&self) -> Element<'_, Message> {
         let cosmic_theme::Spacing {
             space_xxxs,
@@ -974,7 +1026,7 @@ impl Item {
         let rrs_snp_count = best_snp_hit.map_or(0, |snp_hit| snp_hit.rrs_snp_calls.len());
 
         let mut column = widget::column::with_capacity(1).spacing(space_m);
-        let mut details = widget::column::with_capacity(32 + rrs_snp_count).spacing(space_xxxs);
+        let mut details = widget::column::with_capacity(40 + rrs_snp_count).spacing(space_xxxs);
         details = details.push(widget::text::heading(
             "32.43522-Mtb-Komplex NTM Kulturen Differenzierung (LC480-II)",
         ));
@@ -1026,6 +1078,7 @@ impl Item {
             details = push_species_calls(details, "16S", &RefSource::ALL, |source| {
                 species_call(Some(Ab1Gene::Rrs16S), &hits_from(&hits, source))
             });
+            details = self.push_position_403(details);
 
             details = push_source_section(details, &hits, RefSource::Ncbi, "16S");
             if let Some(snp_hit) = best_snp_hit {
