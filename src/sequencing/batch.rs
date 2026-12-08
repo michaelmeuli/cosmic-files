@@ -396,7 +396,7 @@ fn poor_read_reason(seq: Option<&[u8]>, qual: Option<&[u8]>) -> Option<String> {
 ///     listed.
 /// 53: 16S ties beyond the top 10 and the hits behind the SNP and 3'-end calls are kept;
 ///     rrl / Mtb rrs species coverage is measured against the longest span.
-pub(crate) const ANALYSIS_VERSION: u32 = 53;
+pub(crate) const ANALYSIS_VERSION: u32 = 54;
 
 impl SampleSusceptibilityRecord {
     /// Highest identity over both reference sources; the report filters on this, so targets
@@ -578,8 +578,8 @@ pub fn susceptibility_from_hits(hits: &[SeqIdHit]) -> (Option<bool>, Susceptibil
 }
 
 /// Identity window of a tie: hits within this many percentage points of the best hit are
-/// reported together.
-const TIE_IDENTITY: f32 = 0.1;
+/// reported together (0: only hits with exactly the best identity).
+const TIE_IDENTITY: f32 = 0.0;
 
 /// The best hit and the hits tied with it (`hits` sorted by identity, best first).
 pub(crate) fn tied_hits<'a>(hits: &[&'a SeqIdHit]) -> Vec<&'a SeqIdHit> {
@@ -2361,7 +2361,7 @@ mod tests {
         // marinum or ulcerans among the tied 16S hits; position 1248 picks the name.
         let sibling = [
             hit("Mycobacterium pseudoshottsii", 99.9),
-            hit("Mycobacterium ulcerans", 99.85),
+            hit("Mycobacterium ulcerans", 99.9),
         ];
         assert_eq!(
             call_3end(&read(A1248), &sibling).as_deref(),

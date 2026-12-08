@@ -136,7 +136,7 @@ other genes name the best hit only.
 
 | Target | Species call (per source) |
 |---|---|
-| 16S (5′ part) | Hits within 0.1 % of the best (`TIE_IDENTITY`) are tied. Tied species with a group get the group name; a tie across groups reads "Mycobacterium sp.". Ties without a group are joined by epithet. |
+| 16S (5′ part) | Hits with the same identity as the best (`TIE_IDENTITY` = 0) are tied. Tied species with a group get the group name; a tie across groups reads "Mycobacterium sp.". Ties without a group are joined by epithet. |
 | 16S 3′ end | *M. marinum* or *M. ulcerans* from position 1248, if supported ([details](RESISTANCE.md#rrs-and-the-16s-3-end-aminoglycosides)); otherwise "not diagnostic (top: M. …)". |
 | rrs Mtb, rrl, rrl Mtb | The 16S rule over all hits (not only the top 10) that span at least 95 % of the longest reference span among the hits ≥ 96 % (`species_from_covering_hits`). The preview pane lists the single hits. |
 | rpoB | Description of the best hit; no grouping, no tie joining. *M. abscessus* subspecies are named like erm(41) (`DESC_*`). |

@@ -172,7 +172,7 @@ applied each time the report is written.
 
 | Constant | Value | File | Effect | Bump |
 |---|---|---|---|---|
-| `TIE_IDENTITY` | 0.1 | [batch.rs](../src/sequencing/batch.rs) | Hits this close to the best one count as tied and are named together. | yes |
+| `TIE_IDENTITY` | 0 | [batch.rs](../src/sequencing/batch.rs) | Hits this close to the best one count as tied and are named together. | yes |
 | `MIN_SPECIES_SPAN_SHARE` | 0.95 | [batch.rs](../src/sequencing/batch.rs) | Reference span a hit needs to count for an rrs Mtb or rrl species name. | yes |
 | `UNGROUPED_16S_ACCESSIONS` | `GCF_003284975.1` | [batch.rs](../src/sequencing/batch.rs) | References that give no complex name. | yes |
 | `MIN_RRS3END_SPECIES_IDENTITY` | 99 | [mod.rs](../src/sequencing/mod.rs) | Identity needed to name a 16S 3′-end read without a 16S read of the sample. Redone after every scan. | no |
