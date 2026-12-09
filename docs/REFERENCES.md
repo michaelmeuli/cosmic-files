@@ -160,10 +160,13 @@ rrl Mtb hits in the reports, from
 
 Rules:
 
-- The MAC label is only the fallback for an exact tie between different MAC species. If all tied
-  hits are one MAC species, that species is named, e.g. "Mycobacterium colombiense"
-  (`batch::mycobacterial_call`; *M. avium* and *M. intracellulare* count as one species whatever
-  subspecies the defline names). Other complexes keep their label even for a single species.
+- The MAC and *M. fortuitum* complex labels are only the fallback for an exact tie between
+  different species of the complex. If all tied hits are one species of it, that species is
+  named, e.g. "Mycobacterium colombiense" or "Mycobacterium smegmatis"
+  (`batch::mycobacterial_call`, `FALLBACK_ONLY_GROUPS`; *M. avium* and *M. intracellulare* count
+  as one species whatever subspecies the defline names, other species by genus and epithet, so
+  "Mycolicibacterium fortuitum" and "Mycobacterium fortuitum subsp. acetamidolyticum" are one).
+  Other complexes keep their label even for a single species.
 - If all tied hits are *M. avium* (NCBI taxid 1764, any subspecies: `M_AVIUM_TAXON`), the call is
   "Mycobacterium avium", not the MAC label. The same applies to every other gene except the 16S
   3′ end, so rpoB and hsp65 subspecies hits also read "Mycobacterium avium".
