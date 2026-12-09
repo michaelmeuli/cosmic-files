@@ -407,7 +407,9 @@ fn poor_read_reason(seq: Option<&[u8]>, qual: Option<&[u8]>) -> Option<String> {
 /// 59: *M. porcinum* type-strain rpoB (DSM 44242) added to the NCBI rpoB references.
 /// 60: species calls count only hits spanning at least 100 reference bases
 ///     ([`MIN_SPECIES_SPAN`]); the record's identity is that of the hit the call is named from.
-pub(crate) const ANALYSIS_VERSION: u32 = 60;
+/// 61: cosmic-seq 16S references (Mbak283f/264r, Mbak283f/259r, IMMF/IMMR2) gain the homology
+///     fallback records (`method=homology`) of genomes without an in-silico primer product.
+pub(crate) const ANALYSIS_VERSION: u32 = 61;
 
 impl SampleSusceptibilityRecord {
     /// Highest identity over both reference sources; the report filters on this, so targets

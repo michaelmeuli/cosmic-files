@@ -1,8 +1,8 @@
-date:    2026-11-28T19:24:58+01:00
-host:    u24-cva0ls0-516
+date:    2026-12-09T21:05:50+01:00
+host:    u24-cva0000-303
 user:    mimeul
 repo:    cosmic-seq
-commit:  529e40dcdec9152f473b522f67fc9c8e982a43ef (clean)
+commit:  ecc336a458815d2cc9f7639a7f400ccd94f748ca (clean)
 script:  scripts/05_export_cosmic_files.py
 env:     env_cosmic (conda list sha256 822d7876f477)
 inputs:
