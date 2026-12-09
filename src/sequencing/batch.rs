@@ -404,7 +404,8 @@ fn poor_read_reason(seq: Option<&[u8]>, qual: Option<&[u8]>) -> Option<String> {
 /// 57: the MAC label only for exact ties between different MAC species; a single best MAC
 ///     species is named (`mycobacterial_call`).
 /// 58: the M. fortuitum complex label likewise only for exact ties between different species.
-pub(crate) const ANALYSIS_VERSION: u32 = 58;
+/// 59: *M. porcinum* type-strain rpoB (DSM 44242) added to the NCBI rpoB references.
+pub(crate) const ANALYSIS_VERSION: u32 = 59;
 
 impl SampleSusceptibilityRecord {
     /// Highest identity over both reference sources; the report filters on this, so targets
