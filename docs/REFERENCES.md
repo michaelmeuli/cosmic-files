@@ -76,7 +76,8 @@ named in a `REF_AMPLICON_*` constant in [mod.rs](../src/sequencing/mod.rs) are u
    queries are limited to type material and by sequence length.
 2. **Single entries** listed in `res/sequences/sequences.toml`: a whole accession, a locus tag or
    a coordinate range. This provides the erm(41), pncA, H37Rv rpoB, rrs and rrl references, among
-   others. It also appends the rpoB genes of 13 *Tsukamurella* type strains to `myco_rpob.fasta`:
+   others. It also appends the rpoB genes of 13 *Tsukamurella* type strains and of the
+   *M. porcinum* type strain (DSM 44242) to `myco_rpob.fasta`:
    they sit in genome records too long for the bulk query.
 3. **ntm-db genomes**: genes are cut out of the genomes in the `res/sequences/ntm-db` git
    submodule, using their GFF annotation, and appended to the pooled files. For hsp65, groEL1 is

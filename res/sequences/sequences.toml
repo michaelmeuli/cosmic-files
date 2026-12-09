@@ -157,6 +157,18 @@ strand    = 2
 fasta     = "myco_rpob.fasta"
 
 
+# --- rpoB: Mycobacterium porcinum type strain ---
+# Appended to myco_rpob.fasta (NCBI source). The `type_material` query in build.rs misses it:
+# the only type-material records are a 398 bp partial (AY544955, under the 400 bp minimum)
+# and a WGS contig (over the 4500 bp cap). ntm-db has no M. porcinum genome. Full rpoB CDS.
+
+[[append]]
+accession = "NZ_JACKVC010000016.1" # M. porcinum DSM 44242 (= ATCC 33776, type strain), rpoB H5P34_RS12515
+seq_start = 85361
+seq_stop  = 88870
+fasta     = "myco_rpob.fasta"
+
+
 # Direct accession (no locus_tag / coordinates) — fetches the accession as-is:
 # [[genome]]
 # accession = "AB123456.1"   # M. example strain — hsp65
