@@ -54,6 +54,8 @@ The heading of each pane is the lab's protocol number (without revision). In spe
 appear in separate **NCBI database** and **GTDB database** sections; a source without hits is
 left out. A species call whose best hit is below 96 % reads `no match >= 96%`, also after **Show
 alignments below 96% identity**. The NTM rpoB pane shows this for a source with no cached hit.
+Shorter alignments than 100 reference bases don't count for the call; if every hit is that short, it
+reads `no alignment >= 100 bp`.
 
 ## 4. What each pane shows
 
