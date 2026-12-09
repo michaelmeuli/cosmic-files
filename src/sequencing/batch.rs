@@ -403,7 +403,8 @@ fn poor_read_reason(seq: Option<&[u8]>, qual: Option<&[u8]>) -> Option<String> {
 ///     position 403 agrees with the hits (`m_intracellulare_call`).
 /// 57: the MAC label only for exact ties between different MAC species; a single best MAC
 ///     species is named (`mycobacterial_call`).
-pub(crate) const ANALYSIS_VERSION: u32 = 57;
+/// 58: the M. fortuitum complex label likewise only for exact ties between different species.
+pub(crate) const ANALYSIS_VERSION: u32 = 58;
 
 impl SampleSusceptibilityRecord {
     /// Highest identity over both reference sources; the report filters on this, so targets
@@ -709,10 +710,14 @@ fn species_key(hit: &SeqIdHit) -> Option<String> {
     }
 }
 
+/// Species groups (each given by one member species) whose label is only the fallback for an
+/// exact tie between different species: a single species of the group is named.
+const FALLBACK_ONLY_GROUPS: &[&str] = &["Mycobacterium avium", "Mycobacterium fortuitum"];
+
 /// Name of tied Mycobacteriaceae hits (exact ties, [`TIE_IDENTITY`]). If they are all one
-/// species ([`species_key`]) of the *M. avium* complex, that species is named, e.g.
-/// "Mycobacterium colombiense": the MAC label is only the fallback for a tie between different
-/// species. Otherwise, since 16S does not separate the members of a complex, if any of them
+/// species ([`species_key`]) of the *M. avium* or *M. fortuitum* complex
+/// ([`FALLBACK_ONLY_GROUPS`]), that species is named, e.g. "Mycobacterium colombiense": these
+/// complex labels are only the fallback for a tie between different species. Otherwise, since 16S does not separate the members of a complex, if any of them
 /// belongs to a species group ([`species_group`], cosmic-seq `species_groups.tsv`), the call is
 /// the group alone, e.g. "M. kansasii complex", and tied species in no group are left out. A tie
 /// that spans several groups reads "Mycobacterium sp.". Ties without any group are joined by
@@ -722,8 +727,10 @@ fn mycobacterial_call(ties: &[&SeqIdHit]) -> Option<String> {
     let mut keys: Vec<Option<String>> = ties.iter().map(|hit| species_key(hit)).collect();
     keys.dedup();
     if let [Some(key)] = keys.as_slice()
-        && species_group(key).is_some()
-        && species_group(key) == species_group("Mycobacterium avium")
+        && let Some(group) = species_group(key)
+        && FALLBACK_ONLY_GROUPS
+            .iter()
+            .any(|species| species_group(species) == Some(group))
     {
         return Some(key.clone());
     }
@@ -2511,19 +2518,47 @@ mod tests {
 
     #[test]
     fn species_16s_fortuitum_complex() {
-        // NCBI subgenus Mycolicibacterium (1866885): every species, in either genus spelling.
-        for description in [
-            "Mycolicibacterium fortuitum",
-            "Mycobacterium fortuitum subsp. acetamidolyticum",
-            "Mycolicibacterium peregrinum",
-            "Mycolicibacterium smegmatis",
+        // NCBI subgenus Mycolicibacterium (1866885): a single species is named, in either genus
+        // spelling.
+        for (description, expected) in [
+            ("Mycolicibacterium fortuitum", "Mycobacterium fortuitum"),
+            (
+                "Mycobacterium fortuitum subsp. acetamidolyticum",
+                "Mycobacterium fortuitum",
+            ),
+            ("Mycolicibacterium peregrinum", "Mycobacterium peregrinum"),
+            ("Mycolicibacterium smegmatis", "Mycobacterium smegmatis"),
         ] {
             assert_eq!(
                 call_16s(&[(description, 99.0)]),
-                Some("M. fortuitum complex".to_string()),
+                Some(expected.to_string()),
                 "{description}"
             );
         }
+        // Two spellings or subspecies of one species are one species.
+        assert_eq!(
+            call_16s(&[
+                ("Mycolicibacterium fortuitum", 99.0),
+                ("Mycobacterium fortuitum subsp. acetamidolyticum", 99.0)
+            ]),
+            Some("Mycobacterium fortuitum".to_string())
+        );
+        // The complex label is the fallback for an exact tie between different species.
+        assert_eq!(
+            call_16s(&[
+                ("Mycolicibacterium fortuitum", 99.0),
+                ("Mycolicibacterium peregrinum", 99.0)
+            ]),
+            Some("M. fortuitum complex".to_string())
+        );
+        // A weaker second species doesn't make a tie.
+        assert_eq!(
+            call_16s(&[
+                ("Mycolicibacterium fortuitum", 99.5),
+                ("Mycolicibacterium peregrinum", 98.0)
+            ]),
+            Some("Mycobacterium fortuitum".to_string())
+        );
     }
 
     #[test]
