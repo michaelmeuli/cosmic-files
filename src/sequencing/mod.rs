@@ -957,10 +957,13 @@ pub(crate) fn hits_from(hits: &[SeqIdHit], source: RefSource) -> Vec<&SeqIdHit> 
 
 /// Keeps the first `n` hits of each [`RefSource`], preserving order, and beyond them the hits
 /// the calls of a `gene` read depend on, so that cutting changes no call:
-/// - for 16S reads, every hit tied with the source's best ([`batch::tied_hits`]);
+/// - the source's best hit spanning at least [`batch::MIN_SPECIES_SPAN`] reference bases
+///   ([`batch::species_hits`]), which the species call is named from, and for 16S reads every
+///   such hit tied with it ([`batch::tied_hits`]);
 /// - the hits [`best_snp_hit`] takes the rrl, rrs and rrs 3'-end SNP calls from;
 /// - for 16S 3'-end reads, the source's best *M. marinum* / *M. ulcerans* hit above
-///   [`MIN_RRS3END_SPECIES_IDENTITY`], which supports that species without a 16S read.
+///   [`MIN_RRS3END_SPECIES_IDENTITY`] spanning [`batch::MIN_SPECIES_SPAN`], which supports that
+///   species without a 16S read.
 pub(crate) fn truncate_per_source(hits: &mut Vec<SeqIdHit>, n: usize, gene: Option<Ab1Gene>) {
     let mut needed: Vec<*const SeqIdHit> = [
         best_snp_hit(hits, |h| !h.rrl_snp_calls.is_empty()),
@@ -973,9 +976,11 @@ pub(crate) fn truncate_per_source(hits: &mut Vec<SeqIdHit>, n: usize, gene: Opti
     .collect();
     for source in RefSource::ALL {
         let of_source = hits_from(hits, source);
+        let for_species = batch::species_hits(&of_source);
+        needed.extend(for_species.first().copied().map(std::ptr::from_ref));
         match gene {
             Some(Ab1Gene::Rrs16S) => needed.extend(
-                batch::tied_hits(&of_source)
+                batch::tied_hits(&for_species)
                     .into_iter()
                     .map(std::ptr::from_ref),
             ),
@@ -984,6 +989,7 @@ pub(crate) fn truncate_per_source(hits: &mut Vec<SeqIdHit>, n: usize, gene: Opti
                     .into_iter()
                     .find(|h| {
                         h.identity > MIN_RRS3END_SPECIES_IDENTITY
+                            && h.ref_span() >= batch::MIN_SPECIES_SPAN
                             && batch::is_marinum_or_ulcerans(h)
                     })
                     .map(std::ptr::from_ref),
@@ -1917,6 +1923,12 @@ pub struct SeqIdHit {
 }
 
 impl SeqIdHit {
+    /// Reference bases covered by the alignment (reference gaps left out).
+    #[must_use]
+    pub fn ref_span(&self) -> usize {
+        self.aligned_ref.iter().filter(|&&b| b != b'-').count()
+    }
+
     /// Format the alignment as a human-readable pairwise text (60-column wrapping).
     pub fn format_pairwise_alignment(&self) -> String {
         format_pairwise_alignment(

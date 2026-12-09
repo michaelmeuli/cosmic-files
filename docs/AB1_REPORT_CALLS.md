@@ -50,7 +50,9 @@ within the report's age limit are listed
 ([details](SUSCEPTIBILITY_REPORT.md#3-which-files-are-listed)).
 
 A species column reads `no match >= 96%` if the best hit of that source is below 96 % identity, for example when the
-read is listed because only the other source matches it. This applies to every gene.
+read is listed because only the other source matches it. This applies to every gene. Only hits whose
+alignment covers at least 100 reference bases (`MIN_SPECIES_SPAN`) count for the species and its identity; if no hit
+of a source does, its species column reads `no alignment >= 100 bp`.
 
 ### Poor reads
 

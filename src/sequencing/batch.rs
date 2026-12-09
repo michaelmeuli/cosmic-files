@@ -405,7 +405,9 @@ fn poor_read_reason(seq: Option<&[u8]>, qual: Option<&[u8]>) -> Option<String> {
 ///     species is named (`mycobacterial_call`).
 /// 58: the M. fortuitum complex label likewise only for exact ties between different species.
 /// 59: *M. porcinum* type-strain rpoB (DSM 44242) added to the NCBI rpoB references.
-pub(crate) const ANALYSIS_VERSION: u32 = 59;
+/// 60: species calls count only hits spanning at least 100 reference bases
+///     ([`MIN_SPECIES_SPAN`]); the record's identity is that of the hit the call is named from.
+pub(crate) const ANALYSIS_VERSION: u32 = 60;
 
 impl SampleSusceptibilityRecord {
     /// Highest identity over both reference sources; the report filters on this, so targets
@@ -445,11 +447,49 @@ impl SampleSusceptibilityRecord {
 /// reference is too far from the read to name it. ASCII, for the PDF's built-in font.
 pub(crate) const NO_SPECIES_MATCH: &str = "no match >= 96%";
 
+/// Fewest reference bases ([`SeqIdHit::ref_span`]) a hit's alignment must cover to count for a
+/// species call. Identity is matches / reference span, so a hit covering only a short stretch
+/// of the read can reach 100 % and outrank the full-length matches. Equal to the shortest
+/// reportable read (`MIN_REPORT_READ_LEN`) and below the shortest amplicon reference (Xpert,
+/// 146 bp).
+pub(crate) const MIN_SPECIES_SPAN: usize = 100;
+
+/// Species call of a source with hits, none of them spanning [`MIN_SPECIES_SPAN`]. ASCII, for
+/// the PDF's built-in font.
+pub(crate) const NO_SPECIES_SPAN: &str = "no alignment >= 100 bp";
+
+/// The hits that count for a species call: those spanning at least [`MIN_SPECIES_SPAN`]
+/// reference bases, in their existing (identity) order.
+pub(crate) fn species_hits<'a>(hits: &[&'a SeqIdHit]) -> Vec<&'a SeqIdHit> {
+    hits.iter()
+        .copied()
+        .filter(|hit| hit.ref_span() >= MIN_SPECIES_SPAN)
+        .collect()
+}
+
+/// Identity of the hit a source's species call is named from: the best one spanning
+/// [`MIN_SPECIES_SPAN`], else (the call is [`NO_SPECIES_SPAN`]) the best one, so the record
+/// stays listed with the identity the preview shows.
+fn species_identity(hits: &[&SeqIdHit]) -> Option<f32> {
+    species_hits(hits)
+        .first()
+        .or(hits.first())
+        .map(|hit| hit.identity)
+}
+
 /// Species call for `gene` from the hits of one reference source (sorted by identity, best
-/// first). `None` without hits, [`NO_SPECIES_MATCH`] if the best one is below
-/// [`MIN_SEQ_ID_IDENTITY`].
+/// first), counting only the hits that span [`MIN_SPECIES_SPAN`] ([`species_hits`]). `None`
+/// without hits, [`NO_SPECIES_SPAN`] if none spans it, [`NO_SPECIES_MATCH`] if the best one
+/// that does is below [`MIN_SEQ_ID_IDENTITY`].
 pub(crate) fn species_call(gene: Option<Ab1Gene>, hits: &[&SeqIdHit]) -> Option<String> {
-    if hits.first()?.identity < MIN_SEQ_ID_IDENTITY {
+    if hits.is_empty() {
+        return None;
+    }
+    let hits = &species_hits(hits)[..];
+    let Some(first) = hits.first() else {
+        return Some(NO_SPECIES_SPAN.to_string());
+    };
+    if first.identity < MIN_SEQ_ID_IDENTITY {
         return Some(NO_SPECIES_MATCH.to_string());
     }
     match gene {
@@ -763,18 +803,17 @@ const MIN_SPECIES_SPAN_SHARE: f32 = 0.95;
 /// [`MIN_SEQ_ID_IDENTITY`] are left out. Needs all hits, not the top [`MAX_HITS_PER_SOURCE`]:
 /// more species than that can tie.
 fn species_from_covering_hits(hits: &[&SeqIdHit]) -> Option<String> {
-    let span = |hit: &SeqIdHit| hit.aligned_ref.iter().filter(|&&b| b != b'-').count();
     // Weaker hits don't count: a distant long alignment must not push out the real matches.
     let longest = hits
         .iter()
         .filter(|hit| hit.identity >= MIN_SEQ_ID_IDENTITY)
-        .map(|hit| span(hit))
+        .map(|hit| hit.ref_span())
         .max()?;
     let min_span = longest as f32 * MIN_SPECIES_SPAN_SHARE;
     let covering: Vec<&SeqIdHit> = hits
         .iter()
         .copied()
-        .filter(|hit| span(hit) as f32 >= min_span)
+        .filter(|hit| hit.ref_span() as f32 >= min_span)
         .collect();
     species_from_16s_hits(&covering)
 }
@@ -851,7 +890,10 @@ fn resolve_rrs3end_species(records: &mut [SampleSusceptibilityRecord]) {
             let sibling = siblings
                 .get(&(record.sample_id.clone(), source))
                 .map_or_else(|| hits_from(&cached, source), |hits| hits.iter().collect());
-            species_from_16s3end(&hits_from(&record.seq_id_hits, source), &sibling)
+            species_from_16s3end(
+                &species_hits(&hits_from(&record.seq_id_hits, source)),
+                &species_hits(&sibling),
+            )
         };
         let (ncbi, gtdb) = (call(RefSource::Ncbi), call(RefSource::Gtdb));
         // A source without cached hits (all below the identity filter) keeps its call.
@@ -1168,8 +1210,8 @@ fn analyse_ab1_file(
             species_call(gene, &gtdb_hits),
         ]
     });
-    let identity = ncbi_hits.first().map(|h| h.identity);
-    let identity_gtdb = gtdb_hits.first().map(|h| h.identity);
+    let identity = species_identity(&ncbi_hits);
+    let identity_gtdb = species_identity(&gtdb_hits);
 
     let mut seq_id_hits = all_hits;
     retain_cacheable(&mut seq_id_hits, gene);
@@ -1998,7 +2040,8 @@ mod tests {
             pnca_snp_calls: Vec::new(),
             rpob_snp_calls: Vec::new(),
             aligned_query: Vec::new(),
-            aligned_ref: Vec::new(),
+            // Long enough to count for species calls (`MIN_SPECIES_SPAN`).
+            aligned_ref: vec![b'A'; 500],
             ref_start: 0,
             erm41_position_28_opt: None,
             rrs3end_position_1248_opt: None,
@@ -2006,6 +2049,37 @@ mod tests {
             rrl_position_2058_2059_opt: None,
             rrl_hidden_peak_opt: None,
         }
+    }
+
+    #[test]
+    fn short_hits_do_not_name_species() {
+        let spanned = |description: &str, identity: f32, span: usize| SeqIdHit {
+            aligned_ref: vec![b'A'; span],
+            ..hit(description, identity)
+        };
+        let short = spanned("Mycobacterium gordonae", 100.0, MIN_SPECIES_SPAN - 1);
+        let long = spanned("Mycobacterium kansasii", 99.0, MIN_SPECIES_SPAN);
+        for gene in [
+            Ab1Gene::RpoB(RpoBRegion::Ntm),
+            Ab1Gene::Rrs16S,
+            Ab1Gene::Hsp65,
+            Ab1Gene::Rrl,
+        ] {
+            // A short perfect hit is passed over for the best one that spans enough.
+            let call = species_call(Some(gene), &[&short, &long]);
+            assert!(
+                call.as_deref().is_some_and(|c| c.contains("kansasii")),
+                "{gene:?}: {call:?}"
+            );
+            assert_eq!(
+                species_call(Some(gene), &[&short]).as_deref(),
+                Some(NO_SPECIES_SPAN),
+                "{gene:?}"
+            );
+        }
+        assert_eq!(species_identity(&[&short, &long]), Some(99.0));
+        assert_eq!(species_identity(&[&short]), Some(100.0));
+        assert!(NO_SPECIES_SPAN.contains(&format!("{MIN_SPECIES_SPAN} bp")));
     }
 
     #[test]

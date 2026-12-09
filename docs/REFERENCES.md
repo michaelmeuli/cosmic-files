@@ -124,7 +124,10 @@ touches this folder.
 
 ## 5. From hits to a species name
 
-For every target and each source on its own: if the best hit is below 96 % identity
+For every target and each source on its own, only hits whose alignment covers at least 100 reference
+bases count (`MIN_SPECIES_SPAN`, `species_hits`): identity is matches / reference span, so a short
+partial alignment can reach 100 % and would otherwise outrank the full-length matches. Without
+such a hit the call reads `no alignment >= 100 bp` (`NO_SPECIES_SPAN`). If the best of them is below 96 % identity
 (`MIN_SEQ_ID_IDENTITY`), no species is named and the call reads `no match >= 96%`
 (`NO_SPECIES_MATCH`). Otherwise the table below applies to hits of the family Mycobacteriaceae
 (NCBI taxid 1762: *Mycobacterium* and `MYCOBACTERIUM_SYNONYMS`, `is_mycobacteriaceae`). **A hit of

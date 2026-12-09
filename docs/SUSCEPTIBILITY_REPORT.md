@@ -101,7 +101,8 @@ What each gene can report:
 | hsp65 | best hit | always empty |
 
 For every gene, a species column reads `no match >= 96%` if the best hit of that source is below
-96 % identity. It is empty if the source has no references for the target.
+96 % identity. Hits whose alignment covers fewer than 100 reference bases don't count for the species
+or its identity; if no hit of the source covers 100, the column reads `no alignment >= 100 bp`. It is empty if the source has no references for the target.
 
 ## 5. What the CSV shows
 
@@ -173,6 +174,7 @@ applied each time the report is written.
 | Constant | Value | File | Effect | Bump |
 |---|---|---|---|---|
 | `TIE_IDENTITY` | 0 | [batch.rs](../src/sequencing/batch.rs) | Hits this close to the best one count as tied and are named together. | yes |
+| `MIN_SPECIES_SPAN` | 100 | [batch.rs](../src/sequencing/batch.rs) | Reference bases a hit's alignment must cover to count for a species name (every gene). The text `NO_SPECIES_SPAN` repeats the value. | yes |
 | `MIN_SPECIES_SPAN_SHARE` | 0.95 | [batch.rs](../src/sequencing/batch.rs) | Reference span a hit needs to count for an rrs Mtb or rrl species name. | yes |
 | `UNGROUPED_16S_ACCESSIONS` | `GCF_003284975.1` | [batch.rs](../src/sequencing/batch.rs) | References that give no complex name. | yes |
 | `MIN_RRS3END_SPECIES_IDENTITY` | 99 | [mod.rs](../src/sequencing/mod.rs) | Identity needed to name a 16S 3′-end read without a 16S read of the sample. Redone after every scan. | no |
