@@ -37,18 +37,31 @@ multi-file preview.
    preview cache. Only if all of these miss is the read aligned, also on a worker thread.
 
 **The 96 % filter.** Caches keep only hits with identity ≥ 96 % (`MIN_SEQ_ID_IDENTITY`), the
-top 10 per source plus the hits the calls need; the hit lists show at most 10. A read whose hits are all lower shows "No alignment with ≥96% identity
-cached". The link **Show alignments below 96% identity** re-aligns the file and shows the
-unfiltered top 10 per source, and recomputes the pane's calls from them. That result is not
-cached.
+top 10 per source plus the hits the calls need; the hit lists show at most 10. A read whose
+hits are all lower shows "No alignment with ≥96% identity." The link **Show alignments below
+96% identity** re-aligns the file and shows the unfiltered top 10 per source, and recomputes
+the pane's calls from them. That result is not cached. Once it is loaded, a pane without
+results still lists the hits (per database) below its explanation.
 
 Details are in [CACHE.md](CACHE.md).
 
 ## 3. Common layout
 
-A gene pane shows its results only if there is a hit, the top hit is at least 96 % identical and
-the trimmed read is at least 100 bases long. Otherwise it shows an explanation and the read's
-length and quality. Each hit link opens the pairwise alignment as a text file.
+A gene pane shows its results only if the top hit is at least 96 % identical and the read is not
+a **poor read**, the same check as the reports
+([SUSCEPTIBILITY_REPORT.md](SUSCEPTIBILITY_REPORT.md#3-which-files-are-listed): for example fewer
+than 100 bases after quality trimming, or a mean quality of the trimmed read below 20).
+Otherwise it shows the read's length and quality and says why:
+
+- `Poor read: <reason>.` when the read is too short, or is poor although a hit reaches 96 %;
+- `Best alignment: <x>% identity, below the 96% minimum.` (followed by the poor-read reason,
+  if any);
+- `No alignment with ≥96% identity.` when no cached hit reaches it.
+
+For a poor read the link reads **Show alignments anyway**: it aligns the read and lists the hits,
+but the pane still makes no calls. A poor read also gets no susceptibility verdict in the file
+list (so turning off **Show susceptible samples** never hides it), and a poor 16S read is not used for a sibling
+read's species. Each hit link opens the pairwise alignment as a text file.
 
 The heading of each pane is the lab's protocol number (without revision). In species panes, hits
 appear in separate **NCBI database** and **GTDB database** sections; a source without hits is

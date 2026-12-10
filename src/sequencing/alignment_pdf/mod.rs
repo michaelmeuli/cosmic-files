@@ -17,14 +17,14 @@ use rayon::prelude::*;
 
 use super::Ab1Channels;
 use super::ab1_filename::{Ab1Gene, RpoBRegion};
-use super::batch::{self, ReadAnalysis, SampleSusceptibilityRecord, write_file_atomic};
+use super::batch::{self, ReadAnalysis, SampleSusceptibilityRecord};
 
 /// The two configured output folders; an empty string means not configured.
 #[derive(Clone, Debug, Default)]
 pub struct AlignmentDirs {
     /// erm(41), 23S, *M. tuberculosis* rrs and rpoB, pncA.
     pub resistance: String,
-    /// hsp65, non-tuberculous rpoB, 16S.
+    /// hsp65, non-tuberculous rpoB, 16S, 16S 3' end.
     pub identification: String,
 }
 
@@ -132,14 +132,37 @@ pub enum Fallback {
     BesideFile,
 }
 
+/// The caches a file without a record in [`export`]'s `records` is looked up in
+/// ([`batch::ab1_record`]), as for the preview.
+#[derive(Clone, Debug, Default)]
+pub struct Caches {
+    /// The preview cache, which also takes the record of a file that had to be analysed.
+    pub preview: PathBuf,
+    /// The scan caches.
+    pub scans: Vec<PathBuf>,
+}
+
+impl Caches {
+    pub fn from_config(config: &crate::config::TBConfig) -> Self {
+        Self {
+            preview: batch::preview_cache_file(&config.ab1_cache_path),
+            scans: batch::scan_cache_files(config),
+        }
+    }
+}
+
 /// Writes the alignment PDFs of each file, several files at a time. A file with a record in
-/// `records` is drawn from the scan's results; any other is analysed first, which takes up to
-/// a few minutes for a 16S read.
+/// `records` is drawn from the scan's results; any other from its record in `caches`, and only
+/// a file found in none is analysed first, which takes up to a few minutes for a 16S read.
+/// Either way the PDFs show the hits the reports use (identity ≥ [`MIN_SEQ_ID_IDENTITY`]).
 /// Blocking: call from a worker thread.
+///
+/// [`MIN_SEQ_ID_IDENTITY`]: super::MIN_SEQ_ID_IDENTITY
 #[must_use]
 pub fn export(
     files: &[PathBuf],
     records: &[SampleSusceptibilityRecord],
+    caches: &Caches,
     dirs: &AlignmentDirs,
     fallback: Fallback,
 ) -> Summary {
@@ -152,7 +175,7 @@ pub fn export(
                 .map(|n| n.to_string_lossy().into_owned())
                 .unwrap_or_default();
             let record = records.iter().find(|r| &r.file_path == path);
-            let outcome = export_file(path, record, dirs, fallback, year);
+            let outcome = export_file(path, record, caches, dirs, fallback, year);
             match &outcome {
                 Outcome::Written(_) | Outcome::NoFolder => {}
                 Outcome::Skipped(why) => log::info!("alignment PDF: {name} skipped: {why}"),
@@ -167,6 +190,7 @@ pub fn export(
 fn export_file(
     path: &Path,
     record: Option<&SampleSusceptibilityRecord>,
+    caches: &Caches,
     dirs: &AlignmentDirs,
     fallback: Fallback,
     year: i16,
@@ -190,13 +214,24 @@ fn export_file(
 
     let analysis = match record {
         Some(record) => ReadAnalysis::from_record(record),
-        None => match batch::analyse_for_alignment(path) {
-            Some(analysis) => analysis,
+        None => match batch::ab1_record(path, &caches.preview, &caches.scans) {
+            Some(record) => ReadAnalysis::from_record(&record),
             None => return Outcome::Failed("cannot read the file".to_string()),
         },
     };
     if let Some(reason) = &analysis.poor_read {
         return Outcome::Skipped(format!("poor read ({reason})"));
+    }
+    // Records keep only these hits; checked anyway, so no caller can draw a weaker read.
+    if !analysis
+        .hits
+        .iter()
+        .any(|h| h.identity >= super::MIN_SEQ_ID_IDENTITY)
+    {
+        return Outcome::Skipped(format!(
+            "no alignment with at least {:.0}% identity",
+            super::MIN_SEQ_ID_IDENTITY
+        ));
     }
     let stem = path
         .file_stem()
@@ -218,14 +253,70 @@ fn export_file(
     ) else {
         return Outcome::Failed("cannot create the PDF".to_string());
     };
-    let [alignment_path, comparison_path] = unused_names(&folder, &stem);
-    for (target, bytes) in [(&alignment_path, alignment), (&comparison_path, comparison)] {
-        if let Err(e) = write_file_atomic(target, &bytes) {
-            return Outcome::Failed(e.to_string());
-        }
+    match write_pair(&folder, &stem, [&alignment, &comparison]) {
+        Ok(paths) => Outcome::Written(paths.to_vec()),
+        Err(e) => Outcome::Failed(e.to_string()),
     }
-    Outcome::Written(vec![alignment_path, comparison_path])
 }
+
+/// Writes the two PDFs under the first free pair of [`names`]. Each name is claimed by creating
+/// its file exclusively, so a concurrent export can't take the same one and nothing existing
+/// is replaced. If anything fails, the files created here are removed again, so no half pair
+/// is left to push the next export to another number.
+fn write_pair(folder: &Path, stem: &str, contents: [&[u8]; 2]) -> std::io::Result<[PathBuf; 2]> {
+    use std::io::Write as _;
+
+    std::fs::create_dir_all(folder)?;
+    let create = |path: &Path| {
+        std::fs::OpenOptions::new()
+            .write(true)
+            .create_new(true)
+            .open(path)
+    };
+    for n in 1..=MAX_COPIES {
+        let pair = names(folder, stem, n);
+        if pair.iter().any(|p| p.exists()) {
+            continue;
+        }
+        let first = match create(&pair[0]) {
+            Ok(file) => file,
+            Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => continue,
+            Err(e) => return Err(e),
+        };
+        let second = match create(&pair[1]) {
+            Ok(file) => file,
+            Err(e) => {
+                let _ = std::fs::remove_file(&pair[0]);
+                if e.kind() == std::io::ErrorKind::AlreadyExists {
+                    continue;
+                }
+                return Err(e);
+            }
+        };
+        let written =
+            [first, second]
+                .into_iter()
+                .zip(contents)
+                .try_for_each(|(mut file, bytes)| {
+                    file.write_all(bytes)?;
+                    file.sync_all()
+                });
+        if let Err(e) = written {
+            for path in &pair {
+                let _ = std::fs::remove_file(path);
+            }
+            return Err(e);
+        }
+        return Ok(pair);
+    }
+    Err(std::io::Error::other(format!(
+        "more than {MAX_COPIES} exports of {stem} in {}",
+        folder.display()
+    )))
+}
+
+/// Most numbered copies [`write_pair`] tries before giving up.
+const MAX_COPIES: u32 = 999;
 
 fn heading(gene: Ab1Gene, analysis: &ReadAnalysis) -> draw::Heading {
     let name = |s: &Option<String>| s.clone().unwrap_or_else(|| "-".to_string());
@@ -275,24 +366,19 @@ fn year_folder(setting: &str, year: i16) -> PathBuf {
     }
 }
 
-/// `<stem> alignment.pdf` and `<stem> alignment comparison.pdf`, or with ` (2)`, ` (3)`, …
-/// when either exists: the lab's hand-made files use the same names.
-fn unused_names(folder: &Path, stem: &str) -> [PathBuf; 2] {
-    let names = |n: u32| {
-        let suffix = if n == 1 {
-            String::new()
-        } else {
-            format!(" ({n})")
-        };
-        [
-            folder.join(format!("{stem} alignment{suffix}.pdf")),
-            folder.join(format!("{stem} alignment comparison{suffix}.pdf")),
-        ]
+/// Copy `n` of `<stem> alignment.pdf` and `<stem> alignment comparison.pdf`: without a number
+/// for the first, then ` (2)`, ` (3)`, …; the lab's hand-made files use the same names. A pair
+/// is only used when neither file exists, so a pair stays recognisable.
+fn names(folder: &Path, stem: &str, n: u32) -> [PathBuf; 2] {
+    let suffix = if n == 1 {
+        String::new()
+    } else {
+        format!(" ({n})")
     };
-    (1..)
-        .map(names)
-        .find(|pair| pair.iter().all(|p| !p.exists()))
-        .unwrap_or_else(|| names(1))
+    [
+        folder.join(format!("{stem} alignment{suffix}.pdf")),
+        folder.join(format!("{stem} alignment comparison{suffix}.pdf")),
+    ]
 }
 
 #[cfg(test)]

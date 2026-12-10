@@ -2768,14 +2768,19 @@ impl Tab {
                     ));
                 }
             }
-            Message::Ab1MoreHits(path, hits) => {
+            Message::Ab1MoreHits(path, mut analysis) => {
                 let location = Location::Path(path);
                 if let Some(ref mut items) = self.items_opt
                     && let Some(item) = items
                         .iter_mut()
                         .find(|item| item.location_opt.as_ref() == Some(&location))
                 {
-                    set_ab1_hits(item, hits);
+                    // A re-alignment that couldn't read the file returns no reason; keep the
+                    // one the item has.
+                    if analysis.poor_read.is_none() && analysis.hits.is_empty() {
+                        analysis.poor_read = item.metadata.poor_read().map(str::to_string);
+                    }
+                    set_ab1_hits(item, analysis);
                     set_ab1_more_hits(item, MoreHits::Loaded);
                     self.deselect_filtered();
                 }

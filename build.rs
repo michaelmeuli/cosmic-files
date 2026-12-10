@@ -129,7 +129,22 @@ fn ncbi_bulk_download(
             match result {
                 // efetch may return a few records less than esearch counted (suppressed
                 // records), so only a body that isn't FASTA counts as a failure.
-                Ok(text) if text.trim_start().starts_with('>') => break text,
+                Ok(text) if text.trim_start().starts_with('>') => break Some(text),
+                // ... so the last batch can come back empty. Only there, and only once the
+                // retries agree, does an empty reply end the download instead of failing it:
+                // anywhere else it would cut the file short, which is what this guards against.
+                Ok(text)
+                    if attempt >= 5
+                        && text.trim().is_empty()
+                        && !fasta.is_empty()
+                        && retstart + batch_size >= total =>
+                {
+                    println!(
+                        "cargo:warning=fetch_myco: empty batch at {retstart} of {total}; \
+                         ending the download of {output} there"
+                    );
+                    break None;
+                }
                 Ok(text) if attempt >= 5 => {
                     return Err(format!(
                         "batch at {retstart}: no FASTA returned ({})",
@@ -137,10 +152,13 @@ fn ncbi_bulk_download(
                     ));
                 }
                 Err(e) if attempt >= 5 => return Err(format!("batch at {retstart}: {e}")),
-                _ => std::thread::sleep(std::time::Duration::from_millis(
-                    1000 * u64::from(attempt),
-                )),
+                _ => {
+                    std::thread::sleep(std::time::Duration::from_millis(1000 * u64::from(attempt)))
+                }
             }
+        };
+        let Some(chunk) = chunk else {
+            break;
         };
         fasta.push_str(&chunk);
         retstart += batch_size;
@@ -356,7 +374,10 @@ fn fetch_myco_sequences(seq_dir: &std::path::Path, api_key: Option<&str>) {
 /// Whether `existing` (a FASTA file) already holds the record an `[[append]]` entry fetches,
 /// judged by its header: `>ACC ` for a whole record, `>ACC:start-stop` / `>ACC:cstop-start`
 /// (efetch's form for strand 1 / 2) for a region. Only headers count, so an accession named in
-/// another record's description, or another region of the same accession, doesn't skip it.
+/// another record's description, or another coordinate region of the same accession, doesn't
+/// skip it. A `locus_tag` entry's coordinates are only known after the feature-table lookup,
+/// so any region of its accession (`>ACC:`) counts as present: two `locus_tag` appends from
+/// one accession into the same FASTA would need that lookup first.
 fn append_present(existing: &str, entry: &AppendEntry) -> bool {
     let acc = entry.accession.as_str();
     let prefixes: Vec<String> = match (entry.seq_start, entry.seq_stop) {

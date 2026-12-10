@@ -2877,26 +2877,29 @@ impl App {
 
     /// Writes the alignment PDFs of `files` on a worker thread
     /// ([`alignment_pdf::export`](crate::sequencing::alignment_pdf::export)). An export the
-    /// user `requested` saves next to the file when no folder is configured.
+    /// user `requested` saves next to the file when no folder is configured. Files without a
+    /// record in `records` are looked up in the scan and preview caches before being aligned.
     fn export_alignments(
         &self,
         files: Vec<PathBuf>,
         records: Vec<crate::sequencing::SampleSusceptibilityRecord>,
         requested: bool,
     ) -> Task<Message> {
-        use crate::sequencing::alignment_pdf::{AlignmentDirs, Fallback, Summary, export};
+        use crate::sequencing::alignment_pdf::{AlignmentDirs, Caches, Fallback, Summary, export};
         let dirs = AlignmentDirs::from_config(&self.config.tb_config);
+        let caches = Caches::from_config(&self.config.tb_config);
         let fallback = if requested {
             Fallback::BesideFile
         } else {
             Fallback::None
         };
         cosmic::task::future(async move {
-            let summary =
-                tokio::task::spawn_blocking(move || export(&files, &records, &dirs, fallback))
-                    .await
-                    .inspect_err(|e| log::warn!("alignment PDF task failed: {e}"))
-                    .unwrap_or_else(|_| Summary::default());
+            let summary = tokio::task::spawn_blocking(move || {
+                export(&files, &records, &caches, &dirs, fallback)
+            })
+            .await
+            .inspect_err(|e| log::warn!("alignment PDF task failed: {e}"))
+            .unwrap_or_else(|_| Summary::default());
             log::info!("alignment PDFs: {} written", summary.written());
             Message::AlignmentPdfsExported { summary, requested }
         })
@@ -3181,7 +3184,7 @@ impl App {
                     widget::settings::item::builder("Identification alignment PDF directory")
                         .control(
                             widget::text_input(
-                                "hsp65, rpoB, 16S",
+                                "hsp65, NTM rpoB, 16S, 16S 3' end",
                                 &self.config.tb_config.ab1_out_dir_align_id,
                             )
                             .on_input(Message::SetTbAlignDirId),
