@@ -2021,6 +2021,8 @@ pub struct SeqData {
     pub analysed: bool,
     /// Whether the hits below [`MIN_SEQ_ID_IDENTITY`] were requested from the preview.
     pub more_hits: MoreHits,
+    /// Why the analysis found the read too poor to report ([`batch::poor_read_reason`]).
+    pub poor_read: Option<String>,
 }
 
 /// State of the preview's "show alignments below [`MIN_SEQ_ID_IDENTITY`]" request for one item.
@@ -2046,6 +2048,8 @@ pub struct Ab1Read {
     pub trimmed_length: usize,
     /// Mean Phred quality of the trimmed region; `None` if quality scores weren't available.
     pub trimmed_avg_quality_opt: Option<f32>,
+    /// Why the reports treat the read as too poor ([`batch::poor_read_reason`]).
+    pub poor_read: Option<String>,
 }
 
 // ── PDF report ───────────────────────────────────────────────────────────────

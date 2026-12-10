@@ -61,6 +61,7 @@ use crate::location::{EditLocation, Location, SearchLocation};
 use crate::operation::{Controller, OperationError};
 use crate::scan::scan_search;
 use crate::sequencing::ab1_filename::Ab1GeneSet;
+use crate::sequencing::batch::Ab1Analysis;
 use crate::sequencing::{MoreHits, SeqIdHit};
 use crate::trash::TrashItemSize;
 use crate::{FxOrderMap, fl, format_size, menu, mime_app, mouse_area};
@@ -259,8 +260,25 @@ impl ViewFilter {
     }
 }
 
-/// Stores an AB1 item's alignment hits and recomputes its susceptibility calls from them.
-fn set_ab1_hits(item: &mut Item, hits: Vec<SeqIdHit>) {
+/// Stores an AB1 item's alignment hits and poor-read reason, and recomputes its
+/// susceptibility calls from them (none for a poor read, including one the preview's own read
+/// of the file found poor).
+fn set_ab1_hits(item: &mut Item, analysis: Ab1Analysis) {
+    if let ItemMetadata::Path {
+        sequence_opt: Some(sequence),
+        ..
+    } = &mut item.metadata
+    {
+        sequence.seq_id_hits = analysis.hits;
+        sequence.poor_read = analysis.poor_read;
+        sequence.analysed = true;
+    }
+    update_ab1_susceptibility(item);
+}
+
+/// Recomputes an AB1 item's susceptibility calls from its hits and poor-read reason.
+fn update_ab1_susceptibility(item: &mut Item) {
+    let poor_read = item.metadata.poor_read().map(str::to_string);
     if let ItemMetadata::Path {
         sequence_opt: Some(sequence),
         is_susceptible,
@@ -268,9 +286,8 @@ fn set_ab1_hits(item: &mut Item, hits: Vec<SeqIdHit>) {
         ..
     } = &mut item.metadata
     {
-        (*is_susceptible, *susceptibility_calls) = ab1_susceptibility(&hits);
-        sequence.seq_id_hits = hits;
-        sequence.analysed = true;
+        (*is_susceptible, *susceptibility_calls) =
+            ab1_susceptibility(&sequence.seq_id_hits, poor_read.as_deref());
     }
 }
 
@@ -487,12 +504,12 @@ pub enum Message {
     DirectoryChildren(PathBuf, usize),
     /// Alignment hits for an AB1 file the background scan didn't cover, computed on demand
     /// for the preview.
-    Ab1Analysed(PathBuf, Vec<SeqIdHit>),
+    Ab1Analysed(PathBuf, Ab1Analysis),
     /// The preview asked for the hits below the cache's identity filter (`MIN_SEQ_ID_IDENTITY`): re-align the
     /// AB1 file in the background (not cached).
     Ab1LoadMoreHits(PathBuf),
     /// Result of [`Message::Ab1LoadMoreHits`]: the unfiltered top hits per source.
-    Ab1MoreHits(PathBuf, Vec<SeqIdHit>),
+    Ab1MoreHits(PathBuf, Ab1Analysis),
     /// The previewed AB1 file was read (chromatogram, lengths, quality).
     Ab1Read(PathBuf, Box<crate::sequencing::Ab1Read>),
     /// `AB1_SEQ_CACHE` gained results (startup preload, finished scan): fill listed AB1 items
@@ -2774,7 +2791,13 @@ impl Tab {
                         ..
                     } = &mut item.metadata
                 {
+                    let poor = read.poor_read.is_some();
                     sequence.read_opt = Some(*read);
+                    // A cache entry may lack the reason: the read itself decides then.
+                    if poor {
+                        update_ab1_susceptibility(item);
+                        self.deselect_filtered();
+                    }
                 }
             }
             Message::Ab1CacheUpdated => {
@@ -2784,7 +2807,7 @@ impl Tab {
                             && item.metadata.seq_id_hits().is_empty()
                             && item.metadata.ab1_more_hits() != MoreHits::Loaded
                             && let Some(hits) =
-                                item.ab1_cached_hits().filter(|hits| !hits.is_empty())
+                                item.ab1_cached_hits().filter(|a| !a.hits.is_empty())
                         {
                             set_ab1_hits(item, hits);
                         }

@@ -448,7 +448,7 @@ pub fn item_from_entry(
 
     let (is_susceptible, susceptibility_calls) = sequence_opt
         .as_ref()
-        .map(|s| sequencing::ab1_susceptibility(&s.seq_id_hits))
+        .map(|s| sequencing::ab1_susceptibility(&s.seq_id_hits, s.poor_read.as_deref()))
         .unwrap_or_default();
 
     let display_name = display_name_for_file(&path, &name, is_gvfs, is_desktop);

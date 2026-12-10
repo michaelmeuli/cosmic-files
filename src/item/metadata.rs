@@ -288,6 +288,23 @@ impl ItemMetadata {
         }
     }
 
+    /// Why the read is too poor to report, from its analysis or, once the preview has read
+    /// the file, from the read itself; `None` for a usable or not yet known one.
+    pub fn poor_read(&self) -> Option<&str> {
+        match self {
+            Self::Path { sequence_opt, .. } => {
+                let sequence = sequence_opt.as_ref()?;
+                sequence.poor_read.as_deref().or_else(|| {
+                    sequence
+                        .read_opt
+                        .as_ref()
+                        .and_then(|read| read.poor_read.as_deref())
+                })
+            }
+            _ => None,
+        }
+    }
+
     pub fn sequence_avg_quality_trimmed(&self) -> Option<f32> {
         match self {
             Self::Path { sequence_opt, .. } => {
