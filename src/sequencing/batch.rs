@@ -419,7 +419,9 @@ pub(crate) fn poor_read_reason(seq: Option<&[u8]>, qual: Option<&[u8]>) -> Optio
 ///     fallback records (`method=homology`) of genomes without an in-silico primer product.
 /// 62: `myco_rpob.fasta` re-downloaded complete (a truncated bulk download had dropped NCBI
 ///     rpoB type-strain records, among them the *M. abscessus* subspecies type strains).
-pub(crate) const ANALYSIS_VERSION: u32 = 62;
+/// 63: `myco_erm41/hsp65/rrl/rrs.fasta` re-downloaded (current NCBI type material); the
+///     M. kansasii-complex full-length hsp65/rrl/rrs now come from `sequences.toml` appends.
+pub(crate) const ANALYSIS_VERSION: u32 = 63;
 
 impl SampleSusceptibilityRecord {
     /// Highest identity over both reference sources; the report filters on this, so targets

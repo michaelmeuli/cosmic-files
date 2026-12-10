@@ -238,3 +238,152 @@ fasta     = "myco_rrs.fasta"
 accession = "NC_000962.3"
 locus_tag = "Rv0440"
 output    = "hsp65/hsp65_h37rv.fasta"
+
+
+# --- M. kansasii complex: full-length hsp65, rrl, rrs ---
+#
+# Neither the NCBI type-material fetches nor the pinned ntm-db have full-length genes for these
+# seven species (ntm-db's unmerged Mycobacterium_kansasii branch has only M. kansasii). They
+# used to come from genome folders added to ntm-db/db by hand, which a submodule update removed;
+# the coordinates are those of that GFF extraction. Without them the species are identified
+# only by the short GTDB amplicons. strand 2 = reverse complement.
+
+# M. kansasii ATCC 12478
+[[append]]
+accession = "NC_022663.1"
+seq_start = 3962988
+seq_stop  = 3964610
+strand    = 1
+fasta     = "myco_hsp65.fasta"
+[[append]]
+accession = "NC_022663.1"
+seq_start = 1411557
+seq_stop  = 1414663
+strand    = 2
+fasta     = "myco_rrl.fasta"
+[[append]]
+accession = "NC_022663.1"
+seq_start = 1414940
+seq_stop  = 1416470
+strand    = 2
+fasta     = "myco_rrs.fasta"
+
+# M. gastri
+[[append]]
+accession = "NZ_LQOX01000097.1"
+seq_start = 19168
+seq_stop  = 20790
+strand    = 2
+fasta     = "myco_hsp65.fasta"
+[[append]]
+accession = "NZ_LQOX01000121.1"
+seq_start = 69497
+seq_stop  = 72601
+strand    = 2
+fasta     = "myco_rrl.fasta"
+[[append]]
+accession = "NZ_LQOX01000121.1"
+seq_start = 72889
+seq_stop  = 74419
+strand    = 2
+fasta     = "myco_rrs.fasta"
+
+# M. persicum
+[[append]]
+accession = "NZ_MVIF01000033.1"
+seq_start = 45553
+seq_stop  = 47175
+strand    = 1
+fasta     = "myco_hsp65.fasta"
+[[append]]
+accession = "NZ_MVIF01000072.1"
+seq_start = 28477
+seq_stop  = 31580
+strand    = 1
+fasta     = "myco_rrl.fasta"
+[[append]]
+accession = "NZ_MVIF01000072.1"
+seq_start = 26672
+seq_stop  = 28200
+strand    = 1
+fasta     = "myco_rrs.fasta"
+
+# M. pseudokansasii
+[[append]]
+accession = "NZ_UPHU01000001.1"
+seq_start = 675419
+seq_stop  = 677041
+strand    = 1
+fasta     = "myco_hsp65.fasta"
+[[append]]
+accession = "NZ_UPHU01000001.1"
+seq_start = 4468945
+seq_stop  = 4472051
+strand    = 2
+fasta     = "myco_rrl.fasta"
+[[append]]
+accession = "NZ_UPHU01000001.1"
+seq_start = 4472334
+seq_stop  = 4473862
+strand    = 2
+fasta     = "myco_rrs.fasta"
+
+# M. ostraviense
+[[append]]
+accession = "NZ_NKRE01000001.1"
+seq_start = 2331653
+seq_stop  = 2333275
+strand    = 2
+fasta     = "myco_hsp65.fasta"
+[[append]]
+accession = "NZ_NKRE01000001.1"
+seq_start = 4569064
+seq_stop  = 4572169
+strand    = 1
+fasta     = "myco_rrl.fasta"
+[[append]]
+accession = "NZ_NKRE01000001.1"
+seq_start = 4567245
+seq_stop  = 4568775
+strand    = 1
+fasta     = "myco_rrs.fasta"
+
+# M. innocens
+[[append]]
+accession = "NZ_UPHQ01000021.1"
+seq_start = 59706
+seq_stop  = 61328
+strand    = 1
+fasta     = "myco_hsp65.fasta"
+[[append]]
+accession = "NZ_UPHQ01000197.1"
+seq_start = 38204
+seq_stop  = 41308
+strand    = 2
+fasta     = "myco_rrl.fasta"
+[[append]]
+accession = "NZ_UPHQ01000197.1"
+seq_start = 41603
+seq_stop  = 43133
+strand    = 2
+fasta     = "myco_rrs.fasta"
+
+# M. attenuatum
+[[append]]
+accession = "NZ_UPHT01000020.1"
+seq_start = 32706
+seq_stop  = 34328
+strand    = 1
+fasta     = "myco_hsp65.fasta"
+[[append]]
+accession = "NZ_UPHT01000123.1"
+seq_start = 10991
+seq_stop  = 14108
+strand    = 2
+fasta     = "myco_rrl.fasta"
+[[append]]
+accession = "NZ_UPHT01000123.1"
+seq_start = 14390
+seq_stop  = 15918
+strand    = 2
+fasta     = "myco_rrs.fasta"
