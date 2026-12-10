@@ -2813,9 +2813,19 @@ mod tests {
             "Mycobacterium hominissuis",
             "Mycobacterium avium subsp. hominissuis",
         ] {
-            assert_eq!(pick(top, "Mycobacterium avium").as_deref(), Some("CU1:1-2"), "{top}");
+            assert_eq!(
+                pick(top, "Mycobacterium avium").as_deref(),
+                Some("CU1:1-2"),
+                "{top}"
+            );
         }
-        assert_eq!(pick("Mycobacterium paraintracellulare", "Mycobacterium intracellulare"), None);
+        assert_eq!(
+            pick(
+                "Mycobacterium paraintracellulare",
+                "Mycobacterium intracellulare"
+            ),
+            None
+        );
     }
 
     #[test]

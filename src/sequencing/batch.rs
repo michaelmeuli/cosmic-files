@@ -1218,25 +1218,6 @@ impl ReadAnalysis {
     }
 }
 
-/// Analyses one AB1 file without cutting or caching its hits. `None` if it can't be read.
-/// Blocking: call from a worker thread.
-pub(crate) fn analyse_for_alignment(path: &Path) -> Option<ReadAnalysis> {
-    let (sample_id, gene, file_name, poor_read, hits) = align_ab1(path)?;
-    let (is_susceptible, calls) = susceptibility_from_hits(&hits);
-    let species = species_call(gene, &hits_from(&hits, RefSource::Ncbi));
-    let species_gtdb = species_call(gene, &gtdb_hits_for(gene, &hits));
-    Some(ReadAnalysis {
-        sample_id,
-        file_name,
-        poor_read,
-        hits,
-        species,
-        species_gtdb,
-        is_susceptible,
-        calls,
-    })
-}
-
 /// Run the full pipeline on one AB1 file: align it ([`align_ab1`]) and derive the species and
 /// susceptibility calls from the unfiltered hits.
 ///
@@ -1414,24 +1395,40 @@ pub fn preload_disk_cache(cache_file: &Path) -> usize {
     loaded
 }
 
-/// Results for one AB1 file for the preview panel. Looks them up, in order, in
-/// [`AB1_SEQ_CACHE`], the scan caches `scan_cache_files` (opened read-only, only if they
-/// exist), and the preview cache `cache_file`, each only while the file's mtime and size are
-/// unchanged. Only when none has them does it run [`analyse_ab1_file`] and store its record
-/// (cached hits only: ≥ [`MIN_SEQ_ID_IDENTITY`], at most 10 per source) in `cache_file`. Either way the hits end up in [`AB1_SEQ_CACHE`], keyed by canonical
-/// path. Blocking: call from a worker thread.
+/// Results for one AB1 file for the preview panel: from [`AB1_SEQ_CACHE`], otherwise as
+/// [`ab1_record`] finds or computes them. Either way the hits end up in [`AB1_SEQ_CACHE`],
+/// keyed by canonical path. Blocking: call from a worker thread.
 pub(crate) fn analyse_ab1_for_preview(
     path: &Path,
     cache_file: &Path,
     scan_cache_files: &[PathBuf],
 ) -> Ab1Analysis {
     let canonical_path = path.canonicalize().unwrap_or_else(|_| path.to_path_buf());
-    let meta = std::fs::metadata(path).ok();
-    if let Some(analysis) = meta.as_ref().and_then(|m| cached_hits(&canonical_path, m)) {
+    if let Some(analysis) = std::fs::metadata(path)
+        .ok()
+        .and_then(|m| cached_hits(&canonical_path, &m))
+    {
         log::debug!("ab1_preview: memory cache hit for {}", path.display());
         return analysis;
     }
+    ab1_record(path, cache_file, scan_cache_files)
+        .map(|record| record_analysis(&record))
+        .unwrap_or_default()
+}
 
+/// The record of one AB1 file, from the scan caches `scan_cache_files` (opened read-only, only
+/// if they exist) or the preview cache `cache_file`, each only while the file's mtime and size
+/// are unchanged. Only when none has it does it run [`analyse_ab1_file`] and store the record
+/// (cached hits only: ≥ [`MIN_SEQ_ID_IDENTITY`], at most 10 per source) in `cache_file`. The
+/// hits end up in [`AB1_SEQ_CACHE`] too. `None` if the file can't be read.
+/// Blocking: call from a worker thread.
+pub(crate) fn ab1_record(
+    path: &Path,
+    cache_file: &Path,
+    scan_cache_files: &[PathBuf],
+) -> Option<SampleSusceptibilityRecord> {
+    let canonical_path = path.canonicalize().unwrap_or_else(|_| path.to_path_buf());
+    let meta = std::fs::metadata(path).ok();
     let file_created = meta.as_ref().and_then(|m| m.created().ok());
     let (mtime_secs, file_size) = file_stamp(meta.as_ref());
     let stamp = (mtime_secs, file_size);
@@ -1445,12 +1442,12 @@ pub(crate) fn analyse_ab1_for_preview(
             && cached_record_current(&record)
         {
             log::debug!(
-                "ab1_preview: scan cache hit for {} in {}",
+                "ab1_record: scan cache hit for {} in {}",
                 path.display(),
                 scan_cache_file.display()
             );
             insert_cached_record(canonical_path, stamp, &record);
-            return record_analysis(&record);
+            return Some(record);
         }
     }
 
@@ -1465,16 +1462,14 @@ pub(crate) fn analyse_ab1_for_preview(
             && let Some(record) = cache.get(&key, mtime_secs, file_size)
             && cached_record_current(&record)
         {
-            log::debug!("ab1_preview: disk cache hit for {}", path.display());
+            log::debug!("ab1_record: disk cache hit for {}", path.display());
             insert_cached_record(canonical_path, stamp, &record);
-            return record_analysis(&record);
+            return Some(record);
         }
     }
 
     // Not cached: align without holding the lock, so other previews' cache hits aren't blocked.
-    let Some(record) = analyse_ab1_file(path, file_created, stamp) else {
-        return Ab1Analysis::default();
-    };
+    let record = analyse_ab1_file(path, file_created, stamp)?;
 
     let mut guard = PREVIEW_DISK_CACHE
         .lock()
@@ -1484,7 +1479,7 @@ pub(crate) fn analyse_ab1_for_preview(
     {
         cache.put(&key, mtime_secs, file_size, &record);
     }
-    record_analysis(&record)
+    Some(record)
 }
 
 /// Whether a record passes the report age filter. `0` days means no limit; an unknown
@@ -3049,7 +3044,11 @@ mod tests {
 
         assert_eq!(preload_disk_cache(&cache_file), 1);
         let guard = AB1_SEQ_CACHE.read().unwrap();
-        assert!(guard.get(&current).is_some_and(|e| e.analysis.hits.len() == 1));
+        assert!(
+            guard
+                .get(&current)
+                .is_some_and(|e| e.analysis.hits.len() == 1)
+        );
         assert!(!guard.contains_key(&changed));
         assert!(!guard.contains_key(&deleted));
     }

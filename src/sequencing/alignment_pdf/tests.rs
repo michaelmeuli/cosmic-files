@@ -11,20 +11,44 @@ fn year_subfolder_unless_the_folder_is_a_year() {
 #[test]
 fn existing_files_are_not_overwritten() {
     let dir = tempfile::tempdir().unwrap();
-    let [alignment, comparison] = unused_names(dir.path(), "1 hsp65");
-    assert_eq!(alignment, dir.path().join("1 hsp65 alignment.pdf"));
-    assert_eq!(
-        comparison,
-        dir.path().join("1 hsp65 alignment comparison.pdf")
-    );
+    let folder = dir.path().join("2026");
+    let [alignment, comparison] = write_pair(&folder, "1 hsp65", [b"a1", b"c1"]).unwrap();
+    assert_eq!(alignment, folder.join("1 hsp65 alignment.pdf"));
+    assert_eq!(comparison, folder.join("1 hsp65 alignment comparison.pdf"));
+    assert_eq!(std::fs::read(&alignment).unwrap(), b"a1");
+    assert_eq!(std::fs::read(&comparison).unwrap(), b"c1");
+
     // Either file taken moves both on, so a pair stays recognisable.
-    std::fs::write(&comparison, b"hand-made").unwrap();
-    let [alignment, comparison] = unused_names(dir.path(), "1 hsp65");
-    assert_eq!(alignment, dir.path().join("1 hsp65 alignment (2).pdf"));
+    std::fs::remove_file(&alignment).unwrap();
+    let [alignment, comparison] = write_pair(&folder, "1 hsp65", [b"a2", b"c2"]).unwrap();
+    assert_eq!(alignment, folder.join("1 hsp65 alignment (2).pdf"));
     assert_eq!(
         comparison,
-        dir.path().join("1 hsp65 alignment comparison (2).pdf")
+        folder.join("1 hsp65 alignment comparison (2).pdf")
     );
+    assert_eq!(
+        std::fs::read(folder.join("1 hsp65 alignment comparison.pdf")).unwrap(),
+        b"c1"
+    );
+    assert_eq!(std::fs::read(&alignment).unwrap(), b"a2");
+}
+
+/// Concurrent exports of one read each get their own pair; none replaces another's files.
+#[test]
+fn concurrent_exports_get_separate_pairs() {
+    let dir = tempfile::tempdir().unwrap();
+    let pairs: Vec<[PathBuf; 2]> = (0..8u8)
+        .into_par_iter()
+        .map(|i| write_pair(dir.path(), "1 rrl", [&[i], &[i]]).unwrap())
+        .collect();
+    let mut paths: Vec<&PathBuf> = pairs.iter().flatten().collect();
+    paths.sort();
+    paths.dedup();
+    assert_eq!(paths.len(), 16);
+    for (i, [alignment, comparison]) in pairs.iter().enumerate() {
+        assert_eq!(std::fs::read(alignment).unwrap(), [i as u8]);
+        assert_eq!(std::fs::read(comparison).unwrap(), [i as u8]);
+    }
 }
 
 #[test]
@@ -51,6 +75,7 @@ fn nothing_is_written_without_a_folder_in_the_automatic_export() {
     let summary = export(
         &[PathBuf::from("2026000001 hsp65_Tb-11.ab1")],
         &[],
+        &Caches::default(),
         &AlignmentDirs::default(),
         Fallback::None,
     );
@@ -79,7 +104,12 @@ fn export_real_files() {
         resistance: format!("{out}/resistance"),
         identification: format!("{out}/identification"),
     };
-    let summary = export(&files, &[], &dirs, Fallback::None);
+    let cache_dir = tempfile::tempdir().unwrap();
+    let caches = Caches {
+        preview: cache_dir.path().join("preview.sqlite"),
+        scans: Vec::new(),
+    };
+    let summary = export(&files, &[], &caches, &dirs, Fallback::None);
     for line in summary.lines() {
         println!("{line}");
     }

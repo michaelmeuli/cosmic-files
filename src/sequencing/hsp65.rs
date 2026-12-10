@@ -113,7 +113,8 @@ mod tests {
     }
 
     /// The full-length *M. kansasii*-complex genes appended through `sequences.toml` (neither
-    /// the type-material fetches nor ntm-db have them; a failed fetch only warns at build time).
+    /// the type-material fetches nor ntm-db have them; unlike a failed bulk download, which fails
+    /// the build, a failed `[[append]]` fetch only warns).
     /// Checked in the FASTA files, not the pools: the pool drops an entry contained in a longer
     /// one of the same species (*M. kansasii* rrl/rrs are inside RefSeq NR_121961/NR_121712).
     #[test]
@@ -137,7 +138,11 @@ mod tests {
         for (sp, hsp65_acc, rrna_acc) in species {
             let desc = format!("Mycobacterium {sp}");
             for (gene, entries) in &fastas {
-                let acc = if *gene == "hsp65" { hsp65_acc } else { rrna_acc };
+                let acc = if *gene == "hsp65" {
+                    hsp65_acc
+                } else {
+                    rrna_acc
+                };
                 assert!(
                     entries
                         .iter()
