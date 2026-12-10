@@ -426,7 +426,10 @@ pub(crate) fn poor_read_reason(seq: Option<&[u8]>, qual: Option<&[u8]>) -> Optio
 ///     species' rrl/rrs catalogue calls.
 /// 65: a GTDB 16S *M. intracellulare* hit with C403 gives the MAC label instead of subsp.
 ///     *intracellulare*: GTDB's reference is also the *M. paraintracellulare* 16S.
-pub(crate) const ANALYSIS_VERSION: u32 = 65;
+/// 66: 16S *M. intracellulare* reads without a subspecies call from position 403 (mixed, `N`
+///     or missing base, a base that disagrees with the hits, subsp. *yongonense*) get the MAC
+///     label instead of "Mycobacterium intracellulare".
+pub(crate) const ANALYSIS_VERSION: u32 = 66;
 
 impl SampleSusceptibilityRecord {
     /// Highest identity over both reference sources; the report filters on this, so targets
@@ -545,12 +548,13 @@ fn m_avium_call(hits: &[&SeqIdHit]) -> Option<String> {
 ///   subsp. *intracellulare*;
 /// - [`DESC_SUBSP_INTRACELLULARE`] for C403 with a top tied NCBI subsp. *intracellulare* hit;
 /// - the complex label of *M. intracellulare* ([`species_group`], "M. avium complex (MAC)")
-///   for C403 on GTDB hits: GTDB's only *M. intracellulare* 16S (GCF_000277125.1) is identical
-///   over the Mbak283f/264r amplicon to both the *M. intracellulare* ATCC 13950 (NR_117223.1)
-///   and the *M. paraintracellulare* MOTT64 (NR_146658.1) type-strain 16S, so a C403
-///   read can be either species (NCBI ties the two and gives the same label);
-/// - [`DESC_M_INTRACELLULARE`] otherwise: the base disagrees with the hits (e.g. T403 on an
-///   NCBI subsp. *intracellulare* hit), is mixed, `N`, A or G, or the read lacks the anchors.
+///   otherwise, for both sources: the base is mixed, `N`, A or G, or the read lacks the
+///   anchors; the base disagrees with the hits (e.g. T403 on an NCBI subsp. *intracellulare*
+///   hit, C403 on a chimaera hit); the hits are subsp. *yongonense*; or C403 on GTDB hits.
+///   Without a subspecies from position 403, 16S doesn't separate *M. intracellulare* from
+///   other MAC species: GTDB's only *M. intracellulare* 16S (GCF_000277125.1), for one, is
+///   identical over the Mbak283f/264r amplicon to both the *M. intracellulare* ATCC 13950
+///   (NR_117223.1) and the *M. paraintracellulare* MOTT64 (NR_146658.1) type-strain 16S.
 ///
 /// The base alone names nothing: other *M. avium* complex species carry T or C as well, and
 /// in GTDB genomes the alleles don't follow the NCBI subspecies labels throughout.
@@ -572,10 +576,7 @@ fn m_intracellulare_call(hits: &[&SeqIdHit]) -> Option<String> {
         Some(RrsPosition403::C403) if ties.iter().any(supports_intracellulare) => {
             DESC_SUBSP_INTRACELLULARE
         }
-        Some(RrsPosition403::C403) if ties.iter().any(|hit| hit.source == RefSource::Gtdb) => {
-            species_group(DESC_M_INTRACELLULARE).unwrap_or(DESC_M_INTRACELLULARE)
-        }
-        _ => DESC_M_INTRACELLULARE,
+        _ => species_group(DESC_M_INTRACELLULARE).unwrap_or(DESC_M_INTRACELLULARE),
     };
     Some(name.to_string())
 }
@@ -2413,9 +2414,10 @@ mod tests {
             |description: &str, position_403| hit_403(description, RefSource::Gtdb, position_403);
         let chimaera = Some(DESC_SUBSP_CHIMAERA);
         let intracellulare = Some(DESC_SUBSP_INTRACELLULARE);
-        let species = Some(DESC_M_INTRACELLULARE);
+        // Without a subspecies from position 403: the complex.
+        let mac = Some("M. avium complex (MAC)");
 
-        // NCBI: the top hit and the base must agree.
+        // NCBI: the top hit and the base must agree, else the complex.
         for desc in [
             "Mycobacterium chimaera",
             "Mycobacterium intracellulare subsp. chimaera",
@@ -2425,11 +2427,7 @@ mod tests {
                 chimaera,
                 "{desc}"
             );
-            assert_eq!(
-                call(&[ncbi(desc, Some(C403))]).as_deref(),
-                species,
-                "{desc}"
-            );
+            assert_eq!(call(&[ncbi(desc, Some(C403))]).as_deref(), mac, "{desc}");
         }
         for desc in [
             "Mycobacterium intracellulare",
@@ -2440,11 +2438,7 @@ mod tests {
                 intracellulare,
                 "{desc}"
             );
-            assert_eq!(
-                call(&[ncbi(desc, Some(T403))]).as_deref(),
-                species,
-                "{desc}"
-            );
+            assert_eq!(call(&[ncbi(desc, Some(T403))]).as_deref(), mac, "{desc}");
         }
         // A tie of both subspecies: the base decides.
         let tie = |position_403| {
@@ -2455,22 +2449,18 @@ mod tests {
         };
         assert_eq!(call(&tie(Some(T403))).as_deref(), chimaera);
         assert_eq!(call(&tie(Some(C403))).as_deref(), intracellulare);
-        // Mixed / N, another base or no anchors: the species only.
+        // Mixed / N, another base or no anchors: the complex.
         for position_403 in [Some(Undetermined), Some(A403), None] {
-            assert_eq!(
-                call(&tie(position_403)).as_deref(),
-                species,
-                "{position_403:?}"
-            );
+            assert_eq!(call(&tie(position_403)).as_deref(), mac, "{position_403:?}");
         }
-        // Subsp. yongonense names the species only, whatever the base.
+        // Subsp. yongonense gives the complex, whatever the base.
         assert_eq!(
             call(&[ncbi(
                 "Mycobacterium intracellulare subsp. yongonense",
                 Some(C403)
             )])
             .as_deref(),
-            species
+            mac
         );
 
         // GTDB's M. intracellulare includes chimaera: the base decides.
@@ -2481,15 +2471,14 @@ mod tests {
         // C403 on GTDB's M. intracellulare (also the M. paraintracellulare 16S): the complex.
         assert_eq!(
             call(&[gtdb("Mycobacterium intracellulare", Some(C403))]).as_deref(),
-            Some("M. avium complex (MAC)")
+            mac
         );
         assert_eq!(
             call(&[gtdb("Mycobacterium intracellulare", None)]).as_deref(),
-            species
+            mac
         );
 
         // Other MAC species: named alone, the complex when tied with M. intracellulare.
-        let mac = Some("M. avium complex (MAC)");
         for other in [
             "Mycobacterium paraintracellulare",
             "Mycobacterium marseillense",
@@ -2520,7 +2509,7 @@ mod tests {
         let hits = [ncbi("Mycobacterium chimaera", Some(T403))];
         assert_eq!(
             species_call(Some(Ab1Gene::Rrl), &hits.iter().collect::<Vec<_>>()).as_deref(),
-            species
+            Some(DESC_M_INTRACELLULARE)
         );
     }
 
@@ -2612,11 +2601,12 @@ mod tests {
             call_16s(&[("Mycobacterium yongonense", 99.0)]),
             Some(DESC_M_INTRACELLULARE.to_string())
         );
-        // The 16S species call names M. intracellulare (`m_intracellulare_call`) ahead of these.
+        // The 16S species call goes through `m_intracellulare_call` first: without a base at
+        // position 403 it gives the complex.
         let hits: Vec<SeqIdHit> = vec![hit("Mycobacterium yongonense", 99.0)];
         assert_eq!(
             species_call(Some(Ab1Gene::Rrs16S), &hits.iter().collect::<Vec<_>>()).as_deref(),
-            Some(DESC_M_INTRACELLULARE)
+            Some("M. avium complex (MAC)")
         );
         assert_eq!(
             call_16s(&[("Mycobacteroides abscessus subsp. massiliense", 99.0)]),
