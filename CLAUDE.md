@@ -43,6 +43,8 @@ The app follows a message-driven state machine (Elm-style) via `libcosmic` (Iced
 - **`mounter/`** — GVFS mount management.
 - **`thumbnail_cacher.rs`** — Semaphore-limited (4 workers) async thumbnail generation with size-categorized JPEG caching.
 
+The per-gene AB1 views and the TB-Profiler JSON view (the "preview" in the notes below) live on their own context page, `ContextPage::SequenceAnalysis` (View → Show sequence analysis, persisted as `Config::show_sequence_analysis`; dispatch in `App::sequence_view`, stock preview for other files). Show details (`ContextPage::Preview`) is the stock details pane for every file. The drawer holds one page at a time, so opening either page closes the other. Desktop-mode preview windows still show the sequencing views.
+
 ### Sequencing Module (`src/sequencing/`)
 
 The core unique feature of this fork. Parses AB1 capillary sequencer files and identifies mycobacterial species/resistance (documentation index: `docs/README.md`):

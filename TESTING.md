@@ -28,6 +28,8 @@ This document provides a regression testing checklist for COSMIC Files. The chec
 - [ ] Image and video thumbnails generate & display in local folders.
 - [ ] Gallery preview shows with Spacebar.
 - [ ] Details pane shows with Ctrl+Spacebar.
+- [ ] Details pane on an `.ab1` file shows the stock details (type, size, dates).
+- [ ] View -> Show sequence analysis shows the AB1 read (chromatogram, hits, calls) or TB-Profiler `*.results.json`; other files show the stock details. Switching between it and Show details flips both menu checkboxes, and the open page is restored after a restart.
 - [ ] Zoom in/out and reset to default zoom work.
 - [ ] Ctrl+1 and Ctrl+2 switch between list and icon view.
 - [ ] Ctrl+H shows/hides hidden files.

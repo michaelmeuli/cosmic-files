@@ -314,6 +314,8 @@ pub struct Config {
     pub thumb_cfg: ThumbCfg,
     pub favorites: Vec<Favorite>,
     pub show_details: bool,
+    /// The sequence analysis page (AB1 reads, TB-Profiler JSON) is open.
+    pub show_sequence_analysis: bool,
     pub show_recents: bool,
     pub tab: TabConfig,
     pub type_to_search: TypeToSearch,
@@ -388,6 +390,7 @@ impl Default for Config {
                 Favorite::Videos,
             ],
             show_details: false,
+            show_sequence_analysis: false,
             show_recents: true,
             tab: TabConfig::default(),
             type_to_search: TypeToSearch::Recursive,
