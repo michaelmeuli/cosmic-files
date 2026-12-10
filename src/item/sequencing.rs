@@ -11,7 +11,8 @@ use crate::fl;
 use crate::location::Location;
 use crate::sequencing::ab1_filename::Ab1GeneSet;
 use crate::sequencing::batch::{
-    Ab1Gene, NO_SPECIES_MATCH, RpoBRegion, parse_ab1_filename, species_call,
+    Ab1Analysis, Ab1Gene, MIN_REPORT_READ_LEN, NO_SPECIES_MATCH, RpoBRegion, parse_ab1_filename,
+    poor_read_reason, species_call,
 };
 use crate::sequencing::erm41::{Erm41SusceptibilityCalls, is_susceptible_erm41_by_lof_snps};
 use crate::sequencing::rrl::{RrlPosition2058_2059, RrlSusceptibilityCalls};
@@ -34,11 +35,14 @@ use crate::tab::Message;
 /// needs it.
 pub(super) fn cached_seq_data(path: &Path, metadata: &std::fs::Metadata) -> SeqData {
     let cached = crate::sequencing::batch::cached_hits(path, metadata);
+    let analysed = cached.is_some();
+    let analysis = cached.unwrap_or_default();
     SeqData {
         read_opt: None,
-        analysed: cached.is_some(),
-        seq_id_hits: cached.unwrap_or_default(),
+        analysed,
+        seq_id_hits: analysis.hits,
         more_hits: MoreHits::NotLoaded,
+        poor_read: analysis.poor_read,
     }
 }
 
@@ -96,11 +100,13 @@ pub fn read_ab1(path: &Path, bytes: &[u8]) -> Ab1Read {
         (0, 0, None)
     };
     let chromatogram_opt = Ab1Channels::from_bytes(bytes);
+    let poor_read = poor_read_reason(ab1_seq.as_deref(), ab1_qual.as_deref());
     Ab1Read {
         chromatogram_opt,
         length,
         trimmed_length,
         trimmed_avg_quality_opt,
+        poor_read,
     }
 }
 
@@ -160,6 +166,11 @@ fn push_source_section<'a>(
         display_description(&best.description),
         best.identity
     )));
+    push_hit_links(details, &hits)
+}
+
+/// Pushes the top hits as links that open their alignments.
+fn push_hit_links<'a>(mut details: Details<'a>, hits: &[&SeqIdHit]) -> Details<'a> {
     for hit in hits.iter().take(MAX_HITS_PER_SOURCE) {
         details = details.push(
             widget::button::link(format!("{} ({:.1}%)", hit.description, hit.identity))
@@ -174,8 +185,15 @@ fn push_source_section<'a>(
 ///
 /// The same function the batch scan uses
 /// ([`susceptibility_from_hits`](crate::sequencing::batch::susceptibility_from_hits)), so the
-/// preview and the report always agree.
-pub fn ab1_susceptibility(hits: &[SeqIdHit]) -> (Option<bool>, SusceptibilityCalls) {
+/// preview and the report always agree. A poor read (`poor_read`, [`poor_read_reason`]) gets
+/// none, as in the reports.
+pub fn ab1_susceptibility(
+    hits: &[SeqIdHit],
+    poor_read: Option<&str>,
+) -> (Option<bool>, SusceptibilityCalls) {
+    if poor_read.is_some() {
+        return (None, SusceptibilityCalls::default());
+    }
     crate::sequencing::batch::susceptibility_from_hits(hits)
 }
 
@@ -232,25 +250,71 @@ fn push_mixed_warning<'a>(details: Details<'a>, warning: Option<String>) -> Deta
     details.push(widget::text::heading(warning).class(theme::Text::Color(color)))
 }
 
-impl Item {
-    /// Text for a preview whose read could not be called. Before the file is analysed, it is
-    /// still being aligned. An analysis without hits may only have found hits below the cache's
-    /// identity filter, which the "show alignments below [`MIN_SEQ_ID_IDENTITY`]" button
-    /// ([`Self::push_load_more`]) can show.
-    fn no_alignment_text(&self, hits: &[SeqIdHit], default: &'static str) -> String {
-        if hits.is_empty() && !self.metadata.ab1_analysed() {
-            "Aligning…".to_string()
-        } else if hits.is_empty() && self.metadata.ab1_more_hits() != MoreHits::Loaded {
-            format!("No alignment with ≥{MIN_SEQ_ID_IDENTITY:.0}% identity cached.")
-        } else {
-            default.to_string()
+/// Why an analysed read has no results. A read too short to call, or a poor one with a hit
+/// reaching [`MIN_SEQ_ID_IDENTITY`], only gets its `poor_read` reason. Otherwise the
+/// alignment's shortfall comes first: the best identity, or that there is no hit (`default`
+/// once the hits below the cache's identity filter are loaded too, `all_loaded`), followed by
+/// the `poor_read` reason, if any (e.g. low mean quality).
+fn no_call_reason(
+    best_identity: Option<f32>,
+    trimmed_length: Option<usize>,
+    poor_read: Option<&str>,
+    all_loaded: bool,
+    default: &str,
+) -> String {
+    let poor = poor_read.map(|reason| format!("Poor read: {reason}."));
+    let too_short = trimmed_length.is_some_and(|n| n < MIN_REPORT_READ_LEN);
+    let matches = best_identity.is_some_and(|i| i >= MIN_SEQ_ID_IDENTITY);
+    if (too_short || matches)
+        && let Some(poor) = &poor
+    {
+        return poor.clone();
+    }
+    let alignment = match best_identity {
+        Some(identity) if identity < MIN_SEQ_ID_IDENTITY => format!(
+            "Best alignment: {identity:.1}% identity, below the {MIN_SEQ_ID_IDENTITY:.0}% minimum."
+        ),
+        None if !all_loaded => {
+            format!("No alignment with ≥{MIN_SEQ_ID_IDENTITY:.0}% identity.")
         }
+        _ => default.to_string(),
+    };
+    match poor {
+        Some(poor) => format!("{alignment}\n{poor}"),
+        None => alignment,
+    }
+}
+
+impl Item {
+    /// Whether the preview shows results for the read: its best hit reaches
+    /// [`MIN_SEQ_ID_IDENTITY`] and it is not a poor read ([`poor_read_reason`]), like in the
+    /// reports.
+    fn read_is_callable(&self, hits: &[SeqIdHit]) -> bool {
+        self.metadata.poor_read().is_none()
+            && hits
+                .first()
+                .is_some_and(|h| h.identity >= MIN_SEQ_ID_IDENTITY)
     }
 
-    /// Pushes the "show alignments below [`MIN_SEQ_ID_IDENTITY`]" button, or a note while that re-alignment
-    /// runs. Nothing before the file is analysed (its hits may well reach the threshold) or once
-    /// the unfiltered hits are loaded.
-    fn push_load_more<'a>(&self, details: Details<'a>) -> Details<'a> {
+    /// Text for a preview whose read could not be called ([`no_call_reason`]).
+    fn no_alignment_text(&self, hits: &[SeqIdHit], default: &'static str) -> String {
+        if hits.is_empty() && !self.metadata.ab1_analysed() {
+            return "Aligning…".to_string();
+        }
+        no_call_reason(
+            hits.first().map(|h| h.identity),
+            self.metadata.sequence_length_trimmed(),
+            self.metadata.poor_read(),
+            self.metadata.ab1_more_hits() == MoreHits::Loaded,
+            default,
+        )
+    }
+
+    /// Pushes the "show alignments below [`MIN_SEQ_ID_IDENTITY`]" button ("show alignments
+    /// anyway" for a poor read), or a note while that re-alignment runs. Nothing before the
+    /// file is analysed (its hits may well reach the threshold). Once the unfiltered hits are
+    /// loaded, lists them for a read without results, whose pane shows no hits otherwise.
+    fn push_load_more<'a>(&self, mut details: Details<'a>) -> Details<'a> {
         let Some(path) = self.path_opt() else {
             return details;
         };
@@ -258,17 +322,40 @@ impl Item {
             return details;
         }
         match self.metadata.ab1_more_hits() {
-            MoreHits::NotLoaded => details.push(widget::text::body("")).push(
-                widget::button::link(format!(
-                    "Show alignments below {MIN_SEQ_ID_IDENTITY:.0}% identity"
-                ))
-                .on_press(Message::Ab1LoadMoreHits(path.clone()))
-                .padding(0),
-            ),
+            MoreHits::NotLoaded => {
+                let label = if self.metadata.poor_read().is_some() {
+                    "Show alignments anyway".to_string()
+                } else {
+                    format!("Show alignments below {MIN_SEQ_ID_IDENTITY:.0}% identity")
+                };
+                details.push(widget::text::body("")).push(
+                    widget::button::link(label)
+                        .on_press(Message::Ab1LoadMoreHits(path.clone()))
+                        .padding(0),
+                )
+            }
             MoreHits::Loading => details
                 .push(widget::text::body(""))
                 .push(widget::text::body("Aligning…")),
-            MoreHits::Loaded => details,
+            MoreHits::Loaded => {
+                let hits = self.seq_id_hits_cached();
+                if self.read_is_callable(&hits) {
+                    return details;
+                }
+                for source in RefSource::ALL {
+                    let hits = hits_from(&hits, source);
+                    if hits.is_empty() {
+                        continue;
+                    }
+                    details = details.push(widget::text::heading(""));
+                    details = details.push(widget::text::heading(format!(
+                        "Alignments ({} database):",
+                        source.label()
+                    )));
+                    details = push_hit_links(details, &hits);
+                }
+                details
+            }
         }
     }
 
@@ -282,7 +369,7 @@ impl Item {
         if !stored.is_empty() {
             return Cow::Borrowed(stored);
         }
-        let result = self.ab1_cached_hits().unwrap_or_default();
+        let result = self.ab1_cached_hits().unwrap_or_default().hits;
         log::trace!(
             "seq_id_hits_cached({}): {} hits from AB1_SEQ_CACHE",
             self.name,
@@ -293,7 +380,7 @@ impl Item {
 
     /// This item's hits in `AB1_SEQ_CACHE`, if they were computed for the file as listed (same
     /// mtime and size as the item's metadata). No file I/O.
-    pub fn ab1_cached_hits(&self) -> Option<Vec<SeqIdHit>> {
+    pub fn ab1_cached_hits(&self) -> Option<Ab1Analysis> {
         let ItemMetadata::Path { metadata, .. } = &self.metadata else {
             return None;
         };
@@ -379,7 +466,11 @@ impl Item {
         // The sample ID is only parsed for the 16S AB1 files.
         items
             .iter()
-            .filter(|it| it.is_16s() && parse_ab1_filename(&it.name).0 == sample_id)
+            .filter(|it| {
+                it.is_16s()
+                    && it.metadata.poor_read().is_none()
+                    && parse_ab1_filename(&it.name).0 == sample_id
+            })
             .map(Item::seq_id_hits_cached)
             .find(|hits| !hits.is_empty())
             .or_else(|| {
@@ -605,15 +696,7 @@ impl Item {
             widget::column::with_capacity(22 + erm41_snp_tag_count).spacing(space_xxxs);
         details = details.push(widget::text::heading("32.43622-erm(41)-Endpunkt-PCR"));
 
-        if hits.is_empty()
-            || self
-                .metadata
-                .sequence_length_trimmed()
-                .is_some_and(|n| n < 100)
-            || hits
-                .first()
-                .is_none_or(|h| h.identity < crate::sequencing::MIN_SEQ_ID_IDENTITY)
-        {
+        if !self.read_is_callable(&hits) {
             details = details.push(widget::text::body(
                 self.no_alignment_text(&hits, "Could not align sequence to references."),
             ));
@@ -765,15 +848,7 @@ impl Item {
         let mut details = widget::column::with_capacity(16).spacing(space_xxxs);
         details = details.push(widget::text::heading("32.43505-Mykobakterien NTM 65kDa"));
 
-        if hits.is_empty()
-            || self
-                .metadata
-                .sequence_length_trimmed()
-                .is_some_and(|n| n < 100)
-            || hits
-                .first()
-                .is_none_or(|h| h.identity < crate::sequencing::MIN_SEQ_ID_IDENTITY)
-        {
+        if !self.read_is_callable(&hits) {
             details = details.push(widget::text::body(
                 self.no_alignment_text(&hits, "Could not align sequence to references."),
             ));
@@ -835,15 +910,7 @@ impl Item {
         let mut column = widget::column::with_capacity(1).spacing(space_m);
         let mut details = widget::column::with_capacity(15).spacing(space_xxxs);
         details = details.push(widget::text::heading(region.protocol()));
-        if hits.is_empty()
-            || self
-                .metadata
-                .sequence_length_trimmed()
-                .is_some_and(|n| n < 100)
-            || hits
-                .first()
-                .is_none_or(|h| h.identity < crate::sequencing::MIN_SEQ_ID_IDENTITY)
-        {
+        if !self.read_is_callable(&hits) {
             details = details.push(widget::text::body(
                 self.no_alignment_text(&hits, "Could not align sequence to references."),
             ));
@@ -1031,15 +1098,7 @@ impl Item {
             "32.43522-Mtb-Komplex NTM Kulturen Differenzierung (LC480-II)",
         ));
 
-        if hits.is_empty()
-            || self
-                .metadata
-                .sequence_length_trimmed()
-                .is_some_and(|n| n < 100)
-            || hits
-                .first()
-                .is_none_or(|h| h.identity < crate::sequencing::MIN_SEQ_ID_IDENTITY)
-        {
+        if !self.read_is_callable(&hits) {
             details = details.push(widget::text::body(
                 self.no_alignment_text(&hits, "Could not align sequence to references."),
             ));
@@ -1136,15 +1195,7 @@ impl Item {
         let mut details = widget::column::with_capacity(42 + rrs_snp_count).spacing(space_xxxs);
         details = details.push(widget::text::heading("32.43506-16SEnd"));
 
-        if hits.is_empty()
-            || self
-                .metadata
-                .sequence_length_trimmed()
-                .is_some_and(|n| n < 100)
-            || hits
-                .first()
-                .is_none_or(|h| h.identity < crate::sequencing::MIN_SEQ_ID_IDENTITY)
-        {
+        if !self.read_is_callable(&hits) {
             details = details.push(widget::text::body(
                 self.no_alignment_text(&hits, "Could not align sequence to references."),
             ));
@@ -1305,15 +1356,7 @@ impl Item {
             "32.43613-Mtb-Komplex rrs-Seq. Amikacin Capreomycin",
         ));
 
-        if hits.is_empty()
-            || self
-                .metadata
-                .sequence_length_trimmed()
-                .is_some_and(|n| n < 100)
-            || hits
-                .first()
-                .is_none_or(|h| h.identity < crate::sequencing::MIN_SEQ_ID_IDENTITY)
-        {
+        if !self.read_is_callable(&hits) {
             details = details.push(widget::text::body(
                 self.no_alignment_text(&hits, "Could not align sequence to references."),
             ));
@@ -1336,13 +1379,7 @@ impl Item {
                 avg_qual
             )));
         }
-        if hits.first().is_some_and(|h| {
-            h.identity >= crate::sequencing::MIN_SEQ_ID_IDENTITY
-                && self
-                    .metadata
-                    .sequence_length_trimmed()
-                    .is_none_or(|n| n >= 100)
-        }) {
+        if self.read_is_callable(&hits) {
             let rrs = &self.metadata.susceptibility_calls().rrs_mtb;
             details = details.push(widget::text::body(""));
             details = details.push(widget::text::heading("Aminoglycoside resistance calls"));
@@ -1388,15 +1425,7 @@ impl Item {
             "32.43604-Mtb-Komplex 23S CLR-LIN-Seq. Linezolid",
         ));
 
-        if hits.is_empty()
-            || self
-                .metadata
-                .sequence_length_trimmed()
-                .is_some_and(|n| n < 100)
-            || hits
-                .first()
-                .is_none_or(|h| h.identity < crate::sequencing::MIN_SEQ_ID_IDENTITY)
-        {
+        if !self.read_is_callable(&hits) {
             details = details.push(widget::text::body(
                 self.no_alignment_text(&hits, "Could not align sequence to references."),
             ));
@@ -1419,13 +1448,7 @@ impl Item {
                 avg_qual
             )));
         }
-        if hits.first().is_some_and(|h| {
-            h.identity >= crate::sequencing::MIN_SEQ_ID_IDENTITY
-                && self
-                    .metadata
-                    .sequence_length_trimmed()
-                    .is_none_or(|n| n >= 100)
-        }) {
+        if self.read_is_callable(&hits) {
             let rrl = &self.metadata.susceptibility_calls().rrl_mtb;
             details = details.push(widget::text::body(""));
             details = details.push(widget::text::heading("Linezolid resistance calls"));
@@ -1476,15 +1499,7 @@ impl Item {
             "32.43605-PCR - NTM 23S CLR-Sequenzierung",
         ));
 
-        if hits.is_empty()
-            || self
-                .metadata
-                .sequence_length_trimmed()
-                .is_some_and(|n| n < 100)
-            || hits
-                .first()
-                .is_none_or(|h| h.identity < crate::sequencing::MIN_SEQ_ID_IDENTITY)
-        {
+        if !self.read_is_callable(&hits) {
             details = details.push(widget::text::body(
                 self.no_alignment_text(&hits, "Could not align sequence to references."),
             ));
@@ -1617,15 +1632,7 @@ impl Item {
         let mut details = widget::column::with_capacity(9 + pnca_called_count).spacing(space_xxxs);
         details = details.push(widget::text::heading("32.43616-MtbKomplex-pncA-Seq"));
 
-        if hits.is_empty()
-            || self
-                .metadata
-                .sequence_length_trimmed()
-                .is_some_and(|n| n < 100)
-            || hits
-                .first()
-                .is_none_or(|h| h.identity < crate::sequencing::MIN_SEQ_ID_IDENTITY)
-        {
+        if !self.read_is_callable(&hits) {
             details = details.push(widget::text::body(
                 self.no_alignment_text(&hits, "Could not align sequence to the pncA reference."),
             ));
@@ -2003,6 +2010,44 @@ mod tests {
     }
 
     #[test]
+    fn poor_read_has_no_verdict() {
+        let mut hit = identify_sequence_erm41(b"ACGTACGTACGTACGTACGT").remove(0);
+        hit.description = DESC_MASSILIENSE.to_string();
+        hit.identity = 99.0;
+        let hits = [hit];
+        assert_eq!(ab1_susceptibility(&hits, None).0, Some(true));
+        let (verdict, calls) = ab1_susceptibility(&hits, Some("too short"));
+        assert_eq!(verdict, None);
+        assert_eq!(calls.erm41.is_susceptible, None);
+    }
+
+    #[test]
+    fn no_call_reason_names_what_is_wrong() {
+        let reason = |identity, len, poor, loaded| {
+            no_call_reason(identity, Some(len), poor, loaded, "default")
+        };
+        let short = "45 bp after quality trimming (minimum 100)";
+        assert_eq!(
+            reason(Some(99.0), 45, Some(short), false),
+            format!("Poor read: {short}.")
+        );
+        let noisy = "mean quality 19.5 (minimum 20)";
+        assert_eq!(
+            reason(Some(93.4), 220, Some(noisy), true),
+            format!("Best alignment: 93.4% identity, below the 96% minimum.\nPoor read: {noisy}.")
+        );
+        assert_eq!(
+            reason(Some(99.0), 220, Some(noisy), false),
+            format!("Poor read: {noisy}.")
+        );
+        assert_eq!(
+            reason(None, 220, None, false),
+            "No alignment with ≥96% identity."
+        );
+        assert_eq!(reason(None, 220, None, true), "default");
+    }
+
+    #[test]
     fn read_ab1_of_unreadable_bytes_is_empty() {
         let read = read_ab1(Path::new("x.ab1"), &[]);
         assert_eq!((read.length, read.trimmed_length), (0, 0));
@@ -2055,14 +2100,24 @@ mod tests {
             panic!("local item");
         };
         sequence_opt.as_mut().unwrap().seq_id_hits = vec![hit.clone()];
+        // A poor read's hits are skipped, as in the reports.
+        let mut poor = item("2099000001 a2_Mbak14.ab1");
+        let ItemMetadata::Path { sequence_opt, .. } = &mut poor.metadata else {
+            panic!("local item");
+        };
+        let sequence = sequence_opt.as_mut().unwrap();
+        let mut poor_hit = hit.clone();
+        poor_hit.accession = "POOR".to_string();
+        sequence.seq_id_hits = vec![poor_hit];
+        sequence.poor_read = Some("mean quality 19.5 (minimum 20)".to_string());
 
-        let items = [empty, with_hits];
+        let items = [empty, poor, with_hits];
         let found = target.sibling_16s_hits(&items).unwrap();
         assert_eq!(found.len(), 1);
         assert_eq!(found[0].accession, hit.accession);
 
-        // Only the empty sibling is listed and nothing is cached.
-        assert!(target.sibling_16s_hits(&items[..1]).is_none());
+        // Only the empty and the poor sibling are listed and nothing is cached.
+        assert!(target.sibling_16s_hits(&items[..2]).is_none());
 
         // Only the empty sibling is listed, but another directory's read is cached.
         crate::sequencing::batch::SIXTEEN_S_HITS_CACHE
@@ -2177,6 +2232,7 @@ mod tests {
                     seq_id_hits: vec![hit],
                     analysed: true,
                     more_hits: MoreHits::NotLoaded,
+                    poor_read: None,
                 }),
                 is_tbprofiler_result_as_sample: false,
                 is_tbprofiler_groupable_raw_result_file: false,

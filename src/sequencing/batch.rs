@@ -76,8 +76,16 @@ static SCAN_POOL: LazyLock<Option<rayon::ThreadPool>> = LazyLock::new(|| {
 pub(crate) struct CachedHits {
     /// `(mtime_secs, file_size)` from [`file_stamp`].
     stamp: (u64, u64),
-    /// The hits of that analysis.
-    pub(crate) hits: Vec<SeqIdHit>,
+    /// The hits and poor-read reason of that analysis.
+    analysis: Ab1Analysis,
+}
+
+/// What the file list and preview know of an analysed AB1 file: its hits and, for a read too
+/// poor to report ([`poor_read_reason`]), why. A poor read gets no verdict anywhere.
+#[derive(Clone, Debug, Default)]
+pub struct Ab1Analysis {
+    pub hits: Vec<SeqIdHit>,
+    pub poor_read: Option<String>,
 }
 
 /// In-memory cache: maps each AB1 file's canonical path to its top seq_id_hits (by identity),
@@ -90,16 +98,16 @@ pub(crate) static AB1_SEQ_CACHE: LazyLock<RwLock<HashMap<PathBuf, CachedHits>>> 
 /// The [`AB1_SEQ_CACHE`] hits for `path` (canonical), if they were computed for the file as
 /// `meta` describes it (same mtime and size). No file I/O, so callers on the UI thread pass the
 /// metadata they already have.
-pub(crate) fn cached_hits(path: &Path, meta: &std::fs::Metadata) -> Option<Vec<SeqIdHit>> {
+pub(crate) fn cached_hits(path: &Path, meta: &std::fs::Metadata) -> Option<Ab1Analysis> {
     let guard = AB1_SEQ_CACHE.read().ok()?;
     let entry = guard.get(path)?;
-    (entry.stamp == file_stamp(Some(meta))).then(|| entry.hits.clone())
+    (entry.stamp == file_stamp(Some(meta))).then(|| entry.analysis.clone())
 }
 
-/// Stores `hits` for `canonical_path` in [`AB1_SEQ_CACHE`], replacing any older entry.
-fn insert_hits(canonical_path: PathBuf, stamp: (u64, u64), hits: Vec<SeqIdHit>) {
+/// Stores `analysis` for `canonical_path` in [`AB1_SEQ_CACHE`], replacing any older entry.
+fn insert_hits(canonical_path: PathBuf, stamp: (u64, u64), analysis: Ab1Analysis) {
     if let Ok(mut guard) = AB1_SEQ_CACHE.write() {
-        guard.insert(canonical_path, CachedHits { stamp, hits });
+        guard.insert(canonical_path, CachedHits { stamp, analysis });
     }
 }
 
@@ -300,7 +308,7 @@ pub struct SampleSusceptibilityRecord {
 }
 
 /// Fewest bases after quality trimming for a read to be reported (the preview's limit too).
-const MIN_REPORT_READ_LEN: usize = 100;
+pub(crate) const MIN_REPORT_READ_LEN: usize = 100;
 
 /// Lowest mean Phred quality of the trimmed read for it to be reported.
 const MIN_REPORT_MEAN_QUALITY: f32 = 20.0;
@@ -310,7 +318,7 @@ const MIN_REPORT_MEAN_QUALITY: f32 = 20.0;
 /// after that trimming, or a mean quality of the trimmed read below
 /// [`MIN_REPORT_MEAN_QUALITY`]. Without quality scores only the length counts. Poor reads can
 /// still score high identities (`N` matches `N`).
-fn poor_read_reason(seq: Option<&[u8]>, qual: Option<&[u8]>) -> Option<String> {
+pub(crate) fn poor_read_reason(seq: Option<&[u8]>, qual: Option<&[u8]>) -> Option<String> {
     let Some(seq) = seq else {
         return Some("no basecalls".to_string());
     };
@@ -1274,7 +1282,14 @@ fn analyse_ab1_file(
         seq_id_hits.first().map(|h| (&h.description, h.identity)),
         canonical_path.display()
     );
-    insert_hits(canonical_path, stamp, seq_id_hits.clone());
+    insert_hits(
+        canonical_path,
+        stamp,
+        Ab1Analysis {
+            hits: seq_id_hits.clone(),
+            poor_read: poor_read.clone(),
+        },
+    );
     if gene == Some(Ab1Gene::Rrs16S) && poor_read.is_none() {
         insert_16s_hits(&sample_id, &seq_id_hits);
     }
@@ -1312,14 +1327,14 @@ fn analyse_ab1_file(
 
 /// All hits for one AB1 file for the preview's "show alignments below [`MIN_SEQ_ID_IDENTITY`]" request: the top
 /// [`MAX_HITS_PER_SOURCE`] per source ([`truncate_per_source`]) without the cache's identity
-/// filter. Nothing is cached.
+/// filter, with the poor-read reason. Nothing is cached.
 /// Blocking: call from a worker thread.
-pub(crate) fn analyse_ab1_all_hits(path: &Path) -> Vec<SeqIdHit> {
-    let Some((_, gene, _, _, mut hits)) = align_ab1(path) else {
-        return Vec::new();
+pub(crate) fn analyse_ab1_all_hits(path: &Path) -> Ab1Analysis {
+    let Some((_, gene, _, poor_read, mut hits)) = align_ab1(path) else {
+        return Ab1Analysis::default();
     };
     truncate_per_source(&mut hits, MAX_HITS_PER_SOURCE, gene);
-    hits
+    Ab1Analysis { hits, poor_read }
 }
 
 /// Put a disk-cached record's hits into the in-memory caches the preview reads from. `stamp`
@@ -1329,9 +1344,17 @@ fn insert_cached_record(
     stamp: (u64, u64),
     record: &SampleSusceptibilityRecord,
 ) {
-    insert_hits(canonical_path, stamp, record.seq_id_hits.clone());
+    insert_hits(canonical_path, stamp, record_analysis(record));
     if record.gene.as_deref() == Some(Ab1Gene::Rrs16S.label()) && record.poor_read.is_none() {
         insert_16s_hits(&record.sample_id, &record.seq_id_hits);
+    }
+}
+
+/// The hits and poor-read reason of a record.
+fn record_analysis(record: &SampleSusceptibilityRecord) -> Ab1Analysis {
+    Ab1Analysis {
+        hits: record.seq_id_hits.clone(),
+        poor_read: record.poor_read.clone(),
     }
 }
 
@@ -1394,12 +1417,12 @@ pub(crate) fn analyse_ab1_for_preview(
     path: &Path,
     cache_file: &Path,
     scan_cache_files: &[PathBuf],
-) -> Vec<SeqIdHit> {
+) -> Ab1Analysis {
     let canonical_path = path.canonicalize().unwrap_or_else(|_| path.to_path_buf());
     let meta = std::fs::metadata(path).ok();
-    if let Some(hits) = meta.as_ref().and_then(|m| cached_hits(&canonical_path, m)) {
+    if let Some(analysis) = meta.as_ref().and_then(|m| cached_hits(&canonical_path, m)) {
         log::debug!("ab1_preview: memory cache hit for {}", path.display());
-        return hits;
+        return analysis;
     }
 
     let file_created = meta.as_ref().and_then(|m| m.created().ok());
@@ -1420,7 +1443,7 @@ pub(crate) fn analyse_ab1_for_preview(
                 scan_cache_file.display()
             );
             insert_cached_record(canonical_path, stamp, &record);
-            return record.seq_id_hits;
+            return record_analysis(&record);
         }
     }
 
@@ -1437,13 +1460,13 @@ pub(crate) fn analyse_ab1_for_preview(
         {
             log::debug!("ab1_preview: disk cache hit for {}", path.display());
             insert_cached_record(canonical_path, stamp, &record);
-            return record.seq_id_hits;
+            return record_analysis(&record);
         }
     }
 
     // Not cached: align without holding the lock, so other previews' cache hits aren't blocked.
     let Some(record) = analyse_ab1_file(path, file_created, stamp) else {
-        return Vec::new();
+        return Ab1Analysis::default();
     };
 
     let mut guard = PREVIEW_DISK_CACHE
@@ -1454,7 +1477,7 @@ pub(crate) fn analyse_ab1_for_preview(
     {
         cache.put(&key, mtime_secs, file_size, &record);
     }
-    record.seq_id_hits
+    record_analysis(&record)
 }
 
 /// Whether a record passes the report age filter. `0` days means no limit; an unknown
@@ -3019,7 +3042,7 @@ mod tests {
 
         assert_eq!(preload_disk_cache(&cache_file), 1);
         let guard = AB1_SEQ_CACHE.read().unwrap();
-        assert!(guard.get(&current).is_some_and(|e| e.hits.len() == 1));
+        assert!(guard.get(&current).is_some_and(|e| e.analysis.hits.len() == 1));
         assert!(!guard.contains_key(&changed));
         assert!(!guard.contains_key(&deleted));
     }
@@ -3209,12 +3232,16 @@ mod tests {
         std::fs::write(&path, b"first").unwrap();
         let path = path.canonicalize().unwrap();
         let meta = std::fs::metadata(&path).unwrap();
+        let mut record = cached_record(&path);
+        record.poor_read = Some("too short".to_string());
         insert_hits(
             path.clone(),
             file_stamp(Some(&meta)),
-            cached_record(&path).seq_id_hits,
+            record_analysis(&record),
         );
-        assert_eq!(cached_hits(&path, &meta).map(|h| h.len()), Some(1));
+        let cached = cached_hits(&path, &meta).unwrap();
+        assert_eq!(cached.hits.len(), 1);
+        assert_eq!(cached.poor_read.as_deref(), Some("too short"));
 
         std::fs::write(&path, b"rewritten, longer").unwrap();
         let changed = std::fs::metadata(&path).unwrap();
