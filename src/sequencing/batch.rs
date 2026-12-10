@@ -1174,6 +1174,54 @@ fn align_ab1(
     Some((sample_id, gene, file_name, poor_read, seq_id_hits))
 }
 
+/// What the alignment PDFs ([`alignment_pdf`](super::alignment_pdf)) need of one read.
+pub(crate) struct ReadAnalysis {
+    pub sample_id: String,
+    pub file_name: String,
+    pub poor_read: Option<String>,
+    /// Best first.
+    pub hits: Vec<SeqIdHit>,
+    pub species: Option<String>,
+    pub species_gtdb: Option<String>,
+    pub is_susceptible: Option<bool>,
+    pub calls: SusceptibilityCalls,
+}
+
+impl ReadAnalysis {
+    /// The results of a scan, without aligning again.
+    pub(crate) fn from_record(record: &SampleSusceptibilityRecord) -> Self {
+        Self {
+            sample_id: record.sample_id.clone(),
+            file_name: record.file_name.clone(),
+            poor_read: record.poor_read.clone(),
+            hits: record.seq_id_hits.clone(),
+            species: record.species.clone(),
+            species_gtdb: record.species_gtdb.clone(),
+            is_susceptible: record.is_susceptible,
+            calls: record.susceptibility_calls.clone(),
+        }
+    }
+}
+
+/// Analyses one AB1 file without cutting or caching its hits. `None` if it can't be read.
+/// Blocking: call from a worker thread.
+pub(crate) fn analyse_for_alignment(path: &Path) -> Option<ReadAnalysis> {
+    let (sample_id, gene, file_name, poor_read, hits) = align_ab1(path)?;
+    let (is_susceptible, calls) = susceptibility_from_hits(&hits);
+    let species = species_call(gene, &hits_from(&hits, RefSource::Ncbi));
+    let species_gtdb = species_call(gene, &gtdb_hits_for(gene, &hits));
+    Some(ReadAnalysis {
+        sample_id,
+        file_name,
+        poor_read,
+        hits,
+        species,
+        species_gtdb,
+        is_susceptible,
+        calls,
+    })
+}
+
 /// Run the full pipeline on one AB1 file: align it ([`align_ab1`]) and derive the species and
 /// susceptibility calls from the unfiltered hits.
 ///
@@ -2323,12 +2371,10 @@ mod tests {
         let call = |hits: &[SeqIdHit]| {
             species_call(Some(Ab1Gene::Rrs16S), &hits.iter().collect::<Vec<_>>())
         };
-        let ncbi = |description: &str, position_403| {
-            hit_403(description, RefSource::Ncbi, position_403)
-        };
-        let gtdb = |description: &str, position_403| {
-            hit_403(description, RefSource::Gtdb, position_403)
-        };
+        let ncbi =
+            |description: &str, position_403| hit_403(description, RefSource::Ncbi, position_403);
+        let gtdb =
+            |description: &str, position_403| hit_403(description, RefSource::Gtdb, position_403);
         let chimaera = Some(DESC_SUBSP_CHIMAERA);
         let intracellulare = Some(DESC_SUBSP_INTRACELLULARE);
         let species = Some(DESC_M_INTRACELLULARE);
@@ -2338,8 +2384,16 @@ mod tests {
             "Mycobacterium chimaera",
             "Mycobacterium intracellulare subsp. chimaera",
         ] {
-            assert_eq!(call(&[ncbi(desc, Some(T403))]).as_deref(), chimaera, "{desc}");
-            assert_eq!(call(&[ncbi(desc, Some(C403))]).as_deref(), species, "{desc}");
+            assert_eq!(
+                call(&[ncbi(desc, Some(T403))]).as_deref(),
+                chimaera,
+                "{desc}"
+            );
+            assert_eq!(
+                call(&[ncbi(desc, Some(C403))]).as_deref(),
+                species,
+                "{desc}"
+            );
         }
         for desc in [
             "Mycobacterium intracellulare",
@@ -2350,7 +2404,11 @@ mod tests {
                 intracellulare,
                 "{desc}"
             );
-            assert_eq!(call(&[ncbi(desc, Some(T403))]).as_deref(), species, "{desc}");
+            assert_eq!(
+                call(&[ncbi(desc, Some(T403))]).as_deref(),
+                species,
+                "{desc}"
+            );
         }
         // A tie of both subspecies: the base decides.
         let tie = |position_403| {
@@ -2363,11 +2421,19 @@ mod tests {
         assert_eq!(call(&tie(Some(C403))).as_deref(), intracellulare);
         // Mixed / N, another base or no anchors: the species only.
         for position_403 in [Some(Undetermined), Some(A403), None] {
-            assert_eq!(call(&tie(position_403)).as_deref(), species, "{position_403:?}");
+            assert_eq!(
+                call(&tie(position_403)).as_deref(),
+                species,
+                "{position_403:?}"
+            );
         }
         // Subsp. yongonense names the species only, whatever the base.
         assert_eq!(
-            call(&[ncbi("Mycobacterium intracellulare subsp. yongonense", Some(C403))]).as_deref(),
+            call(&[ncbi(
+                "Mycobacterium intracellulare subsp. yongonense",
+                Some(C403)
+            )])
+            .as_deref(),
             species
         );
 

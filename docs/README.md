@@ -14,7 +14,7 @@ servers and TB-Profiler jobs.
 | Set it up, or find where a report was written | [CONFIGURATION.md](CONFIGURATION.md) |
 | Read a preview pane | [PREVIEWS.md](PREVIEWS.md) |
 | Know what the susceptibility report shows and when, or adjust it | [SUSCEPTIBILITY_REPORT.md](SUSCEPTIBILITY_REPORT.md) |
-| Know the other outputs (rare mutations, email, ntfy) | [REPORTS.md](REPORTS.md) |
+| Know the other outputs (rare mutations, alignment PDFs, email, ntfy) | [REPORTS.md](REPORTS.md) |
 | Set up email or ntfy, or find out why a report was (not) sent | [NOTIFICATIONS.md](NOTIFICATIONS.md) |
 | Interpret "Calls", "Susceptible" and the warnings in the PDF | [AB1_REPORT_CALLS.md](AB1_REPORT_CALLS.md) |
 | Know how a resistance verdict is reached | [RESISTANCE.md](RESISTANCE.md) |
@@ -37,7 +37,7 @@ servers and TB-Profiler jobs.
   PDF: when they are written, what they list, and the settings and constants that change them.
 - [AB1_REPORT_CALLS.md](AB1_REPORT_CALLS.md): the "Calls" and "Susceptible" columns for report readers,
   gene by gene, with the mixed-read warnings.
-- [REPORTS.md](REPORTS.md): the rare-mutation list, the new-files PDFs and email, and the ntfy push.
+- [REPORTS.md](REPORTS.md): the rare-mutation list, the new-files PDFs, the per-read alignment PDFs, email and the ntfy push.
 - [NOTIFICATIONS.md](NOTIFICATIONS.md): email and ntfy: configuration, when and why reports are
   sent, privacy and troubleshooting.
 - [SSH.md](SSH.md): remote servers: connecting (keys, host keys, `~/.ssh/config`), browsing,

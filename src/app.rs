@@ -153,6 +153,7 @@ pub enum Action {
     CosmicSettingsDisplays,
     CosmicSettingsWallpaper,
     BlastAtNcbi,
+    ExportAlignmentPdf,
     DesktopViewOptions,
     Delete,
     DownloadTo,
@@ -236,6 +237,7 @@ impl Action {
             Self::CosmicSettingsDisplays => Message::CosmicSettings("displays"),
             Self::CosmicSettingsWallpaper => Message::CosmicSettings("wallpaper"),
             Self::BlastAtNcbi => Message::BlastAtNcbi(entity_opt),
+            Self::ExportAlignmentPdf => Message::ExportAlignmentPdf(entity_opt),
             Self::Delete => Message::Delete(entity_opt),
             Self::DesktopViewOptions => Message::DesktopViewOptions,
             Self::DownloadTo => Message::DownloadTo(entity_opt),
@@ -369,6 +371,12 @@ pub enum Message {
     AddToSidebar(Option<Entity>),
     BlastAtNcbi(Option<Entity>),
     BlastAtNcbiOpen(String),
+    ExportAlignmentPdf(Option<Entity>),
+    /// An alignment PDF export finished; `requested` by the user rather than automatic.
+    AlignmentPdfsExported {
+        summary: crate::sequencing::alignment_pdf::Summary,
+        requested: bool,
+    },
     AppTheme(AppTheme),
     ClientItems(ClientKey, ClientItems),
     ClientResult(ClientKey, ClientItem, Result<bool, String>),
@@ -554,6 +562,8 @@ pub enum Message {
     SetTbAb1CachePath(String),
     SetTbAb1OutDirCsv(String),
     SetTbAb1OutDirPdf(String),
+    SetTbAlignDirResistance(String),
+    SetTbAlignDirId(String),
     SetTbAb1ScanPath2(String),
     SetTbAb1CachePath2(String),
     SetTbAb1OutDirCsv2(String),
@@ -2774,7 +2784,7 @@ impl App {
         &mut self,
         records: &[crate::sequencing::SampleSusceptibilityRecord],
         out_dir: &std::path::Path,
-    ) {
+    ) -> Task<Message> {
         use crate::sequencing::{
             build_new_files_report_pdf, build_new_files_report_text,
             kansasii_align_pdf::build_kansasii_alignment_pdf,
@@ -2783,7 +2793,7 @@ impl App {
         };
         let new_files = std::mem::take(&mut self.scanning_new_ab1);
         if new_files.is_empty() {
-            return;
+            return Task::none();
         }
         if records.is_empty() {
             // Nothing was analysed, so these files can't have been either: report them after
@@ -2795,12 +2805,12 @@ impl App {
             let mut later = new_files;
             later.append(&mut self.pending_new_ab1);
             self.pending_new_ab1 = later;
-            return;
+            return Task::none();
         }
         // Dealt with from here on, whether or not they make it into the report.
         microsynth::remove_pending(&new_files);
         let Some(order) = microsynth::newest_order(&new_files) else {
-            return;
+            return Task::none();
         };
         let older = new_files.iter().filter(|f| f.order != order).count();
         if older > 0 {
@@ -2819,8 +2829,18 @@ impl App {
             .filter(|r| names.contains(&r.file_name))
             .collect();
         if selected.is_empty() {
-            return;
+            return Task::none();
         }
+        let alignments =
+            if crate::sequencing::alignment_pdf::AlignmentDirs::from_config(&self.config.tb_config)
+                .is_empty()
+            {
+                Task::none()
+            } else {
+                let files = selected.iter().map(|r| r.file_path.clone()).collect();
+                let records = selected.iter().map(|&r| r.clone()).collect();
+                self.export_alignments(files, records, false)
+            };
 
         let report = NewFilesReport {
             files: names.len(),
@@ -2852,6 +2872,34 @@ impl App {
             }
         }
         self.report_outbox.new_files = Some(report);
+        alignments
+    }
+
+    /// Writes the alignment PDFs of `files` on a worker thread
+    /// ([`alignment_pdf::export`](crate::sequencing::alignment_pdf::export)). An export the
+    /// user `requested` saves next to the file when no folder is configured.
+    fn export_alignments(
+        &self,
+        files: Vec<PathBuf>,
+        records: Vec<crate::sequencing::SampleSusceptibilityRecord>,
+        requested: bool,
+    ) -> Task<Message> {
+        use crate::sequencing::alignment_pdf::{AlignmentDirs, Fallback, Summary, export};
+        let dirs = AlignmentDirs::from_config(&self.config.tb_config);
+        let fallback = if requested {
+            Fallback::BesideFile
+        } else {
+            Fallback::None
+        };
+        cosmic::task::future(async move {
+            let summary =
+                tokio::task::spawn_blocking(move || export(&files, &records, &dirs, fallback))
+                    .await
+                    .inspect_err(|e| log::warn!("alignment PDF task failed: {e}"))
+                    .unwrap_or_else(|_| Summary::default());
+            log::info!("alignment PDFs: {} written", summary.written());
+            Message::AlignmentPdfsExported { summary, requested }
+        })
     }
 
     /// Sends the collected reports once no scan is running or about to start.
@@ -3115,10 +3163,29 @@ impl App {
                     ),
                 )
                 .add(
-                    widget::settings::item::builder("AB1 PDF output directory").control(
+                    widget::settings::item::builder("AB1 PDF report output directory").control(
                         widget::text_input("", &self.config.tb_config.ab1_out_dir_pdf)
                             .on_input(Message::SetTbAb1OutDirPdf),
                     ),
+                )
+                .add(
+                    widget::settings::item::builder("Resistance alignment PDF directory").control(
+                        widget::text_input(
+                            "erm41, 23S, pncA, Mtb rrs/rpoB",
+                            &self.config.tb_config.ab1_out_dir_align_resistance,
+                        )
+                        .on_input(Message::SetTbAlignDirResistance),
+                    ),
+                )
+                .add(
+                    widget::settings::item::builder("Identification alignment PDF directory")
+                        .control(
+                            widget::text_input(
+                                "hsp65, rpoB, 16S",
+                                &self.config.tb_config.ab1_out_dir_align_id,
+                            )
+                            .on_input(Message::SetTbAlignDirId),
+                        ),
                 )
                 .add(
                     widget::settings::item::builder("AB1 scan directory 2").control(
@@ -4666,6 +4733,40 @@ impl Application for App {
                     if let Err(err) = crate::sequencing::blast::open_ncbi_blast(&fasta, &page) {
                         log::warn!("failed to open NCBI BLAST: {err}");
                     }
+                }
+            }
+            Message::ExportAlignmentPdf(entity_opt) => {
+                let paths: Vec<PathBuf> = self.selected_paths(entity_opt).collect();
+                if !paths.is_empty() {
+                    let toast = self
+                        .toasts
+                        .push(widget::toaster::Toast::new(fl!("creating-alignment-pdfs")))
+                        .map(cosmic::Action::App);
+                    let export = self.export_alignments(paths, Vec::new(), true);
+                    return Task::batch([toast, export]);
+                }
+            }
+            Message::AlignmentPdfsExported { summary, requested } => {
+                // The automatic export only speaks up when something went wrong.
+                let lines = if requested {
+                    summary.lines()
+                } else {
+                    summary.failures()
+                };
+                if !lines.is_empty() {
+                    const SHOWN: usize = 4;
+                    let mut text = format!(
+                        "{}\n{}",
+                        fl!("alignment-pdfs-written", count = summary.written()),
+                        lines[..lines.len().min(SHOWN)].join("\n")
+                    );
+                    if lines.len() > SHOWN {
+                        text.push_str("\n…");
+                    }
+                    return self
+                        .toasts
+                        .push(widget::toaster::Toast::new(text))
+                        .map(cosmic::Action::App);
                 }
             }
             Message::LaunchUrl(url) => match open::that_detached(&url) {
@@ -7097,6 +7198,18 @@ impl Application for App {
                 config_set!(tb_config, tb_config);
                 return self.update_config();
             }
+            Message::SetTbAlignDirResistance(path) => {
+                let mut tb_config = self.config.tb_config.clone();
+                tb_config.ab1_out_dir_align_resistance = path;
+                config_set!(tb_config, tb_config);
+                return self.update_config();
+            }
+            Message::SetTbAlignDirId(path) => {
+                let mut tb_config = self.config.tb_config.clone();
+                tb_config.ab1_out_dir_align_id = path;
+                config_set!(tb_config, tb_config);
+                return self.update_config();
+            }
             Message::SetTbAb1ScanPath2(path) => {
                 let mut tb_config = self.config.tb_config.clone();
                 tb_config.ab1_scan_path_2 = path;
@@ -7487,11 +7600,11 @@ impl Application for App {
                 }
                 self.report_outbox.main =
                     Some(crate::sequencing::report_outbox::ScanReport { pdf: pdf_bytes });
+                let mut tasks = vec![self.refresh_ab1_items()];
                 #[cfg(feature = "russh")]
                 if let Some(dir) = pdf_path.parent() {
-                    self.report_new_files(&records, dir);
+                    tasks.push(self.report_new_files(&records, dir));
                 }
-                let mut tasks = vec![self.refresh_ab1_items()];
                 if rescan {
                     tasks.push(self.update(Message::ScanAb1Directory));
                 }

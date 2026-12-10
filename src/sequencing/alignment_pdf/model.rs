@@ -1,0 +1,837 @@
+//! What one read's alignment PDF shows: the gene's coordinate reference, the sequences
+//! aligned to it, the gene's annotation and its relevant sites.
+
+use super::super::ab1_filename::{Ab1Gene, RpoBRegion};
+use super::super::erm41::Erm41Position28;
+use super::super::pnca::{self, PncaCallKind, is_susceptible_pnca};
+use super::super::rpob::{RRDR_CODONS, RpobCallKind, is_susceptible_rpob};
+use super::super::{
+    DESC_ABSCESSUS, DESC_BOLLETII, DESC_MASSILIENSE, MIN_SEQ_ID_IDENTITY, REF_ERM41_ABSCESSUS,
+    REF_ERM41_BOLLETII, REF_ERM41_MASSILENSE, REF_RPOB_H37RV, REF_RRL_H37RV, REF_RRS_H37RV,
+    RRS3END_ANCHOR_L, RRS3END_ANCHOR_R, RRS403_ANCHOR_L, RRS403_ANCHOR_R, RefPool, Scoring,
+    SeqIdHit, best_snp_hit, canonical_binomial, ecoli_prefix, find_base_between_anchors_tolerant,
+    is_m_intracellulare, parse_fasta_seq, rrl, rrs, rrs3end, species_group,
+};
+use super::msa::{Matrix, Placed, UNCOVERED};
+
+/// H37Rv groEL2 (Rv0440): the numbering of hsp65 alignments.
+const REF_HSP65_H37RV: &str = include_str!("../../../res/sequences/hsp65/hsp65_h37rv.fasta");
+
+/// Most species rows next to the coordinate reference.
+const MAX_SPECIES_ROWS: usize = 6;
+/// The kansasii complex has seven species, all of which are worth showing.
+const MAX_COMPLEX_ROWS: usize = 7;
+const KANSASII_COMPLEX: &str = "M. kansasii complex";
+
+/// H37Rv position = *E. coli* position + this, around 23S 2058/2059.
+const RRL_H37RV_MINUS_ECOLI: usize = 238;
+/// *E. coli* position = H37Rv position + this, around 16S 1406–1409.
+const RRS_ECOLI_MINUS_H37RV: usize = 7;
+
+/// What the read shows at a relevant site.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Status {
+    /// A resistance mutation.
+    Resistant,
+    /// Differs from wild type without being a resistance call, or can't be decided.
+    Variant,
+    WildType,
+    /// The read doesn't tell: not covered, in a primer or unreadable.
+    NotRead,
+    /// A base that separates species, not a resistance site.
+    Marker,
+}
+
+/// One relevant position (or codon, or indel) of the gene.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct Site {
+    /// First reference index.
+    pub start: usize,
+    /// One past the last reference index.
+    pub end: usize,
+    /// Short text of the flag above the alignment.
+    pub label: String,
+    pub status: Status,
+    /// Longer text for the table below it.
+    pub note: String,
+}
+
+/// An annotated stretch of the coordinate reference.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct Feature {
+    pub name: String,
+    pub start: usize,
+    pub end: usize,
+    pub kind: FeatureKind,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum FeatureKind {
+    Gene,
+    Promoter,
+    /// A region inside the gene, e.g. the rpoB RRDR.
+    Region,
+}
+
+/// How reference indices are numbered on the ruler.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Numbering {
+    /// First base is 1.
+    Plain,
+    /// HGVS `c.` numbering of pncA: the promoter flank counts down from -1, there is no 0.
+    Pnca,
+}
+
+impl Numbering {
+    pub fn number(self, index: usize) -> isize {
+        match self {
+            Self::Plain => index as isize + 1,
+            Self::Pnca => pnca::ref_idx_to_nt_pos(index).unwrap_or_default(),
+        }
+    }
+}
+
+/// The sequence positions are counted on.
+struct Coordinates {
+    label: String,
+    gene_name: String,
+    seq: Vec<u8>,
+    numbering: Numbering,
+    features: Vec<Feature>,
+}
+
+impl Coordinates {
+    /// A reference that is one gene from end to end.
+    fn whole_gene(label: impl Into<String>, gene_name: &str, seq: Vec<u8>) -> Self {
+        let features = vec![Feature {
+            name: gene_name.to_string(),
+            start: 0,
+            end: seq.len(),
+            kind: FeatureKind::Gene,
+        }];
+        Self {
+            label: label.into(),
+            gene_name: gene_name.to_string(),
+            seq: seq.to_ascii_uppercase(),
+            numbering: Numbering::Plain,
+            features,
+        }
+    }
+}
+
+/// Everything the drawing needs about one read.
+#[derive(Debug, Clone)]
+pub(crate) struct Model {
+    /// E.g. `rpoB (H37Rv numbering)`.
+    pub gene_name: String,
+    pub ref_len: usize,
+    pub numbering: Numbering,
+    pub features: Vec<Feature>,
+    /// Row labels: the coordinate reference, other references, the sample last.
+    pub labels: Vec<String>,
+    /// The alignment, over the stretch the sample read covers. Its rows are `labels[1..]`.
+    pub matrix: Matrix,
+    /// Reference stretch the sample covers.
+    pub covered: (usize, usize),
+    /// Identity of the sample to the coordinate reference, percent.
+    pub identity: f32,
+    /// Sorted by position.
+    pub sites: Vec<Site>,
+    /// The sample's aligned bases, in the reference's orientation.
+    pub read: Vec<u8>,
+    /// Row of [`Self::labels`] the others are compared with when shading differences: the
+    /// reference for resistance genes, the sample where the reference only numbers.
+    pub baseline: usize,
+    /// The line under the alignment when [`Self::sites`] is empty.
+    pub no_sites_note: &'static str,
+}
+
+impl Model {
+    /// Row `i` of [`Self::labels`].
+    pub fn row(&self, i: usize) -> &[u8] {
+        if i == 0 {
+            &self.matrix.reference
+        } else {
+            &self.matrix.rows[i - 1]
+        }
+    }
+
+    /// The sample's characters at a site; empty if it doesn't reach it.
+    pub fn sample_at(&self, site: &Site) -> String {
+        let Some(sample) = self.matrix.rows.last() else {
+            return String::new();
+        };
+        (site.start..site.end)
+            .filter_map(|p| self.matrix.column_of(p))
+            .map(|c| sample[c])
+            .filter(|&b| b != UNCOVERED)
+            .map(char::from)
+            .collect()
+    }
+}
+
+fn ungapped(seq: &[u8]) -> Vec<u8> {
+    seq.iter()
+        .filter(|&&b| b != b'-')
+        .map(u8::to_ascii_uppercase)
+        .collect()
+}
+
+/// The sequence of `accession` in a reference pool.
+fn pool_sequence(pool: &RefPool, accession: &str) -> Option<Vec<u8>> {
+    pool.iter()
+        .find(|(_, acc, _, _)| acc == accession)
+        .map(|(_, _, _, seq)| seq.clone())
+}
+
+/// The full-length reference the catalogue calls of an NTM rrl/rrs read refer to.
+fn catalogue_reference(
+    hits: &[SeqIdHit],
+    pool: &RefPool,
+    has_calls: impl Fn(&SeqIdHit) -> bool,
+    gene_name: &str,
+) -> Option<Coordinates> {
+    let hit = best_snp_hit(hits, has_calls)?;
+    let seq = pool_sequence(pool, &hit.accession)?;
+    Some(Coordinates::whole_gene(
+        format!("{} {}", hit.description, hit.accession),
+        &format!("{gene_name} of {}", hit.description),
+        seq,
+    ))
+}
+
+fn h37rv(fasta: &str, gene_name: &str) -> Coordinates {
+    Coordinates::whole_gene(
+        "M. tuberculosis H37Rv",
+        &format!("{gene_name} (H37Rv numbering)"),
+        parse_fasta_seq(fasta),
+    )
+}
+
+fn coordinates(gene: Ab1Gene, hits: &[SeqIdHit]) -> Coordinates {
+    match gene {
+        Ab1Gene::Erm41 => Coordinates::whole_gene(
+            format!("{DESC_ABSCESSUS} ATCC 19977"),
+            "erm(41)",
+            parse_fasta_seq(REF_ERM41_ABSCESSUS),
+        ),
+        Ab1Gene::PncA => {
+            let seq = pnca::PNCA_H37RV.clone();
+            let flank = pnca::UPSTREAM_FLANK as usize;
+            Coordinates {
+                label: "M. tuberculosis H37Rv".to_string(),
+                gene_name: "pncA (H37Rv, c. numbering)".to_string(),
+                numbering: Numbering::Pnca,
+                features: vec![
+                    Feature {
+                        name: "promoter".to_string(),
+                        start: 0,
+                        end: flank,
+                        kind: FeatureKind::Promoter,
+                    },
+                    Feature {
+                        name: "pncA".to_string(),
+                        start: flank,
+                        end: seq.len(),
+                        kind: FeatureKind::Gene,
+                    },
+                ],
+                seq,
+            }
+        }
+        Ab1Gene::RpoB(_) => {
+            let mut c = h37rv(REF_RPOB_H37RV, "rpoB");
+            c.features.push(Feature {
+                name: format!("RRDR codons {}-{}", RRDR_CODONS.start(), RRDR_CODONS.end()),
+                start: (RRDR_CODONS.start() - 1) * 3,
+                end: RRDR_CODONS.end() * 3,
+                kind: FeatureKind::Region,
+            });
+            c
+        }
+        Ab1Gene::Hsp65 => h37rv(REF_HSP65_H37RV, "hsp65 (groEL2)"),
+        Ab1Gene::RrsMtb => h37rv(REF_RRS_H37RV, "rrs (16S rRNA)"),
+        Ab1Gene::RrlMtb => h37rv(REF_RRL_H37RV, "rrl (23S rRNA)"),
+        Ab1Gene::Rrl => catalogue_reference(
+            hits,
+            &rrl::RRL_REFS,
+            |h| !h.rrl_snp_calls.is_empty(),
+            "rrl (23S rRNA)",
+        )
+        .unwrap_or_else(|| h37rv(REF_RRL_H37RV, "rrl (23S rRNA)")),
+        Ab1Gene::Rrs16S => catalogue_reference(
+            hits,
+            &rrs::RRS_REFS,
+            |h| !h.rrs_snp_calls.is_empty(),
+            "rrs (16S rRNA)",
+        )
+        .unwrap_or_else(|| h37rv(REF_RRS_H37RV, "rrs (16S rRNA)")),
+        Ab1Gene::Rrs3End => catalogue_reference(
+            hits,
+            &rrs3end::RRS_REFS,
+            |h| !h.rrs_snp_calls_3end.is_empty(),
+            "rrs (16S rRNA)",
+        )
+        .unwrap_or_else(|| h37rv(REF_RRS_H37RV, "rrs (16S rRNA)")),
+    }
+}
+
+/// Species of a hit, for one row per species.
+fn species_of(hit: &SeqIdHit) -> String {
+    canonical_binomial(&hit.description).unwrap_or_else(|| hit.description.clone())
+}
+
+fn row_label(hit: &SeqIdHit) -> String {
+    format!("{} {}", hit.description, hit.accession)
+}
+
+/// The best hit of each species, best species first. A read of the *M. kansasii* complex
+/// gets the complex's species only.
+fn species_hits(hits: &[SeqIdHit]) -> Vec<&SeqIdHit> {
+    let mut sorted: Vec<&SeqIdHit> = hits.iter().collect();
+    sorted.sort_by(|a, b| {
+        b.identity
+            .total_cmp(&a.identity)
+            .then_with(|| b.ref_span().cmp(&a.ref_span()))
+    });
+    let in_complex = |h: &&SeqIdHit| species_group(&h.description) == Some(KANSASII_COMPLEX);
+    let complex = sorted.first().is_some_and(in_complex);
+    if complex {
+        sorted.retain(in_complex);
+    }
+    let mut seen = Vec::new();
+    sorted.retain(|h| {
+        let species = species_of(h);
+        let new = !seen.contains(&species);
+        seen.push(species);
+        new
+    });
+    let close = sorted
+        .iter()
+        .filter(|h| h.identity >= MIN_SEQ_ID_IDENTITY)
+        .count();
+    sorted.truncate(close.max(1).min(if complex {
+        MAX_COMPLEX_ROWS
+    } else {
+        MAX_SPECIES_ROWS
+    }));
+    sorted
+}
+
+/// The rows between the coordinate reference and the sample: `(label, sequence)`.
+fn other_rows(gene: Ab1Gene, hits: &[SeqIdHit]) -> Vec<(String, Vec<u8>)> {
+    match gene {
+        Ab1Gene::Erm41 => vec![
+            (
+                format!("{DESC_BOLLETII} CIP 108541"),
+                parse_fasta_seq(REF_ERM41_BOLLETII),
+            ),
+            (
+                format!("{DESC_MASSILIENSE} CCUG 48898"),
+                parse_fasta_seq(REF_ERM41_MASSILENSE),
+            ),
+        ],
+        Ab1Gene::Hsp65 | Ab1Gene::Rrs16S | Ab1Gene::Rrl | Ab1Gene::RpoB(RpoBRegion::Ntm) => {
+            species_hits(hits)
+                .into_iter()
+                .map(|h| (row_label(h), ungapped(&h.aligned_ref)))
+                .collect()
+        }
+        // The two species position 1248 separates.
+        Ab1Gene::Rrs3End => ["marinum", "ulcerans"]
+            .iter()
+            .filter_map(|epithet| {
+                hits.iter()
+                    .filter(|h| species_of(h).ends_with(epithet))
+                    .max_by(|a, b| {
+                        a.identity
+                            .total_cmp(&b.identity)
+                            .then_with(|| a.ref_span().cmp(&b.ref_span()))
+                    })
+            })
+            .map(|h| (row_label(h), ungapped(&h.aligned_ref)))
+            .collect(),
+        Ab1Gene::PncA | Ab1Gene::RpoB(_) | Ab1Gene::RrsMtb | Ab1Gene::RrlMtb => Vec::new(),
+    }
+}
+
+/// Status of a catalogue site with a single read base.
+fn base_status(query: Option<u8>, wt: u8, resistant: bool, deleted: bool) -> Status {
+    match query {
+        _ if resistant => Status::Resistant,
+        Some(b) if b.eq_ignore_ascii_case(&wt) => Status::WildType,
+        Some(b) if b.eq_ignore_ascii_case(&b'N') => Status::NotRead,
+        Some(_) => Status::Variant,
+        None if deleted => Status::Variant,
+        None => Status::NotRead,
+    }
+}
+
+/// `E.coli A2058 wt`, `E.coli A2058G R`, ...
+fn catalogue_label(site: &str, query: Option<u8>, status: Status, deleted: bool) -> String {
+    let base = query.map_or(String::new(), |b| (b as char).to_string());
+    match status {
+        Status::Resistant => format!("{site}{base} R"),
+        Status::WildType | Status::Marker => format!("{site} wt"),
+        Status::Variant if deleted => format!("{site}del"),
+        Status::Variant => format!("{site}{base}"),
+        Status::NotRead => format!("{site}?"),
+    }
+}
+
+fn or_wild_type(tag: String, status: Status) -> String {
+    match status {
+        Status::WildType => "wild type".to_string(),
+        Status::NotRead => "not read".to_string(),
+        _ => tag,
+    }
+}
+
+fn erm41_sites(model: &Model, hits: &[SeqIdHit]) -> Vec<Site> {
+    let Some(top) = hits.first() else {
+        return Vec::new();
+    };
+    let massiliense = top.description == DESC_MASSILIENSE;
+    let (mut status, mut note) = match top.erm41_position_28_opt {
+        Some(Erm41Position28::T28) => (Status::Resistant, "T28: inducible macrolide resistance"),
+        Some(Erm41Position28::C28) => (Status::WildType, "C28: susceptible"),
+        Some(Erm41Position28::G28) => (Status::WildType, "G28: susceptible"),
+        Some(Erm41Position28::A28) => (Status::WildType, "A28: susceptible"),
+        Some(Erm41Position28::MixedT28) => (Status::Variant, "mixed base including T"),
+        Some(Erm41Position28::Undetermined) | None => (Status::NotRead, "position 28 not read"),
+    };
+    if massiliense {
+        status = Status::Marker;
+        note = "subsp. massiliense: erm(41) non-functional, susceptible";
+    }
+    let label = match top.erm41_position_28_opt {
+        Some(
+            p @ (Erm41Position28::T28
+            | Erm41Position28::C28
+            | Erm41Position28::G28
+            | Erm41Position28::A28),
+        ) => p.to_string(),
+        // The anchors of the call carry massiliense variants, so show the aligned base.
+        _ if massiliense => {
+            let base = model.sample_at(&Site {
+                start: 27,
+                end: 28,
+                label: String::new(),
+                status,
+                note: String::new(),
+            });
+            format!("{base}28")
+        }
+        _ => "pos. 28".to_string(),
+    };
+    let mut sites = vec![Site {
+        start: 27,
+        end: 28,
+        label,
+        status,
+        note: note.to_string(),
+    }];
+    sites.extend(top.erm41_snp_calls.iter().map(|c| {
+        let name = c
+            .lof_alts
+            .values()
+            .next()
+            .map_or_else(|| c.call_tag(), |(label, _)| label.clone());
+        let status = match c.query_base {
+            _ if c.is_lof => Status::Variant,
+            None => Status::NotRead,
+            Some(b) if b.eq_ignore_ascii_case(&c.wt_base) => Status::WildType,
+            Some(_) => Status::Variant,
+        };
+        let note = if c.in_primer {
+            c.call_tag()
+        } else {
+            or_wild_type(c.call_tag(), status)
+        };
+        Site {
+            start: c.ref_pos,
+            end: c.ref_pos + 1,
+            label: format!(
+                "{name} {}",
+                if c.is_lof {
+                    "(loss of function)"
+                } else if status == Status::WildType {
+                    "wt"
+                } else {
+                    "?"
+                }
+            ),
+            status,
+            note: format!("{name} (loss of function): {note}"),
+        }
+    }));
+    sites
+}
+
+/// Read bases at *E. coli* positions on H37Rv, for a species without a catalogue.
+fn uncatalogued_sites(
+    model: &Model,
+    positions: &[(usize, usize)], // (E. coli, H37Rv), both 1-based
+    reference: &[u8],
+) -> Vec<Site> {
+    positions
+        .iter()
+        .map(|&(ecoli, pos)| {
+            let index = pos - 1;
+            let wt = reference.get(index).copied().unwrap_or(b'N') as char;
+            let mut site = Site {
+                start: index,
+                end: index + 1,
+                label: String::new(),
+                status: Status::NotRead,
+                note: "no resistance catalogue for this species".to_string(),
+            };
+            let read = model.sample_at(&site);
+            if !read.is_empty() {
+                site.status = if read.starts_with(wt) {
+                    Status::WildType
+                } else {
+                    Status::Variant
+                };
+            }
+            site.label = format!(
+                "E.coli {ecoli}: {}",
+                if read.is_empty() { "?" } else { &read }
+            );
+            site
+        })
+        .collect()
+}
+
+/// The 16S aminoglycoside positions on H37Rv, for a species without a catalogue.
+fn aminoglycoside_sites(model: &Model, reference: &[u8]) -> Vec<Site> {
+    let positions = [1406, 1408, 1409].map(|e| (e, e - RRS_ECOLI_MINUS_H37RV));
+    uncatalogued_sites(model, &positions, reference)
+}
+
+fn rrl_sites(model: &Model, hits: &[SeqIdHit], reference: &[u8]) -> Vec<Site> {
+    let Some(hit) = best_snp_hit(hits, |h| !h.rrl_snp_calls.is_empty()) else {
+        let positions = [2058, 2059].map(|e| (e, e + RRL_H37RV_MINUS_ECOLI));
+        return uncatalogued_sites(model, &positions, reference);
+    };
+    hit.rrl_snp_calls
+        .iter()
+        .map(|c| {
+            let name = c
+                .resistance_bases
+                .values()
+                .find_map(|(_, nom)| ecoli_prefix(nom))
+                .map_or_else(
+                    || format!("{}{}", c.wt_base as char, c.ref_pos + 1),
+                    |p| format!("E.coli {p}"),
+                );
+            let status = base_status(c.query_base, c.wt_base, c.resistance_alt().is_some(), false);
+            Site {
+                start: c.ref_pos,
+                end: c.ref_pos + 1,
+                label: catalogue_label(&name, c.query_base, status, false),
+                status,
+                note: or_wild_type(c.call_tag(), status),
+            }
+        })
+        .collect()
+}
+
+fn rrs_sites(calls: &[rrs::RrsSnpCall]) -> Vec<Site> {
+    calls
+        .iter()
+        .map(|c| {
+            let name = c
+                .resistance_bases
+                .values()
+                .find_map(|(_, nom)| ecoli_prefix(nom))
+                .map_or_else(
+                    || format!("{}{}", c.wt_base as char, c.ref_pos + 1),
+                    |p| format!("E.coli {p}"),
+                );
+            let status = base_status(
+                c.query_base,
+                c.wt_base,
+                c.resistance_alt().is_some(),
+                c.deleted,
+            );
+            Site {
+                start: c.ref_pos,
+                end: c.ref_pos + 1,
+                label: catalogue_label(&name, c.query_base, status, c.deleted),
+                status,
+                note: or_wild_type(c.call_tag(), status),
+            }
+        })
+        .collect()
+}
+
+/// The species marker between two anchors of the read, as a site of the reference.
+fn anchor_site(model: &Model, left: &[u8], right: &[u8]) -> Option<(usize, u8)> {
+    // The read is in the reference's orientation, so only a forward match is meaningful.
+    let (index, false) = find_base_between_anchors_tolerant(&model.read, left, right)? else {
+        return None;
+    };
+    let sample = model.matrix.rows.last()?;
+    let column = sample
+        .iter()
+        .enumerate()
+        .filter(|&(_, &b)| b != UNCOVERED && b != b'-')
+        .nth(index)?
+        .0;
+    Some((model.matrix.ref_pos[column]?, model.read[index]))
+}
+
+fn pnca_sites(hits: &[SeqIdHit]) -> Vec<Site> {
+    let Some(top) = hits.first() else {
+        return Vec::new();
+    };
+    top.pnca_snp_calls
+        .iter()
+        .filter(|c| !c.call_tag().is_empty())
+        .map(|c| {
+            let len = match &c.kind {
+                PncaCallKind::Nucleotide { .. } => 1,
+                PncaCallKind::Codon { .. } => 3,
+                PncaCallKind::Indel {
+                    deletion, bases, ..
+                } => {
+                    if *deletion {
+                        bases.len()
+                    } else {
+                        1
+                    }
+                }
+            };
+            let status = if is_susceptible_pnca(std::slice::from_ref(c)) == Some(false) {
+                Status::Resistant
+            } else {
+                Status::Variant
+            };
+            Site {
+                start: c.ref_pos,
+                end: c.ref_pos + len,
+                label: format!(
+                    "{}{}",
+                    c.site_label(),
+                    if status == Status::Resistant {
+                        " R"
+                    } else {
+                        ""
+                    }
+                ),
+                status,
+                note: c.call_tag(),
+            }
+        })
+        .collect()
+}
+
+/// Every variant, plus the catalogued codons outside the RRDR whatever they show.
+fn rpob_sites(hits: &[SeqIdHit]) -> Vec<Site> {
+    let Some(top) = hits.first() else {
+        return Vec::new();
+    };
+    top.rpob_snp_calls
+        .iter()
+        .filter_map(|c| {
+            let tag = c.call_tag();
+            let (len, outside_rrdr, query) = match &c.kind {
+                RpobCallKind::Codon {
+                    codon, query_aa, ..
+                } => (3, !RRDR_CODONS.contains(codon), query_aa.is_some()),
+                RpobCallKind::RrdrIndel {
+                    deletion, bases, ..
+                } => (if *deletion { bases.len() } else { 1 }, false, true),
+            };
+            if tag.is_empty() && !outside_rrdr {
+                return None;
+            }
+            let status = if !query {
+                Status::NotRead
+            } else if tag.is_empty() {
+                Status::WildType
+            } else if is_susceptible_rpob(std::slice::from_ref(c)) == Some(false) {
+                Status::Resistant
+            } else {
+                Status::Variant
+            };
+            let label = match status {
+                Status::Resistant => format!("{} R", c.site_label()),
+                Status::WildType => format!("{} wt", c.site_label()),
+                _ => c.site_label(),
+            };
+            Some(Site {
+                start: c.ref_pos,
+                end: c.ref_pos + len,
+                label,
+                status,
+                note: or_wild_type(tag, status),
+            })
+        })
+        .collect()
+}
+
+fn sites(gene: Ab1Gene, model: &Model, hits: &[SeqIdHit], reference: &[u8]) -> Vec<Site> {
+    let Some(top) = hits.first() else {
+        return Vec::new();
+    };
+    let mut sites = match gene {
+        Ab1Gene::Erm41 => erm41_sites(model, hits),
+        Ab1Gene::PncA => pnca_sites(hits),
+        Ab1Gene::RpoB(RpoBRegion::Ntm) | Ab1Gene::Hsp65 => Vec::new(),
+        Ab1Gene::RpoB(_) => rpob_sites(hits),
+        Ab1Gene::Rrl => rrl_sites(model, hits, reference),
+        Ab1Gene::Rrs16S => {
+            let mut sites = match best_snp_hit(hits, |h| !h.rrs_snp_calls.is_empty()) {
+                Some(hit) => rrs_sites(&hit.rrs_snp_calls),
+                None => aminoglycoside_sites(model, reference),
+            };
+            if is_m_intracellulare(&top.description)
+                && let Some((pos, base)) = anchor_site(model, RRS403_ANCHOR_L, RRS403_ANCHOR_R)
+            {
+                let meaning = match base {
+                    b'T' => "T: subsp. chimaera",
+                    b'C' => "C: subsp. intracellulare",
+                    _ => "neither C nor T",
+                };
+                sites.push(Site {
+                    start: pos,
+                    end: pos + 1,
+                    label: format!("Signature 403: {}", base as char),
+                    status: Status::Marker,
+                    note: format!("M. intracellulare position 403, {meaning}"),
+                });
+            }
+            sites
+        }
+        Ab1Gene::Rrs3End => {
+            let mut sites = match best_snp_hit(hits, |h| !h.rrs_snp_calls_3end.is_empty()) {
+                Some(hit) => rrs_sites(&hit.rrs_snp_calls_3end),
+                None => aminoglycoside_sites(model, reference),
+            };
+            if let Some((pos, base)) = anchor_site(model, RRS3END_ANCHOR_L, RRS3END_ANCHOR_R) {
+                let meaning = match base {
+                    b'A' => "A: M. marinum (and other species)",
+                    b'G' => "G: M. ulcerans, if the read is one of the marinum/ulcerans pair",
+                    _ => "neither A nor G",
+                };
+                sites.push(Site {
+                    start: pos,
+                    end: pos + 1,
+                    label: format!("Signature 1248: {}", base as char),
+                    status: Status::Marker,
+                    note: format!("E. coli position 1248, {meaning}"),
+                });
+            }
+            sites
+        }
+        Ab1Gene::RrsMtb => top
+            .rrs_mtb_snp_calls
+            .iter()
+            .map(|c| {
+                let name = format!("{}{}", c.wt_base as char, c.ref_pos + 1);
+                let status = base_status(
+                    c.query_base,
+                    c.wt_base,
+                    c.resistance_alt().is_some(),
+                    c.deleted,
+                );
+                Site {
+                    start: c.ref_pos,
+                    end: c.ref_pos + 1,
+                    label: catalogue_label(&name, c.query_base, status, c.deleted),
+                    status,
+                    note: or_wild_type(c.call_tag(), status),
+                }
+            })
+            .collect(),
+        Ab1Gene::RrlMtb => top
+            .rrl_mtb_snp_calls
+            .iter()
+            .map(|c| {
+                let name = format!("{}{}", c.wt_base as char, c.ref_pos + 1);
+                let status = if c.insertion_t {
+                    Status::Resistant
+                } else {
+                    base_status(
+                        c.query_base,
+                        c.wt_base,
+                        c.resistance_alt().is_some(),
+                        c.deleted,
+                    )
+                };
+                Site {
+                    start: c.ref_pos,
+                    end: c.ref_pos + 1,
+                    label: catalogue_label(&name, c.query_base, status, c.deleted),
+                    status,
+                    note: or_wild_type(c.call_tag(), status),
+                }
+            })
+            .collect(),
+    };
+    sites.sort_by_key(|s| (s.start, s.end));
+    sites
+}
+
+/// Builds the model of one read from its alignment hits (best first), or says why not.
+pub(crate) fn build(gene: Ab1Gene, sample_label: &str, hits: &[SeqIdHit]) -> Result<Model, String> {
+    // The longest aligned stretch of any hit is the read; short references cut it.
+    let read = hits
+        .iter()
+        .map(|h| ungapped(&h.aligned_query))
+        .max_by_key(Vec::len)
+        .filter(|r| !r.is_empty())
+        .ok_or("the read matches no reference")?;
+    let coords = coordinates(gene, hits);
+    let scoring = if gene == Ab1Gene::Erm41 {
+        Scoring::LONG_DELETIONS
+    } else {
+        Scoring::STANDARD
+    };
+    let sample = Placed::align(&read, &coords.seq, scoring)
+        .ok_or_else(|| format!("the read doesn't align to {}", coords.label))?;
+
+    let others: Vec<(String, Placed)> = other_rows(gene, hits)
+        .into_iter()
+        .filter_map(|(label, seq)| Some((label, Placed::align(&seq, &coords.seq, scoring)?)))
+        .collect();
+    let mut placed: Vec<&Placed> = others.iter().map(|(_, p)| p).collect();
+    placed.push(&sample);
+    let matrix = Matrix::build(&coords.seq, sample.start, sample.end, &placed);
+
+    let mut labels = vec![coords.label.clone()];
+    labels.extend(others.iter().map(|(l, _)| l.clone()));
+    labels.push(sample_label.to_string());
+
+    let labels_len = labels.len();
+    let mut model = Model {
+        gene_name: coords.gene_name,
+        ref_len: coords.seq.len(),
+        numbering: coords.numbering,
+        features: coords.features,
+        labels,
+        matrix,
+        covered: (sample.start, sample.end),
+        identity: sample.identity,
+        sites: Vec::new(),
+        read: sample.sequence(),
+        baseline: match gene {
+            Ab1Gene::Hsp65
+            | Ab1Gene::RpoB(RpoBRegion::Ntm)
+            | Ab1Gene::Rrs16S
+            | Ab1Gene::Rrs3End => labels_len - 1,
+            _ => 0,
+        },
+        no_sites_note: match gene {
+            Ab1Gene::PncA => "No change found at the pncA catalogue positions in the stretch read.",
+            Ab1Gene::RpoB(RpoBRegion::Ntm) | Ab1Gene::Hsp65 => {
+                "No resistance or signature positions are defined for this amplicon."
+            }
+            _ => "No change found at the catalogue positions in the stretch read.",
+        },
+    };
+    model.sites = sites(gene, &model, hits, &coords.seq);
+    Ok(model)
+}

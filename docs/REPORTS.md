@@ -13,6 +13,7 @@ For where they go, see [CONFIGURATION.md](CONFIGURATION.md).
 | `rare_mutations.csv` | after every scan; deleted when empty | records with a rare or Mtb resistance mutation |
 | `ab1_new_files_report.pdf` | after a scan with new Microsynth files | only those of the newest order |
 | `kansasii_complex_alignment.pdf` | same, if a new hsp65 file is in the *M. kansasii* complex | alignment of the new hsp65 reads to the complex |
+| [alignment PDFs](#4-alignment-pdfs) | for new Microsynth files of the newest order if a folder is set; on request by right-click | one alignment and one comparison PDF per read |
 | email | only after scans with new Microsynth files, if configured | the two PDFs above plus the main PDFs of both directories |
 | ntfy push | same, if configured | the new-files report as one text message |
 
@@ -57,10 +58,49 @@ later; they are still in the main report.
   from sanger-microsynth. Reads of other genes are left out. It is skipped when no new
   hsp65 read is in the complex.
 
-Both are sent with the main reports (section 4). Each new file is considered once, by the
+Both are sent with the main reports (section 5). Each new file is considered once, by the
 first scan after it was written that returned records.
 
-## 4. ntfy push and email
+## 4. Alignment PDFs
+
+Two PDFs per AB1 read, in the layout of the alignments the lab exported by hand
+([alignment_pdf/](../src/sequencing/alignment_pdf/mod.rs)):
+
+- **`<file> alignment.pdf`**: header (sample, gene, species, result), a map of the gene showing
+  the stretch read and the relevant positions, then the alignment in blocks of 80: a ruler in
+  gene coordinates, the gene annotation, the references, the read and its chromatogram. Each
+  relevant position is flagged (red = resistant, orange = variant or undetermined, grey = wild
+  type or not read) and listed in a table at the end.
+- **`<file> alignment comparison.pdf`**: percent identity (lower left) and number of differences
+  (upper right) between all rows.
+
+| Gene | Folder | Numbering and rows | Flagged positions |
+|---|---|---|---|
+| erm(41) | resistance | *M. abscessus* ATCC 19977; *bolletii*, *massiliense* | 28, loss-of-function sites |
+| pncA | resistance | H37Rv with the 50 bp promoter | calls that differ from wild type |
+| Mtb rpoB | resistance | H37Rv | variants, V170F, I491F; RRDR marked |
+| Mtb rrs, Mtb 23S | resistance | H37Rv | protocol positions and variants |
+| NTM 23S | resistance | full-length reference of the calls; best species | *E. coli* 2058/2059, catalogue positions |
+| NTM rpoB | identification | H37Rv; best species | none; RRDR marked |
+| 16S | identification | full-length reference of the calls; best species | *E. coli* 1406/1408/1409 and catalogue positions; 403 for *M. intracellulare* |
+| 16S 3′ end | identification | as 16S; *M. marinum*, *M. ulcerans* | 1248, aminoglycoside positions |
+| hsp65 | identification | H37Rv *groEL2*; best species (all of the *M. kansasii* complex) | none |
+
+When no full-length catalogue reference matches, 23S and 16S are numbered on H37Rv. In the
+identification genes, shaded bases differ from the read; otherwise from the reference.
+
+**When.** After a scan with new Microsynth files, for the files of the newest order (as in
+section 3), into the folders of the two settings ([CONFIGURATION.md](CONFIGURATION.md)); a group
+whose folder is empty is not exported. Or any time: right-click `.ab1` files, **Export alignment
+PDF**; without a configured folder the PDFs are saved next to the file. A 16S file that has not
+been scanned takes a few minutes, because it is aligned first.
+
+**Where.** A subfolder of the current year is added unless the configured folder already ends in
+a year. Existing files are never overwritten: a second export gets ` (2)`. Poor reads, reads
+without a hit and files whose name names no gene are skipped. The PDFs are not attached to the
+email.
+
+## 5. ntfy push and email
 
 Only when there are new Microsynth files: once the scans following them have finished, the app
 sends a report. A scan without new files, including the one at launch, sends nothing
@@ -74,7 +114,7 @@ the new-files report, readable on a phone; no PDFs. Details:
 can read the report, so the app logs a warning. Set the full URL of a private server to avoid
 that.
 
-## 5. Why the reports are rewritten every time
+## 6. Why the reports are rewritten every time
 
 They must reflect the current folder: files age out of the window, are deleted, or are
 re-analysed after an `ANALYSIS_VERSION` change. Rewriting is cheap compared with alignment.

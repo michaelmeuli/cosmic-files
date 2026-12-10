@@ -8,13 +8,8 @@
 //! the read-anchored alignment in blocks of 80 bases with differences from the closest
 //! reference shaded.
 
-use printpdf::path::{PaintMode, WindingOrder};
-use printpdf::{
-    BuiltinFont, Color, IndirectFontRef, Mm, PdfDocument, PdfDocumentReference, PdfLayerReference,
-    Point, Polygon, Rgb,
-};
-
 use super::ab1_filename::Ab1Gene;
+use super::alignment_pdf::canvas::{MARGIN, PAGE_H, Pdf, truncate};
 use super::batch::{SampleSusceptibilityRecord, tied_hits};
 use super::{RefSource, SeqIdHit, complement_base, hits_from, species_group};
 
@@ -39,12 +34,6 @@ const MIN_MARGIN: usize = 2;
 /// Read bases per line of the alignment.
 const BLOCK: usize = 80;
 
-/// Page width in mm: A4 landscape.
-const PAGE_W: f32 = 297.0;
-/// Page height in mm: A4 landscape.
-const PAGE_H: f32 = 210.0;
-/// Page margin in mm, all sides.
-const MARGIN: f32 = 10.0;
 /// Font size of the alignment, in pt.
 const FONT_PT: f32 = 6.5;
 /// Advance width of one Courier character in mm (0.6 em).
@@ -53,10 +42,6 @@ const CHAR_W: f32 = FONT_PT * 0.6 * 0.352_778;
 const LINE_H: f32 = 3.0;
 /// Width of the row labels in the alignment, in characters; longer labels are cut.
 const LABEL_CHARS: usize = 36;
-/// Outline of a difference-matrix field, in pt.
-const BORDER_PT: f32 = 0.25;
-/// Colour of that outline.
-const BORDER_RGB: (f32, f32, f32) = (0.45, 0.45, 0.45);
 
 /// One row of the alignment: a reference strain laid over the read.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -310,114 +295,14 @@ pub fn build_kansasii_alignment_pdf(records: &[&SampleSusceptibilityRecord]) -> 
         return None;
     }
 
-    let (doc, page, layer) = PdfDocument::new(
-        "Kansasii complex alignment",
-        Mm(PAGE_W),
-        Mm(PAGE_H),
-        "Layer 1",
-    );
-    let mut pdf = Pdf {
-        font: doc.add_builtin_font(BuiltinFont::Courier).ok()?,
-        bold: doc.add_builtin_font(BuiltinFont::CourierBold).ok()?,
-        sans: doc.add_builtin_font(BuiltinFont::Helvetica).ok()?,
-        sans_bold: doc.add_builtin_font(BuiltinFont::HelveticaBold).ok()?,
-        layer: doc.get_page(page).get_layer(layer),
-        doc,
-        y: MARGIN,
-        pages: 1,
-    };
+    let mut pdf = Pdf::new("Kansasii complex alignment")?;
     for (i, (rec, aln)) in sections.iter().enumerate() {
         if i > 0 {
             pdf.new_page();
         }
         draw_section(&mut pdf, rec, aln);
     }
-    pdf.doc.save_to_bytes().ok()
-}
-
-/// The document being drawn, with its fonts and a cursor. Coordinates in the drawing helpers
-/// are mm from the page's top left; [`Pdf::text`] and [`Pdf::polygon`] convert to PDF's
-/// bottom-left origin.
-struct Pdf {
-    doc: PdfDocumentReference,
-    /// The current page's only layer.
-    layer: PdfLayerReference,
-    /// Courier, for the alignment.
-    font: IndirectFontRef,
-    /// Courier bold.
-    bold: IndirectFontRef,
-    /// Helvetica, for headings and the matrix.
-    sans: IndirectFontRef,
-    /// Helvetica bold.
-    sans_bold: IndirectFontRef,
-    /// Current y from the top of the page, mm.
-    y: f32,
-    /// Pages so far, for the layer names.
-    pages: usize,
-}
-
-impl Pdf {
-    /// Starts a new page and moves the cursor to its top margin.
-    fn new_page(&mut self) {
-        self.pages += 1;
-        let (page, layer) =
-            self.doc
-                .add_page(Mm(PAGE_W), Mm(PAGE_H), format!("Layer {}", self.pages));
-        self.layer = self.doc.get_page(page).get_layer(layer);
-        self.y = MARGIN;
-    }
-
-    /// Sets the fill colour, which is also the text colour.
-    fn set_fill(&self, rgb: (f32, f32, f32)) {
-        self.layer
-            .set_fill_color(Color::Rgb(Rgb::new(rgb.0, rgb.1, rgb.2, None)));
-    }
-
-    /// Text with its top at `y_top` mm from the page top.
-    fn text(&self, s: &str, size: f32, x: f32, y_top: f32, font: &IndirectFontRef) {
-        self.set_fill((0.0, 0.0, 0.0));
-        self.layer
-            .use_text(s, size, Mm(x), Mm(PAGE_H - y_top - size * 0.352_778), font);
-    }
-
-    /// Filled rectangle without an outline.
-    fn rect(&self, x: f32, y_top: f32, w: f32, h: f32, rgb: (f32, f32, f32)) {
-        self.polygon(x, y_top, w, h, rgb, PaintMode::Fill);
-    }
-
-    /// Filled rectangle with a fine border.
-    fn cell(&self, x: f32, y_top: f32, w: f32, h: f32, rgb: (f32, f32, f32)) {
-        let (r, g, b) = BORDER_RGB;
-        self.layer
-            .set_outline_color(Color::Rgb(Rgb::new(r, g, b, None)));
-        self.layer.set_outline_thickness(BORDER_PT);
-        self.polygon(x, y_top, w, h, rgb, PaintMode::FillStroke);
-    }
-
-    /// Rectangle with its top-left corner at `x`, `y_top`, painted with `mode`.
-    fn polygon(&self, x: f32, y_top: f32, w: f32, h: f32, rgb: (f32, f32, f32), mode: PaintMode) {
-        self.set_fill(rgb);
-        let y0 = PAGE_H - y_top - h;
-        let pts = vec![
-            (Point::new(Mm(x), Mm(y0)), false),
-            (Point::new(Mm(x + w), Mm(y0)), false),
-            (Point::new(Mm(x + w), Mm(y0 + h)), false),
-            (Point::new(Mm(x), Mm(y0 + h)), false),
-        ];
-        self.layer.add_polygon(Polygon {
-            rings: vec![pts],
-            mode,
-            winding_order: WindingOrder::NonZero,
-        });
-    }
-}
-
-/// `s` cut to `max` characters, with `..` appended when it was longer.
-fn truncate(s: &str, max: usize) -> String {
-    match s.char_indices().nth(max) {
-        Some((cut, _)) => format!("{}..", &s[..cut]),
-        None => s.to_string(),
-    }
+    pdf.into_bytes()
 }
 
 /// Bases as text.

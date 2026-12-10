@@ -232,6 +232,11 @@ pub struct TBConfig {
     pub ab1_cache_path_2: String,
     pub ab1_out_dir_csv_2: String,
     pub ab1_out_dir_pdf_2: String,
+    /// Folder for the alignment PDFs of resistance reads (erm41, 23S, pncA, Mtb rrs and rpoB);
+    /// a subfolder per year is added. Empty = no automatic export.
+    pub ab1_out_dir_align_resistance: String,
+    /// The same for identification reads (hsp65, NTM rpoB, 16S).
+    pub ab1_out_dir_align_id: String,
     pub ntfy_topic: String,
     /// Microsynth webshop username for SFTP download of AB1 files into
     /// `ab1_scan_path`. The password is kept in the OS keyring, not here.
@@ -282,6 +287,8 @@ impl Default for TBConfig {
             ab1_cache_path_2: String::new(),
             ab1_out_dir_csv_2: String::new(),
             ab1_out_dir_pdf_2: String::new(),
+            ab1_out_dir_align_resistance: String::new(),
+            ab1_out_dir_align_id: String::new(),
             ntfy_topic: String::new(),
             microsynth_username: String::new(),
             report_max_age_days: DEFAULT_REPORT_MAX_AGE_DAYS,

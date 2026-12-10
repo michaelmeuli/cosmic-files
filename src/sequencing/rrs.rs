@@ -70,8 +70,7 @@ impl RrsPosition403 {
     /// [`find_base_between_anchors`]): `None` when the anchors aren't found,
     /// [`Undetermined`](Self::Undetermined) when the base between them isn't A/C/G/T.
     pub fn from_single_read(read: &[u8]) -> Option<Self> {
-        let (pos, is_reverse) =
-            find_base_between_anchors(read, RRS403_ANCHOR_L, RRS403_ANCHOR_R)?;
+        let (pos, is_reverse) = find_base_between_anchors(read, RRS403_ANCHOR_L, RRS403_ANCHOR_R)?;
         let base = read[pos];
         let base = if is_reverse {
             reverse_complement(&[base])[0]
@@ -232,7 +231,7 @@ static RRS_RESISTANCE_SNPS: LazyLock<BTreeMap<&'static str, RrsSnpMap>> = LazyLo
 });
 
 /// Parsed and substring-deduplicated rrs reference sequences, initialised once.
-static RRS_REFS: LazyLock<RefPool> =
+pub(super) static RRS_REFS: LazyLock<RefPool> =
     LazyLock::new(|| ref_pool(&[REF_MYCO_RRS], &[REF_AMPLICON_RRS], |_| true));
 
 /// `true` when `refseq` carries every catalogue wild-type base at its position, i.e. the
@@ -625,7 +624,10 @@ mod tests {
             assert!(hits.iter().all(|h| h.rrs_position_403_opt == position_403));
             species_call(Some(Ab1Gene::Rrs16S), &hits_from(&hits, RefSource::Gtdb))
         };
-        assert_eq!(gtdb_call(&amplicon).as_deref(), Some(DESC_SUBSP_INTRACELLULARE));
+        assert_eq!(
+            gtdb_call(&amplicon).as_deref(),
+            Some(DESC_SUBSP_INTRACELLULARE)
+        );
         let mut chimaera = amplicon.clone();
         chimaera[pos] = b'T';
         assert_eq!(gtdb_call(&chimaera).as_deref(), Some(DESC_SUBSP_CHIMAERA));
