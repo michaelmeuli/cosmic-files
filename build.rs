@@ -116,25 +116,45 @@ fn ncbi_bulk_download(
              &retstart={}&retmax={}&rettype=fasta&retmode=text&email={}{}",
             base, web_env, query_key, retstart, batch_size, email, ak
         );
-        let chunk = ureq::get(&fetch_url)
-            .call()
-            .map_err(|e| e.to_string())?
-            .into_string()
-            .map_err(|e| e.to_string())?;
-        let count = chunk.matches('>').count();
-        if count == 0 {
-            break;
-        }
+        // A batch can fail transiently (rate limit, 5xx) or come back as an error body
+        // without FASTA. Retry it; never write a partial file, because the appends below
+        // would make it non-empty and it would never be downloaded again.
+        let mut attempt = 0u32;
+        let chunk = loop {
+            attempt += 1;
+            let result = ureq::get(&fetch_url)
+                .call()
+                .map_err(|e| e.to_string())
+                .and_then(|r| r.into_string().map_err(|e| e.to_string()));
+            match result {
+                // efetch may return a few records less than esearch counted (suppressed
+                // records), so only a body that isn't FASTA counts as a failure.
+                Ok(text) if text.trim_start().starts_with('>') => break text,
+                Ok(text) if attempt >= 5 => {
+                    return Err(format!(
+                        "batch at {retstart}: no FASTA returned ({})",
+                        text.chars().take(200).collect::<String>()
+                    ));
+                }
+                Err(e) if attempt >= 5 => return Err(format!("batch at {retstart}: {e}")),
+                _ => std::thread::sleep(std::time::Duration::from_millis(
+                    1000 * u64::from(attempt),
+                )),
+            }
+        };
         fasta.push_str(&chunk);
         retstart += batch_size;
         std::thread::sleep(std::time::Duration::from_millis(delay_ms));
     }
 
+    let n = fasta.matches('>').count();
     if let Some(parent) = std::path::Path::new(output).parent() {
         fs::create_dir_all(parent).map_err(|e| e.to_string())?;
     }
-    fs::write(output, &fasta).map_err(|e| e.to_string())?;
-    Ok(fasta.matches('>').count())
+    let tmp = format!("{output}.part");
+    fs::write(&tmp, &fasta).map_err(|e| e.to_string())?;
+    fs::rename(&tmp, output).map_err(|e| e.to_string())?;
+    Ok(n)
 }
 
 fn ncbi_fetch_single(
@@ -287,6 +307,8 @@ fn fetch_myco_sequences(seq_dir: &std::path::Path, api_key: Option<&str>) {
             "Mycobacteriales[Organism] AND erm(41)[Gene Name] AND 400:3000[SLEN]",
             "myco_erm41.fasta",
         ),
+        // These files are committed so the reference set stays fixed; one is downloaded only
+        // when it is missing or empty. Delete it to refresh it, then review the diff.
         // rpoB cap is 4500, not 3000: complete-cds type-strain records with flanks are
         // ~3.8–4.2 kb (Adékambi 2003/2006 set behind the 2573f/3337r SOP, e.g. AY859692
         // M. bolletii CIP 108541T, AY593981 M. massiliense, AY147164 M. abscessus). Above
@@ -323,7 +345,9 @@ fn fetch_myco_sequences(seq_dir: &std::path::Path, api_key: Option<&str>) {
                     "cargo:warning=fetch_myco: wrote {} sequences → {}",
                     n, filename
                 ),
-                Err(e) => println!("cargo:warning=fetch_myco: failed for {}: {}", filename, e),
+                // Fail the build: the appends after this step would otherwise create a
+                // file holding only the appended entries, which is never downloaded again.
+                Err(e) => panic!("fetch_myco: download of {filename} failed: {e}"),
             }
         }
     }

@@ -417,7 +417,9 @@ pub(crate) fn poor_read_reason(seq: Option<&[u8]>, qual: Option<&[u8]>) -> Optio
 ///     ([`MIN_SPECIES_SPAN`]); the record's identity is that of the hit the call is named from.
 /// 61: cosmic-seq 16S references (Mbak283f/264r, Mbak283f/259r, IMMF/IMMR2) gain the homology
 ///     fallback records (`method=homology`) of genomes without an in-silico primer product.
-pub(crate) const ANALYSIS_VERSION: u32 = 61;
+/// 62: `myco_rpob.fasta` re-downloaded complete (a truncated bulk download had dropped NCBI
+///     rpoB type-strain records, among them the *M. abscessus* subspecies type strains).
+pub(crate) const ANALYSIS_VERSION: u32 = 62;
 
 impl SampleSusceptibilityRecord {
     /// Highest identity over both reference sources; the report filters on this, so targets
