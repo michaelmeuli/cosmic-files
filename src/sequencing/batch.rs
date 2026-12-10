@@ -421,7 +421,10 @@ pub(crate) fn poor_read_reason(seq: Option<&[u8]>, qual: Option<&[u8]>) -> Optio
 ///     rpoB type-strain records, among them the *M. abscessus* subspecies type strains).
 /// 63: `myco_erm41/hsp65/rrl/rrs.fasta` re-downloaded (current NCBI type material); the
 ///     M. kansasii-complex full-length hsp65/rrl/rrs now come from `sequences.toml` appends.
-pub(crate) const ANALYSIS_VERSION: u32 = 63;
+/// 64: `catalogue_species` maps the former species names of *M. intracellulare* and *M. avium*
+///     subspecies (e.g. "Mycobacterium chimaera") to their species, so such top hits get the
+///     species' rrl/rrs catalogue calls.
+pub(crate) const ANALYSIS_VERSION: u32 = 64;
 
 impl SampleSusceptibilityRecord {
     /// Highest identity over both reference sources; the report filters on this, so targets
