@@ -138,7 +138,7 @@ No rebuild. Set them in the app's settings under **TB Profiler**; they apply fro
 | Choose the folder that is reported | AB1 scan directory (2) | `ab1_scan_path`, `ab1_scan_path_2` |
 | Include older or only newer files | Report max sample age (2) (days, 0 = no limit) | `report_max_age_days`, `report_max_age_days_2` |
 | Move or rename the CSV | AB1 CSV output directory (2) | `ab1_out_dir_csv`, `ab1_out_dir_csv_2` |
-| Move or rename the PDF | AB1 PDF output directory (2) | `ab1_out_dir_pdf`, `ab1_out_dir_pdf_2` |
+| Move or rename the PDF | AB1 PDF report output directory (2) | `ab1_out_dir_pdf`, `ab1_out_dir_pdf_2` |
 | Push the new files' results to a phone (text) after scans with new Microsynth files | ntfy topic | `ntfy_topic` |
 
 `report_max_age_days` also limits which Microsynth orders are downloaded. All settings:

@@ -20,8 +20,8 @@
 //!
 //! Around that: [`microsynth`] downloads new reads, [`report_outbox`], [`email_notify`] and
 //! [`ntfy_notify`] send the reports, [`kansasii_align_pdf`] draws the *M. kansasii* complex
-//! alignment, [`blast`] opens NCBI BLAST, and [`tb_data`] reads TB-Profiler's JSON output for
-//! the remote file view.
+//! alignment, [`alignment_pdf`] the alignment of a single read, [`blast`] opens NCBI BLAST,
+//! and [`tb_data`] reads TB-Profiler's JSON output for the remote file view.
 //!
 //! The user and developer documentation is in `docs/` (start at `docs/README.md`; the module
 //! map is `docs/SEQUENCING_INTERNALS.md`, every constant is in `docs/SEQUENCING_CONSTANTS.md`).
@@ -66,6 +66,7 @@
 #![allow(rustdoc::private_intra_doc_links)]
 
 pub mod ab1_filename;
+pub mod alignment_pdf;
 pub mod batch;
 pub mod bed;
 pub mod blast;
@@ -1134,6 +1135,39 @@ pub struct GappedAlignment {
 /// Identity is computed as `matches / reference_span × 100`, which naturally penalises
 /// deletions in the query.
 pub fn align_to_ref(query: &[u8], reference: &[u8]) -> GappedAlignment {
+    align_scored(query, reference, Scoring::STANDARD)
+}
+
+/// Scores of a semiglobal alignment. Gap penalties are negative.
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct Scoring {
+    matched: i32,
+    mismatched: i32,
+    gap_open: i32,
+    gap_extend: i32,
+}
+
+impl Scoring {
+    /// What [`align_to_ref`], and with it every call, uses.
+    pub(crate) const STANDARD: Self = Self {
+        matched: 1,
+        mismatched: -1,
+        gap_open: -5,
+        gap_extend: -1,
+    };
+    /// A gap costs the same however long it is, so a read of an allele lacking a large part
+    /// of the gene (erm(41) of *M. abscessus* subsp. *massiliense*) is aligned across it.
+    /// For drawing alignments only.
+    pub(crate) const LONG_DELETIONS: Self = Self {
+        matched: 2,
+        mismatched: -3,
+        gap_open: -10,
+        gap_extend: 0,
+    };
+}
+
+/// [`align_to_ref`] with other scores.
+pub(crate) fn align_scored(query: &[u8], reference: &[u8], scoring: Scoring) -> GappedAlignment {
     use bio::alignment::AlignmentOperation::{Del, Ins, Match, Subst, Xclip, Yclip};
     use bio::alignment::pairwise::Aligner;
 
@@ -1146,8 +1180,14 @@ pub fn align_to_ref(query: &[u8], reference: &[u8]) -> GappedAlignment {
         };
     }
 
-    let score_fn = |a: u8, b: u8| -> i32 { if a.eq_ignore_ascii_case(&b) { 1 } else { -1 } };
-    let mut aligner = Aligner::new(-5, -1, &score_fn);
+    let score_fn = |a: u8, b: u8| -> i32 {
+        if a.eq_ignore_ascii_case(&b) {
+            scoring.matched
+        } else {
+            scoring.mismatched
+        }
+    };
+    let mut aligner = Aligner::new(scoring.gap_open, scoring.gap_extend, &score_fn);
     let alignment = aligner.semiglobal(query, reference);
 
     let mut gapped_query = Vec::new();

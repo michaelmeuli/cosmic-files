@@ -3,8 +3,8 @@ use std::path::PathBuf;
 use std::time::{Duration, SystemTime};
 
 use crate::sequencing::erm41::Erm41Position28;
-use crate::sequencing::rrs::RrsPosition403;
 use crate::sequencing::rrl::RrlPosition2058_2059;
+use crate::sequencing::rrs::RrsPosition403;
 use crate::sequencing::rrs3end::Rrs3EndPosition1248;
 use crate::sequencing::tb_data::TbProfilerJson;
 use crate::sequencing::{
@@ -237,7 +237,11 @@ impl ItemMetadata {
     pub fn rrs_position_403_call(&self) -> Option<RrsPosition403> {
         match self {
             Self::Path { sequence_opt, .. } => {
-                sequence_opt.as_ref()?.seq_id_hits.first()?.rrs_position_403_opt
+                sequence_opt
+                    .as_ref()?
+                    .seq_id_hits
+                    .first()?
+                    .rrs_position_403_opt
             }
             _ => None,
         }

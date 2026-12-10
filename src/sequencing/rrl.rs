@@ -419,7 +419,7 @@ fn parse_rrl_resistance_snps(csv: &str, species: &str) -> RrlSnpMap {
 }
 
 /// Parsed and substring-deduplicated rrl reference sequences, initialised once.
-static RRL_REFS: LazyLock<RefPool> =
+pub(super) static RRL_REFS: LazyLock<RefPool> =
     LazyLock::new(|| ref_pool(&[REF_MYCO_RRL], &[REF_AMPLICON_RRL], |_| true));
 
 /// Resistance SNP maps per species description, parsed once from each species' ntm-db

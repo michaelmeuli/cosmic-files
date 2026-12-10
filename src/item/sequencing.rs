@@ -16,8 +16,8 @@ use crate::sequencing::batch::{
 use crate::sequencing::erm41::{Erm41SusceptibilityCalls, is_susceptible_erm41_by_lof_snps};
 use crate::sequencing::rrl::{RrlPosition2058_2059, RrlSusceptibilityCalls};
 use crate::sequencing::rrl_mtb::rrl_mtb_statement;
-use crate::sequencing::rrs_mtb::rrs_mtb_statement;
 use crate::sequencing::rrs::RrsPosition403;
+use crate::sequencing::rrs_mtb::rrs_mtb_statement;
 use crate::sequencing::rrs3end::Rrs3EndPosition1248;
 use crate::sequencing::{
     Ab1Channels, Ab1Read, MAX_HITS_PER_SOURCE, MIN_SEQ_ID_IDENTITY, MoreHits, RefSource, SeqData,

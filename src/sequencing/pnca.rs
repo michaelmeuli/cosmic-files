@@ -28,7 +28,7 @@ use std::sync::LazyLock;
 /// Extra bases fetched upstream of the start codon when building `pnca/pnca_h37rv.fasta`
 /// (must match `upstream_flank` in `res/sequences/sequences.toml`'s pncA `[[genome]]` entry).
 /// HGVS `c.-N` positions are resolved against this flank.
-const UPSTREAM_FLANK: isize = 50;
+pub(super) const UPSTREAM_FLANK: isize = 50;
 
 /// Maps a signed HGVS coding-sequence position (negative = promoter, e.g. `c.-11`) to
 /// `(wt_base, alts)` where `alts` maps each resistance alt to `(drugs, WHO confidence label)`.
@@ -102,7 +102,7 @@ fn nt_pos_to_ref_idx(c_pos: isize) -> Option<usize> {
 }
 
 /// Inverse of [`nt_pos_to_ref_idx`]: the signed HGVS position of a 0-based `REF_PNCA` index.
-fn ref_idx_to_nt_pos(ref_idx: usize) -> Option<isize> {
+pub(super) fn ref_idx_to_nt_pos(ref_idx: usize) -> Option<isize> {
     let offset = isize::try_from(ref_idx).ok()? - UPSTREAM_FLANK;
     Some(if offset >= 0 { offset + 1 } else { offset })
 }
@@ -219,7 +219,7 @@ fn parse_pnca_resistance_snps(csv: &str, h37rv: &[u8]) -> (PncaNtSnpMap, PncaAaS
 
 /// H37Rv pncA (promoter flank + CDS, uppercase): the first entry of [`REF_PNCA`], the sequence
 /// the catalogue's wild type refers to.
-static PNCA_H37RV: LazyLock<Vec<u8>> = LazyLock::new(|| {
+pub(super) static PNCA_H37RV: LazyLock<Vec<u8>> = LazyLock::new(|| {
     parse_multi_fasta(REF_PNCA)
         .into_iter()
         .next()

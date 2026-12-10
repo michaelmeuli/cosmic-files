@@ -236,6 +236,10 @@ pub fn context_menu(
                 if selected_ab1 == selected {
                     children.push(menu::Item::Divider);
                     children.push(menu_item(fl!("blast-at-ncbi"), Action::BlastAtNcbi));
+                    children.push(menu_item(
+                        fl!("export-alignment-pdf"),
+                        Action::ExportAlignmentPdf,
+                    ));
                 }
                 // All selected items are directories
                 if selected == selected_dir && matches!(tab.mode, tab::Mode::App) {

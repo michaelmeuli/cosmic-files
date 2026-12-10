@@ -79,7 +79,7 @@ impl Rrs3EndPosition1248 {
 }
 
 /// Parsed and substring-deduplicated rrs reference sequences, initialised once.
-static RRS_REFS: LazyLock<RefPool> =
+pub(super) static RRS_REFS: LazyLock<RefPool> =
     LazyLock::new(|| ref_pool(&[REF_MYCO_RRS], &[REF_AMPLICON_RRS3END], |_| true));
 
 /// A resistance SNP call on the 16S 3' end: the same type as [`rrs`](super::rrs)'s, so tags,
