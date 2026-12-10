@@ -527,6 +527,33 @@ mod tests {
         read
     }
 
+    /// A 16S read of *M. intracellulare* subsp. *chimaera* gets the *M. intracellulare*
+    /// catalogue calls whichever name its top NCBI hit carries: the current
+    /// "Mycobacterium intracellulare subsp. chimaera" or the former species name
+    /// "Mycobacterium chimaera" (GQ153281.1, AJ548480.2).
+    #[test]
+    fn chimaera_reads_get_intracellulare_catalogue_calls() {
+        for acc in ["AJ548480.2", "NR_117228.1"] {
+            let (_, _, desc, read) = RRS_REFS
+                .iter()
+                .find(|(_, a, _, _)| a == acc)
+                .unwrap_or_else(|| panic!("{acc} not in the rrs pool"));
+            let hits = identify_sequence_16s(read);
+            let top = hits
+                .iter()
+                .find(|h| h.source == super::super::RefSource::Ncbi)
+                .unwrap();
+            let snp = super::super::best_snp_hit(&hits, |h| !h.rrs_snp_calls.is_empty());
+            assert_eq!(
+                snp.map(|h| h.description.as_str()),
+                Some("Mycobacterium intracellulare"),
+                "read {acc} ({desc}): top NCBI hit {} ({}), no catalogue hit",
+                top.accession,
+                top.description
+            );
+        }
+    }
+
     #[test]
     fn position_403_in_both_orientations() {
         assert_eq!(

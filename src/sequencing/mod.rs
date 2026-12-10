@@ -357,14 +357,18 @@ pub const DESC_SUBSP_CHIMAERA: &str = "Mycobacterium intracellulare subsp. chima
 pub const DESC_SUBSP_INTRACELLULARE: &str = "Mycobacterium intracellulare subsp. intracellulare";
 
 /// Species whose resistance catalogue applies to a hit description: its [`canonical_binomial`],
-/// with NCBI's species names for the *M. abscessus* subspecies ("Mycobacterium massiliense",
-/// "Mycobacterium bolletii") mapped to *M. abscessus*.
+/// with the former species names of subspecies mapped to their species: "Mycobacterium
+/// massiliense" / "Mycobacterium bolletii" to *M. abscessus*, [`M_INTRACELLULARE_TAXON`] (e.g.
+/// "Mycobacterium chimaera") to *M. intracellulare*, [`M_AVIUM_TAXON`] (e.g. "Mycobacterium
+/// paratuberculosis") to *M. avium*.
 fn catalogue_species(description: &str) -> Option<String> {
     let binomial = canonical_binomial(description)?;
     Some(match binomial.as_str() {
         "Mycobacterium massiliense" | "Mycobacterium bolletii" => {
             "Mycobacterium abscessus".to_string()
         }
+        b if M_INTRACELLULARE_TAXON.contains(&b) => "Mycobacterium intracellulare".to_string(),
+        b if M_AVIUM_TAXON.contains(&b) => "Mycobacterium avium".to_string(),
         _ => binomial,
     })
 }
@@ -2779,6 +2783,39 @@ mod tests {
         }
         // Same complex, other species: no abscessus catalogue.
         assert_eq!(pick("Mycobacteroides chelonae"), None);
+    }
+
+    /// Former species names of *M. intracellulare* and *M. avium* subspecies find the species'
+    /// catalogue hit; a separate MAC species does not.
+    #[test]
+    fn best_snp_hit_matches_mac_former_species_names() {
+        use super::RefSource::Ncbi;
+        let pick = |top: &str, catalogue: &str| {
+            let hits = vec![
+                hit("n1", top, Ncbi, 100.0),
+                hit("CU1:1-2", catalogue, Ncbi, 99.8),
+            ];
+            super::best_snp_hit(&hits, |h| h.accession.contains(':')).map(|h| h.accession.clone())
+        };
+        for top in [
+            "Mycobacterium chimaera",
+            "Mycobacterium yongonense",
+            "Mycobacterium intracellulare subsp. chimaera",
+        ] {
+            assert_eq!(
+                pick(top, "Mycobacterium intracellulare").as_deref(),
+                Some("CU1:1-2"),
+                "{top}"
+            );
+        }
+        for top in [
+            "Mycobacterium paratuberculosis",
+            "Mycobacterium hominissuis",
+            "Mycobacterium avium subsp. hominissuis",
+        ] {
+            assert_eq!(pick(top, "Mycobacterium avium").as_deref(), Some("CU1:1-2"), "{top}");
+        }
+        assert_eq!(pick("Mycobacterium paraintracellulare", "Mycobacterium intracellulare"), None);
     }
 
     #[test]
