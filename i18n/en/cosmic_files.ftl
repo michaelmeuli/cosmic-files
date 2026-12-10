@@ -184,6 +184,8 @@ keep = Keep
 ## About
 repository = Repository
 support = Support
+modified-by = Modified by Michael Meuli, 2026
+fork-repository = Fork repository
 
 ## Add Network Drive
 add-network-drive = Add network drive
