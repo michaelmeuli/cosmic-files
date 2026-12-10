@@ -90,6 +90,10 @@ use crate::trash::{Trash, TrashExt};
 use crate::zoom::{zoom_in_view, zoom_out_view, zoom_to_default};
 use crate::{FxOrderMap, context_action, fl, home_dir, menu, mime_icon};
 
+/// Version of this fork, shown on the About page next to the upstream version.
+/// Set by `build.rs` from the latest `tbprofiler-v*` git tag (`git describe`).
+const FORK_VERSION: &str = env!("FORK_VERSION");
+
 static PERMANENT_DELETE_BUTTON_ID: LazyLock<widget::Id> =
     LazyLock::new(|| widget::Id::new("permanent-delete-button"));
 
@@ -3368,9 +3372,13 @@ impl Application for App {
         let about = About::default()
             .name(fl!("cosmic-files"))
             .icon(icon::from_name(Self::APP_ID))
-            .version(env!("CARGO_PKG_VERSION"))
+            .version(format!(
+                "{} (tbprofiler {FORK_VERSION})",
+                env!("CARGO_PKG_VERSION")
+            ))
             .author("System76")
             .comments(fl!("comment"))
+            .copyright(fl!("modified-by"))
             .license("GPL-3.0-only")
             .license_url("https://spdx.org/licenses/GPL-3.0-only")
             .developers([("System76", "info@system76.com")])
@@ -3379,6 +3387,10 @@ impl Application for App {
                 (
                     fl!("support"),
                     "https://github.com/pop-os/cosmic-files/issues",
+                ),
+                (
+                    fl!("fork-repository"),
+                    "https://github.com/michaelmeuli/cosmic-files",
                 ),
             ]);
 

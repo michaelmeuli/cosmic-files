@@ -1,5 +1,5 @@
 use std::io::Write;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::{env, fs};
 use xdgen::{App, Context, FluentString};
@@ -886,6 +886,57 @@ fn check_rrs_integrity(seq_dir: &std::path::Path) {
     }
 }
 
+/// Runs `git` with `args` and returns its trimmed stdout, or `None` on failure.
+fn git(args: &[&str]) -> Option<String> {
+    let out = Command::new("git").args(args).output().ok()?;
+    if !out.status.success() {
+        return None;
+    }
+    let s = String::from_utf8(out.stdout).ok()?.trim().to_string();
+    (!s.is_empty()).then_some(s)
+}
+
+/// The fork's version, from `git describe --tags --match "tbprofiler-v*"`
+/// with the prefix removed: `0.2.0` on a tagged commit, `0.2.0-3-gabc1234`
+/// three commits later, `untagged-abc1234` before the first tag.
+/// The `FORK_VERSION` environment variable overrides it (for builds without git).
+fn fork_version() -> String {
+    println!("cargo:rerun-if-env-changed=FORK_VERSION");
+    if let Ok(v) = env::var("FORK_VERSION") {
+        if !v.trim().is_empty() {
+            return v.trim().to_string();
+        }
+    }
+
+    // Re-run when HEAD moves (checkout, new commit) or tags change.
+    let mut watched = vec![
+        "HEAD".to_string(),
+        "packed-refs".to_string(),
+        "refs/tags".to_string(),
+    ];
+    if let Some(head_ref) = git(&["rev-parse", "--symbolic-full-name", "HEAD"]) {
+        if head_ref.starts_with("refs/") {
+            watched.push(head_ref);
+        }
+    }
+    for path in watched {
+        if let Some(p) = git(&["rev-parse", "--git-path", &path]) {
+            // A missing path would make Cargo re-run the build script every time.
+            if Path::new(&p).exists() {
+                println!("cargo:rerun-if-changed={p}");
+            }
+        }
+    }
+
+    if let Some(d) = git(&["describe", "--tags", "--match", "tbprofiler-v*"]) {
+        return d.trim_start_matches("tbprofiler-v").to_string();
+    }
+    match git(&["rev-parse", "--short", "HEAD"]) {
+        Some(hash) => format!("untagged-{hash}"),
+        None => "unknown".to_string(),
+    }
+}
+
 fn main() {
     let seq_dir = PathBuf::from(env::var("CARGO_MANIFEST_DIR").unwrap()).join("res/sequences");
     println!("cargo:rerun-if-env-changed=NCBI_API_KEY");
@@ -907,6 +958,9 @@ fn main() {
         .unwrap_or_else(|| "unknown".to_string());
     println!("cargo:rustc-env=NTM_DB_COMMIT={}", commit);
     println!("cargo:rerun-if-changed=.git/modules/res/sequences/ntm-db/HEAD");
+
+    // Fork version for the About page, from the latest `tbprofiler-v*` tag.
+    println!("cargo:rustc-env=FORK_VERSION={}", fork_version());
 
     let id = "com.system76.CosmicFiles";
     let ctx = Context::new("i18n", env::var("CARGO_PKG_NAME").unwrap()).unwrap();
