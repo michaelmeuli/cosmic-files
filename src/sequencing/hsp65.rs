@@ -112,6 +112,43 @@ mod tests {
         assert_eq!(unique.len(), HSP65_REFS.len());
     }
 
+    /// The full-length *M. kansasii*-complex genes appended through `sequences.toml` (neither
+    /// the type-material fetches nor ntm-db have them; a failed fetch only warns at build time).
+    /// Checked in the FASTA files, not the pools: the pool drops an entry contained in a longer
+    /// one of the same species (*M. kansasii* rrl/rrs are inside RefSeq NR_121961/NR_121712).
+    #[test]
+    fn ncbi_fastas_have_kansasii_complex_full_length_genes() {
+        use crate::sequencing::{REF_MYCO_RRL, REF_MYCO_RRS, parse_multi_fasta};
+        // (species, hsp65 contig, rrl/rrs contig)
+        let species = [
+            ("kansasii", "NC_022663.1:", "NC_022663.1:"),
+            ("gastri", "NZ_LQOX01000097.1:", "NZ_LQOX01000121.1:"),
+            ("persicum", "NZ_MVIF01000033.1:", "NZ_MVIF01000072.1:"),
+            ("pseudokansasii", "NZ_UPHU01000001.1:", "NZ_UPHU01000001.1:"),
+            ("ostraviense", "NZ_NKRE01000001.1:", "NZ_NKRE01000001.1:"),
+            ("innocens", "NZ_UPHQ01000021.1:", "NZ_UPHQ01000197.1:"),
+            ("attenuatum", "NZ_UPHT01000020.1:", "NZ_UPHT01000123.1:"),
+        ];
+        let fastas = [
+            ("hsp65", parse_multi_fasta(REF_MYCO_HSP65)),
+            ("rrl", parse_multi_fasta(REF_MYCO_RRL)),
+            ("rrs", parse_multi_fasta(REF_MYCO_RRS)),
+        ];
+        for (sp, hsp65_acc, rrna_acc) in species {
+            let desc = format!("Mycobacterium {sp}");
+            for (gene, entries) in &fastas {
+                let acc = if *gene == "hsp65" { hsp65_acc } else { rrna_acc };
+                assert!(
+                    entries
+                        .iter()
+                        .any(|(a, d, seq)| a.starts_with(acc) && *d == desc && seq.len() > 1400),
+                    "{desc} {gene} ({acc}…) missing from myco_{gene}.fasta: check its \
+                     sequences.toml [[append]] entry"
+                );
+            }
+        }
+    }
+
     /// An NCBI *M. kansasii* hsp65 reference, as a read on either strand, must give an NCBI top
     /// hit of *M. kansasii*.
     #[test]

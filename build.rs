@@ -353,6 +353,22 @@ fn fetch_myco_sequences(seq_dir: &std::path::Path, api_key: Option<&str>) {
     }
 }
 
+/// Whether `existing` (a FASTA file) already holds the record an `[[append]]` entry fetches,
+/// judged by its header: `>ACC ` for a whole record, `>ACC:start-stop` / `>ACC:cstop-start`
+/// (efetch's form for strand 1 / 2) for a region. Only headers count, so an accession named in
+/// another record's description, or another region of the same accession, doesn't skip it.
+fn append_present(existing: &str, entry: &AppendEntry) -> bool {
+    let acc = entry.accession.as_str();
+    let prefixes: Vec<String> = match (entry.seq_start, entry.seq_stop) {
+        (Some(s), Some(e)) => vec![format!(">{acc}:{s}-{e}"), format!(">{acc}:c{e}-{s}")],
+        _ if entry.locus_tag.is_some() => vec![format!(">{acc}:")],
+        _ => vec![format!(">{acc} ")],
+    };
+    existing
+        .lines()
+        .any(|l| prefixes.iter().any(|p| l.starts_with(p.as_str())))
+}
+
 fn fetch_sequences_from_toml(seq_dir: &std::path::Path, api_key: Option<&str>) {
     let toml_path = seq_dir.join("sequences.toml");
     println!("cargo:rerun-if-changed=res/sequences/sequences.toml");
@@ -421,7 +437,7 @@ fn fetch_sequences_from_toml(seq_dir: &std::path::Path, api_key: Option<&str>) {
         } else {
             String::new()
         };
-        if existing.contains(entry.accession.as_str()) {
+        if append_present(&existing, entry) {
             println!(
                 "cargo:warning=fetch_myco: {} already in {} — skip",
                 entry.accession, entry.fasta
