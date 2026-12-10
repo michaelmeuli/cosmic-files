@@ -197,6 +197,7 @@ pub enum Action {
     Rename,
     RestoreFromTrash,
     RunTbProfiler,
+    SequenceAnalysis,
     TbProfilerConfigError,
     DeleteRemoteFiles,
     SearchActivate,
@@ -231,6 +232,9 @@ impl Action {
     const fn message(&self, entity_opt: Option<Entity>) -> Message {
         match self {
             Self::About => Message::ToggleContextPage(ContextPage::About),
+            Self::SequenceAnalysis => {
+                Message::ToggleContextPage(ContextPage::SequenceAnalysis(None))
+            }
             Self::AddToSidebar => Message::AddToSidebar(entity_opt),
             Self::Compress => Message::Compress(entity_opt),
             Self::Copy => Message::Copy(entity_opt),
@@ -505,6 +509,7 @@ pub enum Message {
     SearchClear,
     SearchInput(String),
     SetShowDetails(bool),
+    SetShowSequenceAnalysis(bool),
     SetShowRecents(bool),
     SetTypeToSearch(TypeToSearch),
     SystemThemeModeChange,
@@ -640,6 +645,9 @@ pub enum ContextPage {
     NetworkDrive,
     RemoteDrive,
     Preview(Option<Entity>, PreviewKind),
+    /// Sequencing results (AB1 reads, TB-Profiler JSON) of the selected item; the stock
+    /// preview for anything else.
+    SequenceAnalysis(Option<Entity>),
     Settings,
     TBSettings,
 }
@@ -2597,11 +2605,63 @@ impl App {
             .into()
     }
 
+    /// Previous/next (and gallery) buttons of the preview and sequence analysis drawers, shown
+    /// when exactly one item of the tab `entity` is selected.
+    fn preview_drawer_actions(&self, entity: Entity) -> Element<'_, Message> {
+        self.tab_model
+            .data::<Tab>(entity)
+            .and_then(|tab| {
+                let mut selected = tab.items_opt()?.iter().filter(|item| item.state.selected);
+
+                match (selected.next(), selected.next()) {
+                    // Exactly one item
+                    (Some(item), None) => Some(
+                        item.preview_actions()
+                            .map(move |x| Message::TabMessage(Some(entity), x)),
+                    ),
+                    // Zero or more than one item
+                    _ => None,
+                }
+            })
+            .unwrap_or_else(|| widget::space::horizontal().into())
+    }
+
+    /// Sequencing view of an AB1 read or TB-Profiler JSON file, `None` for any other item.
+    /// `items` are the tab's items, which some genes use to show the sample's other reads.
+    fn sequence_view<'a>(item: &'a Item, items: &'a [Item]) -> Option<Element<'a, tab::Message>> {
+        Some(if item.is_erm41() {
+            item.preview_erm41()
+        } else if item.is_hsp65() {
+            item.preview_hsp65(items)
+        } else if let Some(region) = item.rpob_region() {
+            item.preview_rpob(items, region)
+        } else if item.is_16s() {
+            item.preview_16s()
+        } else if item.is_rrl_mtb() {
+            item.preview_rrl_mtb()
+        } else if item.is_rrs_mtb() {
+            item.preview_rrs_mtb()
+        } else if item.is_16s3end() {
+            item.preview_16s3end(items)
+        } else if item.is_rrl_ntm() {
+            item.preview_rrl_ntm(items)
+        } else if item.is_pnca() {
+            item.preview_pnca()
+        } else if item.metadata.is_tbprofiler_json() {
+            item.preview_tbprofiler_json()
+        } else {
+            return None;
+        })
+    }
+
+    /// Details of the item(s) `kind` names. With `sequence`, a single selected AB1 read or
+    /// TB-Profiler JSON file shows its sequencing view instead of the stock preview.
     fn preview<'a>(
         &'a self,
         entity_opt: &Option<Entity>,
         kind: &'a PreviewKind,
         context_drawer: bool,
+        sequence: bool,
     ) -> Element<'a, tab::Message> {
         let cosmic_theme::Spacing { space_l, .. } = theme::spacing();
 
@@ -2631,48 +2691,27 @@ impl App {
                 if let Some(tab) = self.tab_model.data::<Tab>(entity)
                     && let Some(items) = tab.items_opt()
                 {
-                    let preview_opt =
-                        {
-                            let mut selected = items.iter().filter(|item| item.state.selected);
+                    let preview_opt = {
+                        let mut selected = items.iter().filter(|item| item.state.selected);
 
-                            match (selected.next(), selected.next()) {
-                                // At least two selected items
-                                (Some(_), Some(_)) => {
-                                    Some(tab.multi_preview_view(Some(&self.mime_app_cache)))
-                                }
-                                // Exactly one selected item
-                                (Some(item), None) => {
-                                    if item.is_erm41() {
-                                        Some(item.preview_erm41())
-                                    } else if item.is_hsp65() {
-                                        Some(item.preview_hsp65(items))
-                                    } else if let Some(region) = item.rpob_region() {
-                                        Some(item.preview_rpob(items, region))
-                                    } else if item.is_16s() {
-                                        Some(item.preview_16s())
-                                    } else if item.is_rrl_mtb() {
-                                        Some(item.preview_rrl_mtb())
-                                    } else if item.is_rrs_mtb() {
-                                        Some(item.preview_rrs_mtb())
-                                    } else if item.is_16s3end() {
-                                        Some(item.preview_16s3end(items))
-                                    } else if item.is_rrl_ntm() {
-                                        Some(item.preview_rrl_ntm(items))
-                                    } else if item.is_pnca() {
-                                        Some(item.preview_pnca())
-                                    } else if item.metadata.is_tbprofiler_json() {
-                                        Some(item.preview_tbprofiler_json())
-                                    } else {
-                                        Some(item.preview_view(
-                                            Some(&self.mime_app_cache),
-                                            military_time,
-                                        ))
-                                    }
-                                }
-                                // No selected items
-                                _ => None,
+                        match (selected.next(), selected.next()) {
+                            // At least two selected items
+                            (Some(_), Some(_)) => {
+                                Some(tab.multi_preview_view(Some(&self.mime_app_cache)))
                             }
-                        };
+                            // Exactly one selected item
+                            (Some(item), None) => Some(
+                                sequence
+                                    .then(|| Self::sequence_view(item, items))
+                                    .flatten()
+                                    .unwrap_or_else(|| {
+                                        item.preview_view(Some(&self.mime_app_cache), military_time)
+                                    }),
+                            ),
+                            // No selected items
+                            _ => None,
+                        }
+                    };
 
                     if let Some(preview) = preview_opt {
                         children.push(preview);
@@ -3333,7 +3372,8 @@ impl Application for App {
         core.window.context_is_overlay = false;
         match flags.mode {
             Mode::App => {
-                core.window.show_context = flags.config.show_details;
+                core.window.show_context =
+                    flags.config.show_details || flags.config.show_sequence_analysis;
             }
             Mode::Desktop => {
                 core.window.content_container = false;
@@ -3399,6 +3439,13 @@ impl Application for App {
         }
         let start_minimized_pending = matches!(flags.mode, Mode::App)
             && (flags.start_minimized || flags.config.tb_config.start_minimized);
+        // The sequence analysis page is preserved across restarts, like the preview
+        let context_page = if matches!(flags.mode, Mode::App) && flags.config.show_sequence_analysis
+        {
+            ContextPage::SequenceAnalysis(None)
+        } else {
+            ContextPage::Preview(None, PreviewKind::Selected)
+        };
         let mut app = Self {
             core,
             about,
@@ -3412,7 +3459,7 @@ impl Application for App {
             mode: flags.mode,
             app_themes,
             compio_tx,
-            context_page: ContextPage::Preview(None, PreviewKind::Selected),
+            context_page,
             dialog_pages: DialogPages::new(),
             dialog_text_input: widget::Id::new("Dialog Text Input"),
             key_binds,
@@ -3875,13 +3922,20 @@ impl Application for App {
     }
 
     fn on_context_drawer(&mut self) -> Task<Self::Message> {
-        if let ContextPage::Preview(..) = self.context_page {
+        let show_context = self.core.window.show_context;
+        match self.context_page {
             // Persist state of preview page
-            if self.core.window.show_context != self.config.show_details {
-                return self.update(Message::Preview(None));
+            ContextPage::Preview(..) if show_context != self.config.show_details => {
+                self.update(Message::Preview(None))
             }
+            // Persist state of sequence analysis page
+            ContextPage::SequenceAnalysis(..)
+                if show_context != self.config.show_sequence_analysis =>
+            {
+                self.update(Message::SetShowSequenceAnalysis(show_context))
+            }
+            _ => Task::none(),
         }
-        Task::none()
     }
 
     fn on_escape(&mut self) -> Task<Self::Message> {
@@ -3906,7 +3960,10 @@ impl Application for App {
         // of closing everything on one press
         if self.core.window.show_context {
             self.set_show_context(false);
-            return cosmic::task::message(cosmic::action::app(Message::SetShowDetails(false)));
+            return Task::batch([
+                cosmic::task::message(cosmic::action::app(Message::SetShowDetails(false))),
+                cosmic::task::message(cosmic::action::app(Message::SetShowSequenceAnalysis(false))),
+            ]);
         }
         if let Some(tab) = self.tab_model.data_mut::<Tab>(entity) {
             if tab.edit_location.is_some() {
@@ -4073,9 +4130,11 @@ impl Application for App {
                     log::info!("update config");
                     // Show details and military time are preserved for existing instances
                     let show_details = self.config.show_details;
+                    let show_sequence_analysis = self.config.show_sequence_analysis;
                     let military_time = self.config.tab.military_time;
                     self.config = config;
                     self.config.show_details = show_details;
+                    self.config.show_sequence_analysis = show_sequence_analysis;
                     self.config.tab.military_time = military_time;
                     return self.update_config();
                 }
@@ -5795,7 +5854,11 @@ impl Application for App {
                         let show_details = !self.config.show_details;
                         self.context_page = ContextPage::Preview(None, PreviewKind::Selected);
                         self.core.window.show_context = show_details;
-                        return cosmic::task::message(Message::SetShowDetails(show_details));
+                        // The preview replaces the sequence analysis page
+                        return Task::batch([
+                            cosmic::task::message(Message::SetShowDetails(show_details)),
+                            cosmic::task::message(Message::SetShowSequenceAnalysis(false)),
+                        ]);
                     }
                     Mode::Desktop => {
                         let preview_kind = {
@@ -5971,6 +6034,10 @@ impl Application for App {
             }
             Message::SetShowDetails(show_details) => {
                 config_set!(show_details, show_details);
+                return self.update_config();
+            }
+            Message::SetShowSequenceAnalysis(show_sequence_analysis) => {
+                config_set!(show_sequence_analysis, show_sequence_analysis);
                 return self.update_config();
             }
             Message::SetShowRecents(show_recents) => {
@@ -6454,24 +6521,34 @@ impl Application for App {
                 //TODO: ensure context menus are closed
                 let was_preview = matches!(self.context_page, ContextPage::Preview(..));
                 let is_preview = matches!(context_page, ContextPage::Preview(..));
-                // Preview pages carry data, so any two previews count as the same page
-                if self.context_page == context_page || (was_preview && is_preview) {
+                let was_sequence = matches!(self.context_page, ContextPage::SequenceAnalysis(..));
+                let is_sequence = matches!(context_page, ContextPage::SequenceAnalysis(..));
+                // Preview and sequence analysis pages carry data, so any two of a kind count
+                // as the same page
+                if self.context_page == context_page
+                    || (was_preview && is_preview)
+                    || (was_sequence && is_sequence)
+                {
                     self.set_show_context(!self.core.window.show_context);
                 } else {
                     self.set_show_context(true);
                 }
                 self.context_page = context_page;
-                // Preview status is preserved across restarts
-                if is_preview {
-                    return cosmic::task::message(cosmic::action::app(Message::SetShowDetails(
-                        self.core.window.show_context,
-                    )));
-                } else if was_preview {
-                    // Switching to another page hides the preview
-                    return cosmic::task::message(cosmic::action::app(Message::SetShowDetails(
-                        false,
+                // Preview and sequence analysis status is preserved across restarts; switching
+                // to another page hides them
+                let show_context = self.core.window.show_context;
+                let mut tasks = Vec::with_capacity(2);
+                if is_preview || was_preview {
+                    tasks.push(cosmic::task::message(cosmic::action::app(
+                        Message::SetShowDetails(is_preview && show_context),
                     )));
                 }
+                if is_sequence || was_sequence {
+                    tasks.push(cosmic::task::message(cosmic::action::app(
+                        Message::SetShowSequenceAnalysis(is_sequence && show_context),
+                    )));
+                }
+                return Task::batch(tasks);
             }
             Message::Undo(_id) => {
                 // TODO: undo
@@ -7846,30 +7923,22 @@ impl Application for App {
             }
             ContextPage::Preview(entity_opt, kind) => {
                 let entity = entity_opt.unwrap_or_else(|| self.tab_model.active());
-                let actions = self
-                    .tab_model
-                    .data::<Tab>(entity)
-                    .and_then(|tab| {
-                        let mut selected =
-                            tab.items_opt()?.iter().filter(|item| item.state.selected);
-
-                        match (selected.next(), selected.next()) {
-                            // Exactly one item
-                            (Some(item), None) => Some(
-                                item.preview_actions()
-                                    .map(move |x| Message::TabMessage(Some(entity), x)),
-                            ),
-                            // Zero or more than one item
-                            _ => None,
-                        }
-                    })
-                    .unwrap_or_else(|| widget::space::horizontal().into());
                 context_drawer::context_drawer(
-                    self.preview(entity_opt, kind, true)
+                    self.preview(entity_opt, kind, true, false)
                         .map(move |x| Message::TabMessage(Some(entity), x)),
                     Message::ToggleContextPage(ContextPage::Preview(Some(entity), kind.clone())),
                 )
-                .actions(actions)
+                .actions(self.preview_drawer_actions(entity))
+            }
+            ContextPage::SequenceAnalysis(entity_opt) => {
+                let entity = entity_opt.unwrap_or_else(|| self.tab_model.active());
+                context_drawer::context_drawer(
+                    self.preview(entity_opt, &PreviewKind::Selected, true, true)
+                        .map(move |x| Message::TabMessage(Some(entity), x)),
+                    Message::ToggleContextPage(ContextPage::SequenceAnalysis(Some(entity))),
+                )
+                .title(fl!("sequence-analysis"))
+                .actions(self.preview_drawer_actions(entity))
             }
             ContextPage::Settings => context_drawer::context_drawer(
                 self.settings(),
@@ -9335,8 +9404,10 @@ impl Application for App {
                     Some(element) => return widget::autosize::autosize(element, id.clone()).into(),
                     None => widget::space::horizontal().into(),
                 },
+                // Desktop preview windows have no sequence analysis page, so they keep the
+                // sequencing views
                 WindowKind::Preview(entity_opt, kind) => self
-                    .preview(entity_opt, kind, false)
+                    .preview(entity_opt, kind, false, true)
                     .map(|x| Message::TabMessage(*entity_opt, x)),
                 WindowKind::FileDialog(..) => match &self.file_dialog_opt {
                     Some(dialog) => return dialog.view(id),
@@ -9751,8 +9822,8 @@ impl Application for App {
         match self.mode {
             Mode::App => {
                 if self.core.window.show_context
-                    && let ContextPage::Preview(entity_opt, PreviewKind::Selected) =
-                        self.context_page
+                    && let ContextPage::Preview(entity_opt, PreviewKind::Selected)
+                    | ContextPage::SequenceAnalysis(entity_opt) = self.context_page
                 {
                     selected_previews
                         .push(Some(entity_opt.unwrap_or_else(|| self.tab_model.active())));

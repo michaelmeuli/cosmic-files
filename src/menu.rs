@@ -812,6 +812,12 @@ pub fn menu_bar<'a>(
                             Action::Preview,
                         ),
                         menu::Item::CheckBox(
+                            fl!("show-sequence-analysis"),
+                            None,
+                            config.show_sequence_analysis,
+                            Action::SequenceAnalysis,
+                        ),
+                        menu::Item::CheckBox(
                             fl!("show-as-samples"),
                             None,
                             config.tab.show_as_samples,

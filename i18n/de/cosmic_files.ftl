@@ -430,6 +430,8 @@ move-to-button-label = Verschieben
 
 menu-tb-profiler-settings = TB profiler Einstellungen...
 tb-profiler-settings = TB profiler Einstellungen
+show-sequence-analysis = Sequenzanalyse anzeigen
+sequence-analysis = Sequenzanalyse
 run-tb-profiler = TB-Profiler Starten
 delete-tb-profiler-results = TB-Profiler Resultate löschen
 delete-tb-profiler-results-title = TB-Profiler Resultate löschen?
