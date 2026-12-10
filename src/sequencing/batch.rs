@@ -424,7 +424,9 @@ pub(crate) fn poor_read_reason(seq: Option<&[u8]>, qual: Option<&[u8]>) -> Optio
 /// 64: `catalogue_species` maps the former species names of *M. intracellulare* and *M. avium*
 ///     subspecies (e.g. "Mycobacterium chimaera") to their species, so such top hits get the
 ///     species' rrl/rrs catalogue calls.
-pub(crate) const ANALYSIS_VERSION: u32 = 64;
+/// 65: a GTDB 16S *M. intracellulare* hit with C403 gives the MAC label instead of subsp.
+///     *intracellulare*: GTDB's reference is also the *M. paraintracellulare* 16S.
+pub(crate) const ANALYSIS_VERSION: u32 = 65;
 
 impl SampleSusceptibilityRecord {
     /// Highest identity over both reference sources; the report filters on this, so targets
@@ -541,7 +543,12 @@ fn m_avium_call(hits: &[&SeqIdHit]) -> Option<String> {
 /// - [`DESC_SUBSP_CHIMAERA`] for T403 with a top tied hit that supports chimaera: subsp.
 ///   *chimaera* (NCBI), or, from GTDB, whose *M. intracellulare* includes chimaera, a hit of
 ///   subsp. *intracellulare*;
-/// - [`DESC_SUBSP_INTRACELLULARE`] for C403 with a top tied subsp. *intracellulare* hit;
+/// - [`DESC_SUBSP_INTRACELLULARE`] for C403 with a top tied NCBI subsp. *intracellulare* hit;
+/// - the complex label of *M. intracellulare* ([`species_group`], "M. avium complex (MAC)")
+///   for C403 on GTDB hits: GTDB's only *M. intracellulare* 16S (GCF_000277125.1) is identical
+///   over the Mbak283f/264r amplicon to both the *M. intracellulare* ATCC 13950 (NR_117223.1)
+///   and the *M. paraintracellulare* MOTT64 (NR_146658.1) type-strain 16S, so a C403
+///   read can be either species (NCBI ties the two and gives the same label);
 /// - [`DESC_M_INTRACELLULARE`] otherwise: the base disagrees with the hits (e.g. T403 on an
 ///   NCBI subsp. *intracellulare* hit), is mixed, `N`, A or G, or the read lacks the anchors.
 ///
@@ -557,12 +564,16 @@ fn m_intracellulare_call(hits: &[&SeqIdHit]) -> Option<String> {
             || (hit.source == RefSource::Gtdb
                 && is_m_intracellulare_subsp_intracellulare(&hit.description))
     };
-    let supports_intracellulare =
-        |hit: &&SeqIdHit| is_m_intracellulare_subsp_intracellulare(&hit.description);
+    let supports_intracellulare = |hit: &&SeqIdHit| {
+        hit.source == RefSource::Ncbi && is_m_intracellulare_subsp_intracellulare(&hit.description)
+    };
     let name = match ties.first()?.rrs_position_403_opt {
         Some(RrsPosition403::T403) if ties.iter().any(supports_chimaera) => DESC_SUBSP_CHIMAERA,
         Some(RrsPosition403::C403) if ties.iter().any(supports_intracellulare) => {
             DESC_SUBSP_INTRACELLULARE
+        }
+        Some(RrsPosition403::C403) if ties.iter().any(|hit| hit.source == RefSource::Gtdb) => {
+            species_group(DESC_M_INTRACELLULARE).unwrap_or(DESC_M_INTRACELLULARE)
         }
         _ => DESC_M_INTRACELLULARE,
     };
@@ -2467,9 +2478,10 @@ mod tests {
             call(&[gtdb("Mycobacterium intracellulare", Some(T403))]).as_deref(),
             chimaera
         );
+        // C403 on GTDB's M. intracellulare (also the M. paraintracellulare 16S): the complex.
         assert_eq!(
             call(&[gtdb("Mycobacterium intracellulare", Some(C403))]).as_deref(),
-            intracellulare
+            Some("M. avium complex (MAC)")
         );
         assert_eq!(
             call(&[gtdb("Mycobacterium intracellulare", None)]).as_deref(),

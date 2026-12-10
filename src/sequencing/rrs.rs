@@ -621,15 +621,13 @@ mod tests {
         );
     }
 
-    /// End to end on the GTDB 16S amplicon of *M. intracellulare* ATCC 13950 (C403): the read
-    /// itself is subsp. *intracellulare*, with T403 subsp. *chimaera*.
+    /// End to end on the GTDB 16S amplicon of *M. intracellulare* (GCF_000277125.1, C403):
+    /// the read itself gets the MAC label, since that 16S is also *M. paraintracellulare*'s,
+    /// and with T403 subsp. *chimaera*.
     #[test]
     fn m_intracellulare_subspecies_from_gtdb_amplicon() {
         use crate::sequencing::batch::species_call;
-        use crate::sequencing::{
-            DESC_SUBSP_CHIMAERA, DESC_SUBSP_INTRACELLULARE, RefSource, ab1_filename::Ab1Gene,
-            hits_from,
-        };
+        use crate::sequencing::{DESC_SUBSP_CHIMAERA, RefSource, ab1_filename::Ab1Gene, hits_from};
         let amplicon = RRS_REFS
             .iter()
             .find(|(source, acc, desc, seq)| {
@@ -653,7 +651,7 @@ mod tests {
         };
         assert_eq!(
             gtdb_call(&amplicon).as_deref(),
-            Some(DESC_SUBSP_INTRACELLULARE)
+            Some("M. avium complex (MAC)")
         );
         let mut chimaera = amplicon.clone();
         chimaera[pos] = b'T';
