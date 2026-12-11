@@ -78,9 +78,92 @@ fn nothing_is_written_without_a_folder_in_the_automatic_export() {
         &Caches::default(),
         &AlignmentDirs::default(),
         Fallback::None,
+        Existing::Skip,
     );
     assert_eq!(summary.results[0].1, Outcome::NoFolder);
     assert_eq!(summary.written(), 0);
+}
+
+#[test]
+fn exported_stem_takes_every_copy_of_either_pdf() {
+    assert_eq!(exported_stem("1 hsp65 alignment.pdf"), Some("1 hsp65"));
+    assert_eq!(
+        exported_stem("1 hsp65 alignment comparison.pdf"),
+        Some("1 hsp65")
+    );
+    assert_eq!(exported_stem("1 hsp65 alignment (3).pdf"), Some("1 hsp65"));
+    assert_eq!(
+        exported_stem("1 hsp65 alignment comparison (12).PDF"),
+        Some("1 hsp65")
+    );
+    assert_eq!(exported_stem("1 hsp65-2 alignment.pdf"), Some("1 hsp65-2"));
+    assert_eq!(exported_stem("1 hsp65 alignment ().pdf"), None);
+    assert_eq!(exported_stem("1 hsp65.pdf"), None);
+    assert_eq!(exported_stem("1 hsp65 alignment.txt"), None);
+    assert_eq!(exported_stem(" alignment.pdf"), None);
+}
+
+#[test]
+fn exported_stems_reads_the_year_subfolders() {
+    let dir = tempfile::tempdir().unwrap();
+    for (folder, file) in [
+        ("2025", "a alignment.pdf"),
+        ("2026", "b alignment comparison (2).pdf"),
+        ("old", "c alignment.pdf"),
+        ("", "d alignment.pdf"),
+    ] {
+        let folder = dir.path().join(folder);
+        std::fs::create_dir_all(&folder).unwrap();
+        std::fs::write(folder.join(file), b"").unwrap();
+    }
+    let stems = exported_stems(dir.path().to_str().unwrap());
+    let mut stems: Vec<&str> = stems.iter().map(String::as_str).collect();
+    stems.sort_unstable();
+    assert_eq!(stems, ["a", "b", "d"]);
+
+    // A year's folder is read alone.
+    let year = dir.path().join("2025");
+    assert_eq!(
+        exported_stems(year.to_str().unwrap()),
+        HashSet::from(["a".to_string()])
+    );
+    assert!(exported_stems("").is_empty());
+}
+
+/// The automatic export leaves a read with PDFs from last year alone, before reading the file.
+#[test]
+fn the_automatic_export_skips_a_read_with_pdfs() {
+    let dir = tempfile::tempdir().unwrap();
+    let last_year = dir.path().join("2000");
+    std::fs::create_dir_all(&last_year).unwrap();
+    std::fs::write(last_year.join("2026000001 hsp65_Tb-11 alignment.pdf"), b"").unwrap();
+    let dirs = AlignmentDirs {
+        resistance: String::new(),
+        identification: dir.path().to_str().unwrap().to_string(),
+    };
+    let files = [
+        PathBuf::from("2026000001 hsp65_Tb-11.ab1"),
+        PathBuf::from("2026000002 hsp65_Tb-11.ab1"),
+    ];
+    let outcome = |existing| {
+        export(
+            &files,
+            &[],
+            &Caches::default(),
+            &dirs,
+            Fallback::None,
+            existing,
+        )
+        .results
+    };
+    let skip = outcome(Existing::Skip);
+    assert_eq!(skip[0].1, Outcome::Exists);
+    // Not on disk, so it fails, but only after the check.
+    assert!(matches!(skip[1].1, Outcome::Failed(_)), "{:?}", skip[1].1);
+    assert!(matches!(
+        outcome(Existing::NewCopy)[0].1,
+        Outcome::Failed(_)
+    ));
 }
 
 /// Exports every `.ab1` file of `ALIGNMENT_AB1_DIR` whose name contains one of the
@@ -109,7 +192,14 @@ fn export_real_files() {
         preview: cache_dir.path().join("preview.sqlite"),
         scans: Vec::new(),
     };
-    let summary = export(&files, &[], &caches, &dirs, Fallback::None);
+    let summary = export(
+        &files,
+        &[],
+        &caches,
+        &dirs,
+        Fallback::None,
+        Existing::NewCopy,
+    );
     for line in summary.lines() {
         println!("{line}");
     }

@@ -1047,6 +1047,10 @@ pub struct App {
     /// The main window still has to be minimized at startup (`TBConfig::start_minimized` or
     /// `--minimized`); cleared once the window has opened.
     start_minimized_pending: bool,
+    /// The alignment PDFs of a scan's reads are being written (`export_missing_alignments`).
+    alignment_catchup_running: bool,
+    /// Records of a scan that finished while that ran; exported after it.
+    alignment_catchup_queued: Option<Vec<crate::sequencing::SampleSusceptibilityRecord>>,
     /// A Microsynth sync is running; another `SyncMicrosynth` / `PollMicrosynth` waits for it.
     #[cfg(feature = "russh")]
     microsynth_sync_running: bool,
@@ -2827,7 +2831,7 @@ impl App {
         &mut self,
         records: &[crate::sequencing::SampleSusceptibilityRecord],
         out_dir: &std::path::Path,
-    ) -> Task<Message> {
+    ) {
         use crate::sequencing::{
             build_new_files_report_pdf, build_new_files_report_text,
             kansasii_align_pdf::build_kansasii_alignment_pdf,
@@ -2836,7 +2840,7 @@ impl App {
         };
         let new_files = std::mem::take(&mut self.scanning_new_ab1);
         if new_files.is_empty() {
-            return Task::none();
+            return;
         }
         if records.is_empty() {
             // Nothing was analysed, so these files can't have been either: report them after
@@ -2848,12 +2852,12 @@ impl App {
             let mut later = new_files;
             later.append(&mut self.pending_new_ab1);
             self.pending_new_ab1 = later;
-            return Task::none();
+            return;
         }
         // Dealt with from here on, whether or not they make it into the report.
         microsynth::remove_pending(&new_files);
         let Some(order) = microsynth::newest_order(&new_files) else {
-            return Task::none();
+            return;
         };
         let older = new_files.iter().filter(|f| f.order != order).count();
         if older > 0 {
@@ -2872,19 +2876,8 @@ impl App {
             .filter(|r| names.contains(&r.file_name))
             .collect();
         if selected.is_empty() {
-            return Task::none();
+            return;
         }
-        let alignments =
-            if crate::sequencing::alignment_pdf::AlignmentDirs::from_config(&self.config.tb_config)
-                .is_empty()
-            {
-                Task::none()
-            } else {
-                let files = selected.iter().map(|r| r.file_path.clone()).collect();
-                let records = selected.iter().map(|&r| r.clone()).collect();
-                self.export_alignments(files, records, false)
-            };
-
         let report = NewFilesReport {
             files: names.len(),
             in_report: selected.len(),
@@ -2915,30 +2908,64 @@ impl App {
             }
         }
         self.report_outbox.new_files = Some(report);
-        alignments
+    }
+
+    /// After a scan of `ab1_scan_path`: writes the alignment PDFs of every read within
+    /// `report_max_age_days` that has none in its configured folder yet (`Existing::Skip`), so
+    /// empty folders are filled and nothing is redone. One run at a time; records arriving
+    /// while one runs wait for it, only the latest are kept.
+    fn export_missing_alignments(
+        &mut self,
+        records: &[crate::sequencing::SampleSusceptibilityRecord],
+    ) -> Task<Message> {
+        if crate::sequencing::alignment_pdf::AlignmentDirs::from_config(&self.config.tb_config)
+            .is_empty()
+        {
+            return Task::none();
+        }
+        let now = std::time::SystemTime::now();
+        let max_age_days = self.config.tb_config.report_max_age_days;
+        let records: Vec<_> = records
+            .iter()
+            .filter(|r| {
+                crate::sequencing::batch::within_report_age(r.file_created, max_age_days, now)
+            })
+            .cloned()
+            .collect();
+        if self.alignment_catchup_running {
+            self.alignment_catchup_queued = Some(records);
+            return Task::none();
+        }
+        self.alignment_catchup_running = true;
+        let files = records.iter().map(|r| r.file_path.clone()).collect();
+        self.export_alignments(files, records, false)
     }
 
     /// Writes the alignment PDFs of `files` on a worker thread
     /// ([`alignment_pdf::export`](crate::sequencing::alignment_pdf::export)). An export the
-    /// user `requested` saves next to the file when no folder is configured. Files without a
-    /// record in `records` are looked up in the scan and preview caches before being aligned.
+    /// user `requested` saves next to the file when no folder is configured and adds a
+    /// numbered copy for a read with PDFs already; the automatic one skips such a read. Files
+    /// without a record in `records` are looked up in the scan and preview caches before being
+    /// aligned.
     fn export_alignments(
         &self,
         files: Vec<PathBuf>,
         records: Vec<crate::sequencing::SampleSusceptibilityRecord>,
         requested: bool,
     ) -> Task<Message> {
-        use crate::sequencing::alignment_pdf::{AlignmentDirs, Caches, Fallback, Summary, export};
+        use crate::sequencing::alignment_pdf::{
+            AlignmentDirs, Caches, Existing, Fallback, Summary, export,
+        };
         let dirs = AlignmentDirs::from_config(&self.config.tb_config);
         let caches = Caches::from_config(&self.config.tb_config);
-        let fallback = if requested {
-            Fallback::BesideFile
+        let (fallback, existing) = if requested {
+            (Fallback::BesideFile, Existing::NewCopy)
         } else {
-            Fallback::None
+            (Fallback::None, Existing::Skip)
         };
         cosmic::task::future(async move {
             let summary = tokio::task::spawn_blocking(move || {
-                export(&files, &records, &caches, &dirs, fallback)
+                export(&files, &records, &caches, &dirs, fallback, existing)
             })
             .await
             .inspect_err(|e| log::warn!("alignment PDF task failed: {e}"))
@@ -3517,6 +3544,8 @@ impl Application for App {
             #[cfg(feature = "russh")]
             scanning_new_ab1: Vec::new(),
             start_minimized_pending,
+            alignment_catchup_running: false,
+            alignment_catchup_queued: None,
             #[cfg(feature = "russh")]
             microsynth_sync_running: false,
             #[cfg(feature = "russh")]
@@ -4818,6 +4847,13 @@ impl Application for App {
                 }
             }
             Message::AlignmentPdfsExported { summary, requested } => {
+                let mut tasks = Vec::new();
+                if !requested {
+                    self.alignment_catchup_running = false;
+                    if let Some(records) = self.alignment_catchup_queued.take() {
+                        tasks.push(self.export_missing_alignments(&records));
+                    }
+                }
                 // The automatic export only speaks up when something went wrong.
                 let lines = if requested {
                     summary.lines()
@@ -4834,11 +4870,13 @@ impl Application for App {
                     if lines.len() > SHOWN {
                         text.push_str("\n…");
                     }
-                    return self
-                        .toasts
-                        .push(widget::toaster::Toast::new(text))
-                        .map(cosmic::Action::App);
+                    tasks.push(
+                        self.toasts
+                            .push(widget::toaster::Toast::new(text))
+                            .map(cosmic::Action::App),
+                    );
                 }
+                return Task::batch(tasks);
             }
             Message::LaunchUrl(url) => match open::that_detached(&url) {
                 Ok(()) => {}
@@ -7691,10 +7729,13 @@ impl Application for App {
                 }
                 self.report_outbox.main =
                     Some(crate::sequencing::report_outbox::ScanReport { pdf: pdf_bytes });
-                let mut tasks = vec![self.refresh_ab1_items()];
+                let mut tasks = vec![
+                    self.refresh_ab1_items(),
+                    self.export_missing_alignments(&records),
+                ];
                 #[cfg(feature = "russh")]
                 if let Some(dir) = pdf_path.parent() {
-                    tasks.push(self.report_new_files(&records, dir));
+                    self.report_new_files(&records, dir);
                 }
                 if rescan {
                     tasks.push(self.update(Message::ScanAb1Directory));
