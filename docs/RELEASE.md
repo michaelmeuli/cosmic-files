@@ -224,17 +224,18 @@ sign-in screen. Locking the screen is fine; signing out stops the program.
 
 1. Download `tb-explorer.exe` from
    [Releases](https://github.com/michaelmeuli/cosmic-files/releases).
-2. Put it in a fixed folder. The examples use `%LOCALAPPDATA%\Programs\cosmic-files`:
+2. Put it in a fixed folder. The examples use `%LOCALAPPDATA%\Programs\tb-explorer`:
 
    ```powershell
-   $dir = "$env:LOCALAPPDATA\Programs\cosmic-files"
+   $dir = "$env:LOCALAPPDATA\Programs\tb-explorer"
    New-Item -ItemType Directory -Force $dir
    Move-Item "$env:USERPROFILE\Downloads\tb-explorer.exe" $dir
    Unblock-File "$dir\tb-explorer.exe"
    ```
 
 3. Start it once and enter the settings under **TB Profiler**, including the passwords
-   (see [CONFIGURATION.md](CONFIGURATION.md)). Then close it.
+   (see [CONFIGURATION.md](CONFIGURATION.md)). Then close it. If the PC ran `cosmic-files.exe`
+   before, follow 5.8 instead: the settings and passwords are taken over.
 
 ### 5.2 Create the start script
 
@@ -242,7 +243,7 @@ The script starts the program, waits until it exits and keeps its log (the relea
 console).
 
 ```powershell
-$dir = "$env:LOCALAPPDATA\Programs\cosmic-files"
+$dir = "$env:LOCALAPPDATA\Programs\tb-explorer"
 
 @'
 $dir = $PSScriptRoot
@@ -257,10 +258,10 @@ Get-ChildItem $logs -Filter *.log |
 $env:NO_COLOR = "1"
 $env:RUST_LOG = "warn,cosmic_files=info"
 $env:RUST_BACKTRACE = "1"
-$log = Join-Path $logs ("cosmic-files-{0:yyyyMMdd-HHmmss}.log" -f (Get-Date))
+$log = Join-Path $logs ("tb-explorer-{0:yyyyMMdd-HHmmss}.log" -f (Get-Date))
 
 Start-Process (Join-Path $dir "tb-explorer.exe") -RedirectStandardError $log -Wait
-'@ | Set-Content "$dir\start-cosmic-files.ps1" -Encoding utf8
+'@ | Set-Content "$dir\start-tb-explorer.ps1" -Encoding utf8
 ```
 
 ### 5.3 Register the task
@@ -268,11 +269,11 @@ Start-Process (Join-Path $dir "tb-explorer.exe") -RedirectStandardError $log -Wa
 The task starts the script when you sign in and checks every 5 minutes that it is still running.
 
 ```powershell
-$dir = "$env:LOCALAPPDATA\Programs\cosmic-files"
+$dir = "$env:LOCALAPPDATA\Programs\tb-explorer"
 $user = "$env:USERDOMAIN\$env:USERNAME"
 
 $action = New-ScheduledTaskAction -Execute "powershell.exe" `
-    -Argument "-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File `"$dir\start-cosmic-files.ps1`""
+    -Argument "-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File `"$dir\start-tb-explorer.ps1`""
 
 $atLogon = New-ScheduledTaskTrigger -AtLogOn -User $user
 $repeat = New-ScheduledTaskTrigger -Once -At (Get-Date) `
@@ -287,7 +288,7 @@ $settings = New-ScheduledTaskSettingsSet -ExecutionTimeLimit ([TimeSpan]::Zero) 
 # Interactive: run on the desktop of the signed-in user.
 $principal = New-ScheduledTaskPrincipal -UserId $user -LogonType Interactive
 
-Register-ScheduledTask -TaskName "cosmic-files" -Action $action -Trigger $atLogon, $repeat `
+Register-ScheduledTask -TaskName "tb-explorer" -Action $action -Trigger $atLogon, $repeat `
     -Settings $settings -Principal $principal
 ```
 
@@ -326,9 +327,9 @@ How it behaves:
 Restart the PC, sign in and wait for the window to appear. Then:
 
 ```powershell
-Get-ScheduledTask -TaskName "cosmic-files"     # State: Running
-Get-Process cosmic-files                       # one process
-Get-ChildItem "$env:LOCALAPPDATA\Programs\cosmic-files\logs" |
+Get-ScheduledTask -TaskName "tb-explorer"      # State: Running
+Get-Process tb-explorer                        # one process
+Get-ChildItem "$env:LOCALAPPDATA\Programs\tb-explorer\logs" |
     Sort-Object LastWriteTime | Select-Object -Last 1 | Get-Content -Tail 30
 ```
 
@@ -339,22 +340,50 @@ newer than the restart.
 ### 5.6 Update to a new release
 
 ```powershell
-Disable-ScheduledTask -TaskName "cosmic-files"
-Stop-Process -Name cosmic-files
+Disable-ScheduledTask -TaskName "tb-explorer"
+Stop-Process -Name tb-explorer
 # Replace tb-explorer.exe with the new download (see 5.1).
-Move-Item -Force "$env:USERPROFILE\Downloads\tb-explorer.exe" "$env:LOCALAPPDATA\Programs\cosmic-files"
-Unblock-File "$env:LOCALAPPDATA\Programs\cosmic-files\tb-explorer.exe"
-Enable-ScheduledTask -TaskName "cosmic-files"
-Start-ScheduledTask -TaskName "cosmic-files"
+Move-Item -Force "$env:USERPROFILE\Downloads\tb-explorer.exe" "$env:LOCALAPPDATA\Programs\tb-explorer"
+Unblock-File "$env:LOCALAPPDATA\Programs\tb-explorer\tb-explorer.exe"
+Enable-ScheduledTask -TaskName "tb-explorer"
+Start-ScheduledTask -TaskName "tb-explorer"
 ```
 
 ### 5.7 Stop or remove
 
 ```powershell
 # Pause: disable first, otherwise the task starts the program again.
-Disable-ScheduledTask -TaskName "cosmic-files"
-Stop-Process -Name cosmic-files
+Disable-ScheduledTask -TaskName "tb-explorer"
+Stop-Process -Name tb-explorer
 
 # Remove the task.
+Unregister-ScheduledTask -TaskName "tb-explorer" -Confirm:$false
+```
+
+### 5.8 Switch from `cosmic-files.exe`
+
+Releases up to `tbprofiler-v0.1.1` were called `cosmic-files.exe`, and the setup above used the
+folder `Programs\cosmic-files` and the task `cosmic-files`. From `tbprofiler-v0.1.2` on, the
+program is `tb-explorer.exe`, so 5.6 doesn't work for this one update. Remove the old setup first:
+
+```powershell
+Disable-ScheduledTask -TaskName "cosmic-files"
+Stop-Process -Name cosmic-files
 Unregister-ScheduledTask -TaskName "cosmic-files" -Confirm:$false
+```
+
+Then follow 5.1 to 5.3 and skip entering the settings in 5.1, step 3:
+
+- **Settings** are copied once, on the first start of `tb-explorer.exe`, from
+  `%APPDATA%\cosmic\com.system76.CosmicFiles` to `%APPDATA%\cosmic\io.github.michaelmeuli.TbExplorer`.
+  Later changes go only to the new folder.
+- **The Microsynth and SMTP passwords** stay in the Windows Credential Manager under the same
+  names and need no action.
+- **Shortcuts** (desktop, Start menu, taskbar) that point to `cosmic-files.exe` must be recreated
+  for `tb-explorer.exe`.
+
+When the new task runs (5.5), delete the old folder, including its logs, if you no longer need them:
+
+```powershell
+Remove-Item -Recurse "$env:LOCALAPPDATA\Programs\cosmic-files"
 ```
