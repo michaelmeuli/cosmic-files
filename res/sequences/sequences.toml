@@ -228,6 +228,25 @@ seq_stop  = 4414940
 strand    = 2
 fasta     = "myco_rrs.fasta"
 
+# Nocardia canadensis WB46 (type strain): NCBI has no separate 16S record, only the genome
+# contigs (NZ_JAVCWB…), so the type_material query above can't find it. 16S rRNA
+# Q7X29_RS08700 on contig 3.
+[[append]]
+accession = "NZ_JAVCWB010000003.1"
+seq_start = 70515
+seq_stop  = 72031
+strand    = 1
+fasta     = "myco_rrs.fasta"
+
+# Nocardia asteroides NBRC 15531 = ATCC 19247 (type strain): the NCBI 16S records are partial;
+# full-length 16S rRNA FEK33_RS30775 of the type-strain genome (contig NZ_VBUS01000013.1).
+[[append]]
+accession = "NZ_VBUS01000013.1"
+seq_start = 28
+seq_stop  = 1544
+strand    = 1
+fasta     = "myco_rrs.fasta"
+
 
 
 # --- hsp65 (groEL2) ---

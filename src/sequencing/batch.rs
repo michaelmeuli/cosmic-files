@@ -429,7 +429,10 @@ pub(crate) fn poor_read_reason(seq: Option<&[u8]>, qual: Option<&[u8]>) -> Optio
 /// 66: 16S *M. intracellulare* reads without a subspecies call from position 403 (mixed, `N`
 ///     or missing base, a base that disagrees with the hits, subsp. *yongonense*) get the MAC
 ///     label instead of "Mycobacterium intracellulare".
-pub(crate) const ANALYSIS_VERSION: u32 = 66;
+/// 67: `myco_rrs.fasta` gains the *Nocardia canadensis* WB46 16S (NCBI has no separate 16S
+///     record of it) and the full-length *N. asteroides* NBRC 15531 16S, both `sequences.toml`
+///     genome regions of the type strains.
+pub(crate) const ANALYSIS_VERSION: u32 = 67;
 
 impl SampleSusceptibilityRecord {
     /// Highest identity over both reference sources; the report filters on this, so targets
