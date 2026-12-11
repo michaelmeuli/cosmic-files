@@ -10,7 +10,7 @@ pub struct FileManager;
 impl FileManager {
     //TODO: return error?
     fn open(&self, uris: &[&str], _startup_id: &str) {
-        match process::Command::new("cosmic-files").args(uris).spawn() {
+        match process::Command::new("tb-explorer").args(uris).spawn() {
             Ok(mut child) => {
                 log::info!("spawned cosmic-files with id {:?}", child.id());
                 // clean up off-thread so the dbus reply isn't held until the window closes.

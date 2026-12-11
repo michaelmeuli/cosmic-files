@@ -1,6 +1,6 @@
 # Release and operation on Windows
 
-How to build a release of `cosmic-files.exe` on GitHub and keep it running on a Windows PC. All
+How to build a release of `tb-explorer.exe` on GitHub and keep it running on a Windows PC. All
 commands are for PowerShell.
 
 1. [Set `NCBI_API_KEY` permanently](#1-set-ncbi_api_key-permanently)
@@ -68,7 +68,7 @@ stay as they are.
 
 Pushing a tag that starts with `tbprofiler-v` runs
 [`release-windows.yml`](../.github/workflows/release-windows.yml). The workflow builds
-`cosmic-files.exe` on GitHub and attaches it to a GitHub Release for that tag.
+`tb-explorer.exe` on GitHub and attaches it to a GitHub Release for that tag.
 
 ### Steps
 
@@ -117,7 +117,7 @@ Run the commands in the repository root.
 6. **Check the result.**
    - [Actions](https://github.com/michaelmeuli/cosmic-files/actions): the **Release Windows** run
      passed.
-   - [Releases](https://github.com/michaelmeuli/cosmic-files/releases): `cosmic-files.exe` is
+   - [Releases](https://github.com/michaelmeuli/cosmic-files/releases): `tb-explorer.exe` is
      attached to the new release. Download it and open a few `.ab1` files.
 
 ### Reference sequences
@@ -195,7 +195,7 @@ So in daily work:
 3. Runs `cargo build --release` with the default features and the `NCBI_API_KEY` repository
    secret. The Rust version is the one pinned in
    [`rust-toolchain.toml`](../rust-toolchain.toml).
-4. Creates the GitHub Release and uploads `target/release/cosmic-files.exe`.
+4. Creates the GitHub Release and uploads `target/release/tb-explorer.exe`.
 
 ## 5. Keep the program running on Windows
 
@@ -206,7 +206,7 @@ again if it stops.
 ### Why not a Windows service
 
 Use **Task Scheduler**, the Windows service that starts programs automatically. Do not register
-`cosmic-files.exe` as a service of its own (`sc.exe create`, `New-Service`):
+`tb-explorer.exe` as a service of its own (`sc.exe create`, `New-Service`):
 
 - It is not written as a service. It never reports to the Service Control Manager, so starting the
   service fails (typically error 1053) and Windows ends the process.
@@ -222,15 +222,15 @@ sign-in screen. Locking the screen is fine; signing out stops the program.
 
 ### 5.1 Install the program
 
-1. Download `cosmic-files.exe` from
+1. Download `tb-explorer.exe` from
    [Releases](https://github.com/michaelmeuli/cosmic-files/releases).
 2. Put it in a fixed folder. The examples use `%LOCALAPPDATA%\Programs\cosmic-files`:
 
    ```powershell
    $dir = "$env:LOCALAPPDATA\Programs\cosmic-files"
    New-Item -ItemType Directory -Force $dir
-   Move-Item "$env:USERPROFILE\Downloads\cosmic-files.exe" $dir
-   Unblock-File "$dir\cosmic-files.exe"
+   Move-Item "$env:USERPROFILE\Downloads\tb-explorer.exe" $dir
+   Unblock-File "$dir\tb-explorer.exe"
    ```
 
 3. Start it once and enter the settings under **TB Profiler**, including the passwords
@@ -259,7 +259,7 @@ $env:RUST_LOG = "warn,cosmic_files=info"
 $env:RUST_BACKTRACE = "1"
 $log = Join-Path $logs ("cosmic-files-{0:yyyyMMdd-HHmmss}.log" -f (Get-Date))
 
-Start-Process (Join-Path $dir "cosmic-files.exe") -RedirectStandardError $log -Wait
+Start-Process (Join-Path $dir "tb-explorer.exe") -RedirectStandardError $log -Wait
 '@ | Set-Content "$dir\start-cosmic-files.ps1" -Encoding utf8
 ```
 
@@ -341,9 +341,9 @@ newer than the restart.
 ```powershell
 Disable-ScheduledTask -TaskName "cosmic-files"
 Stop-Process -Name cosmic-files
-# Replace cosmic-files.exe with the new download (see 5.1).
-Move-Item -Force "$env:USERPROFILE\Downloads\cosmic-files.exe" "$env:LOCALAPPDATA\Programs\cosmic-files"
-Unblock-File "$env:LOCALAPPDATA\Programs\cosmic-files\cosmic-files.exe"
+# Replace tb-explorer.exe with the new download (see 5.1).
+Move-Item -Force "$env:USERPROFILE\Downloads\tb-explorer.exe" "$env:LOCALAPPDATA\Programs\cosmic-files"
+Unblock-File "$env:LOCALAPPDATA\Programs\cosmic-files\tb-explorer.exe"
 Enable-ScheduledTask -TaskName "cosmic-files"
 Start-ScheduledTask -TaskName "cosmic-files"
 ```
