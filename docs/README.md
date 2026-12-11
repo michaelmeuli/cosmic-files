@@ -20,6 +20,7 @@ files). The code is in [`src/sequencing/`](../src/sequencing/), and the preview 
 | Interpret "Calls", "Susceptible" and the warnings in the PDF | [AB1_REPORT_CALLS.md](AB1_REPORT_CALLS.md) |
 | Know how a resistance verdict is reached | [RESISTANCE.md](RESISTANCE.md) |
 | Know which references a species call rests on | [REFERENCES.md](REFERENCES.md), [NCBI.md](NCBI.md) |
+| Know why a short reference can't win a species call by high identity | [SHORT_REFERENCES.md](SHORT_REFERENCES.md) |
 | Change the code | [SEQUENCING_INTERNALS.md](SEQUENCING_INTERNALS.md), then [MAINTENANCE.md](MAINTENANCE.md) |
 | Run or write tests | [SEQUENCING_TESTING.md](SEQUENCING_TESTING.md) |
 | Browse a server over SSH, or run TB-Profiler on a Slurm cluster | [SSH.md](SSH.md) |
@@ -51,6 +52,8 @@ files). The code is in [`src/sequencing/`](../src/sequencing/), and the preview 
 - [RESISTANCE.md](RESISTANCE.md): resistance calls per gene and the combined verdict.
 - [REFERENCES.md](REFERENCES.md): the two reference sources (NCBI and GTDB), which target uses
   which, and how species are named.
+- [SHORT_REFERENCES.md](SHORT_REFERENCES.md): why short references reach high identity and
+  the safeguards against it.
 - [NCBI.md](NCBI.md): background on the NCBI databases, type material and the build-time
   download.
 - [FILENAME_PARSING.md](FILENAME_PARSING.md): how a file name gives the sample ID and the gene.

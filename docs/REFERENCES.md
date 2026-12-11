@@ -136,7 +136,11 @@ touches this folder.
 
 For every target and each source on its own, only hits whose alignment covers at least 100 reference
 bases count (`MIN_SPECIES_SPAN`, `species_hits`): identity is matches / reference span, so a short
-partial alignment can reach 100 % and would otherwise outrank the full-length matches. Without
+partial alignment can reach 100 % and would otherwise outrank the full-length matches. For
+16S, 16S 3′ end, rrs Mtb, rrl, rrl Mtb, pncA and erm(41), whose pools are full length, a hit
+must also cover at least 80 % of the longest reference span among the hits ≥ 96 %
+(`MIN_SPECIES_SPAN_SHARE`, `covering_hits`); not for hsp65 and rpoB, where many species have
+only partial NCBI records ([SHORT_REFERENCES.md](SHORT_REFERENCES.md)). Without
 such a hit the call reads `no alignment >= 100 bp` (`NO_SPECIES_SPAN`). If the best of them is below 96 % identity
 (`MIN_SEQ_ID_IDENTITY`), no species is named and the call reads `no match >= 96%`
 (`NO_SPECIES_MATCH`). Otherwise the table below applies to hits of the family Mycobacteriaceae
@@ -152,12 +156,13 @@ other genes name the best hit only.
 |---|---|
 | 16S (5′ part) | Hits with the same identity as the best (`TIE_IDENTITY` = 0) are tied. Tied species with a group get the group name; a tie across groups reads "Mycobacterium sp.". Ties without a group are joined by epithet. |
 | 16S 3′ end | *M. marinum* or *M. ulcerans* from position 1248, if supported ([details](RESISTANCE.md#rrs-and-the-16s-3-end-aminoglycosides)); otherwise "not diagnostic (top: M. …)". |
-| rrs Mtb, rrl, rrl Mtb | The 16S rule over all hits (not only the top 10) that span at least 95 % of the longest reference span among the hits ≥ 96 % (`species_from_covering_hits`). The preview pane lists the single hits. |
+| rrs Mtb, rrl, rrl Mtb | The 16S rule over all hits (not only the top 10). The preview pane lists the single hits. |
 | rpoB | Description of the best hit; no grouping, no tie joining. *M. abscessus* subspecies are named like erm(41) (`DESC_*`). |
 | all others | Description of the best hit. |
 
-When two hits have equal identity, every gene except erm(41), hsp65 and pncA ranks the longer
-alignment first (`sort_hits_by_identity`), so a full gene beats a short amplicon.
+When two hits have equal identity, every gene except erm(41) and pncA ranks the longer
+alignment first (`sort_hits_by_identity`), so a full gene beats a short amplicon. All the
+safeguards against short references are collected in [SHORT_REFERENCES.md](SHORT_REFERENCES.md).
 
 ### Species groups (16S, rrs Mtb and rrl)
 
