@@ -896,9 +896,9 @@ fn git(args: &[&str]) -> Option<String> {
     (!s.is_empty()).then_some(s)
 }
 
-/// The fork's version, from `git describe --tags --match "tbprofiler-v*"`
-/// with the prefix removed: `0.2.0` on a tagged commit, `0.2.0-3-gabc1234`
-/// three commits later, `untagged-abc1234` before the first tag.
+/// The fork's version: the name of the latest `tbprofiler-v*` tag reachable
+/// from HEAD (`git describe --tags --abbrev=0`), e.g. `tbprofiler-v0.2.0`, also
+/// on commits after the tag; `tbprofiler-untagged-abc1234` before the first tag.
 /// The `FORK_VERSION` environment variable overrides it (for builds without git).
 fn fork_version() -> String {
     println!("cargo:rerun-if-env-changed=FORK_VERSION");
@@ -928,11 +928,11 @@ fn fork_version() -> String {
         }
     }
 
-    if let Some(d) = git(&["describe", "--tags", "--match", "tbprofiler-v*"]) {
-        return d.trim_start_matches("tbprofiler-v").to_string();
+    if let Some(tag) = git(&["describe", "--tags", "--abbrev=0", "--match", "tbprofiler-v*"]) {
+        return tag;
     }
     match git(&["rev-parse", "--short", "HEAD"]) {
-        Some(hash) => format!("untagged-{hash}"),
+        Some(hash) => format!("tbprofiler-untagged-{hash}"),
         None => "unknown".to_string(),
     }
 }

@@ -133,9 +133,10 @@ Tag names are independent of `version` in [`Cargo.toml`](../Cargo.toml), which c
 COSMIC. For example, tag `v0.4.0.3` was built with version `1.3.0`. A release needs no change to
 `Cargo.toml` or `debian/changelog`.
 
-The About page shows the fork's own version, which `build.rs` takes from
-`git describe --tags --match "tbprofiler-v*"` (the environment variable `FORK_VERSION` overrides
-it).
+The About page shows the fork's own version: the name of the latest `tbprofiler-v*` tag, e.g.
+`tbprofiler-v0.2.0`, which `build.rs` takes from
+`git describe --tags --abbrev=0 --match "tbprofiler-v*"` (the environment variable `FORK_VERSION`
+overrides it and is shown as given).
 
 ### If the build fails
 
