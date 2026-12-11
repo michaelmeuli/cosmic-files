@@ -432,7 +432,15 @@ pub(crate) fn poor_read_reason(seq: Option<&[u8]>, qual: Option<&[u8]>) -> Optio
 /// 67: `myco_rrs.fasta` gains the *Nocardia canadensis* WB46 16S (NCBI has no separate 16S
 ///     record of it) and the full-length *N. asteroides* NBRC 15531 16S, both `sequences.toml`
 ///     genome regions of the type strains.
+///
+/// Changes to the embedded reference data (FASTAs, ntm-db `variants.csv`, the WHO catalogue)
+/// don't need a bump: [`REF_FINGERPRINT`] covers them. Bump for changes to the calls' code.
 pub(crate) const ANALYSIS_VERSION: u32 = 67;
+
+/// Hash of the reference data the analysis embeds, computed by `build.rs`
+/// (`reference_fingerprint`). Part of the disk-cache key next to [`ANALYSIS_VERSION`], so a
+/// refetched or edited reference file re-analyses every cached AB1 file.
+pub(crate) const REF_FINGERPRINT: &str = env!("REF_FINGERPRINT");
 
 impl SampleSusceptibilityRecord {
     /// Highest identity over both reference sources; the report filters on this, so targets

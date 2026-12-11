@@ -95,7 +95,9 @@ Things to know:
 - The submodule must be checked out (`git submodule update --init`).
 - The files are committed, so every checkout uses the same NCBI references. A file is downloaded
   only when it is missing or empty: after changing a query, delete the file, rebuild, review the
-  diff and commit it.
+  diff and commit it. `just refetch-sequences` (`REFETCH_SEQUENCES=1`) refetches all of them.
+- Every embedded reference file is hashed into `REF_FINGERPRINT` at build time; a change
+  re-analyses cached AB1 files (see [CACHE.md](CACHE.md)).
 - A bulk batch that fails or returns no FASTA is retried, then stops the build, so no partial
   file is written. A failed single entry from `sequences.toml` only prints a warning.
 - The build fails if `myco_rrl.fasta` or `myco_rrs.fasta` lacks an ntm-db entry for

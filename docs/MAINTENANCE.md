@@ -9,11 +9,17 @@ Cached results are not recomputed just because the code changed. **Raise `ANALYS
 a line for the new version to the history in its doc comment. That covers changes to:
 
 - quality or alignment thresholds, anchors, primers;
-- reference files (NCBI or GTDB) or how pools are built;
+- how pools are built;
 - species groups, tie handling, species naming;
 - verdict rules or catalogues;
 - the file name parser, when only `sample_id` changes. A changed gene label invalidates a record
   by itself.
+
+Changes to the embedded reference data alone need no bump: `build.rs` hashes it into
+`REF_FINGERPRINT` (all of `res/sequences/*.fasta`, the `erm41`, `hsp65`, `pnca`, `references`,
+`rpob`, `rrl`, `rrs` folders, the ntm-db `variants.csv` files and `tbprofiler/mutations.csv`),
+and the disk cache drops records written with another fingerprint. Still add a history line to
+`ANALYSIS_VERSION`'s doc comment when a reference change matters for the calls.
 
 The first scan after the change re-aligns every file; expect it to take minutes.
 
@@ -31,12 +37,16 @@ When you change a value, also update [SEQUENCING_CONSTANTS.md](SEQUENCING_CONSTA
 ## Refresh the NCBI references
 
 1. Make sure `NCBI_API_KEY` is set and the ntm-db submodule is checked out.
-2. Delete the `res/sequences/myco_*.fasta` file(s) to refresh. Files are downloaded only when
-   missing or empty.
-3. Rebuild. A failed bulk download stops the build; a failed single entry from `sequences.toml`
-   only prints a `fetch_myco: failed to fetch` warning, so read the warnings.
+2. Run `just refetch-sequences` (a build with `REFETCH_SEQUENCES=1`): it deletes every
+   `res/sequences/myco_*.fasta` and `sequences.toml` `[[genome]]` output, downloads them again
+   and re-adds the `[[append]]` and ntm-db entries. To refresh a single file, delete it and
+   rebuild instead; files are otherwise downloaded only when missing or empty.
+3. Read the warnings. A failed bulk download stops the build (`git restore res/sequences`
+   recovers); a failed single entry from `sequences.toml` only prints a
+   `fetch_myco: failed to fetch` warning.
 4. Compare the number of `>` lines with the committed file (`git diff --stat res/sequences/`).
-5. Raise `ANALYSIS_VERSION`, run the tests, review the diff and commit the new files.
+5. Run the tests, review the diff and commit the new files. Cached results are re-analysed by
+   themselves (`REF_FINGERPRINT`); no `ANALYSIS_VERSION` bump is needed.
 
 Background and pitfalls: [NCBI.md](NCBI.md#5-pitfalls).
 
@@ -45,7 +55,7 @@ Background and pitfalls: [NCBI.md](NCBI.md#5-pitfalls).
 1. `scripts/sync_cosmic_seq.py --dry-run` (see [REFERENCES.md](REFERENCES.md#updating-them)).
 2. Run it without `--dry-run`.
 3. Check `references/MANIFEST.txt` for the cosmic-seq commit.
-4. Rebuild, raise `ANALYSIS_VERSION`, run the tests, review the diff, commit.
+4. Rebuild, run the tests, review the diff, commit (`REF_FINGERPRINT` invalidates the cache).
 
 Never edit or copy files in `res/sequences/references/` by hand. Species groups are edited in
 cosmic-seq (`species_groups.tsv`), not here.

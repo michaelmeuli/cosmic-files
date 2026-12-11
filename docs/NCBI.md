@@ -154,7 +154,8 @@ All three steps together. The git history records when a file changed.
 
 - **Files are downloaded only when missing or empty.** They are committed, so every checkout
   builds with the same references. A changed query has no effect until the file is deleted and
-  the program rebuilt; review the diff before committing the new file.
+  the program rebuilt (or all are refetched with `just refetch-sequences`); review the diff
+  before committing the new file.
 - **A failed bulk download stops the build.** Each batch is retried up to five times; a batch
   that still fails, or returns something other than FASTA, ends the build with
   `fetch_myco: download of … failed`, and no partial file is written. Only an empty last batch,
@@ -169,11 +170,14 @@ All three steps together. The git history records when a file changed.
 
 ## 6. Checking or refreshing the references
 
-1. Delete the `res/sequences/myco_*.fasta` file to refresh.
-2. Rebuild and read the `fetch_myco` warnings.
+1. Delete the `res/sequences/myco_*.fasta` file to refresh and rebuild, or run
+   `just refetch-sequences` (`REFETCH_SEQUENCES=1 cargo build`) to refetch all of them and the
+   `sequences.toml` `[[genome]]` outputs.
+2. Read the `fetch_myco` / `refetch` warnings.
 3. Compare the number of `>` lines with the committed file (`git diff --stat res/sequences/`).
 4. Run `cargo test -- sequencing`.
-5. Raise `ANALYSIS_VERSION` and commit the new file.
+5. Commit the new file. The changed `REF_FINGERPRINT` makes the app re-analyse cached files; no
+   `ANALYSIS_VERSION` bump is needed.
 
 To try a query first, paste it into the search field of
 <https://www.ncbi.nlm.nih.gov/nuccore>. Adding `NOT wgs[Filter]` is a candidate for excluding
