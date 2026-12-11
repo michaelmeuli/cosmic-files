@@ -33,6 +33,7 @@ This document provides a regression testing checklist for COSMIC Files. The chec
 - [ ] Zoom in/out and reset to default zoom work.
 - [ ] Ctrl+1 and Ctrl+2 switch between list and icon view.
 - [ ] Ctrl+H shows/hides hidden files.
+- [ ] Ctrl+S opens/closes the Sequence analysis page (same as View → Show sequence analysis), and the View menu shows Ctrl+S next to the entry.
 - [ ] Directories can be sorted at top or inline.
 - [ ] Settings -> Theme works.
 - [ ] Settings -> Type to Search affects behavior as designed.
