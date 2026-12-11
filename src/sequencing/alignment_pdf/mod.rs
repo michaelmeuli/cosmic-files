@@ -3,7 +3,9 @@
 //! and `<file> alignment comparison.pdf` (identity / difference matrix).
 //!
 //! Resistance reads and identification reads go to separate folders ([`AlignmentDirs`]).
-//! Existing files are never overwritten.
+//! Existing files are never overwritten: the automatic export after each scan skips a read
+//! whose PDFs exist already ([`Existing::Skip`]), an export the user asks for adds a numbered
+//! copy ([`Existing::NewCopy`]).
 
 pub(crate) mod canvas;
 mod draw;
@@ -11,6 +13,7 @@ mod model;
 mod msa;
 mod trace;
 
+use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 
 use rayon::prelude::*;
@@ -42,17 +45,25 @@ impl AlignmentDirs {
     }
 
     fn for_gene(&self, gene: Ab1Gene) -> &str {
+        if Self::is_identification(gene) {
+            &self.identification
+        } else {
+            &self.resistance
+        }
+    }
+
+    fn is_identification(gene: Ab1Gene) -> bool {
         match gene {
             Ab1Gene::Hsp65
             | Ab1Gene::RpoB(RpoBRegion::Ntm)
             | Ab1Gene::Rrs16S
-            | Ab1Gene::Rrs3End => &self.identification,
+            | Ab1Gene::Rrs3End => true,
             Ab1Gene::Erm41
             | Ab1Gene::RpoB(_)
             | Ab1Gene::RrsMtb
             | Ab1Gene::Rrl
             | Ab1Gene::RrlMtb
-            | Ab1Gene::PncA => &self.resistance,
+            | Ab1Gene::PncA => false,
         }
     }
 }
@@ -64,6 +75,8 @@ pub enum Outcome {
     Written(Vec<PathBuf>),
     /// No folder is configured for this read's gene.
     NoFolder,
+    /// The read's PDFs exist already ([`Existing::Skip`]).
+    Exists,
     /// No PDF for this read, and why.
     Skipped(String),
     /// Writing failed.
@@ -116,6 +129,7 @@ impl Summary {
                     format!("{name}: saved in {folder}")
                 }
                 Outcome::NoFolder => format!("{name}: no folder configured"),
+                Outcome::Exists => format!("{name}: already exists"),
                 Outcome::Skipped(why) => format!("{name}: skipped, {why}"),
                 Outcome::Failed(e) => format!("{name}: failed, {e}"),
             })
@@ -130,6 +144,15 @@ pub enum Fallback {
     None,
     /// Next to the `.ab1` file (an export the user asked for).
     BesideFile,
+}
+
+/// What to do with a read whose PDFs exist already in its folder (any year's subfolder).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Existing {
+    /// Write another, numbered pair (an export the user asked for).
+    NewCopy,
+    /// Leave the read out (the automatic export after each scan).
+    Skip,
 }
 
 /// The caches a file without a record in [`export`]'s `records` is looked up in
@@ -155,6 +178,8 @@ impl Caches {
 /// `records` is drawn from the scan's results; any other from its record in `caches`, and only
 /// a file found in none is analysed first, which takes up to a few minutes for a 16S read.
 /// Either way the PDFs show the hits the reports use (identity ≥ [`MIN_SEQ_ID_IDENTITY`]).
+/// With [`Existing::Skip`], a read whose PDFs are in its configured folder already (or in any
+/// of its year subfolders) is left out before anything is analysed or drawn.
 /// Blocking: call from a worker thread.
 ///
 /// [`MIN_SEQ_ID_IDENTITY`]: super::MIN_SEQ_ID_IDENTITY
@@ -165,8 +190,16 @@ pub fn export(
     caches: &Caches,
     dirs: &AlignmentDirs,
     fallback: Fallback,
+    existing: Existing,
 ) -> Summary {
     let year = jiff::Zoned::now().year();
+    let done = match existing {
+        Existing::Skip => Done {
+            resistance: exported_stems(&dirs.resistance),
+            identification: exported_stems(&dirs.identification),
+        },
+        Existing::NewCopy => Done::default(),
+    };
     let results = files
         .par_iter()
         .map(|path| {
@@ -175,9 +208,13 @@ pub fn export(
                 .map(|n| n.to_string_lossy().into_owned())
                 .unwrap_or_default();
             let record = records.iter().find(|r| &r.file_path == path);
-            let outcome = export_file(path, record, caches, dirs, fallback, year);
+            let outcome = export_file(path, record, caches, dirs, fallback, &done, year);
             match &outcome {
-                Outcome::Written(_) | Outcome::NoFolder => {}
+                Outcome::Written(_) | Outcome::NoFolder | Outcome::Exists => {}
+                // The automatic export runs after every scan: don't repeat these each time.
+                Outcome::Skipped(why) if existing == Existing::Skip => {
+                    log::debug!("alignment PDF: {name} skipped: {why}");
+                }
                 Outcome::Skipped(why) => log::info!("alignment PDF: {name} skipped: {why}"),
                 Outcome::Failed(e) => log::warn!("alignment PDF: {name} failed: {e}"),
             }
@@ -187,12 +224,31 @@ pub fn export(
     Summary { results }
 }
 
+/// Stems of the reads with PDFs in each configured folder already ([`exported_stems`]); empty
+/// for [`Existing::NewCopy`].
+#[derive(Debug, Default)]
+struct Done {
+    resistance: HashSet<String>,
+    identification: HashSet<String>,
+}
+
+impl Done {
+    fn for_gene(&self, gene: Ab1Gene) -> &HashSet<String> {
+        if AlignmentDirs::is_identification(gene) {
+            &self.identification
+        } else {
+            &self.resistance
+        }
+    }
+}
+
 fn export_file(
     path: &Path,
     record: Option<&SampleSusceptibilityRecord>,
     caches: &Caches,
     dirs: &AlignmentDirs,
     fallback: Fallback,
+    done: &Done,
     year: i16,
 ) -> Outcome {
     let name = path
@@ -211,6 +267,13 @@ fn export_file(
     } else {
         return Outcome::NoFolder;
     };
+    let stem = path
+        .file_stem()
+        .map(|s| s.to_string_lossy().into_owned())
+        .unwrap_or_default();
+    if done.for_gene(gene).contains(&stem) {
+        return Outcome::Exists;
+    }
 
     let analysis = match record {
         Some(record) => ReadAnalysis::from_record(record),
@@ -233,10 +296,6 @@ fn export_file(
             super::MIN_SEQ_ID_IDENTITY
         ));
     }
-    let stem = path
-        .file_stem()
-        .map(|s| s.to_string_lossy().into_owned())
-        .unwrap_or_default();
     let model = match model::build(gene, &stem, &analysis.hits) {
         Ok(m) => m,
         Err(why) => return Outcome::Skipped(why),
@@ -355,11 +414,7 @@ fn heading(gene: Ab1Gene, analysis: &ReadAnalysis) -> draw::Heading {
 /// The year's subfolder of a configured folder, unless the folder is a year's already.
 fn year_folder(setting: &str, year: i16) -> PathBuf {
     let path = PathBuf::from(setting);
-    let is_year = path
-        .file_name()
-        .and_then(|n| n.to_str())
-        .is_some_and(|n| n.len() == 4 && n.bytes().all(|b| b.is_ascii_digit()));
-    if is_year {
+    if is_year(&path) {
         path
     } else {
         path.join(year.to_string())
@@ -379,6 +434,67 @@ fn names(folder: &Path, stem: &str, n: u32) -> [PathBuf; 2] {
         folder.join(format!("{stem} alignment{suffix}.pdf")),
         folder.join(format!("{stem} alignment comparison{suffix}.pdf")),
     ]
+}
+
+/// Stems of the reads with PDFs in the configured folder `setting` already: those in the folder
+/// itself and, unless it is a year's folder, in each of its year subfolders, so a read exported
+/// last year isn't done again in this year's folder. Empty if `setting` is.
+fn exported_stems(setting: &str) -> HashSet<String> {
+    let mut stems = HashSet::new();
+    if setting.is_empty() {
+        return stems;
+    }
+    let base = PathBuf::from(setting);
+    let mut folders = vec![base.clone()];
+    if !is_year(&base)
+        && let Ok(entries) = std::fs::read_dir(&base)
+    {
+        folders.extend(
+            entries
+                .filter_map(Result::ok)
+                .filter(|e| e.file_type().is_ok_and(|t| t.is_dir()))
+                .map(|e| e.path())
+                .filter(|p| is_year(p)),
+        );
+    }
+    for folder in folders {
+        let Ok(entries) = std::fs::read_dir(&folder) else {
+            continue;
+        };
+        stems.extend(
+            entries
+                .filter_map(Result::ok)
+                .filter_map(|e| exported_stem(&e.file_name().to_string_lossy()).map(str::to_owned)),
+        );
+    }
+    stems
+}
+
+/// The read stem of a file named like [`names`] gives: `<stem> alignment.pdf` or
+/// `<stem> alignment comparison.pdf`, either with an optional ` (n)`.
+fn exported_stem(file_name: &str) -> Option<&str> {
+    let ext = file_name.len().checked_sub(".pdf".len())?;
+    if !file_name.is_char_boundary(ext) || !file_name[ext..].eq_ignore_ascii_case(".pdf") {
+        return None;
+    }
+    let mut rest = &file_name[..ext];
+    if let Some(number) = rest
+        .strip_suffix(')')
+        .and_then(|r| r.rsplit_once(" ("))
+        .filter(|(_, n)| !n.is_empty() && n.bytes().all(|b| b.is_ascii_digit()))
+    {
+        rest = number.0;
+    }
+    rest.strip_suffix(" alignment comparison")
+        .or_else(|| rest.strip_suffix(" alignment"))
+        .filter(|stem| !stem.is_empty())
+}
+
+/// Whether the last component of `path` is a year (`2026`).
+fn is_year(path: &Path) -> bool {
+    path.file_name()
+        .and_then(|n| n.to_str())
+        .is_some_and(|n| n.len() == 4 && n.bytes().all(|b| b.is_ascii_digit()))
 }
 
 #[cfg(test)]

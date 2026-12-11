@@ -13,7 +13,7 @@ For where they go, see [CONFIGURATION.md](CONFIGURATION.md).
 | `rare_mutations.csv` | after every scan; deleted when empty | records with a rare or Mtb resistance mutation |
 | `ab1_new_files_report.pdf` | after a scan with new Microsynth files | only those of the newest order |
 | `kansasii_complex_alignment.pdf` | same, if a new hsp65 file is in the *M. kansasii* complex | alignment of the new hsp65 reads to the complex |
-| [alignment PDFs](#4-alignment-pdfs) | for new Microsynth files of the newest order if a folder is set; on request by right-click | one alignment and one comparison PDF per read |
+| [alignment PDFs](#4-alignment-pdfs) | after every scan of the AB1 scan directory, for reads within the max age that have none yet, if a folder is set; on request by right-click | one alignment and one comparison PDF per read |
 | email | only after scans with new Microsynth files, if configured | `ab1_new_files_report.pdf` and `kansasii_complex_alignment.pdf` plus the main PDFs of both directories; not the alignment PDFs |
 | ntfy push | same, if configured | the new-files report as one text message |
 
@@ -91,17 +91,22 @@ Two PDFs per AB1 read, in the layout of the alignments the lab exported by hand
 When no full-length catalogue reference matches, 23S and 16S are numbered on H37Rv. In the
 identification genes, shaded bases differ from the read; otherwise from the reference.
 
-**When.** After a scan with new Microsynth files, for the files of the newest order (as in
-section 3), into the folders of the two settings ([CONFIGURATION.md](CONFIGURATION.md)); a group
-whose folder is empty is not exported. Or any time: right-click `.ab1` files, **Export alignment
+**When.** After every scan of the AB1 scan directory, for each read within the report's maximum
+age (60 days by default) that has no PDFs in its folder yet, into the folders of the two
+settings ([CONFIGURATION.md](CONFIGURATION.md)); a group whose folder setting is empty is not
+exported. A read counts as done when `<file> alignment.pdf` or `<file> alignment comparison.pdf`,
+with or without a number, is in the folder or in any of its year subfolders, hand-made ones
+included. So an empty folder is filled with all reads of the window, and a deleted pair is made
+again at the next scan. The second scan directory is not exported automatically. Or any time: right-click `.ab1` files, **Export alignment
 PDF**; without a configured folder the PDFs are saved next to the file. The right-click export
 uses the file's record from the scan or preview cache, like the preview; only a file in neither
 is aligned first, which takes a few minutes for a 16S read (its record then goes to the preview
 cache). Both ways draw the same hits as the reports (identity ≥ 96 %).
 
 **Where.** A subfolder of the current year is added unless the configured folder already ends in
-a year. Existing files are never overwritten: a second export gets ` (2)`, and two exports of
-the same read at once each get their own pair. Poor reads, reads without a hit of at least
+a year. Existing files are never overwritten: a second right-click export gets ` (2)`, and two
+exports of the same read at once each get their own pair. The automatic export never makes a
+numbered copy. Poor reads, reads without a hit of at least
 96 % and files whose name names no gene are skipped. The PDFs are not attached to the email.
 
 ## 5. ntfy push and email

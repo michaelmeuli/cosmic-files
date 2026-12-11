@@ -17,7 +17,7 @@ samples, TB Lab genes, Show as samples) are described in
 | AB1 cache dir | `ab1_cache_path` | empty | Folder or file (`.sqlite`, `.sqlite3`, `.db`, `.json`) of the scan cache. Empty = user cache folder. |
 | AB1 CSV output directory | `ab1_out_dir_csv` | empty | Where the CSV reports go. Empty = the scan directory. |
 | AB1 PDF report output directory | `ab1_out_dir_pdf` | empty | Where the PDF reports go. Empty = next to the CSV. |
-| Resistance alignment PDF directory | `ab1_out_dir_align_resistance` | empty | Where the [alignment PDFs](REPORTS.md#4-alignment-pdfs) of resistance reads go, for both scan directories. Empty = no automatic export. |
+| Resistance alignment PDF directory | `ab1_out_dir_align_resistance` | empty | Where the [alignment PDFs](REPORTS.md#4-alignment-pdfs) of resistance reads go: filled after each scan of the AB1 scan directory with the reads of the last `report_max_age_days` that have none yet; right-click exports from either directory. Empty = no automatic export. |
 | Identification alignment PDF directory | `ab1_out_dir_align_id` | empty | The same for identification reads (hsp65, NTM rpoB, 16S, 16S 3′ end). |
 | … 2 | `ab1_scan_path_2`, `report_max_age_days_2`, `ab1_cache_path_2`, `ab1_out_dir_csv_2`, `ab1_out_dir_pdf_2` | as above | A second scan directory, without Microsynth sync. Its report is sent with the first one's. |
 

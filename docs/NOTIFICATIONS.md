@@ -97,8 +97,8 @@ flagged as a poor read. For files from the root of the Microsynth download area,
 no order.
 
 The per-read [alignment PDFs](REPORTS.md#4-alignment-pdfs) of the same files are saved to their
-configured folders at this point. They are not attached to the email, and a failure to save them
-does not hold it back.
+configured folders after the scan, with those of every other read of the window that has none
+yet. They are not attached to the email, and a failure to save them does not hold it back.
 
 For how to read the PDFs, see [REPORTS.md](REPORTS.md#3-new-microsynth-files) and
 [AB1_REPORT_CALLS.md](AB1_REPORT_CALLS.md).
