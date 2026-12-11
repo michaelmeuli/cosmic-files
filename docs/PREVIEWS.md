@@ -1,7 +1,7 @@
 # Preview panes
 
 What the **Sequence analysis** page shows when you select an AB1 file or a TB-Profiler
-`*.results.json` report. Open it with **View → Show sequence analysis**. Whether it is open is
+`*.results.json` report. Open it with **View → Show sequence analysis** (Ctrl+S). Whether it is open is
 kept across restarts (`show_sequence_analysis` in the config). The side drawer holds one page at
 a time, so opening it closes **Show details** and the other way round. **Show details** gives the
 standard file details for every file, AB1 files included. Preview windows in desktop mode still
