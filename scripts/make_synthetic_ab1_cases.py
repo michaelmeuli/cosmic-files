@@ -719,9 +719,9 @@ def fallback_cases(cases):
     header, full = ntm_db("rrl", "CU458896")
     window = full[2141:2977]
     cases.add("MCLR19F", "short_read", window[90:170], gene="rrl", ref=header, verdict="*",
-              pane="under 100 bases: no result in the preview (the folder scan still calls it S)")
-    cases.add("MCLR19F", "low_identity", scatter(window, 25), gene="rrl", ref=header,
-              verdict="*", pane="below 98%: 'Show alignments below 98% identity' button")
+              pane="under 100 bases: poor read, no result in the preview or the report")
+    cases.add("MCLR19F", "low_identity", scatter(window, 15), gene="rrl", ref=header,
+              verdict="*", pane="about 93%: 'Show alignments below 96% identity' button")
     cases.add("inhA-rev", "no_analysis", window, gene="", ref=header,
               pane="unrecognised name: standard file preview")
 

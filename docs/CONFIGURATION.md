@@ -2,7 +2,9 @@
 
 The settings that control the sequencing module, and the files it reads and writes. The settings
 are `TBConfig` in [config.rs](../src/config.rs) and appear in the app's settings page under
-**TB Profiler**.
+**TB Profiler**. The View-menu options for AB1 files (Show sequence analysis, Show susceptible
+samples, TB Lab genes, Show as samples) are described in
+[PREVIEWS.md](PREVIEWS.md#7-file-list-options).
 
 ## 1. Settings
 
@@ -41,6 +43,7 @@ A new scan path is first scanned at the next launch or Microsynth delivery, not 
 |---|---|---|
 | Microsynth username (SFTP download) | `microsynth_username` | Webshop login for `shop.microsynth.com`. |
 | Microsynth password | OS keyring, service `cosmic-files-microsynth` | Typed in the settings, saved with Enter. Not stored in the config. |
+| Open new-files report after Microsynth download | `open_new_files_report` | Off by default. When on, `ab1_new_files_report.pdf` is opened in the default PDF viewer each time it is written ([REPORTS.md](REPORTS.md#3-new-microsynth-files)). |
 
 Sync is on when both are set. It then runs at launch (before the scan) and as a poll every
 15 minutes. See [SCAN_SCHEDULING.md](SCAN_SCHEDULING.md#sync-syncmicrosynth--pollmicrosynth).

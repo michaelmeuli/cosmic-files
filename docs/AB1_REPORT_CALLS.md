@@ -7,7 +7,7 @@ How to read `ab1_susceptibility_report*.pdf`, written by the AB1 module of cosmi
 - The rules behind the verdicts: [RESISTANCE.md](RESISTANCE.md).
 - A worked example of two reads that disagree: [CASE_2025500636.md](CASE_2025500636.md).
 
-Written from the source in `src/sequencing/` (`ANALYSIS_VERSION` 53). The code decides.
+Written from the source in `src/sequencing/`. Where this page and the code differ, the code decides.
 
 ## 1. The two columns in general
 
@@ -62,7 +62,8 @@ applies to every gene.
 
 A poor read is listed whatever its identity, so that a failed run shows, with **no species, no verdict and no calls**.
 "Susceptible" reads `(!)` and "Calls" gives the reason in red, for example
-`POOR READ: no part of the read reaches Phred 20.` The preview pane is not affected by this rule.
+`POOR READ: no part of the read reaches Phred 20.` The preview pane applies the same check: a poor read
+gets no calls or verdict there either ([PREVIEWS.md](PREVIEWS.md#3-common-layout)).
 
 ### Warnings: `(!)`
 

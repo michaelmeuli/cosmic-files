@@ -175,7 +175,7 @@ applied each time the report is written.
 |---|---|---|---|---|
 | `TIE_IDENTITY` | 0 | [batch.rs](../src/sequencing/batch.rs) | Hits this close to the best one count as tied and are named together. | yes |
 | `MIN_SPECIES_SPAN` | 100 | [batch.rs](../src/sequencing/batch.rs) | Reference bases a hit's alignment must cover to count for a species name (every gene). The text `NO_SPECIES_SPAN` repeats the value. | yes |
-| `MIN_SPECIES_SPAN_SHARE` | 0.95 | [batch.rs](../src/sequencing/batch.rs) | Reference span a hit needs to count for an rrs Mtb or rrl species name. | yes |
+| `MIN_SPECIES_SPAN_SHARE` | 0.95 | [batch.rs](../src/sequencing/batch.rs) | Reference span a hit needs to count for an rrs Mtb, rrl or rrl Mtb species name. | yes |
 | `UNGROUPED_16S_ACCESSIONS` | `GCF_003284975.1` | [batch.rs](../src/sequencing/batch.rs) | References that give no complex name. | yes |
 | `MIN_RRS3END_SPECIES_IDENTITY` | 99 | [mod.rs](../src/sequencing/mod.rs) | Identity needed to name a 16S 3′-end read without a 16S read of the sample. Redone after every scan. | no |
 
@@ -186,7 +186,7 @@ Complex names come from `species_groups.tsv`, which is edited in cosmic-seq (see
 
 | Constant | Value | File | Effect | Bump |
 |---|---|---|---|---|
-| `ERM41_ANCHOR_*`, `RRL_ANCHOR_*`, `RRS3END_ANCHOR_*` | sequences | [mod.rs](../src/sequencing/mod.rs) | Flanks of the position calls. | yes |
+| `ERM41_ANCHOR_*`, `RRL_ANCHOR_*`, `RRS3END_ANCHOR_*`, `RRS403_ANCHOR_*` | sequences | [mod.rs](../src/sequencing/mod.rs) | Flanks of the position calls. 403 also decides the *M. intracellulare* subspecies in the 16S species columns. | yes |
 | `RRDR_CODONS` and `RRDR_NT` | 426–452 | [rpob.rs](../src/sequencing/rpob.rs) | Rifampicin region. Change together. | yes |
 | `MIN_H37RV_IDENTITY` | 80 | [rpob.rs](../src/sequencing/rpob.rs), [rrl_mtb.rs](../src/sequencing/rrl_mtb.rs), [rrs_mtb.rs](../src/sequencing/rrs_mtb.rs) | Minimum identity for any Mtb call. | yes |
 | `SITES` | position lists | [rrs_mtb.rs](../src/sequencing/rrs_mtb.rs), [rrl_mtb.rs](../src/sequencing/rrl_mtb.rs) | Mtb sites that are always read. | yes |

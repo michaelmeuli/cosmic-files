@@ -1,8 +1,9 @@
 # The sequencing module: overview
 
 This fork of cosmic-files analyses the lab's Sanger reads (`.ab1` files). For each read it
-names the closest species and, for some genes, predicts drug resistance. Results appear in a
-preview pane next to the file list and in CSV and PDF reports, which a background scan rewrites
+names the closest species and, for some genes, predicts drug resistance. Results appear on the
+**Sequence analysis** page next to the file list (View → Show sequence analysis) and in CSV and
+PDF reports, which a background scan rewrites
 at launch and when new files arrive from Microsynth.
 
 This page gives the big picture. For an index of all pages, see [README.md](README.md).

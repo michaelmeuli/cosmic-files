@@ -15,8 +15,9 @@ reads (`.ab1` files):
 4. It reports the closest species and, for some targets, predicted drug resistance, in a preview
    pane and in CSV and PDF reports.
 
-The references are compiled into the program, so analysis needs no network. NCBI is contacted only
-while the program is **built**.
+The references are compiled into the program, so analysis needs no network. The reference files
+are committed to the repository; NCBI is contacted only while the program is **built**, and only
+for a file that is missing or empty.
 
 A species call means "the reference most similar to this read". It can only be as good as the
 references and their labels.
@@ -119,10 +120,16 @@ three fixed references (step 2).
 
 ### Step 2: single entries
 
-`res/sequences/sequences.toml` names records to fetch by accession, locus tag or coordinates: the
-erm(41) references of *M. abscessus* subsp. *abscessus* and *bolletii*, the pncA references, the
-H37Rv rpoB reference, and two 16S entries appended to `myco_rrs.fasta`. The *massiliense* erm(41)
-reference was made by hand.
+`res/sequences/sequences.toml` names records to fetch by accession, locus tag or coordinates:
+
+- the erm(41) references of *M. abscessus* subsp. *abscessus* and *bolletii* (the *massiliense*
+  reference was made by hand);
+- the pncA references (H37Rv, *M. bovis*, *M. canettii*);
+- the H37Rv rpoB, rrs, rrl and hsp65 references, used for the Mtb calls and the coordinates of
+  the alignment PDFs;
+- appended to the pooled files: the rpoB genes of 13 *Tsukamurella* type strains and of the
+  *M. porcinum* type strain, two 16S entries, and the full-length hsp65, rrl and rrs of seven
+  *M. kansasii* complex type strains.
 
 ### Step 3: ntm-db
 
@@ -131,28 +138,32 @@ submodule and appended to the pooled files. Their accessions contain `:`. Resist
 rrs and rrl are called only on these entries. For hsp65 only groEL2 is taken; groEL1, which is
 also annotated as groL, is left out (`is_hsp65_paralog2`).
 
-### Contents on one machine (2026-11-27)
+### Contents of the committed files (2026-12-11)
 
-Classified by accession and header, so approximate for the GenBank group.
+All three steps together. The git history records when a file changed.
 
-| File | Records | Length (bp) | WGS contigs or scaffolds |
-|---|---|---|---|
-| `myco_erm41.fasta` | 40 | 443–2948 | 17 |
-| `myco_rpob.fasta` | 400 | 400–4405 | 9 |
-| `myco_hsp65.fasta` (2026-11-28) | 491 | 400–1648 | not counted |
-| `myco_rrs.fasta` | 2204 | 1220–3104 | 2 |
-| `myco_rrl.fasta` | 45 | 1484–3401 | 1 |
+| File | Records | Length (bp) |
+|---|---|---|
+| `myco_erm41.fasta` | 42 | 443–2948 |
+| `myco_rpob.fasta` | 414 | 400–4405 |
+| `myco_hsp65.fasta` | 498 | 400–1648 |
+| `myco_rrs.fasta` | 2211 | 1220–3104 |
+| `myco_rrl.fasta` | 52 | 1484–3401 |
 
 ## 5. Pitfalls
 
-- **Files are downloaded only when missing or empty.** Reference sets differ between machines
-  depending on the download date, and a changed query has no effect until the file is deleted.
-- **A failed bulk download can go unnoticed.** It only prints a build warning. Steps 2 and 3 then
-  append to the file, so it is no longer empty and the bulk query is **not retried** at the next
-  build. The rrs and rrl integrity checks look for ntm-db entries only, so they still pass. If a
-  response stops early, the partial result is saved the same way. Check the record counts after a
-  fresh build.
-- **No download date or query is stored** with the files.
+- **Files are downloaded only when missing or empty.** They are committed, so every checkout
+  builds with the same references. A changed query has no effect until the file is deleted and
+  the program rebuilt; review the diff before committing the new file.
+- **A failed bulk download stops the build.** Each batch is retried up to five times; a batch
+  that still fails, or returns something other than FASTA, ends the build with
+  `fetch_myco: download of … failed`, and no partial file is written. Only an empty last batch,
+  once the retries agree, ends a download early with a warning (efetch can return a few records
+  fewer than esearch counted).
+- **A failed single entry (step 2) only prints a warning** (`fetch_myco: failed to fetch …`).
+  The build goes on without it. Look for that warning after a refresh.
+- **No download date or query is stored** with the files. The git history shows when a file
+  changed.
 - `NCBI_API_KEY` must be set. It raises the request limit from 3 to 10 per second.
 - The contact e-mail sent to NCBI is fixed in `build.rs`.
 
@@ -160,8 +171,9 @@ Classified by accession and header, so approximate for the GenBank group.
 
 1. Delete the `res/sequences/myco_*.fasta` file to refresh.
 2. Rebuild and read the `fetch_myco` warnings.
-3. Compare the number of `>` lines with the previous file.
+3. Compare the number of `>` lines with the committed file (`git diff --stat res/sequences/`).
 4. Run `cargo test -- sequencing`.
+5. Raise `ANALYSIS_VERSION` and commit the new file.
 
 To try a query first, paste it into the search field of
 <https://www.ncbi.nlm.nih.gov/nuccore>. Adding `NOT wgs[Filter]` is a candidate for excluding

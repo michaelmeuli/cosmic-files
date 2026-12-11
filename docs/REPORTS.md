@@ -58,7 +58,9 @@ later; they are still in the main report.
   from sanger-microsynth. Reads of other genes are left out. It is skipped when no new
   hsp65 read is in the complex.
 
-Both are sent with the main reports (section 5). Each new file is considered once, by the
+With **Open new-files report after Microsynth download** (`open_new_files_report`) on,
+`ab1_new_files_report.pdf` is also opened in the default PDF viewer. Both are sent with the main
+reports (section 5). Each new file is considered once, by the
 first scan after it was written that returned records.
 
 ## 4. Alignment PDFs

@@ -33,9 +33,10 @@ When you change a value, also update [SEQUENCING_CONSTANTS.md](SEQUENCING_CONSTA
 1. Make sure `NCBI_API_KEY` is set and the ntm-db submodule is checked out.
 2. Delete the `res/sequences/myco_*.fasta` file(s) to refresh. Files are downloaded only when
    missing or empty.
-3. Rebuild and read the `fetch_myco` warnings. A failed bulk download only prints a warning.
-4. Compare the number of `>` lines with the previous file. A partial download is saved silently.
-5. Raise `ANALYSIS_VERSION`, run the tests.
+3. Rebuild. A failed bulk download stops the build; a failed single entry from `sequences.toml`
+   only prints a `fetch_myco: failed to fetch` warning, so read the warnings.
+4. Compare the number of `>` lines with the committed file (`git diff --stat res/sequences/`).
+5. Raise `ANALYSIS_VERSION`, run the tests, review the diff and commit the new files.
 
 Background and pitfalls: [NCBI.md](NCBI.md#5-pitfalls).
 
@@ -76,7 +77,8 @@ cosmic-seq (`species_groups.tsv`), not here.
    `susceptibility_from_hits`, the CSV columns (append them at the end, so column positions
    stay stable) and the PDF "Calls" text.
 6. The `Item` predicate and the preview pane in [item/sequencing.rs](../src/item/sequencing.rs),
-   and the branch in `app.rs`.
+   and the branch in `App::sequence_view` ([app.rs](../src/app.rs)). The **TB Lab genes** menu
+   lists every `Ab1Gene`, so check that its label reads well there.
 7. Raise `ANALYSIS_VERSION`, add tests.
 8. Update [SEQUENCING.md](SEQUENCING.md#2-genes-and-what-they-give), [PREVIEWS.md](PREVIEWS.md),
    [RESISTANCE.md](RESISTANCE.md), [REFERENCES.md](REFERENCES.md),
