@@ -173,7 +173,7 @@ without a named constant.
 | `UNGROUPED_16S_ACCESSIONS` | `GCF_003284975.1` | [batch.rs](../src/sequencing/batch.rs) | References whose group-named species calls (16S, rrs Mtb, rrl) get no species group (GTDB *M. europaeum_A*, see [REFERENCES.md](REFERENCES.md#species-groups-16s-rrs-mtb-and-rrl)). |
 | `M_AVIUM_TAXON` | *M. avium*, *hominissuis*, *paratuberculosis*, *silvaticum* | [mod.rs](../src/sequencing/mod.rs) | NCBI taxid 1764 (*M. avium* and its subspecies): when every tied top hit is one of them, the species call is "Mycobacterium avium" (all genes but the 16S 3′ end). |
 | `MIN_SPECIES_SPAN` | 100 | [batch.rs](../src/sequencing/batch.rs) | Reference bases (`SeqIdHit::ref_span`) a hit's alignment must cover to count for any species call and the record's identity; without such a hit the call reads `NO_SPECIES_SPAN` ("no alignment >= 100 bp"). |
-| `MIN_SPECIES_SPAN_SHARE` | 0.95 | [batch.rs](../src/sequencing/batch.rs) | Share of the longest reference span (among hits ≥ 96 %) a hit needs to count for an rrs Mtb, rrl or rrl Mtb species call. |
+| `MIN_SPECIES_SPAN_SHARE` | 0.80 | [batch.rs](../src/sequencing/batch.rs) | Share of the longest reference span (among hits ≥ 96 %) a hit needs to count for a 16S, 16S 3′-end, rrs Mtb, rrl, rrl Mtb, pncA or erm(41) species call and identity (`covering_hits`). Not hsp65 and rpoB. |
 
 The `DESC_*` strings are compared exactly, in the verdicts and in the preview code. Changing one
 can silently change calls.

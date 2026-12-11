@@ -70,14 +70,20 @@ Otherwise it shows the read's length and quality and says why:
 For a poor read the link reads **Show alignments anyway**: it aligns the read and lists the hits,
 but the pane still makes no calls. A poor read also gets no susceptibility verdict in the file
 list (so turning off **Show susceptible samples** never hides it), and a poor 16S read is not used for a sibling
-read's species. Each hit link opens the pairwise alignment as a text file.
+read's species. Each hit link opens the pairwise alignment as a text file. Every identity is
+shown with the number of reference bases the alignment covers, e.g. "99.0%, 790 bp" (in the
+alignment file: "99.0% identity over 790 reference bases"). Identity is matches ÷ covered
+bases, so a hit with a much shorter length than the others rests on only part of the read
+([SHORT_REFERENCES.md](SHORT_REFERENCES.md)).
 
 The heading of each pane is the lab's protocol number (without revision). In species panes, hits
 appear in separate **NCBI database** and **GTDB database** sections; a source without hits is
 left out. A species call whose best hit is below 96 % reads `no match >= 96%`, also after **Show
 alignments below 96% identity**. The NTM rpoB pane shows this for a source with no cached hit.
 Shorter alignments than 100 reference bases don't count for the call; if every hit is that short, it
-reads `no alignment >= 100 bp`.
+reads `no alignment >= 100 bp`. For 16S, 16S 3′ end, rrs Mtb, rrl, rrl Mtb, pncA and erm(41),
+hits covering less than 80 % of the longest hit's length don't count either, so the call can
+name a hit further down the list than a shorter one with higher identity.
 
 ## 4. What each pane shows
 

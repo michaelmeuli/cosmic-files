@@ -161,19 +161,32 @@ fn push_source_section<'a>(
         "Species identification ({gene}, {} database):",
         source.label()
     )));
-    details = details.push(widget::text::body(format!(
-        "Sequence identity to {}: {:.1}%",
-        display_description(&best.description),
-        best.identity
-    )));
+    details = details.push(widget::text::body(identity_line(best)));
     push_hit_links(details, &hits)
+}
+
+/// A hit's identity and the reference bases its alignment covers, e.g. "99.0%, 790 bp".
+/// Identity is matches / covered bases, so a short alignment can reach 100 %: the length
+/// shows how much of the read the figure rests on.
+fn identity_and_span(hit: &SeqIdHit) -> String {
+    format!("{:.1}%, {} bp", hit.identity, hit.ref_span())
+}
+
+/// "Sequence identity to <species>: 99.0% over 790 bp" for a section's best hit.
+fn identity_line(hit: &SeqIdHit) -> String {
+    format!(
+        "Sequence identity to {}: {:.1}% over {} bp",
+        display_description(&hit.description),
+        hit.identity,
+        hit.ref_span()
+    )
 }
 
 /// Pushes the top hits as links that open their alignments.
 fn push_hit_links<'a>(mut details: Details<'a>, hits: &[&SeqIdHit]) -> Details<'a> {
     for hit in hits.iter().take(MAX_HITS_PER_SOURCE) {
         details = details.push(
-            widget::button::link(format!("{} ({:.1}%)", hit.description, hit.identity))
+            widget::button::link(format!("{} ({})", hit.description, identity_and_span(hit)))
                 .on_press(Message::OpenSeqAlignment(Box::new((*hit).clone())))
                 .padding(0),
         );
@@ -720,11 +733,7 @@ impl Item {
             }
         } else {
             let best = &hits[0];
-            details = details.push(widget::text::body(format!(
-                "Sequence identity to {}: {:.1}%",
-                display_description(&best.description),
-                best.identity
-            )));
+            details = details.push(widget::text::body(identity_line(best)));
             if let Some(sequence_length_trimmed) = self.metadata.sequence_length_trimmed() {
                 details = details.push(widget::text::body(format!(
                     "Trimmed sequence length: {}",
@@ -743,9 +752,13 @@ impl Item {
             ));
             for hit in hits.iter().take(MAX_HITS_PER_SOURCE) {
                 details = details.push(
-                    widget::button::link(format!("{}: {:.1}%", hit.description, hit.identity,))
-                        .on_press(Message::OpenSeqAlignment(Box::new(hit.clone())))
-                        .padding(0),
+                    widget::button::link(format!(
+                        "{}: {}",
+                        hit.description,
+                        identity_and_span(hit)
+                    ))
+                    .on_press(Message::OpenSeqAlignment(Box::new(hit.clone())))
+                    .padding(0),
                 );
             }
             if self.metadata.is_abscessus_seq_id() || self.metadata.is_bolletii_seq_id() {
@@ -1656,11 +1669,7 @@ impl Item {
             }
         } else {
             let best = &hits[0];
-            details = details.push(widget::text::body(format!(
-                "Sequence identity to {}: {:.1}%",
-                display_description(&best.description),
-                best.identity
-            )));
+            details = details.push(widget::text::body(identity_line(best)));
             if let Some(sequence_length_trimmed) = self.metadata.sequence_length_trimmed() {
                 details = details.push(widget::text::body(format!(
                     "Trimmed sequence length: {}",
@@ -1674,7 +1683,7 @@ impl Item {
                 )));
             }
             details = details.push(
-                widget::button::link(format!("View alignment ({:.1}%)", best.identity))
+                widget::button::link(format!("View alignment ({})", identity_and_span(best)))
                     .on_press(Message::OpenSeqAlignment(Box::new(best.clone())))
                     .padding(0),
             );

@@ -962,13 +962,14 @@ pub(crate) fn hits_from(hits: &[SeqIdHit], source: RefSource) -> Vec<&SeqIdHit> 
 
 /// Keeps the first `n` hits of each [`RefSource`], preserving order, and beyond them the hits
 /// the calls of a `gene` read depend on, so that cutting changes no call:
-/// - the source's best hit spanning at least [`batch::MIN_SPECIES_SPAN`] reference bases
-///   ([`batch::species_hits`]), which the species call is named from, and for 16S reads every
-///   such hit tied with it ([`batch::tied_hits`]);
+/// - the source's best hit that counts for the species call ([`batch::species_hits`]), which
+///   the call is named from, and for 16S reads every such hit tied with it
+///   ([`batch::tied_hits`]);
+/// - the hit the coverage rule measures against ([`batch::longest_close_hit`]);
 /// - the hits [`best_snp_hit`] takes the rrl, rrs and rrs 3'-end SNP calls from;
 /// - for 16S 3'-end reads, the source's best *M. marinum* / *M. ulcerans* hit above
-///   [`MIN_RRS3END_SPECIES_IDENTITY`] spanning [`batch::MIN_SPECIES_SPAN`], which supports that
-///   species without a 16S read.
+///   [`MIN_RRS3END_SPECIES_IDENTITY`] among those that count for the species call, which
+///   supports that species without a 16S read.
 pub(crate) fn truncate_per_source(hits: &mut Vec<SeqIdHit>, n: usize, gene: Option<Ab1Gene>) {
     let mut needed: Vec<*const SeqIdHit> = [
         best_snp_hit(hits, |h| !h.rrl_snp_calls.is_empty()),
@@ -981,8 +982,11 @@ pub(crate) fn truncate_per_source(hits: &mut Vec<SeqIdHit>, n: usize, gene: Opti
     .collect();
     for source in RefSource::ALL {
         let of_source = hits_from(hits, source);
-        let for_species = batch::species_hits(&of_source);
+        let for_species = batch::species_hits(gene, &of_source);
         needed.extend(for_species.first().copied().map(std::ptr::from_ref));
+        // The coverage rule measures against this hit; without it a reloaded record would
+        // measure against a shorter one and could let a partial hit back in.
+        needed.extend(batch::longest_close_hit(&for_species).map(std::ptr::from_ref));
         match gene {
             Some(Ab1Gene::Rrs16S) => needed.extend(
                 batch::tied_hits(&for_species)
@@ -990,11 +994,10 @@ pub(crate) fn truncate_per_source(hits: &mut Vec<SeqIdHit>, n: usize, gene: Opti
                     .map(std::ptr::from_ref),
             ),
             Some(Ab1Gene::Rrs3End) => needed.extend(
-                of_source
+                for_species
                     .into_iter()
                     .find(|h| {
                         h.identity > MIN_RRS3END_SPECIES_IDENTITY
-                            && h.ref_span() >= batch::MIN_SPECIES_SPAN
                             && batch::is_marinum_or_ulcerans(h)
                     })
                     .map(std::ptr::from_ref),
@@ -1091,9 +1094,10 @@ fn format_pairwise_alignment(
     } else {
         "Forward"
     };
+    let ref_span = gapped_ref.iter().filter(|&&b| b != b'-').count();
     let mut out = format!(
-        "Query vs {} ({}) — {:.1}% identity\n\n",
-        accession, description, identity
+        "Query vs {} ({}) — {:.1}% identity over {} reference bases\n\n",
+        accession, description, identity, ref_span
     );
     out.push_str(&format!("Orientation: {orient}\n\n"));
 
@@ -2748,6 +2752,25 @@ mod tests {
                 "n0", "n1", "n2", "n3", "n4", "n5", "n6", "n7", "n8", "n9", "g1"
             ]
         );
+    }
+
+    #[test]
+    fn truncate_per_source_keeps_the_covering_hits() {
+        use super::RefSource::Ncbi;
+        let spanned = |acc: &str, identity: f32, span: usize| super::SeqIdHit {
+            aligned_ref: vec![b'A'; span],
+            ..hit(acc, "Mycobacterium tuberculosis", Ncbi, identity)
+        };
+        // Ten partial perfect hits rank ahead of the two that cover the read.
+        let mut hits: Vec<_> = (0..10)
+            .map(|i| spanned(&format!("partial{i}"), 100.0, 300))
+            .collect();
+        hits.push(spanned("named", 99.0, 790));
+        hits.push(spanned("longest", 98.0, 800));
+        super::truncate_per_source(&mut hits, 10, Some(super::Ab1Gene::PncA));
+        let kept: Vec<&str> = hits.iter().map(|h| h.accession.as_str()).collect();
+        assert!(kept.contains(&"named"), "{kept:?}");
+        assert!(kept.contains(&"longest"), "{kept:?}");
     }
 
     #[test]
