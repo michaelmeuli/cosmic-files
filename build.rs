@@ -928,7 +928,13 @@ fn fork_version() -> String {
         }
     }
 
-    if let Some(tag) = git(&["describe", "--tags", "--abbrev=0", "--match", "tbprofiler-v*"]) {
+    if let Some(tag) = git(&[
+        "describe",
+        "--tags",
+        "--abbrev=0",
+        "--match",
+        "tbprofiler-v*",
+    ]) {
         return tag;
     }
     match git(&["rev-parse", "--short", "HEAD"]) {
@@ -962,7 +968,7 @@ fn main() {
     // Fork version for the About page, from the latest `tbprofiler-v*` tag.
     println!("cargo:rustc-env=FORK_VERSION={}", fork_version());
 
-    let id = "com.system76.CosmicFiles";
+    let id = "io.github.michaelmeuli.TbExplorer";
     let ctx = Context::new("i18n", env::var("CARGO_PKG_NAME").unwrap()).unwrap();
     let app = App::new(FluentString("cosmic-files"))
         .comment(FluentString("comment"))

@@ -20,6 +20,50 @@ pub use crate::context_action::{ContextActionPreset, ContextActionSelection};
 
 pub const CONFIG_VERSION: u64 = 1;
 
+/// App ID this fork used before it became `io.github.michaelmeuli.TbExplorer`.
+const LEGACY_APP_ID: &str = "com.system76.CosmicFiles";
+
+/// Copies the settings stored under [`LEGACY_APP_ID`] in `base/cosmic` to the
+/// current [`App::APP_ID`] the first time the renamed app starts, so the
+/// config (paths, SMTP, …) and state survive the ID change. Does nothing once
+/// the new directory exists, so later upstream COSMIC Files settings are
+/// never picked up again.
+fn migrate_legacy_app_id(base: Option<PathBuf>) {
+    let Some(base) = base else { return };
+    let cosmic = base.join("cosmic");
+    let old = cosmic.join(LEGACY_APP_ID);
+    let new = cosmic.join(App::APP_ID);
+    if new.exists() || !old.is_dir() {
+        return;
+    }
+    match copy_dir_recursive(&old, &new) {
+        Ok(()) => log::info!(
+            "migrated settings from {} to {}",
+            old.display(),
+            new.display()
+        ),
+        Err(err) => {
+            log::warn!("failed to migrate settings from {}: {err}", old.display());
+            // Leave no half-copied directory behind, so the next start retries.
+            let _ = std::fs::remove_dir_all(&new);
+        }
+    }
+}
+
+fn copy_dir_recursive(from: &std::path::Path, to: &std::path::Path) -> std::io::Result<()> {
+    std::fs::create_dir_all(to)?;
+    for entry in std::fs::read_dir(from)? {
+        let entry = entry?;
+        let target = to.join(entry.file_name());
+        if entry.file_type()?.is_dir() {
+            copy_dir_recursive(&entry.path(), &target)?;
+        } else {
+            std::fs::copy(entry.path(), target)?;
+        }
+    }
+    Ok(())
+}
+
 // Default icon sizes
 pub const ICON_SIZE_LIST: u16 = 32;
 pub const ICON_SIZE_LIST_CONDENSED: u16 = 48;
@@ -188,6 +232,7 @@ impl Default for State {
 
 impl State {
     pub fn load() -> (Option<cosmic_config::Config>, Self) {
+        migrate_legacy_app_id(cosmic_config::get_state_dir());
         match cosmic_config::Config::new_state(App::APP_ID, CONFIG_VERSION) {
             Ok(config_handler) => {
                 let config = match Self::get_entry(&config_handler) {
@@ -324,6 +369,7 @@ pub struct Config {
 
 impl Config {
     pub fn load() -> (Option<cosmic_config::Config>, Self) {
+        migrate_legacy_app_id(cosmic_config::get_config_dir());
         match cosmic_config::Config::new(App::APP_ID, CONFIG_VERSION) {
             Ok(config_handler) => {
                 let config = match Self::get_entry(&config_handler) {
@@ -566,6 +612,32 @@ pub struct TimeConfig {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn legacy_app_id_settings_are_copied_once() {
+        let base = tempfile::tempdir().unwrap();
+        let old = base.path().join("cosmic").join(LEGACY_APP_ID).join("v1");
+        std::fs::create_dir_all(&old).unwrap();
+        std::fs::write(old.join("tb_config"), "old").unwrap();
+
+        migrate_legacy_app_id(Some(base.path().to_path_buf()));
+        let new = base.path().join("cosmic").join(App::APP_ID).join("v1");
+        assert_eq!(
+            std::fs::read_to_string(new.join("tb_config")).unwrap(),
+            "old"
+        );
+        // The legacy settings stay in place for upstream COSMIC Files.
+        assert!(old.join("tb_config").exists());
+
+        // Once the new directory exists, later legacy changes are not copied.
+        std::fs::write(old.join("tb_config"), "changed").unwrap();
+        std::fs::write(new.join("tb_config"), "new").unwrap();
+        migrate_legacy_app_id(Some(base.path().to_path_buf()));
+        assert_eq!(
+            std::fs::read_to_string(new.join("tb_config")).unwrap(),
+            "new"
+        );
+    }
 
     #[test]
     fn favorite_with_label_converts_path_to_named() {

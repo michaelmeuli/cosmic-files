@@ -3357,7 +3357,7 @@ impl Application for App {
     type Message = Message;
 
     /// The unique application ID to supply to the window manager.
-    const APP_ID: &'static str = "com.system76.CosmicFiles";
+    const APP_ID: &'static str = "io.github.michaelmeuli.TbExplorer";
 
     fn core(&self) -> &Core {
         &self.core
@@ -3412,10 +3412,7 @@ impl Application for App {
         let about = About::default()
             .name(fl!("cosmic-files"))
             .icon(icon::from_name(Self::APP_ID))
-            .version(format!(
-                "{} ({FORK_VERSION})",
-                env!("CARGO_PKG_VERSION")
-            ))
+            .version(format!("{} ({FORK_VERSION})", env!("CARGO_PKG_VERSION")))
             .author("System76")
             .comments(fl!("comment"))
             .copyright(fl!("modified-by"))
@@ -4268,7 +4265,7 @@ impl Application for App {
                 {
                     // Use the dialog ID to make it float
                     settings.platform_specific.application_id =
-                        "com.system76.CosmicFilesDialog".to_string();
+                        "io.github.michaelmeuli.TbExplorerDialog".to_string();
                 }
 
                 let (id, command) = window::open(settings);
@@ -4297,7 +4294,7 @@ impl Application for App {
                         {
                             // Use the dialog ID to make it float
                             settings.platform_specific.application_id =
-                                "com.system76.CosmicFilesDialog".to_string();
+                                "io.github.michaelmeuli.TbExplorerDialog".to_string();
                         }
 
                         let (id, command) = window::open(settings);
@@ -5887,7 +5884,7 @@ impl Application for App {
                             {
                                 // Use the dialog ID to make it float
                                 settings.platform_specific.application_id =
-                                    "com.system76.CosmicFilesDialog".to_string();
+                                    "io.github.michaelmeuli.TbExplorerDialog".to_string();
                             }
 
                             let (id, command) = window::open(settings);
@@ -6317,8 +6314,8 @@ impl Application for App {
                         },
                         tab::Command::OpenTrash => {
                             //TODO: use handler for x-scheme-handler/trash and open trash:///
-                            let exe = env::current_exe()
-                                .unwrap_or_else(|_| PathBuf::from("tb-explorer"));
+                            let exe =
+                                env::current_exe().unwrap_or_else(|_| PathBuf::from("tb-explorer"));
                             let mut command = process::Command::new(&exe);
                             command.arg("--trash");
                             match spawn_detached(&mut command) {

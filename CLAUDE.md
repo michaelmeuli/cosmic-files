@@ -37,7 +37,7 @@ The app follows a message-driven state machine (Elm-style) via `libcosmic` (Iced
 - **`tab.rs`** — `Tab` struct: file listing view model, sorting, selection, search, gallery. `Location` enum covers local paths, Trash, Recents, Network (SSH/SMB), Desktop.
 - **`operation/`** — Async file operations (copy/move/delete/archive) with a progress-tracking `Controller` state machine. Recursive operations are handled in `recursive.rs`.
 - **`dialog.rs`** — Modal dialogs for file conflicts, open-with, and confirmations.
-- **`config.rs`** — Persists settings via `cosmic_config::Config` (XDG on Linux, registry on Windows).
+- **`config.rs`** — Persists settings via `cosmic_config::Config` as files under `<config dir>/cosmic/<APP_ID>/v<N>` (`~/.config` on Linux, `%APPDATA%` on Windows; state under the state dir). `APP_ID` is `io.github.michaelmeuli.TbExplorer` (executable `tb-explorer`); on first start `migrate_legacy_app_id` copies settings from the old `com.system76.CosmicFiles` directory once.
 - **`sequencing/`** — TB Profiler genomic analysis (see below).
 - **`russh/`** — Optional SSH/SFTP client (feature-gated): `Connector` trait and `CLIENTS` in `mod.rs`, the `Russh` worker in `client.rs` (OpenSSH keys/agent/`~/.ssh/config`/`known_hosts`, SFTP browsing and downloads, TB-Profiler Slurm jobs). See `docs/SSH.md`.
 - **`mounter/`** — GVFS mount management.
