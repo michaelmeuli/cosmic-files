@@ -137,7 +137,10 @@ limit in days (default 30).
 The automated tests do not draw the preview panes. To check them,
 [make_synthetic_ab1_cases.py](../scripts/make_synthetic_ab1_cases.py) writes reads for the gene
 previews and their mutation outcomes, plus fallback cases (unalignable, short, low identity,
-unrecognised name):
+unrecognised name). The previews include the *M. tuberculosis* 23S (SP1 F) and rrs (#289) calls
+and the 16S position 403 reads. With the current references, no real 16S read gives
+*M. intracellulare* subsp. *intracellulare*: every *M. intracellulare* 16S reference, NCBI or
+GTDB, is identical to an *M. paraintracellulare* one, so a C403 read ties and gets the MAC label.
 
 ```bash
 uv run --no-project python scripts/make_synthetic_ab1_cases.py [--out DIR]
@@ -145,7 +148,7 @@ uv run --no-project python scripts/make_synthetic_ab1_cases.py [--out DIR]
 
 - The default folder is `target/synthetic_ab1`. **All `.ab1` files already in the output folder
   are deleted first.**
-- On 2026-11-30 it wrote 86 case reads and 49 same-sample 16S reads.
+- On 2026-12-11 it wrote 114 case reads and 70 same-sample 16S reads.
 - Reads have quality 50 everywhere and ideal peaks, so they do not exercise quality trimming or
   noisy chromatograms the way real reads do.
 - The data are artificial. Never mix them into a folder of patient reads.
