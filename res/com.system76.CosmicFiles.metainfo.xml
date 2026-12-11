@@ -35,7 +35,7 @@
       <mimetype>inode/directory</mimetype>
     </mimetypes>
     <binaries>
-      <binary>cosmic-files</binary>
+      <binary>tb-explorer</binary>
     </binaries>
   </provides>
 </component>

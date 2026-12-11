@@ -1192,7 +1192,7 @@ impl App {
                             let _ = recently_used_xbel::update_recently_used(
                                 &path,
                                 Self::APP_ID.to_string(),
-                                "cosmic-files".to_string(),
+                                "tb-explorer".to_string(),
                                 None,
                             );
                         }
@@ -1275,7 +1275,7 @@ impl App {
                                 let _ = recently_used_xbel::update_recently_used(
                                     &path.into(),
                                     Self::APP_ID.to_string(),
-                                    "cosmic-files".to_string(),
+                                    "tb-explorer".to_string(),
                                     None,
                                 );
                             }
@@ -4506,7 +4506,7 @@ impl Application for App {
                                                 let _ = recently_used_xbel::update_recently_used(
                                                     &path,
                                                     Self::APP_ID.to_string(),
-                                                    "cosmic-files".to_string(),
+                                                    "tb-explorer".to_string(),
                                                     None,
                                                 );
                                             }
@@ -6317,12 +6317,14 @@ impl Application for App {
                         },
                         tab::Command::OpenTrash => {
                             //TODO: use handler for x-scheme-handler/trash and open trash:///
-                            let mut command = process::Command::new("cosmic-files");
+                            let exe = env::current_exe()
+                                .unwrap_or_else(|_| PathBuf::from("tb-explorer"));
+                            let mut command = process::Command::new(&exe);
                             command.arg("--trash");
                             match spawn_detached(&mut command) {
                                 Ok(()) => {}
                                 Err(err) => {
-                                    log::warn!("failed to run cosmic-files --trash: {err}");
+                                    log::warn!("failed to run {} --trash: {err}", exe.display());
                                 }
                             }
                         }

@@ -144,11 +144,11 @@ Set `NO_COLOR=1` first. Otherwise the file contains ANSI colour codes.
 ```bash
 # file only
 NO_COLOR=1 RUST_LOG=warn,cosmic_files=debug \
-    ./target/release/cosmic-files --no-daemon 2> cosmic-files.log
+    ./target/release/tb-explorer --no-daemon 2> tb-explorer.log
 
 # terminal and file, appending
 NO_COLOR=1 RUST_LOG=warn,cosmic_files=debug \
-    ./target/release/cosmic-files --no-daemon 2>&1 | tee -a cosmic-files.log
+    ./target/release/tb-explorer --no-daemon 2>&1 | tee -a tb-explorer.log
 ```
 
 When the app is started from the desktop menu instead of a terminal, where stderr goes depends on
@@ -160,7 +160,7 @@ the desktop session. On systemd-based sessions, look in `journalctl --user`.
 $env:NO_COLOR = "1"
 $env:RUST_LOG = "warn,cosmic_files=debug"
 $env:RUST_BACKTRACE = "1"
-Start-Process .\cosmic-files.exe -RedirectStandardError "$env:USERPROFILE\cosmic-files.log"
+Start-Process .\tb-explorer.exe -RedirectStandardError "$env:USERPROFILE\tb-explorer.log"
 ```
 
 `Start-Process` overwrites the file on each start. To append, use `cmd.exe`:
@@ -168,24 +168,24 @@ Start-Process .\cosmic-files.exe -RedirectStandardError "$env:USERPROFILE\cosmic
 ```bat
 set "NO_COLOR=1"
 set "RUST_LOG=warn,cosmic_files=debug"
-cosmic-files.exe 2>> "%USERPROFILE%\cosmic-files.log"
+tb-explorer.exe 2>> "%USERPROFILE%\tb-explorer.log"
 ```
 
-With `cargo run`, use `cmd /c "cargo run 2> cosmic-files.log"` from PowerShell. Windows
+With `cargo run`, use `cmd /c "cargo run 2> tb-explorer.log"` from PowerShell. Windows
 PowerShell 5.1's own `2>` wraps stderr lines in error records, which clutters the file. Cargo's
 build output also goes to stderr, so it ends up in the same file.
 
 To follow a log while the app runs:
 
 ```powershell
-Get-Content "$env:USERPROFILE\cosmic-files.log" -Wait -Tail 50
+Get-Content "$env:USERPROFILE\tb-explorer.log" -Wait -Tail 50
 ```
 
-On Linux: `tail -f cosmic-files.log`.
+On Linux: `tail -f tb-explorer.log`.
 
 **For lab users who double-click the app**, put the `cmd.exe` lines above in a `.cmd` file next to
 the `.exe`, with the last line changed to
-`start "" /b cosmic-files.exe 2>> "%USERPROFILE%\cosmic-files.log"`, and point the shortcut at it.
+`start "" /b tb-explorer.exe 2>> "%USERPROFILE%\tb-explorer.log"`, and point the shortcut at it.
 A console window may still show briefly.
 
 ### Console behaviour of Windows builds

@@ -9,8 +9,9 @@ base-dir := absolute_path(clean(rootdir / prefix))
 export INSTALL_DIR := base-dir / 'share'
 
 cargo-target-dir := env('CARGO_TARGET_DIR', 'target')
-bin-src := cargo-target-dir / 'release' / name
-bin-dst := base-dir / 'bin' / name
+bin-name := 'tb-explorer'
+bin-src := cargo-target-dir / 'release' / bin-name
+bin-dst := base-dir / 'bin' / bin-name
 
 thumbnailer-bin-name := name + '-thumbnailer'
 thumbnailer-bin-src := cargo-target-dir / 'release' / thumbnailer-bin-name
@@ -83,16 +84,16 @@ test *args:
     cargo test {{args}}
 
 flamegraph *args:
-    cargo flamegraph --release --bin cosmic-files -- --no-daemon {{args}}
+    cargo flamegraph --release --bin {{bin-name}} -- --no-daemon {{args}}
     xdg-open flamegraph.svg
 
 heaptrack *args:
     #!/usr/bin/env bash
     set -ex
-    rm -fv heaptrack.cosmic-files.*
-    cargo heaptrack --profile release-with-debug --bin cosmic-files -- --no-daemon {{args}}
-    zstd -dc < heaptrack.cosmic-files.*.raw.zst | /usr/lib/heaptrack/libexec/heaptrack_interpret | zstd -c > heaptrack.cosmic-files.zst
-    heaptrack_gui heaptrack.cosmic-files.zst
+    rm -fv heaptrack.{{bin-name}}.*
+    cargo heaptrack --profile release-with-debug --bin {{bin-name}} -- --no-daemon {{args}}
+    zstd -dc < heaptrack.{{bin-name}}.*.raw.zst | /usr/lib/heaptrack/libexec/heaptrack_interpret | zstd -c > heaptrack.{{bin-name}}.zst
+    heaptrack_gui heaptrack.{{bin-name}}.zst
 
 # Installs files
 install:

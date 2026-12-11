@@ -6,6 +6,12 @@ edition = "2024"
 license = "GPL-3.0-only"
 rust-version = "1.95"
 
+# Executable name of this fork (the package keeps the upstream name, so the
+# `cosmic_files` crate paths and RUST_LOG targets stay the same).
+[[bin]]
+name = "tb-explorer"
+path = "src/main.rs"
+
 [dependencies]
 anyhow = "1"
 jiff = "0.2"

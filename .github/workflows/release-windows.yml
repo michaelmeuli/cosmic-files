@@ -43,4 +43,4 @@ jobs:
       - name: Upload to GitHub Release
         uses: softprops/action-gh-release@v2
         with:
-          files: target/release/cosmic-files.exe
+          files: target/release/tb-explorer.exe

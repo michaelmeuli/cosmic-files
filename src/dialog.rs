@@ -1716,7 +1716,7 @@ impl Application for App {
                                 let _ = update_recently_used(
                                     path,
                                     Self::APP_ID.to_string(),
-                                    "cosmic-files".to_string(),
+                                    "tb-explorer".to_string(),
                                     None,
                                 );
                             }
