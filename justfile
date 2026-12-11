@@ -62,6 +62,11 @@ build-release *args: (build-debug '--release' args)
 # Compiles release profile with vendored dependencies
 build-vendored *args: vendor-extract (build-release '--frozen --offline' args)
 
+# Deletes and redownloads the NCBI reference FASTAs (res/sequences/myco_*.fasta and the
+# sequences.toml [[genome]] outputs); review `git diff res/sequences` afterwards
+refetch-sequences *args:
+    REFETCH_SEQUENCES=1 cargo build {{args}}
+
 # Runs a clippy check
 check *args:
     cargo clippy --all-features {{args}} -- -W clippy::pedantic

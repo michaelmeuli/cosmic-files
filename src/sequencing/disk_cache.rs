@@ -8,7 +8,7 @@
 //! The record itself stays serde_json text in the `record` column: it is already `Serialize`,
 //! readable with the `sqlite3` CLI, and nothing queries inside it.
 
-use super::batch::{ANALYSIS_VERSION, SampleSusceptibilityRecord};
+use super::batch::{ANALYSIS_VERSION, REF_FINGERPRINT, SampleSusceptibilityRecord};
 use rusqlite::{
     Connection, ErrorCode, OpenFlags, OptionalExtension, Transaction, TransactionBehavior, ffi,
     params,
@@ -18,7 +18,7 @@ use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
 /// Bumped when the table layout changes; a database with another `user_version` is recreated.
-const SCHEMA_VERSION: i64 = 1;
+const SCHEMA_VERSION: i64 = 2;
 
 /// Queued rows are written each time their number reaches a multiple of this, so a long first
 /// scan that crashes keeps most of its progress.
@@ -28,20 +28,22 @@ const FLUSH_EVERY_ROWS: usize = 20;
 const FLUSH_AFTER: Duration = Duration::from_secs(5);
 
 /// Inserts a record, or replaces the row of the same path.
-const UPSERT_SQL: &str = "INSERT INTO ab1_record (path, mtime_secs, file_size, version, record)
-     VALUES (?1, ?2, ?3, ?4, ?5)
+const UPSERT_SQL: &str =
+    "INSERT INTO ab1_record (path, mtime_secs, file_size, version, refs, record)
+     VALUES (?1, ?2, ?3, ?4, ?5, ?6)
      ON CONFLICT(path) DO UPDATE SET
          mtime_secs = excluded.mtime_secs,
          file_size  = excluded.file_size,
          version    = excluded.version,
+         refs       = excluded.refs,
          record     = excluded.record";
 
 /// Folder names of cloud-sync clients, where SQLite's lock/journal files can be synced
 /// mid-write and corrupt the database.
 const SYNCED_FOLDER_MARKERS: [&str; 4] = ["OneDrive", "Dropbox", "Google Drive", "iCloud"];
 
-/// One open cache database (table `ab1_record`: path, mtime, size, `ANALYSIS_VERSION` and the
-/// record as JSON). Writes are queued and flushed in batches ([`DiskCache::queue`],
+/// One open cache database (table `ab1_record`: path, mtime, size, `ANALYSIS_VERSION`,
+/// `REF_FINGERPRINT` and the record as JSON). Writes are queued and flushed in batches ([`DiskCache::queue`],
 /// [`DiskCache::flush`]). A corrupt database is moved aside and started afresh, one that can't
 /// be opened is not used: analysis never depends on the cache.
 pub(crate) struct DiskCache {
@@ -92,6 +94,7 @@ impl PendingRow {
             to_i64(self.mtime_secs),
             to_i64(self.file_size),
             ANALYSIS_VERSION,
+            REF_FINGERPRINT,
             self.json
         ])?;
         Ok(())
@@ -198,6 +201,7 @@ impl DiskCache {
                      mtime_secs INTEGER NOT NULL,
                      file_size  INTEGER NOT NULL,
                      version    INTEGER NOT NULL,
+                     refs       TEXT NOT NULL,
                      record     TEXT NOT NULL
                  );",
             )?;
@@ -217,7 +221,7 @@ impl DiskCache {
     }
 
     /// The cached record for `key` if it was stored for this exact `mtime_secs`/`file_size`
-    /// by the current [`ANALYSIS_VERSION`].
+    /// by the current [`ANALYSIS_VERSION`] against the current [`REF_FINGERPRINT`].
     pub(crate) fn get(
         &self,
         key: &str,
@@ -228,8 +232,15 @@ impl DiskCache {
             .conn
             .query_row(
                 "SELECT record FROM ab1_record
-                 WHERE path = ?1 AND mtime_secs = ?2 AND file_size = ?3 AND version = ?4",
-                params![key, to_i64(mtime_secs), to_i64(file_size), ANALYSIS_VERSION],
+                 WHERE path = ?1 AND mtime_secs = ?2 AND file_size = ?3 AND version = ?4
+                   AND refs = ?5",
+                params![
+                    key,
+                    to_i64(mtime_secs),
+                    to_i64(file_size),
+                    ANALYSIS_VERSION,
+                    REF_FINGERPRINT
+                ],
                 |r| r.get(0),
             )
             .optional()
@@ -242,12 +253,13 @@ impl DiskCache {
             .ok()
     }
 
-    /// Every row written by the current [`ANALYSIS_VERSION`], as `(key, mtime_secs, file_size,
+    /// Every row written by the current [`ANALYSIS_VERSION`] and [`REF_FINGERPRINT`], as `(key, mtime_secs, file_size,
     /// record)`, in one query. Rows that don't decode are skipped. Callers check the stamps
     /// against the files themselves.
     pub(crate) fn load_current(&self) -> Vec<(String, u64, u64, SampleSusceptibilityRecord)> {
         let mut stmt = match self.conn.prepare(
-            "SELECT path, mtime_secs, file_size, record FROM ab1_record WHERE version = ?1",
+            "SELECT path, mtime_secs, file_size, record FROM ab1_record
+             WHERE version = ?1 AND refs = ?2",
         ) {
             Ok(stmt) => stmt,
             Err(e) => {
@@ -255,7 +267,7 @@ impl DiskCache {
                 return Vec::new();
             }
         };
-        let rows = stmt.query_map(params![ANALYSIS_VERSION], |r| {
+        let rows = stmt.query_map(params![ANALYSIS_VERSION, REF_FINGERPRINT], |r| {
             Ok((
                 r.get::<_, String>(0)?,
                 r.get::<_, i64>(1)?,
@@ -488,11 +500,25 @@ mod tests {
         cache
             .conn
             .execute(
-                "INSERT INTO ab1_record VALUES ('a', 1, 1, ?1, '{}')",
-                params![ANALYSIS_VERSION - 1],
+                "INSERT INTO ab1_record VALUES ('a', 1, 1, ?1, ?2, '{}')",
+                params![ANALYSIS_VERSION - 1, REF_FINGERPRINT],
             )
             .unwrap();
         assert!(cache.get("a", 1, 1).is_none());
+    }
+
+    #[test]
+    fn rows_of_another_reference_fingerprint_miss() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut cache = DiskCache::open(&dir.path().join("c.sqlite")).unwrap();
+        cache.put("a", 1, 1, &record("a"));
+        assert!(cache.get("a", 1, 1).is_some());
+        cache
+            .conn
+            .execute("UPDATE ab1_record SET refs = 'other'", [])
+            .unwrap();
+        assert!(cache.get("a", 1, 1).is_none());
+        assert!(cache.load_current().is_empty());
     }
 
     #[test]
@@ -503,8 +529,8 @@ mod tests {
         cache
             .conn
             .execute(
-                "INSERT INTO ab1_record VALUES ('old', 1, 1, ?1, '{}')",
-                params![ANALYSIS_VERSION - 1],
+                "INSERT INTO ab1_record VALUES ('old', 1, 1, ?1, ?2, '{}')",
+                params![ANALYSIS_VERSION - 1, REF_FINGERPRINT],
             )
             .unwrap();
         let rows = cache.load_current();

@@ -14,9 +14,12 @@ see [CONFIGURATION.md](CONFIGURATION.md#2-files-the-module-writes).
 | `path` | canonical path (primary key; same key as `AB1_SEQ_CACHE`) |
 | `mtime_secs`, `file_size` | staleness check |
 | `version` | `ANALYSIS_VERSION` the record was produced with |
+| `refs` | `REF_FINGERPRINT` the record was produced with |
 | `record` | `SampleSusceptibilityRecord` as serde_json text |
 
-**Hit condition:** mtime, size and version match, and `cached_record_current` holds (the gene the filename parser assigns hasn't changed). A record without hits also counts as a hit, because re-aligning would only give the same result.
+`REF_FINGERPRINT` is a hash that `build.rs` (`reference_fingerprint`) computes over the reference data the analysis embeds: `res/sequences/*.fasta`, the `erm41`, `hsp65`, `pnca`, `references`, `rpob`, `rrl` and `rrs` folders, the ntm-db `variants.csv` files and `tbprofiler/mutations.csv`. A changed or refetched reference file therefore re-analyses every cached file without an `ANALYSIS_VERSION` bump.
+
+**Hit condition:** mtime, size, version and refs match, and `cached_record_current` holds (the gene the filename parser assigns hasn't changed). A record without hits also counts as a hit, because re-aligning would only give the same result.
 
 **On hit:** loads the stored record directly, without running alignment.
 

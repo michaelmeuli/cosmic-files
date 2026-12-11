@@ -316,40 +316,41 @@ fn ncbi_fetch_genome_gene(
     }
 }
 
+/// Bulk NCBI fetches: `(ncbi_query, filename)` in `res/sequences`.
+const MYCO_TARGETS: &[(&str, &str)] = &[
+    (
+        "Mycobacteriales[Organism] AND erm(41)[Gene Name] AND 400:3000[SLEN]",
+        "myco_erm41.fasta",
+    ),
+    // These files are committed so the reference set stays fixed; one is downloaded only
+    // when it is missing or empty. Delete it to refresh it (or refetch all with
+    // `just refetch-sequences`, see `delete_sequences_for_refetch`), then review the diff.
+    // rpoB cap is 4500, not 3000: complete-cds type-strain records with flanks are
+    // ~3.8–4.2 kb (Adékambi 2003/2006 set behind the 2573f/3337r SOP, e.g. AY859692
+    // M. bolletii CIP 108541T, AY593981 M. massiliense, AY147164 M. abscessus). Above
+    // 4.5 kb are genomes and contigs.
+    (
+        "Mycobacteriales[Organism] AND rpoB[Gene Name] AND 400:4500[SLEN] AND type_material[Filter]",
+        "myco_rpob.fasta",
+    ),
+    (
+        "Mycobacteriales[Organism] AND (hsp65[Gene Name] OR groEL2[Gene Name]) AND 400:3000[SLEN] AND type_material[Filter]",
+        "myco_hsp65.fasta",
+    ),
+    (
+        "Mycobacteriales[Organism] AND (16S[Title] OR rrs[Gene Name]) AND 1200:3500[SLEN] AND type_material[Filter]",
+        "myco_rrs.fasta",
+    ),
+    (
+        "Mycobacteriales[Organism] AND (23S ribosomal RNA[Title] OR rrl[Gene Name]) AND 1200:3500[SLEN] AND type_material[Filter]",
+        "myco_rrl.fasta",
+    ),
+];
+
 fn fetch_myco_sequences(seq_dir: &std::path::Path, api_key: Option<&str>) {
     const BATCH: usize = 200;
 
-    // (ncbi_query, filename)
-    let targets: &[(&str, &str)] = &[
-        (
-            "Mycobacteriales[Organism] AND erm(41)[Gene Name] AND 400:3000[SLEN]",
-            "myco_erm41.fasta",
-        ),
-        // These files are committed so the reference set stays fixed; one is downloaded only
-        // when it is missing or empty. Delete it to refresh it, then review the diff.
-        // rpoB cap is 4500, not 3000: complete-cds type-strain records with flanks are
-        // ~3.8–4.2 kb (Adékambi 2003/2006 set behind the 2573f/3337r SOP, e.g. AY859692
-        // M. bolletii CIP 108541T, AY593981 M. massiliense, AY147164 M. abscessus). Above
-        // 4.5 kb are genomes and contigs.
-        (
-            "Mycobacteriales[Organism] AND rpoB[Gene Name] AND 400:4500[SLEN] AND type_material[Filter]",
-            "myco_rpob.fasta",
-        ),
-        (
-            "Mycobacteriales[Organism] AND (hsp65[Gene Name] OR groEL2[Gene Name]) AND 400:3000[SLEN] AND type_material[Filter]",
-            "myco_hsp65.fasta",
-        ),
-        (
-            "Mycobacteriales[Organism] AND (16S[Title] OR rrs[Gene Name]) AND 1200:3500[SLEN] AND type_material[Filter]",
-            "myco_rrs.fasta",
-        ),
-        (
-            "Mycobacteriales[Organism] AND (23S ribosomal RNA[Title] OR rrl[Gene Name]) AND 1200:3500[SLEN] AND type_material[Filter]",
-            "myco_rrl.fasta",
-        ),
-    ];
-
-    for &(query, filename) in targets {
+    for &(query, filename) in MYCO_TARGETS {
         let path = seq_dir.join(filename);
         println!("cargo:rerun-if-changed=res/sequences/{}", filename);
 
@@ -715,14 +716,15 @@ fn extract_species_gff_sequences(
 
         let gff_path = species_path.join("genome.gff");
         let fasta_path = species_path.join("genome.fasta");
+        if !gff_path.exists() || !fasta_path.exists() {
+            continue;
+        }
+        // Only for files that exist: a missing one makes Cargo rerun the script every build.
         println!(
             "cargo:rerun-if-changed={}/{}/genome.gff",
             db_dir.display(),
             dir_name
         );
-        if !gff_path.exists() || !fasta_path.exists() {
-            continue;
-        }
 
         let genome = load_genome_fasta(&fasta_path);
         let features = parse_gff(&gff_path);
@@ -886,6 +888,114 @@ fn check_rrs_integrity(seq_dir: &std::path::Path) {
     }
 }
 
+/// With `REFETCH_SEQUENCES` set (to anything but empty or `0`), deletes the bulk
+/// `myco_*.fasta` files and every `[[genome]]` output of `sequences.toml`, so the fetch steps
+/// that follow download them again, and the `[[append]]` and ntm-db steps re-add their
+/// entries. Set it for one build only (`just refetch-sequences`), then review the diff.
+fn delete_sequences_for_refetch(seq_dir: &Path) {
+    println!("cargo:rerun-if-env-changed=REFETCH_SEQUENCES");
+    let force =
+        env::var("REFETCH_SEQUENCES").is_ok_and(|v| !v.trim().is_empty() && v.trim() != "0");
+    if !force {
+        return;
+    }
+    let mut files: Vec<String> = MYCO_TARGETS.iter().map(|(_, f)| (*f).to_string()).collect();
+    match fs::read_to_string(seq_dir.join("sequences.toml"))
+        .map_err(|e| e.to_string())
+        .and_then(|s| toml::from_str::<SequencesConfig>(&s).map_err(|e| e.to_string()))
+    {
+        Ok(config) => files.extend(config.genome.into_iter().map(|g| g.output)),
+        Err(e) => panic!("refetch: cannot read sequences.toml: {e}"),
+    }
+    for file in files {
+        let path = seq_dir.join(&file);
+        match fs::remove_file(&path) {
+            Ok(()) => println!("cargo:warning=refetch: deleted {file}"),
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}
+            Err(e) => panic!("refetch: cannot delete {file}: {e}"),
+        }
+    }
+}
+
+/// FNV-1a (64-bit) over the reference data the AB1 analysis embeds with `include_str!`:
+/// each file's path relative to the crate root and its contents (`\r` skipped, so CRLF
+/// checkouts hash the same), in sorted path order. Exposed as `REF_FINGERPRINT`; the AB1
+/// disk cache drops records written with another fingerprint. Run after the fetch steps,
+/// which change these files.
+fn reference_fingerprint(root: &Path) -> String {
+    const OFFSET: u64 = 0xcbf2_9ce4_8422_2325;
+    const PRIME: u64 = 0x0000_0100_0000_01b3;
+    let seq = root.join("res/sequences");
+
+    let list = |dir: &Path| -> Vec<PathBuf> {
+        fs::read_dir(dir)
+            .map(|entries| {
+                entries
+                    .flatten()
+                    .map(|e| e.path())
+                    .filter(|p| p.is_file())
+                    .collect()
+            })
+            .unwrap_or_default()
+    };
+    // Top-level FASTAs one by one: Cargo watches a directory recursively, and this one holds
+    // the ntm-db submodule.
+    let mut files: Vec<PathBuf> = list(&seq)
+        .into_iter()
+        .filter(|p| p.extension().is_some_and(|e| e == "fasta"))
+        .inspect(|p| println!("cargo:rerun-if-changed={}", p.display()))
+        .collect();
+    for sub in ["erm41", "hsp65", "pnca", "references", "rpob", "rrl", "rrs"] {
+        let dir = seq.join(sub);
+        println!("cargo:rerun-if-changed={}", dir.display());
+        files.extend(list(&dir));
+    }
+    if let Ok(entries) = fs::read_dir(seq.join("ntm-db/db")) {
+        for entry in entries.flatten() {
+            let csv = entry.path().join("variants.csv");
+            if csv.is_file() {
+                println!("cargo:rerun-if-changed={}", csv.display());
+                files.push(csv);
+            }
+        }
+    }
+    let mutations = root.join("tbprofiler/mutations.csv");
+    println!("cargo:rerun-if-changed={}", mutations.display());
+    files.push(mutations);
+
+    let mut named: Vec<(String, PathBuf)> = files
+        .into_iter()
+        .map(|p| {
+            let rel = p
+                .strip_prefix(root)
+                .unwrap_or(&p)
+                .to_string_lossy()
+                .replace('\\', "/");
+            (rel, p)
+        })
+        .collect();
+    named.sort();
+
+    let mut hash = OFFSET;
+    let mut feed = |bytes: &[u8]| {
+        for &b in bytes {
+            if b != b'\r' {
+                hash ^= u64::from(b);
+                hash = hash.wrapping_mul(PRIME);
+            }
+        }
+    };
+    for (rel, path) in &named {
+        let contents = fs::read(path)
+            .unwrap_or_else(|e| panic!("reference fingerprint: cannot read {rel}: {e}"));
+        feed(rel.as_bytes());
+        feed(&[0]);
+        feed(&contents);
+        feed(&[0]);
+    }
+    format!("{hash:016x}")
+}
+
 /// Runs `git` with `args` and returns its trimmed stdout, or `None` on failure.
 fn git(args: &[&str]) -> Option<String> {
     let out = Command::new("git").args(args).output().ok()?;
@@ -948,11 +1058,19 @@ fn main() {
     println!("cargo:rerun-if-env-changed=NCBI_API_KEY");
     let api_key = env::var("NCBI_API_KEY").expect("NCBI_API_KEY must be set");
 
+    delete_sequences_for_refetch(&seq_dir);
     fetch_myco_sequences(&seq_dir, Some(api_key.as_str()));
     fetch_sequences_from_toml(&seq_dir, Some(api_key.as_str()));
     extract_species_gff_sequences(&seq_dir, &seq_dir.join("ntm-db/db"), "ntm-db");
     check_rrl_integrity(&seq_dir);
     check_rrs_integrity(&seq_dir);
+
+    // Fingerprint of the embedded reference data, part of the AB1 disk-cache key.
+    let root = PathBuf::from(env::var("CARGO_MANIFEST_DIR").unwrap());
+    println!(
+        "cargo:rustc-env=REF_FINGERPRINT={}",
+        reference_fingerprint(&root)
+    );
 
     // Embed the ntm-db submodule commit hash so the UI can display it.
     let commit = Command::new("git")
