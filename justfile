@@ -1,3 +1,6 @@
+# Windows has no `sh`; recipes free of shell-specific syntax run under PowerShell there
+set windows-shell := ['powershell.exe', '-NoLogo', '-NoProfile', '-Command']
+
 name := 'cosmic-files'
 export APPID := 'io.github.michaelmeuli.TbExplorer'
 
@@ -64,8 +67,9 @@ build-vendored *args: vendor-extract (build-release '--frozen --offline' args)
 
 # Deletes and redownloads the NCBI reference FASTAs (res/sequences/myco_*.fasta and the
 # sequences.toml [[genome]] outputs); review `git diff res/sequences` afterwards
+[env('REFETCH_SEQUENCES', '1')]
 refetch-sequences *args:
-    REFETCH_SEQUENCES=1 cargo build {{args}}
+    cargo build {{args}}
 
 # Runs a clippy check
 check *args:
