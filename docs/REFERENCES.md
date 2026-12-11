@@ -17,8 +17,8 @@ call.
 | | NCBI | GTDB |
 |---|---|---|
 | Content | Gene sequences from NCBI records and ntm-db genomes | In-silico PCR amplicons of GTDB species-representative genomes |
-| Files | `res/sequences/myco_*.fasta`, `erm41/`, `pnca/`, `rpob/`, `rrs/`, `rrl/` | `res/sequences/references/` |
-| In git | `myco_*.fasta`: no (fetched at build time); the single-strain files: yes | yes (committed) |
+| Files | `res/sequences/myco_*.fasta`, `erm41/`, `pnca/`, `rpob/`, `rrs/`, `rrl/`, `hsp65/` | `res/sequences/references/` |
+| In git | yes (committed; `build.rs` downloads a file only when it is missing or empty) | yes (committed) |
 | Updated by | `build.rs` | `scripts/sync_cosmic_seq.py`, run by hand |
 | Length | Mostly longer, partly full genes | Short, only the region between the primers |
 | Used for | Species calls and resistance calls | Species calls |
@@ -28,9 +28,12 @@ call.
 
 - **Resistance calls need NCBI.** Catalogue positions refer to full-length ntm-db sequences
   (their accession contains `:`). GTDB amplicons are too short and numbered differently.
-- **Some species exist only in GTDB.** For *M. persicum*, *M. pseudokansasii*, *M. ostraviense*,
-  *M. innocens* and *M. attenuatum*, the amplicons are the only references. Reads from a primer
-  pair without an amplicon file can't be identified as these species.
+- **Some species have few NCBI references.** For *M. persicum*, *M. pseudokansasii*,
+  *M. ostraviense*, *M. innocens* and *M. attenuatum*, neither the NCBI type-material queries nor
+  ntm-db has references. Their full-length hsp65, rrl and rrs (and those of *M. kansasii* and
+  *M. gastri*) are type-strain genome regions fetched through `sequences.toml` `[[append]]`
+  entries. For every other gene the GTDB amplicons are their only references, so reads from a
+  primer pair without an amplicon file can't be identified as these species.
 - **The two calls can differ**, because the reference sets and species boundaries differ. Both
   are shown; the module does not choose between them. Records store them as `species` /
   `identity` (NCBI) and `species_gtdb` / `identity_gtdb`.
@@ -75,10 +78,11 @@ named in a `REF_AMPLICON_*` constant in [mod.rs](../src/sequencing/mod.rs) are u
 1. **Bulk queries** per gene over `Mycobacteriales[Organism]`. The rpoB, hsp65, 16S and 23S
    queries are limited to type material and by sequence length.
 2. **Single entries** listed in `res/sequences/sequences.toml`: a whole accession, a locus tag or
-   a coordinate range. This provides the erm(41), pncA, H37Rv rpoB, rrs and rrl references, among
-   others. It also appends the rpoB genes of 13 *Tsukamurella* type strains and of the
-   *M. porcinum* type strain (DSM 44242) to `myco_rpob.fasta`:
-   they sit in genome records too long for the bulk query.
+   a coordinate range. This provides the erm(41), pncA, H37Rv rpoB, rrs, rrl and hsp65
+   references, among others. It also appends the rpoB genes of 13 *Tsukamurella* type strains and
+   of the *M. porcinum* type strain (DSM 44242) to `myco_rpob.fasta`, and the full-length hsp65,
+   rrl and rrs of seven *M. kansasii* complex type strains to the pooled files: they sit in
+   genome records too long for the bulk query.
 3. **ntm-db genomes**: genes are cut out of the genomes in the `res/sequences/ntm-db` git
    submodule, using their GFF annotation, and appended to the pooled files. For hsp65, groEL1 is
    left out (`is_hsp65_paralog2`).
@@ -88,8 +92,11 @@ Things to know:
 
 - The `NCBI_API_KEY` environment variable must be set, or the build stops.
 - The submodule must be checked out (`git submodule update --init`).
-- A file is downloaded only when it is missing or empty. After changing a query, delete the file
-  and rebuild. Two machines can therefore hold different NCBI reference sets.
+- The files are committed, so every checkout uses the same NCBI references. A file is downloaded
+  only when it is missing or empty: after changing a query, delete the file, rebuild, review the
+  diff and commit it.
+- A bulk batch that fails or returns no FASTA is retried, then stops the build, so no partial
+  file is written. A failed single entry from `sequences.toml` only prints a warning.
 - The build fails if `myco_rrl.fasta` or `myco_rrs.fasta` lacks an ntm-db entry for
   *M. abscessus*, *M. avium* or *M. intracellulare*.
 

@@ -17,7 +17,8 @@ summarised here:
 
 All reference sequences and mutation catalogues are compiled into the binary with
 `include_str!`, so analysis needs no network access or external tools. The networked parts are
-the optional Microsynth download, the ntfy push and the email.
+the optional Microsynth download, the ntfy push and the email (and "BLAST at NCBI", which only
+opens the browser).
 
 ---
 
@@ -42,6 +43,8 @@ the optional Microsynth download, the ntfy push and the email.
 | [`tb_data.rs`](../src/sequencing/tb_data.rs) | TBProfiler `*.results.json` types, `confidence_rank`, TB → *E. coli* coordinate map. |
 | [`bed.rs`](../src/sequencing/bed.rs) | Parser for 5-column subspecies barcode BED files. |
 | [`kansasii_align_pdf.rs`](../src/sequencing/kansasii_align_pdf.rs) | *M. kansasii* complex alignment PDF for the new-files email. |
+| [`alignment_pdf/`](../src/sequencing/alignment_pdf/mod.rs) | Per-read alignment and comparison PDFs ([REPORTS.md](REPORTS.md#4-alignment-pdfs)): `model.rs` picks the coordinate reference and sites per gene, `msa.rs` merges the pairwise alignments, `trace.rs` maps the AB1 traces onto the read, `draw.rs` draws (`canvas.rs` is shared with `kansasii_align_pdf.rs`), `mod.rs` exports. |
+| [`blast.rs`](../src/sequencing/blast.rs) | "BLAST at NCBI" context-menu entry: builds the Q20-trimmed multi-FASTA and opens NCBI web BLAST in the browser. No network I/O of its own. |
 | [`microsynth.rs`](../src/sequencing/microsynth.rs) | *(feature `russh`)* SFTP download of AB1 archives from Microsynth. |
 | [`email_notify.rs`](../src/sequencing/email_notify.rs) | *(feature `russh`)* SMTP email of the report PDFs. |
 | [`ntfy_notify.rs`](../src/sequencing/ntfy_notify.rs) | Sends the new-files report as a text message to an ntfy topic. |
@@ -49,7 +52,8 @@ the optional Microsynth download, the ntfy push and the email.
 
 Outside the module, [`item/sequencing.rs`](../src/item/sequencing.rs) holds the preview panes and
 the `Item` predicates (`is_erm41`, `rpob_region`, …), and [`app.rs`](../src/app.rs) the timers,
-messages and report writing.
+messages, report writing and the Sequence analysis page (`ContextPage::SequenceAnalysis`,
+`App::sequence_view`).
 
 ```mermaid
 graph LR

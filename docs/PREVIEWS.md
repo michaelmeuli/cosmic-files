@@ -1,17 +1,26 @@
 # Preview panes
 
-What the preview shows when you select an AB1 file. The pane code is in
-[item/sequencing.rs](../src/item/sequencing.rs); [app.rs](../src/app.rs) chooses the pane.
+What the **Sequence analysis** page shows when you select an AB1 file or a TB-Profiler
+`*.results.json` report. Open it with **View → Show sequence analysis**. Whether it is open is
+kept across restarts (`show_sequence_analysis` in the config). The side drawer holds one page at
+a time, so opening it closes **Show details** and the other way round. **Show details** gives the
+standard file details for every file, AB1 files included. Preview windows in desktop mode still
+show the sequencing views.
+
+The pane code is in [item/sequencing.rs](../src/item/sequencing.rs); `App::sequence_view` in
+[app.rs](../src/app.rs) chooses the pane. "Preview" and "pane" on this and the other pages mean
+this page.
 
 For how the verdicts are reached, see [RESISTANCE.md](RESISTANCE.md). For a review of the panes
 against the lab's primers, see [PREVIEW_REVIEW.md](PREVIEW_REVIEW.md).
 
 ## 1. Which pane is shown
 
-With exactly **one** file selected, the first match below is used. The keywords are a summary;
-[FILENAME_PARSING.md](FILENAME_PARSING.md) has the exact rules.
+With exactly **one** file selected, the pane follows from the gene the file name gives (each
+name gives at most one gene). The keywords are a summary;
+[FILENAME_PARSING.md](FILENAME_PARSING.md) has the exact rules and their order.
 
-| Order | Pane | Selected by (file name) |
+| # | Pane | Selected by (file name) |
 |---|---|---|
 | 1 | erm(41) | `erm`, `erm41…`, `ermprom`, `ermf…` / `ermr…` |
 | 2 | hsp65 | `hsp65`, `65kDa`, `TB-11`, `TB-12` |
@@ -23,11 +32,11 @@ With exactly **one** file selected, the first match below is used. The keywords 
 | 8 | rrl | `rrl…`, `MCLR` / `MCRL`, `clr` |
 | 9 | pncA | `pncA…` |
 | 10 | TBProfiler | a TBProfiler `*.results.json` report (by content, not name) |
-| 11 | standard file preview | everything else |
+| 11 | standard file details | everything else |
 
 Only local files with the `.ab1` extension (any case) get a gene pane. Folders, and remote
-(SFTP) or trashed `.ab1` files, get the standard preview. Selecting several files shows the
-multi-file preview.
+(SFTP) or trashed `.ab1` files, get the standard details. Selecting several files shows the
+multi-file details.
 
 ## 2. How a pane is loaded
 
@@ -109,3 +118,23 @@ missing or "undetermined".
 Window sizes are listed in
 [SEQUENCING_CONSTANTS.md](SEQUENCING_CONSTANTS.md#chromatogram-display-windows). The view state
 (`*_view_state_opt` in `Ab1Channels`) lets the pane zoom to the position.
+
+## 6. Right-click entries for AB1 files
+
+| Entry | Shown for | Does |
+|---|---|---|
+| **Export alignment PDF** | `.ab1` files | Writes the two [alignment PDFs](REPORTS.md#4-alignment-pdfs) per read. |
+| **BLAST at NCBI** | only local `.ab1` files selected | Opens NCBI web BLAST (blastn, `core_nt`) in the browser, pre-filled with a multi-FASTA of the selected reads, each trimmed to Q20 (the full basecalls if no part reaches Q20). A short query goes in the URL; a long one through an auto-submitting page in the temp folder. The app itself sends nothing; the browser uploads the reads to NCBI. |
+
+The BLAST code is in [blast.rs](../src/sequencing/blast.rs).
+
+## 7. File list options
+
+In the **View** menu:
+
+| Entry | Config field | Effect |
+|---|---|---|
+| Show sequence analysis | `show_sequence_analysis` | Opens the Sequence analysis page (above). |
+| Show susceptible samples | `show_susceptible` (per tab, default on) | Off: hides files with a susceptible verdict. A file with a mixed-read warning stays visible, and a poor read never has a verdict. |
+| TB Lab genes → Only show selected genes, and one entry per gene | `only_lab_genes`, `lab_genes` | Shows only folders and the `.ab1` files whose name gives one of the ticked genes; all other files are hidden. Not applied on the desktop. |
+| Show as samples | `show_as_samples` | Groups the `.results.json`, `.results.csv` and `.results.docx` of one TB-Profiler sample into one item ([SSH.md](SSH.md#results)). |

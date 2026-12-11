@@ -2,9 +2,10 @@
 
 This fork of the COSMIC file manager analyses the lab's mycobacterial Sanger reads (`.ab1`
 files). The code is in [`src/sequencing/`](../src/sequencing/), and the preview panes are in
-[`src/item/sequencing.rs`](../src/item/sequencing.rs). The pages here are about that module, except
-[RELEASE.md](RELEASE.md), which covers the whole app, and [SSH.md](SSH.md), which covers remote
-servers and TB-Profiler jobs.
+[`src/item/sequencing.rs`](../src/item/sequencing.rs) and appear on the **Sequence analysis** page
+(View → Show sequence analysis). The pages here are about that module, except
+[RELEASE.md](RELEASE.md) and [LOGGING.md](LOGGING.md), which cover the whole app, and
+[SSH.md](SSH.md), which covers remote servers and TB-Profiler jobs.
 
 ## Where to start
 
@@ -23,6 +24,7 @@ servers and TB-Profiler jobs.
 | Run or write tests | [SEQUENCING_TESTING.md](SEQUENCING_TESTING.md) |
 | Browse a server over SSH, or run TB-Profiler on a Slurm cluster | [SSH.md](SSH.md) |
 | Publish a new Windows `.exe`, or keep it running on a PC | [RELEASE.md](RELEASE.md) |
+| See the log, or keep it in a file | [LOGGING.md](LOGGING.md) |
 
 ## All pages
 
@@ -32,7 +34,8 @@ servers and TB-Profiler jobs.
   limits.
 - [CONFIGURATION.md](CONFIGURATION.md): the settings, the files the module writes and where they
   go.
-- [PREVIEWS.md](PREVIEWS.md): which preview pane a file gets and what each pane shows.
+- [PREVIEWS.md](PREVIEWS.md): the Sequence analysis page: which pane a file gets and what each
+  pane shows, the right-click entries (alignment PDF, BLAST) and the View-menu options.
 - [SUSCEPTIBILITY_REPORT.md](SUSCEPTIBILITY_REPORT.md): the `ab1_susceptibility_report*` CSV and
   PDF: when they are written, what they list, and the settings and constants that change them.
 - [AB1_REPORT_CALLS.md](AB1_REPORT_CALLS.md): the "Calls" and "Susceptible" columns for report readers,
@@ -67,6 +70,8 @@ servers and TB-Profiler jobs.
   preview check with synthetic reads and CI.
 - [RELEASE.md](RELEASE.md): releasing and running the app on Windows: API key, GitHub setup and
   workflows, tagging a release, automatic start.
+- [LOGGING.md](LOGGING.md): log levels, `RUST_LOG`, writing the log to a file, and the limits of
+  the current logging.
 
 **Reviews**
 

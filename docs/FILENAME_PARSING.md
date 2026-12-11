@@ -233,8 +233,8 @@ The preview does not read the record's `gene` string. `Item::ab1_gene`
 ([`item/sequencing.rs`](../src/item/sequencing.rs)) parses the item's name again, but only for
 local files with the `.ab1` extension (any case). The predicates `is_erm41`, `is_hsp65`,
 `rpob_region`, `is_16s`, `is_16s3end`, `is_rrl_ntm`, `is_rrl_mtb`, `is_rrs_mtb` and `is_pnca`
-are built on it, and `app.rs` uses them to choose the `preview_*` function for the selected
-item.
+are built on it, and `App::sequence_view` in `app.rs` uses them to choose the `preview_*`
+function for the selected item on the Sequence analysis page.
 
 All other items get no gene preview, whatever their name. This includes folders and remote
 (SFTP) and trashed `.ab1` files.
@@ -270,7 +270,7 @@ Consequences:
    automatically. A change that only affects **`sample_id`** does not, so bump
    `ANALYSIS_VERSION` in `batch.rs`.
 4. For a new gene, add the `Ab1Gene` variant and its `label()`, the arm in `align_ab1`, the
-   `species_call` rule if needed, the `Item` predicate and the preview branch in `app.rs`.
+   `species_call` rule if needed, the `Item` predicate and the branch in `App::sequence_view`.
 
 ## FASTQ file names (TB Profiler)
 

@@ -22,13 +22,6 @@ jobs:
           submodules: recursive
       - run: sudo apt-get update; sudo apt-get install -y libclang-dev libdbus-1-dev libglib2.0-dev libxkbcommon-dev pkg-config
       - run: rustup update stable && rustup default stable
-      # build.rs downloads these from NCBI when missing. The cache is saved only when the job
-      # succeeds.
-      - name: Cache NCBI-fetched sequences
-        uses: actions/cache@v4
-        with:
-          path: res/sequences/myco_*.fasta
-          key: ci-ncbi-seqs-${{ hashFiles('build.rs', 'res/sequences/sequences.toml') }}
       - run: cargo test --verbose --no-default-features
       - run: cargo test --verbose
       - run: cargo test --verbose --all-features

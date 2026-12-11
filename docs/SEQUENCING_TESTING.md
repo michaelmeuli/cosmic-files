@@ -20,10 +20,9 @@ The tests embed the reference data at compile time, so they need everything a bu
 |---|---|
 | `NCBI_API_KEY` set | [build.rs](../build.rs) stops without it |
 | ntm-db submodule checked out (`git submodule update --init`) | Reference sequences and `variants.csv` catalogues |
-| Network, if a `res/sequences/myco_*.fasta` file is missing or empty | These files are gitignored and downloaded by the build |
+| Network, only if a `res/sequences/myco_*.fasta` file is missing or empty | The build downloads it again |
 
-A failed download only prints a build warning. Because the `myco_*.fasta` files are not committed,
-two machines can test against different NCBI references, depending on when each downloaded them.
+The `myco_*.fasta` files are committed, so every machine tests against the same NCBI references.
 See [NCBI.md](NCBI.md#5-pitfalls).
 
 ## 2. Run the automated tests
@@ -38,8 +37,8 @@ just test                                       # the whole crate
 The `sequencing` filter matches test paths, so it also selects the tests of
 [item/sequencing.rs](../src/item/sequencing.rs) (the preview side).
 
-Result on 2026-11-30 (Windows, default features), for the whole crate: **230 passed, 0 failed,
-3 ignored**, with a test run time of about 3 minutes after compiling.
+The whole crate takes a few minutes to run after compiling. Four tests are ignored by default
+(section 6).
 
 ## 3. How the tests are organised
 
@@ -47,27 +46,33 @@ All tests are unit tests in a `#[cfg(test)]` module at the end of the file they 
 reach private functions. The module has no separate `tests/` directory and no committed `.ab1`
 files.
 
-| File | Tests | Covers |
-|---|---:|---|
-| [mod.rs](../src/sequencing/mod.rs) | 27 | ABIF parsing (including damaged headers), reverse complement, end trimming, FASTA headers, reference pools, per-source truncation, SNP reference choice, PDF text helpers |
-| [pnca.rs](../src/sequencing/pnca.rs) | 26 | WHO catalogue parsing, codon and position mapping, substitutions, indels, mixed and unresolved basecalls, serde |
-| [batch.rs](../src/sequencing/batch.rs) | 19 | Species naming from hits, combined verdict, report age filter, rare-mutation CSV, in-memory and disk cache preload |
-| [rpob.rs](../src/sequencing/rpob.rs) | 18 | Reference pools, H37Rv coordinates, RRDR codons and indels, susceptible only with full coverage, species flag |
-| [rrs_mtb.rs](../src/sequencing/rrs_mtb.rs) | 15 | Mtb rrs positions, both strands, mixed calls, deletions, interim and uncertain variants |
-| [rrl_mtb.rs](../src/sequencing/rrl_mtb.rs) | 13 | Linezolid alleles, protocol double mutations, insertions, deletions, uncovered sites |
-| [disk_cache.rs](../src/sequencing/disk_cache.rs) | 12 | Round trip, staleness, analysis version, pruning, corrupt file and damaged page, buffered writes, busy database, reading during a write |
-| [hsp65.rs](../src/sequencing/hsp65.rs) | 8 | Species identification, primer trimming, accessions, ties |
-| [microsynth.rs](../src/sequencing/microsynth.rs) | 8 (1 ignored) | Login error detection, file filters, overwrite rules, zip extraction |
-| [rrs.rs](../src/sequencing/rrs.rs) | 7 | Aminoglycoside SNP calls, coverage and deletions, catalogue integrity |
-| [rrl.rs](../src/sequencing/rrl.rs) | 6 | Positions 2058/2059, alignment fallback, mixed calls, display window |
-| [ab1_filename.rs](../src/sequencing/ab1_filename.rs) | 5 | Lab numbers, gene dispatch, rpoB regions, real file names (`routine_corpus`) |
-| [email_notify.rs](../src/sequencing/email_notify.rs) | 5 (2 ignored) | Configuration check, message and attachments, bad recipient |
-| [erm41.rs](../src/sequencing/erm41.rs) | 5 | HGVS parsing, catalogue sites, loss of function, primer sites, ambiguous position 28 |
-| [kansasii_align_pdf.rs](../src/sequencing/kansasii_align_pdf.rs) | 5 | Projection of hits onto the read, orientation, status, PDF build |
-| [rrs3end.rs](../src/sequencing/rrs3end.rs) | 5 | Position 1248 in both orientations, anchors, resistance SNPs |
-| [item/sequencing.rs](../src/item/sequencing.rs) | 8 | File reading, which files get a gene preview, 16S sibling lookup, verdict texts |
+| File | Covers |
+|---|---|
+| [mod.rs](../src/sequencing/mod.rs) | ABIF parsing (including damaged headers), reverse complement, end trimming, FASTA headers, reference pools, per-source truncation, cache filter, SNP reference choice, report and new-files text, PDF text helpers |
+| [pnca.rs](../src/sequencing/pnca.rs) | WHO catalogue parsing, codon and position mapping, substitutions, indels, mixed and unresolved basecalls, serde |
+| [batch.rs](../src/sequencing/batch.rs) | Species naming from hits (complexes, *M. avium*, *M. intracellulare* and position 403), combined verdict, poor reads, report age filter, rare-mutation CSV, in-memory and disk cache preload |
+| [rpob.rs](../src/sequencing/rpob.rs) | Reference pools, H37Rv coordinates, RRDR codons and indels, susceptible only with full coverage, species flag |
+| [rrs_mtb.rs](../src/sequencing/rrs_mtb.rs) | Mtb rrs positions, both strands, mixed calls, deletions, interim and uncertain variants |
+| [rrl_mtb.rs](../src/sequencing/rrl_mtb.rs) | Linezolid alleles, protocol double mutations, insertions, deletions, uncovered sites |
+| [rrs.rs](../src/sequencing/rrs.rs) | Aminoglycoside SNP calls, coverage and deletions, catalogue integrity, position 403 |
+| [disk_cache.rs](../src/sequencing/disk_cache.rs) | Round trip, staleness, analysis version, pruning, corrupt file and damaged page, buffered writes, busy database, reading during a write |
+| [microsynth.rs](../src/sequencing/microsynth.rs) | Login error detection, file filters, overwrite rules, zip extraction, pending list; one live test (ignored) |
+| [hsp65.rs](../src/sequencing/hsp65.rs) | Species identification, primer trimming, accessions, ties |
+| [rrl.rs](../src/sequencing/rrl.rs) | Positions 2058/2059, alignment fallback, mixed calls, display window |
+| [kansasii_align_pdf.rs](../src/sequencing/kansasii_align_pdf.rs) | Projection of hits onto the read, orientation, status, PDF build |
+| [erm41.rs](../src/sequencing/erm41.rs) | HGVS parsing, catalogue sites, loss of function, primer sites, ambiguous position 28 |
+| [ab1_filename.rs](../src/sequencing/ab1_filename.rs) | Lab numbers, gene dispatch, rpoB regions, real file names (`routine_corpus`) |
+| [rrs3end.rs](../src/sequencing/rrs3end.rs) | Position 1248 in both orientations, anchors, resistance SNPs |
+| [report_outbox.rs](../src/sequencing/report_outbox.rs) | What is sent: nothing without new files, which PDFs go along, the ntfy text |
+| [email_notify.rs](../src/sequencing/email_notify.rs) | Configuration check, message and attachments, bad recipient; two live tests (ignored) |
+| [blast.rs](../src/sequencing/blast.rs) | BLAST URL and POST page, rejection of non-AB1 files |
+| [ntfy_notify.rs](../src/sequencing/ntfy_notify.rs) | Warned rows, timeout of a silent server |
+| [tb_data.rs](../src/sequencing/tb_data.rs) | Sample names of TB-Profiler results |
+| [alignment_pdf/](../src/sequencing/alignment_pdf/mod.rs) | Merging pairwise alignments, trace mapping, flagged sites per gene, year subfolders, no overwriting, concurrent exports; one test on real files (ignored) |
+| [item/sequencing.rs](../src/item/sequencing.rs) | File reading, which files get a gene preview, 16S sibling lookup, verdict texts |
 
-These files have no tests of their own: `bed.rs`, `serde_helpers.rs` and `tb_data.rs`.
+These files have no tests of their own: `bed.rs` and `serde_helpers.rs`. Count the current tests
+with `cargo test -p cosmic-files -- sequencing --list`.
 
 ## 4. Test data and techniques
 
@@ -109,9 +114,12 @@ What else a change requires (`ANALYSIS_VERSION`, documentation) is in
 ## 6. Live tests (opt-in)
 
 Three tests are `#[ignore]`d because they contact real servers. They use the saved app
-configuration or environment variables, and passwords from the OS keyring.
+configuration or environment variables, and passwords from the OS keyring. A fourth,
+`export_real_files` in `alignment_pdf/tests.rs`, needs real AB1 files: it exports the PDFs of
+the files in `ALIGNMENT_AB1_DIR` whose names contain one of the comma-separated
+`ALIGNMENT_AB1_FILTER` parts into `ALIGNMENT_OUT_DIR`, for looking at.
 
-> **Run them by name.** `cargo test -- --ignored` without a name runs all three, including the
+> **Run them by name.** `cargo test -- --ignored` without a name runs all of them, including the
 > one that **sends a real email**.
 
 | Test | Effect | Needs |
@@ -163,10 +171,9 @@ Then:
 
 Nothing compares the manifest with the analysis automatically.
 
-The script's `short_read` and `low_identity` rows describe app behaviour that may be out of date:
-`low_identity` mentions a 98 % threshold, while the app uses 96 % (`MIN_SEQ_ID_IDENTITY`). The
-read it generates has about 96 % identity by construction, so it may not show the "below 96%"
-button.
+The `short_read` row is a poor read (under 100 bases): no result in the pane, and a `POOR READ`
+row in the report. The `low_identity` read has about 93 % identity, so the pane says no
+alignment reaches 96 % and offers **Show alignments below 96% identity**.
 
 For a single read from any FASTA entry, use
 [make_synthetic_ab1.ps1](../scripts/make_synthetic_ab1.ps1) (example in its header). The file name
@@ -178,11 +185,11 @@ decides the gene, see [FILENAME_PARSING.md](FILENAME_PARSING.md).
 requests. On Ubuntu it checks out the submodules and runs `cargo test` with no default features,
 default features and all features.
 
-- The repository secret `NCBI_API_KEY` must be set. Pull requests from forks do not receive
-  secrets, so their build cannot download the references unless they are already cached.
-- The downloaded `myco_*.fasta` files are cached, keyed on `build.rs` and `sequences.toml`. CI
-  therefore tests against the references of the day the cache was filled. Delete the cache in
-  GitHub to download them again.
+- The repository secret `NCBI_API_KEY` must be set: `build.rs` requires it even when every
+  reference file is committed. Pull requests from forks do not receive secrets, so their build
+  stops.
+- CI tests against the committed `res/sequences/myco_*.fasta` files; nothing is cached or
+  downloaded.
 - `just check` (clippy) and `cargo fmt` are separate local steps; the workflow runs neither.
 
 ## 9. Not covered

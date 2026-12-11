@@ -120,7 +120,9 @@ resistance is not assessed.
 Position **1248** on the 3′ end separates *M. marinum* (A) from *M. ulcerans* (G). It is a
 species marker, not a resistance call. The pane names one of the two only if the sample's 16S
 read points to that pair. The base is read between both anchors (no mismatch, either
-orientation); the chromatogram window uses the same search. Anchors found with an `N` or a mixed
+orientation). The chromatogram window allows up to two anchor mismatches
+([PREVIEWS.md](PREVIEWS.md#5-chromatogram-views)), so it can show a trace where the call found
+no anchors. Anchors found with an `N` or a mixed
 basecall between them give `Position 1248 undetermined`; anchors not found give no 1248 call
 (an empty CSV cell).
 

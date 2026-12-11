@@ -11,8 +11,8 @@ commands are for PowerShell.
 
 ## 1. Set `NCBI_API_KEY` permanently
 
-[`build.rs`](../build.rs) downloads reference sequences from NCBI and stops without this
-variable. It is needed only to **build** the program, not to run the released `.exe`.
+[`build.rs`](../build.rs) stops without this variable. It uses it to download a reference file
+from NCBI when one is missing; the files are committed, so normally nothing is downloaded. It is needed only to **build** the program, not to run the released `.exe`.
 
 **Get a key:** sign in at [NCBI](https://account.ncbi.nlm.nih.gov/settings/) and create one under
 "API Key Management" in the account settings.
@@ -66,7 +66,7 @@ stay as they are.
 
 ## 3. Make a release
 
-Pushing a tag that starts with `v` runs
+Pushing a tag that starts with `tbprofiler-v` runs
 [`release-windows.yml`](../.github/workflows/release-windows.yml). The workflow builds
 `cosmic-files.exe` on GitHub and attaches it to a GitHub Release for that tag.
 
@@ -101,44 +101,41 @@ Run the commands in the repository root.
 4. **Choose the tag name.** List the latest tags and the commits since the last one:
 
    ```powershell
-   git tag --sort=-creatordate | Select-Object -First 5
-   git log --oneline "$(git describe --tags --abbrev=0)..HEAD"
+   git tag --list "tbprofiler-v*" --sort=-creatordate | Select-Object -First 5
+   git log --oneline "$(git describe --tags --abbrev=0 --match 'tbprofiler-v*')..HEAD"
    ```
 
-5. **Tag the commit and push the tag.** Replace `v0.5` with the new name.
+   Only `tbprofiler-v*` tags start a release. The older `v*` tags (up to `v0.5.4`) no longer do.
+
+5. **Tag the commit and push the tag.** Replace `tbprofiler-v0.2.0` with the new name.
 
    ```powershell
-   git tag v0.5
-   git push origin v0.5
+   git tag tbprofiler-v0.2.0
+   git push origin tbprofiler-v0.2.0
    ```
 
 6. **Check the result.**
    - [Actions](https://github.com/michaelmeuli/cosmic-files/actions): the **Release Windows** run
-     passed. Search its build log for `fetch_myco: failed` (see
-     [Reference sequences](#reference-sequences)).
+     passed.
    - [Releases](https://github.com/michaelmeuli/cosmic-files/releases): `cosmic-files.exe` is
      attached to the new release. Download it and open a few `.ab1` files.
 
 ### Reference sequences
 
-The `res/sequences/myco_*.fasta` files are not in the repository. The release build downloads them
-from NCBI each time, so:
-
-- The references in a release can differ from those in your local build, which keeps the files it
-  already has.
-- **A failed download does not necessarily fail the build.** `build.rs` only prints a
-  `cargo:warning` starting with `fetch_myco: failed`, so a release can be published with
-  references missing. If the log shows one, re-run the workflow, which replaces the uploaded
-  `.exe`.
-
-The GTDB amplicon references in `res/sequences/references/` are committed, so the release uses the
-tagged versions. See [REFERENCES.md](REFERENCES.md).
+The NCBI references (`res/sequences/myco_*.fasta`) and the GTDB amplicon references
+(`res/sequences/references/`) are committed, so a release uses the versions of the tagged commit
+and nothing is downloaded. The build still needs `NCBI_API_KEY`, because `build.rs` checks for it
+first. See [REFERENCES.md](REFERENCES.md).
 
 ### Version numbers
 
 Tag names are independent of `version` in [`Cargo.toml`](../Cargo.toml), which comes from upstream
 COSMIC. For example, tag `v0.4.0.3` was built with version `1.3.0`. A release needs no change to
 `Cargo.toml` or `debian/changelog`.
+
+The About page shows the fork's own version, which `build.rs` takes from
+`git describe --tags --match "tbprofiler-v*"` (the environment variable `FORK_VERSION` overrides
+it).
 
 ### If the build fails
 
@@ -151,8 +148,8 @@ COSMIC. For example, tag `v0.4.0.3` was built with version `1.3.0`. A release ne
 To reuse a tag name instead, delete the tag locally and on GitHub, then repeat step 5:
 
 ```powershell
-git tag -d v0.5
-git push origin --delete v0.5
+git tag -d tbprofiler-v0.2.0
+git push origin --delete tbprofiler-v0.2.0
 ```
 
 Do this only for a tag whose release nobody has downloaded.
@@ -164,7 +161,7 @@ has to be started on your PC.
 
 | Workflow (file) | Triggered by | What it does |
 |---|---|---|
-| **Release Windows** ([`release-windows.yml`](../.github/workflows/release-windows.yml)) | Pushing a tag `v*` | Builds the Windows `.exe` and publishes the release |
+| **Release Windows** ([`release-windows.yml`](../.github/workflows/release-windows.yml)) | Pushing a tag `tbprofiler-v*` | Builds the Windows `.exe` and publishes the release |
 | **Cargo Build & Test** ([`ci.yml`](../.github/workflows/ci.yml)) | Push to `tbprofiler` or `master`; pull requests | Runs `cargo test` on Ubuntu with no, default and all features |
 | **Deploy cargo doc to GitHub Pages** ([`docs.yml`](../.github/workflows/docs.yml)) | Push to `tbprofiler`; manual start | Builds the code documentation and publishes it |
 | **Require Checklist** ([`require-checklist.yml`](../.github/workflows/require-checklist.yml)) | Pull request opened, edited or updated | Fails unless the description has a checklist with its items ticked |
@@ -176,7 +173,7 @@ So in daily work:
 |---|---|
 | `git commit` | nothing |
 | `git push origin tbprofiler` | Cargo Build & Test, documentation |
-| `git push origin v0.5` | Release Windows |
+| `git push origin tbprofiler-v0.2.0` | Release Windows |
 | Push to another branch without a pull request | nothing |
 | Open or update a pull request | Cargo Build & Test, Require Checklist, Validate .desktop files |
 
@@ -190,7 +187,8 @@ So in daily work:
 
 ### What the release workflow does
 
-1. Checks out the tagged commit with its submodules (`res/sequences/ntm-db`).
+1. Checks out the tagged commit with its submodules (`res/sequences/ntm-db`) and the full
+   history, which `git describe` needs for the fork version on the About page.
 2. Adds `#![windows_subsystem = "windows"]` to `src/main.rs`, so the released `.exe` opens no
    console window. Its logs are lost unless redirected (see [LOGGING.md](LOGGING.md)).
 3. Runs `cargo build --release` with the default features and the `NCBI_API_KEY` repository

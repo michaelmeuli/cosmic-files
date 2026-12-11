@@ -104,7 +104,9 @@ For how to read the PDFs, see [REPORTS.md](REPORTS.md#3-new-microsynth-files) an
 [AB1_REPORT_CALLS.md](AB1_REPORT_CALLS.md).
 
 Both new-files PDFs are saved next to the susceptibility report PDF **before** sending, also when
-nothing is configured. The next report of this kind overwrites them.
+nothing is configured. The next report of this kind overwrites them. With **Open new-files report
+after Microsynth download** on, the new-files PDF is also opened on the PC
+([CONFIGURATION.md](CONFIGURATION.md#microsynth-download-feature-russh)).
 
 ### 3.4 Configuration
 
@@ -154,11 +156,12 @@ A failed email is **not retried**. The PDFs stay on disk and can be sent by hand
 | Invalid sender or recipient address | Not sent to anyone | `email failed: invalid … address` |
 | Connection, TLS or login error | Not sent | `email failed: …` |
 | Scan failed or returned no records | Files kept for the next scan | `reports left unchanged` or `kept for the next scan` |
-| App closed before the files were reported | Never reported | none |
+| App closed before the files were reported | Reported by the first scan after the restart | none |
 | Scan path changed while it was being scanned | Files of that scan are not reported | `results discarded, rescanning` (info) |
 
-The list of files waiting to be reported is held in memory only. After a restart, files that were
-already downloaded are not new any more.
+The files waiting to be reported are also listed in `.microsynth_pending.json` in the scan
+directory, so a restart between the download and the report does not lose them
+([SCAN_SCHEDULING.md](SCAN_SCHEDULING.md#scan-scanab1directory)).
 
 ## 4. ntfy push
 
@@ -258,7 +261,8 @@ The Windows release `.exe` has no console: redirect its output to a file as desc
 |---|---|
 | No email | Did the sync download new files (`microsynth: sync done (… .ab1 written …)`)? Are host, sender and recipient set? Is the password saved? |
 | Email lacks some new files | They belong to an older order, are older than the report age limit, have no recognised gene, or are below 96 % identity without being a poor read |
-| No alignment PDF | No new hsp65 read in the *M. kansasii* complex |
+| No `kansasii_complex_alignment.pdf` | No new hsp65 read in the *M. kansasii* complex |
+| No per-read alignment PDFs | The folder settings are empty, or the reads are poor, below 96 % or have no gene ([REPORTS.md](REPORTS.md#4-alignment-pdfs)) |
 | No push | Is the topic set and spelled as subscribed? Is a scan directory set? |
 | Push shows only `attachment.txt` | Expected for a body over 4096 bytes (section 4.2); tap it to read |
 | Push lacks the PDFs | Expected: they go by email only |
