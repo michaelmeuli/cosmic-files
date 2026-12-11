@@ -29,6 +29,8 @@ SEQ = ROOT / "res" / "sequences"
 # --- sequences ---------------------------------------------------------------------------------
 
 BASES = "TCAG"
+# Mixed basecalls: two half-height peaks (the bases are listed for the trace channels).
+IUPAC = {"R": "AG", "Y": "CT", "K": "GT", "M": "AC", "S": "CG", "W": "AT"}
 AMINO = "FFLLSSSSYY**CC*WLLLLPPPPHHQQRRRRIIIMTTTTNNKKSSRRVVVVAAAADDEEGGGG"
 CODONS = {a + b + c: AMINO[16 * i + 4 * j + k]
           for i, a in enumerate(BASES)
@@ -119,8 +121,14 @@ def ab1_bytes(seq):
         for s in range(max(0, center - 10), min(scans, center + 11)):
             v = height * math.exp(-((s - center) ** 2) / (2 * sigma ** 2))
             for c in order:
-                # An N has all four channels at the same medium height.
-                weight = 0.35 if base == "N" else (1.0 if c == base else 0.04)
+                # An N has all four channels at the same medium height; a mixed call two
+                # channels at half height.
+                if base == "N":
+                    weight = 0.35
+                elif base in IUPAC:
+                    weight = 0.5 if c in IUPAC[base] else 0.04
+                else:
+                    weight = 1.0 if c == base else 0.04
                 traces[c][s] = min(32767, traces[c][s] + round(v * weight))
 
     tags = []  # (name, number, element type, element size, element count, payload)
@@ -340,6 +348,151 @@ def rrs16s_cases(cases):
               pane="amikacin SNP block in the 16S pane")
 
 
+RRS403_ANCHOR_L = "CTTTCACCATCGACGAAGGT"  # src/sequencing/mod.rs
+RRS403_ANCHOR_R = "CGGGTTTTCTCGGATTGACG"
+
+
+def rrs403_cases(cases):
+    """16S position 403: M. intracellulare subsp. chimaera (T) / intracellulare (C) / MAC."""
+    header, seq = amplicon("16S_Mbak283f_Mbak264r", "Mycobacterium intracellulare")
+    left = seq.index(RRS403_ANCHOR_L)
+    at = left + len(RRS403_ANCHOR_L)  # 0-based index of position 403
+    assert seq[at + 1:at + 1 + len(RRS403_ANCHOR_R)] == RRS403_ANCHOR_R
+    assert seq[at] == "C"
+
+    def edit(base):
+        return seq[:at] + base + seq[at + 1:]
+
+    heading = "'16S position 403 = {}' with chromatogram; "
+    chimaera = "M. intracellulare subsp. chimaera"
+    mac = "M. avium complex (MAC)"
+
+    def add(case, read, top, pane):
+        cases.add("Mbak14", case, read, gene="16S", ref=header, top=top, pane=pane)
+
+    # C403 can't give "subsp. intracellulare": every M. intracellulare 16S reference (NCBI and
+    # GTDB) is identical to an M. paraintracellulare one, so the top hits always mix species.
+    add("intracellulare_C403", seq, "paraintracellulare",
+        heading.format("C") + f"NCBI and GTDB: {mac} (tie with M. paraintracellulare)")
+    add("chimaera_T403", edit("T"), "intracellulare",
+        heading.format("T") + f"NCBI and GTDB: {chimaera}")
+    add("chimaera_T403_revcomp", revcomp(edit("T")), "intracellulare",
+        heading.format("T") + f"chromatogram marked reverse complement; {chimaera}")
+    add("intracellulare_N403", edit("N"), "paraintracellulare",
+        heading.format("undetermined") + f"NCBI and GTDB: {mac}")
+    for alt in "AG":
+        add(f"intracellulare_{alt}403", edit(alt), "paraintracellulare",
+            heading.format(alt) + f"NCBI and GTDB: {mac}")
+    anchor = seq[:left + 5] + ("A" if seq[left + 5] != "A" else "C") + seq[left + 6:]
+    add("intracellulare_anchor_mismatch", anchor, "paraintracellulare",
+        "exact anchor lost: no 403 call, but the chromatogram window is still shown; " + mac)
+
+
+def uncertain_snv(gene, seq, first, last, skip=()):
+    """First catalogued `gene` substitution between H37Rv nt `first` and `last` whose only
+    confidence is "Uncertain significance", outside `skip`: (name, position, wt, alt)."""
+    confs = {}
+    for name, conf in catalogue(gene):
+        if conf:
+            confs.setdefault(name, set()).add(conf)
+    found = []
+    for name, c in confs.items():
+        m = re.fullmatch(r"n\.(\d+)([ACGT])>([ACGT])", name)
+        if m and c == {"Uncertain significance"} and first <= int(m[1]) <= last \
+                and int(m[1]) not in skip and seq[int(m[1]) - 1] == m[2]:
+            found.append((int(m[1]), m[2], m[3]))
+    pos, wt, alt = min(found)
+    return f"{wt}{pos}{alt}", pos, wt, alt
+
+
+def rrl_mtb_cases(cases):
+    """M. tuberculosis 23S (SP1 F / SP2 R mod), linezolid: resistant or no verdict, never S."""
+    header, h37rv = single("rrl/rrl_h37rv.fasta")
+    first, last = 2199, 2926  # the SP1 F / SP2 R mod product on H37Rv rrl
+    tb = "Mycobacterium tuberculosis"
+
+    def add(case, full, window=True, **expect):
+        read = full[first - 1:last + len(full) - len(h37rv)] if window else full
+        cases.add("SP1F", case, read, gene="rrl Mtb", ref=header, top="tuberculosis",
+                  sibling=tb, **expect)
+
+    def edit(*changes):
+        seq = h37rv
+        for pos, wt, alt in changes:
+            seq = sub(seq, pos, wt, alt)
+        return seq
+
+    add("wildtype", h37rv,
+        pane="'no resistance mutation found', no susceptible verdict; all 11 sites read")
+    for pos, wt, alt, ecoli, sources in [
+        (2814, "G", "T", "G2576T", "WHO interim, protocol 32.43604"),
+        (2270, "G", "T", "G2032T", "WHO interim"),
+        (2689, "A", "T", "A2451T", "WHO interim"),
+        (2742, "T", "G", "U2504G", "protocol 32.43604"),
+    ]:
+        add(f"{wt}{pos}{alt}", edit((pos, wt, alt)), verdict="R",
+            calls=f"{wt}{pos}{alt} ({sources}", pane=f"linezolid resistance (E. coli {ecoli})")
+    add("double_G2270A_C2737A", edit((2270, "G", "A"), (2737, "C", "A")), verdict="R",
+        calls="G2270A (part of a double mutation;C2737A (part of a double mutation",
+        pane="statement: 'G2270A + C2737A (protocol 32.43604, double mutation)'")
+    add("half_pair_G2270A", edit((2270, "G", "A")), verdict="-",
+        calls="part of a double mutation",
+        pane="one half of a protocol pair only: no verdict")
+    i = 2269  # n.2269_2270insT: a T before 0-based index 2269
+    add("insertion_2269_2270insT", h37rv[:i] + "T" + h37rv[i:], verdict="R",
+        calls="n.2269_2270insT (WHO interim)", pane="catalogued insertion")
+    add("mixed_G2814K", edit((2814, "G", "K")), verdict="R", calls="G2814K (mixed G/T",
+        pane="resistance resting on a mixed basecall: warning shown")
+    add("N2814", edit((2814, "G", "N")), verdict="-",
+        pane="site 2814 not read: named in the statement, no verdict")
+    name, pos, wt, alt = uncertain_snv("rrl", h37rv, first + 20, last - 20)
+    add(f"{name}_uncertain", edit((pos, wt, alt)), verdict="-",
+        calls=f"{name} (uncertain significance", pane="uncertain-significance allele listed")
+    add("G2814T_revcomp", revcomp(edit((2814, "G", "T"))[first - 1:last]), window=False,
+        verdict="R", calls="G2814T", pane="reverse strand")
+    h, s = amplicon("23S_SP1F_SP2Rmod", "Mycobacterium kansasii")
+    cases.add("SP1F", "kansasii_not_tuberculosis", s, gene="rrl Mtb", ref=h, top="kansas",
+              sibling="Mycobacterium kansasii", verdict="-",
+              calls="uncertain significance;catalogue not validated for this species",
+              pane="species warning: catalogue only validated for the M. tuberculosis complex")
+
+
+def rrs_mtb_cases(cases):
+    """M. tuberculosis rrs (#289 / #261): amikacin, kanamycin, capreomycin; R or no verdict."""
+    header, h37rv = single("rrs/rrs_h37rv.fasta")
+    first, last = 1324, 1535  # the #289 / #261 product on H37Rv rrs
+    tb = "Mycobacterium tuberculosis"
+
+    def add(case, full, window=True, **expect):
+        read = full[first - 1:last] if window else full
+        cases.add("#289", case, read, gene="rrs Mtb", ref=header, top="tuberculosis",
+                  sibling=tb, **expect)
+
+    add("wildtype", h37rv,
+        pane="'no resistance mutation found', no susceptible verdict; 5 sites read")
+    for pos, wt, alt, ecoli, tag in [
+        (1401, "A", "G", "A1408G", "A1401G (amikacin, capreomycin, kanamycin"),
+        (1484, "G", "T", "G1491T", "G1484T (amikacin, capreomycin, kanamycin"),
+    ]:
+        add(f"{wt}{pos}{alt}", sub(h37rv, pos, wt, alt), verdict="R", calls=tag,
+            pane=f"aminoglycoside resistance (E. coli {ecoli})")
+    # M. triviale carries T1402 in its own rrs, so it becomes the top hit here.
+    cases.add("#289", "C1402T", sub(h37rv, 1402, "C", "T")[first - 1:last], gene="rrs Mtb",
+              ref=header, top="triviale", sibling=tb, verdict="R",
+              calls="C1402T (amikacin (interim), capreomycin, kanamycin (interim)",
+              pane="resistant, plus 'catalogue not validated' (top hit M. triviale)")
+    add("mixed_A1401R", sub(h37rv, 1401, "A", "R"), verdict="R", calls="A1401R (mixed A/G",
+        pane="resistance resting on a mixed basecall: warning shown")
+    add("N1401", sub(h37rv, 1401, "A", "N"), verdict="-",
+        pane="site 1401 not read, no verdict")
+    name, pos, wt, alt = uncertain_snv("rrs", h37rv, first + 20, last - 20,
+                                       skip=(1401, 1402, 1403, 1483, 1484))
+    add(f"{name}_uncertain", sub(h37rv, pos, wt, alt), verdict="-", calls=name,
+        pane="uncertain-significance allele listed, no verdict")
+    add("A1401G_revcomp", revcomp(sub(h37rv, 1401, "A", "G")[first - 1:last]), window=False,
+        verdict="R", calls="A1401G", pane="reverse strand")
+
+
 def hsp65_cases(cases):
     header, seq = amplicon("hsp65_TB11_TB12", "Mycobacterium kansasii")
     cases.add("hsp65_TB-11", "kansasii", seq, gene="hsp65", ref=header, top="kansasii",
@@ -497,14 +650,19 @@ def pnca_cases(cases):
             else "canettii reference")
 
 
-def pnca_catalogue():
-    """(mutation, confidence) rows of the pncA codon substitutions in the WHO catalogue."""
+def catalogue(gene):
+    """(mutation, confidence) rows of `gene` in the WHO catalogue (tbprofiler/mutations.csv)."""
     import csv
 
     with open(ROOT / "tbprofiler" / "mutations.csv", newline="", encoding="utf-8") as f:
         for row in csv.DictReader(f):
-            if row["Gene"] == "pncA":
+            if row["Gene"] == gene:
                 yield row["Mutation"], row["confidence"]
+
+
+def pnca_catalogue():
+    """(mutation, confidence) rows of the pncA codon substitutions in the WHO catalogue."""
+    return catalogue("pncA")
 
 
 def pnca_codons(seq, flank):
@@ -574,8 +732,9 @@ def main():
     out = parser.parse_args().out
 
     cases = Cases()
-    for build in (erm41_cases, rrl_cases, rrs3end_cases, rrs16s_cases, hsp65_cases,
-                  rpob_cases, pnca_cases, fallback_cases):
+    for build in (erm41_cases, rrl_cases, rrl_mtb_cases, rrs3end_cases, rrs16s_cases,
+                  rrs403_cases, rrs_mtb_cases, hsp65_cases, rpob_cases, pnca_cases,
+                  fallback_cases):
         build(cases)
 
     out.mkdir(parents=True, exist_ok=True)
