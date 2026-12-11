@@ -3413,7 +3413,7 @@ impl Application for App {
             .name(fl!("cosmic-files"))
             .icon(icon::from_name(Self::APP_ID))
             .version(format!(
-                "{} (tbprofiler {FORK_VERSION})",
+                "{} ({FORK_VERSION})",
                 env!("CARGO_PKG_VERSION")
             ))
             .author("System76")
