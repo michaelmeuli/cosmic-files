@@ -172,7 +172,11 @@ fn draw_gene_map(pdf: &mut Pdf, model: &Model) {
     for f in &model.features {
         let x = x_of(f.start);
         let w = (x_of(f.end) - x).max(0.6);
-        pdf.rect(x, bar_y + 1.0, w, 2.0, feature_colour(f.kind));
+        if f.kind == FeatureKind::Gene {
+            gene_arrow(pdf, x, x + w, bar_y + 1.0, 2.0, feature_colour(f.kind));
+        } else {
+            pdf.rect(x, bar_y + 1.0, w, 2.0, feature_colour(f.kind));
+        }
     }
     // The covered stretch.
     let x = x_of(lo);
@@ -204,7 +208,11 @@ fn draw_gene_map(pdf: &mut Pdf, model: &Model) {
     let mut x = MARGIN;
     for f in &model.features {
         let name = ascii_text(&f.name);
-        pdf.rect(x, pdf.y, 3.0, 2.0, feature_colour(f.kind));
+        if f.kind == FeatureKind::Gene {
+            gene_arrow(pdf, x, x + 3.0, pdf.y + 0.4, 1.2, feature_colour(f.kind));
+        } else {
+            pdf.rect(x, pdf.y, 3.0, 2.0, feature_colour(f.kind));
+        }
         pdf.text(&name, 6.0, x + 4.0, pdf.y, &pdf.sans);
         x += 8.0 + sans_width(&name, 6.0);
     }
@@ -219,6 +227,18 @@ fn draw_gene_map(pdf: &mut Pdf, model: &Model) {
         &pdf.sans,
     );
     pdf.y += 6.0;
+}
+
+/// A gene from `x0` to `x1` as a right-pointing arrow: a shaft `h` mm high with its top at
+/// `y_top`, and a head at the 3' end that stands out 0.7 h above and below it.
+fn gene_arrow(pdf: &Pdf, x0: f32, x1: f32, y_top: f32, h: f32, rgb: Colour) {
+    let head = (h * 1.25).min(x1 - x0);
+    let neck = x1 - head;
+    let (top, bottom, mid) = (y_top - 0.35 * h, y_top + 1.35 * h, y_top + 0.5 * h);
+    if neck > x0 {
+        pdf.rect(x0, y_top, neck - x0, h, rgb);
+    }
+    pdf.fill_shape(&[(neck, top), (x1, mid), (neck, bottom)], rgb);
 }
 
 /// The columns a site spans within the block starting at `first`, as `(from, to)` inclusive.
