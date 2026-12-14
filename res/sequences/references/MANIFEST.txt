@@ -1,12 +1,9 @@
-date:    2026-12-14T11:59:55+01:00
-host:    u24-cva0ls0-514
-user:    mimeul
-repo:    cosmic-seq
-commit:  c5fed3c08c5e22240b21ce154aa130c01358da91 (clean)
-script:  scripts/05_export_cosmic_files.py
-env:     env_cosmic (conda list sha256 822d7876f477)
+tool:    cosmic-refs 0.1.0
+commit:  a3caa8202dc11991677d3b5fbba1bc69d780d6f4 (clean)
+date:    2026-12-14T13:43:36Z
+command: cosmic-refs export --fasta res/sequences/references --species-groups cosmic-refs/tests/golden/species_groups/species_groups.tsv
 inputs:
-  /shares/sander.imm.uzh/MM/kansasii/output/cosmic-seq/results/references/fasta
-  /shares/sander.imm.uzh/MM/kansasii/output/cosmic-seq/results/species_groups/species_groups.tsv
-  /shares/sander.imm.uzh/MM/kansasii/repos/cosmic-seq/primers.tsv
-  /shares/sander.imm.uzh/MM/kansasii/repos/cosmic-seq/amplicons.tsv
+  cosmic-refs/data/primers.tsv
+  cosmic-refs/data/amplicons.tsv
+  res/sequences/references
+  cosmic-refs/tests/golden/species_groups/species_groups.tsv
