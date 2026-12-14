@@ -19,7 +19,7 @@ call.
 | Content | Gene sequences from NCBI records and ntm-db genomes | In-silico PCR amplicons of GTDB species-representative genomes |
 | Files | `res/sequences/myco_*.fasta`, `erm41/`, `pnca/`, `rpob/`, `rrs/`, `rrl/`, `hsp65/` | `res/sequences/references/` |
 | In git | yes (committed; `build.rs` downloads a file only when it is missing or empty) | yes (committed) |
-| Updated by | `build.rs` | `scripts/sync_cosmic_seq.py`, run by hand |
+| Updated by | `build.rs` | the `cosmic-refs` crate (`just refs`), run by hand |
 | Length | Mostly longer, partly full genes | Short, only the region between the primers |
 | Used for | Species calls and resistance calls | Species calls |
 | Taxonomy | Names as in the record; split genera such as *Mycobacteroides* occur | GTDB names; *Mycobacterium* includes *Mycobacteroides* and *Mycolicibacterium* |
@@ -120,17 +120,18 @@ always, the type strain.
 
 ### Updating them
 
-Do not edit or copy the files in `references/` by hand. Do a dry run first:
+Do not edit or copy the files in `references/` by hand. The workspace crate `cosmic-refs`
+writes them (it is replacing cosmic-seq, see `docs/COSMIC_REFS_PLAN.md`). Do a dry run first:
 
 ```powershell
-uv run --no-project python scripts/sync_cosmic_seq.py --dry-run --remote USER@cluster.s3it.uzh.ch:/shares/sander.imm.uzh/MM/kansasii/output/cosmic-seq/results/cosmic_files
+just refs export --dry-run
 ```
 
-Then run it again without `--dry-run` (or use `--from <dir>` for a local copy). The script
-mirrors the bundle, reports changed record counts and refuses to drop a file that a `REF_*`
+Then run it again without `--dry-run`. The export mirrors its source FASTAs, reports changed
+record counts, checks headers, primers and primer ends, and refuses to drop a file that a `REF_*`
 constant embeds. Then rebuild, run `cargo test -- sequencing`, review the diff and commit.
-`references/MANIFEST.txt` records which cosmic-seq commit produced the files. `build.rs` never
-touches this folder.
+`references/MANIFEST.txt` records the tool version, commit and inputs. `build.rs` never touches
+this folder.
 
 ## 5. From hits to a species name
 
@@ -198,7 +199,7 @@ Rules:
 - GCF_003284975.1 (GTDB's *M. europaeum_A*) counts as ungrouped (`UNGROUPED_16S_ACCESSIONS`):
   the stripped suffix would put it in the simiae complex although its 16S matches MAC.
 
-Groups are edited in cosmic-seq (`species_groups.tsv` at its repository root), not here.
+Groups are edited in `cosmic-refs/data/species_groups.tsv` (the curated input), not in the bundle.
 
 ### Which hit carries the resistance calls
 

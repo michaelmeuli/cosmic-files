@@ -54,8 +54,8 @@
 //!    products of one genome);
 //! 5. writes the species → group table `species_groups.tsv` (NCBI species groups plus curated
 //!    complexes), used to name 16S calls by their complex ([`species_group`]);
-//! 6. bundles both for this repository (`scripts/05_export_cosmic_files.py`), copied into
-//!    `res/sequences/references/` by `scripts/sync_cosmic_seq.py`.
+//! 6. bundles both into `res/sequences/references/`. The workspace crate `cosmic-refs` does
+//!    this now (`just refs export`); it is replacing cosmic-seq (`docs/COSMIC_REFS_PLAN.md`).
 //!
 //! `myco_erm41.fasta` is generated at build time but unused; erm41 identification uses
 //! per-subspecies references (`erm41_abscessus_ATCC_19977.fasta`,
@@ -265,8 +265,8 @@ const REF_AMPLICON_PNCA: &str = include_str!("../../res/sequences/references/pnc
 /// NCBI species groups, NCBI genus Mycobacteroides as the chelonae-abscessus complex, NCBI
 /// subgenus Mycolicibacterium (taxid 1866885, label "M. fortuitum complex"), and the curated
 /// kansasii complex; its Corynebacterium and Nocardia rows are unused, see
-/// [`display_description`]), copied here by `scripts/sync_cosmic_seq.py`. Tab-separated, columns
-/// include `label` and `species`; species use GTDB's genus *Mycobacterium*.
+/// [`display_description`]), exported here by `cosmic-refs` (`just refs export`). Tab-separated,
+/// columns include `label` and `species`; species use GTDB's genus *Mycobacterium*.
 const REF_SPECIES_GROUPS: &str = include_str!("../../res/sequences/references/species_groups.tsv");
 
 /// Genera split from *Mycobacterium* in 2018 (Gupta et al.). NCBI uses them, GTDB (and therefore

@@ -194,7 +194,19 @@ Order of work:
   Mycolicibacterium (205 → 241) in `groups.tsv`. **Open for phase 3:** the bundle's `species_groups.tsv` carries
   `ncbi_assemblies`, so exporting a live run changes those 32 rows with no change to any group. It also changes `REF_FINGERPRINT`
   (build.rs hashes every file in `references/` except `primers.tsv`), which empties the users' AB1 disk caches. Ask the user whether to export the golden or a live result, or drop the column from the bundle.
-- [ ] 3 export (bundle identical), `sync_cosmic_seq.py` removed
+- [x] 3 export (bundle identical), `sync_cosmic_seq.py` removed (2026-12-14). **User decision:** the bundle's
+  `species_groups.tsv` drops `ncbi_assemblies`, so NCBI's growing counts no longer touch the bundle or `REF_FINGERPRINT`.
+  The app reads the file by column name, so nothing else changes, and the golden and the live species groups now
+  give the same bundle file. `export.rs`: every step-05 check except the `PRIMERS.md` comparison (decision 2), the
+  include_str! guard of the sync script, writes only changed files (LF; content compared without `\r`), `--dry-run`.
+  `insilico.rs` starts with `encode`/`find_sites` (a full scan, no prefilter) for the binding sites of the unpaired
+  primers; `fasta.rs` reads records. `cosmic-refs export [--fasta DIR] [--species-groups FILE] [--out DIR]` defaults to
+  `work/references/fasta`, `work/species_groups/species_groups.tsv` and `res/sequences/references/`. New `MANIFEST.txt`:
+  tool, commit, UTC date, command, inputs (paths relative to the repository). Test `tests/export.rs`: an export from the
+  bundle's FASTAs plus the golden species groups is identical to the committed bundle apart from `MANIFEST.txt`; all PCR
+  records match both primer ends (as in the cosmic-seq run). Mentions of the sync script updated in CLAUDE.md,
+  docs/MAINTENANCE.md, REFERENCES.md, SEQUENCING_CONSTANTS.md, SUSCEPTIBILITY_REPORT.md and `sequencing/mod.rs` (the
+  "groups are edited in cosmic-seq" lines too, since they had become wrong). The rest of the cosmic-seq wording is phase 6.
 - [ ] 4 in-silico PCR + homology + genome download (full run identical)
 - [ ] 5 app uses the crate's shared code
 - [ ] 6 docs, Windows CI, cosmic-seq retirement handed back to the cluster side
