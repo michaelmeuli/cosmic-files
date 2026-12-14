@@ -144,12 +144,19 @@ fn is_isolated_digits(b: &[u8], start: usize, len: usize) -> bool {
         && b.get(start + len).is_none_or(|c| !c.is_ascii_digit())
 }
 
+/// Two-digit years of the `NNNNNN-YY` lab-number form from this one on are in the 1900s
+/// (`-98` → 1998), earlier ones in the 2000s (`-08` → 2008). Fixed rather than relative to
+/// today, so a file name always gives the same lab number; capillary sequencing files don't
+/// predate 1990.
+const TWO_DIGIT_YEAR_PIVOT: &str = "90";
+
 /// Find the lab number (TNR) in a file stem and return it normalised to 10 digits, together
 /// with the byte range it occupies in `stem`. Forms, tried in this order over the whole stem:
 ///
 /// 1. `YYYYNNNNNN` — 10 digits starting with `20` (2011 onwards);
 /// 2. `YYYY_NNNNNN` / `YYYY NNNNNN` (e.g. `2010_500249`);
-/// 3. `NNNNNN-YY` (e.g. `176104-08` → `2008176104`).
+/// 3. `NNNNNN-YY` (e.g. `176104-08` → `2008176104`, `176104-98` → `1998176104`; see
+///    [`TWO_DIGIT_YEAR_PIVOT`]).
 ///
 /// Six-digit numbers without a year (common before 2011) are not unique across years and are
 /// not returned.
@@ -176,10 +183,13 @@ fn find_lab_number(stem: &str) -> Option<(String, Range<usize>)> {
             && b.get(i + 6) == Some(&b'-')
             && is_isolated_digits(b, i + 7, 2)
     }) {
-        return Some((
-            format!("20{}{}", &stem[i + 7..i + 9], &stem[i..i + 6]),
-            i..i + 9,
-        ));
+        let yy = &stem[i + 7..i + 9];
+        let century = if yy >= TWO_DIGIT_YEAR_PIVOT {
+            "19"
+        } else {
+            "20"
+        };
+        return Some((format!("{century}{yy}{}", &stem[i..i + 6]), i..i + 9));
     }
     None
 }
@@ -641,6 +651,10 @@ mod tests {
         );
         check("2010_500249_rpoB.ab1", "2010500249", NTM);
         check("176104-08_rpoB.ab1", "2008176104", NTM);
+        // Two-digit years from 90 on are in the 1900s.
+        check("176104-98_rpoB.ab1", "1998176104", NTM);
+        check("176104-90_rpoB.ab1", "1990176104", NTM);
+        check("176104-89_rpoB.ab1", "2089176104", NTM);
         check("12345.ab1", "12345", None);
         // Not inside a longer digit run.
         check("120250012345 x.ab1", "120250012345 x", None);

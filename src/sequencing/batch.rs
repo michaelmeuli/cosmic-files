@@ -437,10 +437,12 @@ pub(crate) fn poor_read_reason(seq: Option<&[u8]>, qual: Option<&[u8]>) -> Optio
 ///     with 80 % of the longest span instead of 95 %.
 /// 69: the cached hits keep the hits the calls rest on below 96 % (`retain_cacheable`), so the
 ///     preview recomputes the record's calls (rrl/rrs/3'-end SNP hit, the first pncA hit).
+/// 70: `NNNNNN-YY` lab numbers with `YY` ≥ 90 are in the 1900s (`176104-98` → `1998176104`, was
+///     `2098176104`).
 ///
 /// Changes to the embedded reference data (FASTAs, ntm-db `variants.csv`, the WHO catalogue)
 /// don't need a bump: [`REF_FINGERPRINT`] covers them. Bump for changes to the calls' code.
-pub(crate) const ANALYSIS_VERSION: u32 = 69;
+pub(crate) const ANALYSIS_VERSION: u32 = 70;
 
 /// Hash of the reference data the analysis embeds, computed by `build.rs`
 /// (`reference_fingerprint`). Part of the disk-cache key next to [`ANALYSIS_VERSION`], so a
