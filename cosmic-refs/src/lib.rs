@@ -7,6 +7,7 @@
 //! access, so that the app can share this crate's code (species names, primer table).
 
 pub mod amplicons;
+pub mod bundle;
 pub mod export;
 pub mod fasta;
 pub mod homology;

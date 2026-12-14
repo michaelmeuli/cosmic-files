@@ -1665,6 +1665,7 @@ dependencies = [
  "compio",
  "cosmic-client-toolkit",
  "cosmic-mime-apps",
+ "cosmic-refs",
  "csv",
  "dirs 7.0.0",
  "fastrand",

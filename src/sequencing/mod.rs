@@ -269,37 +269,14 @@ const REF_AMPLICON_PNCA: &str = include_str!("../../res/sequences/references/pnc
 /// columns include `label` and `species`; species use GTDB's genus *Mycobacterium*.
 const REF_SPECIES_GROUPS: &str = include_str!("../../res/sequences/references/species_groups.tsv");
 
-/// Genera split from *Mycobacterium* in 2018 (Gupta et al.). NCBI uses them, GTDB (and therefore
-/// the cosmic-seq amplicons and `species_groups.tsv`) does not, and NCBI deflines mix both
-/// spellings, so the group lookup treats them as *Mycobacterium*. Keep in sync with cosmic-seq
-/// `cosmic_seq/names.py`.
-const MYCOBACTERIUM_SYNONYMS: &[&str] = &[
-    "Mycobacteroides",
-    "Mycolicibacterium",
-    "Mycolicibacter",
-    "Mycolicibacillus",
-];
+// Genera split from *Mycobacterium* in 2018 (Gupta et al.): NCBI uses them, GTDB (and therefore
+// the amplicon references and `species_groups.tsv`) does not, and NCBI deflines mix both
+// spellings, so names are compared as GTDB writes them. Shared with the generator.
+use cosmic_refs::names::{MYCOBACTERIUM_SYNONYMS, canonical_binomial};
 
 /// Display label of the group of each species, keyed by [`canonical_binomial`].
 static SPECIES_GROUPS: std::sync::LazyLock<std::collections::HashMap<String, &'static str>> =
     std::sync::LazyLock::new(|| parse_species_groups(REF_SPECIES_GROUPS));
-
-/// "Genus epithet" of a species name or hit description with the genus as GTDB writes it:
-/// NCBI's brackets for misplaced taxa are dropped and [`MYCOBACTERIUM_SYNONYMS`] become
-/// *Mycobacterium*, e.g. "\[Mycobacterium\] chelonae subsp. bovistauri" →
-/// "Mycobacterium chelonae", "Mycobacteroides abscessus subsp. massiliense" →
-/// "Mycobacterium abscessus".
-fn canonical_binomial(description: &str) -> Option<String> {
-    let mut words = description.split_whitespace();
-    let genus = words.next()?.trim_start_matches('[').trim_end_matches(']');
-    let epithet = words.next()?;
-    let genus = if MYCOBACTERIUM_SYNONYMS.contains(&genus) {
-        "Mycobacterium"
-    } else {
-        genus
-    };
-    Some(format!("{genus} {epithet}"))
-}
 
 /// [`canonical_binomial`] forms of NCBI taxon *Mycobacterium avium* (taxid 1764): the species
 /// ("Mycobacterium avium subsp. …" reduces to it) and the former species names of its subspecies
@@ -435,29 +412,13 @@ pub(crate) fn display_description(description: &str) -> Cow<'_, str> {
     Cow::Owned(format!("{genus} sp."))
 }
 
-/// `species → label` from the cosmic-seq species group table; columns are found by header name.
+/// `species → label` of the species group table ([`cosmic_refs::bundle::species_labels`]),
+/// keyed by [`canonical_binomial`].
 fn parse_species_groups(tsv: &str) -> std::collections::HashMap<String, &str> {
-    let mut lines = tsv.lines();
-    let header: Vec<&str> = lines.next().unwrap_or("").split('\t').collect();
-    let column = |name: &str| header.iter().position(|h| h.trim() == name);
-    let (Some(label), Some(species)) = (column("label"), column("species")) else {
-        return std::collections::HashMap::new();
-    };
-    let mut groups = std::collections::HashMap::new();
-    for line in lines {
-        let fields: Vec<&str> = line.split('\t').collect();
-        let (Some(label), Some(species)) = (
-            fields.get(label).map(|l| l.trim()),
-            fields.get(species).and_then(|s| canonical_binomial(s)),
-        ) else {
-            continue;
-        };
-        if label.is_empty() {
-            continue;
-        }
-        groups.insert(species, label);
-    }
-    groups
+    cosmic_refs::bundle::species_labels(tsv)
+        .into_iter()
+        .filter_map(|(species, label)| Some((canonical_binomial(species)?, label)))
+        .collect()
 }
 
 /// Species group label (e.g. "M. kansasii complex") of a hit description. The lookup uses
@@ -857,21 +818,16 @@ fn parse_multi_fasta(fasta: &str) -> Vec<(String, String, Vec<u8>)> {
             // stripping it the description would read "UNVERIFIED: Mycobacteroides".
             let defline = defline.strip_prefix("UNVERIFIED: ").unwrap_or(defline);
             let mut words = defline.splitn(3, ' ');
-            // cosmic-seq amplicon references (`res/sequences/references/`) use
-            // `ACCESSION|amplicon_name|N Genus species [length=… mismatches=… copies=…]`;
-            // keep only the genome accession.
-            let is_amplicon_ref = first.contains('|');
-            cur_acc = first.split('|').next().unwrap_or("").to_string();
+            // Amplicon references (`res/sequences/references/`) use
+            // `ACCESSION|amplicon_name|N Genus species [length=… mismatches=… copies=…]`
+            // (`cosmic_refs::bundle`); keep only the genome accession, and drop GTDB's
+            // disambiguation suffix of the species (`salmonicida_A` -> `salmonicida`).
+            let amplicon_acc = cosmic_refs::bundle::record_accession(first);
+            cur_acc = amplicon_acc.unwrap_or(first).to_string();
             let genus = words.next().unwrap_or("");
             let mut species = words.next().unwrap_or("");
-            if is_amplicon_ref {
-                // GTDB-style disambiguation suffix, e.g. "salmonicida_A" -> "salmonicida".
-                if let Some((base, suffix)) = species.rsplit_once('_')
-                    && suffix.len() == 1
-                    && suffix.chars().all(|c| c.is_ascii_uppercase())
-                {
-                    species = base;
-                }
+            if amplicon_acc.is_some() {
+                species = cosmic_refs::bundle::gtdb_epithet(species);
             }
             cur_desc = format!("{} {}", genus, species).trim().to_string();
             // NCBI deflines for M. tuberculosis complex subspecies and other infrasubspecific

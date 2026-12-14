@@ -20,28 +20,18 @@ use std::path::{Path, PathBuf};
 
 use ordermap::OrderMap;
 
+use crate::bundle::{BUNDLE_SPECIES_GROUPS_HEADER, compact_primer_name, primers_tsv};
 use crate::fasta::read_records;
 use crate::insilico::{MAX_MISMATCHES, encode, find_sites, mismatches};
 use crate::iupac::revcomp;
 use crate::species_groups::SPECIES_GROUPS_HEADER;
-use crate::tables::{AMPLICONS_TSV, Direction, PRIMERS_TSV};
+use crate::tables::{AMPLICONS_TSV, PRIMERS_TSV};
 use crate::{Amplicon, Error, Inputs, Primer, Result};
 
-/// Columns of the bundle's `species_groups.tsv`: the step's columns without `ncbi_assemblies`.
-pub const BUNDLE_SPECIES_GROUPS_HEADER: [&str; 7] = [
-    "group",
-    "label",
-    "species",
-    "source",
-    "group_taxid",
-    "species_taxid",
-    "ncbi_name",
-];
 /// Index of `ncbi_assemblies` in [`SPECIES_GROUPS_HEADER`] (dropped from the bundle).
 const ASSEMBLIES_COLUMN: usize = 6;
 /// Index of `species` in [`BUNDLE_SPECIES_GROUPS_HEADER`].
 const SPECIES_COLUMN: usize = 2;
-pub const PRIMERS_HEADER: [&str; 3] = ["name", "sequence", "direction"];
 /// Primer lengths outside this range give a warning.
 pub const PRIMER_LENGTH: (usize, usize) = (12, 40);
 /// Files of the bundle besides the FASTAs.
@@ -83,15 +73,6 @@ pub const REQUIRED_PRIMERS: [&str; 32] = [
     "ermpromfor",
     "ermpromrev",
 ];
-
-/// Primer name as cosmic-files matches it: lower case, only `[a-z0-9]`.
-#[must_use]
-pub fn compact(name: &str) -> String {
-    name.to_lowercase()
-        .chars()
-        .filter(|c| c.is_ascii_lowercase() || c.is_ascii_digit())
-        .collect()
-}
 
 fn export_error(message: String) -> Error {
     Error::Export(message)
@@ -194,7 +175,7 @@ pub fn check_primers(primers: &OrderMap<String, Primer>) -> Result<(Vec<String>,
     let mut by_compact: OrderMap<String, Vec<&str>> = OrderMap::new();
     for primer in primers.values() {
         by_compact
-            .entry(compact(&primer.name))
+            .entry(compact_primer_name(&primer.name))
             .or_default()
             .push(&primer.name);
         if primer.sequence.is_empty()
@@ -230,7 +211,7 @@ pub fn check_primers(primers: &OrderMap<String, Primer>) -> Result<(Vec<String>,
     let missing: Vec<&str> = REQUIRED_PRIMERS
         .iter()
         .copied()
-        .filter(|name| !by_compact.contains_key(&compact(name)))
+        .filter(|name| !by_compact.contains_key(&compact_primer_name(name)))
         .collect();
     if !missing.is_empty() {
         return Err(export_error(format!(
@@ -241,7 +222,7 @@ pub fn check_primers(primers: &OrderMap<String, Primer>) -> Result<(Vec<String>,
     let renamed: Vec<String> = REQUIRED_PRIMERS
         .iter()
         .filter_map(|name| {
-            let listed = by_compact[&compact(name)][0];
+            let listed = by_compact[&compact_primer_name(name)][0];
             (listed != *name).then(|| format!("{name} -> {listed}"))
         })
         .collect();
@@ -253,21 +234,6 @@ pub fn check_primers(primers: &OrderMap<String, Primer>) -> Result<(Vec<String>,
         ));
     }
     Ok((notes, warnings))
-}
-
-/// The bundle's `primers.tsv`.
-#[must_use]
-pub fn primers_tsv(primers: &OrderMap<String, Primer>) -> String {
-    let mut out = PRIMERS_HEADER.join("\t");
-    out.push('\n');
-    for primer in primers.values() {
-        let direction = match primer.direction {
-            Direction::Forward => "F",
-            Direction::Reverse => "R",
-        };
-        let _ = writeln!(out, "{}\t{}\t{direction}", primer.name, primer.sequence);
-    }
-    out
 }
 
 /// One summary line: records whose start matches the forward primer and whose end the reverse
@@ -753,6 +719,7 @@ pub fn utc_timestamp(unix_seconds: u64) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::Direction;
     use crate::tables::parse_primers;
 
     fn primer(name: &str, sequence: &str, direction: Direction) -> Primer {
@@ -766,13 +733,6 @@ mod tests {
             protocol: String::new(),
             source_file: String::new(),
         }
-    }
-
-    #[test]
-    fn compacts_names() {
-        assert_eq!(compact("SP2 R mod"), "sp2rmod");
-        assert_eq!(compact("#289"), "289");
-        assert_eq!(compact("rpoB-2573f"), "rpob2573f");
     }
 
     #[test]

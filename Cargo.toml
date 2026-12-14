@@ -20,6 +20,8 @@ anyhow = "1"
 jiff = "0.2"
 jiff-icu = "0.2"
 icu = { version = "2.4.0", features = ["compiled_data"] }
+# Shared with the reference generator: species names, bundle formats (no network: default features).
+cosmic-refs = { path = "cosmic-refs" }
 cctk = { git = "https://github.com/pop-os/cosmic-protocols", package = "cosmic-client-toolkit", optional = true }
 cosmic-mime-apps = { git = "https://github.com/pop-os/cosmic-mime-apps.git", optional = true }
 dirs = "7.0.0"
