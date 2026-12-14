@@ -935,8 +935,10 @@ fn pnca_sites(hits: &[SeqIdHit]) -> Vec<Site> {
         .collect()
 }
 
-/// Every catalogued substitution site of the top hit, whether the read reaches it or not.
-/// Indels and changes at unlisted positions are [`Site`]s, not catalogue sites.
+/// Every catalogued substitution site of the top hit with an allele graded "Assoc w R" or
+/// "Assoc w R - Interim" (the grades the verdict calls resistant at), whether the read reaches
+/// it or not. Indels, changes at unlisted positions and changes at sites graded only uncertain
+/// or not associated are [`Site`]s, not catalogue sites.
 fn pnca_catalogue(hits: &[SeqIdHit]) -> Vec<CatalogueSite> {
     let Some(top) = hits.first() else {
         return Vec::new();
@@ -944,7 +946,7 @@ fn pnca_catalogue(hits: &[SeqIdHit]) -> Vec<CatalogueSite> {
     let mut sites: Vec<CatalogueSite> = top
         .pnca_snp_calls
         .iter()
-        .filter(|c| !c.resistance_alts.is_empty())
+        .filter(|c| c.has_resistance_grade())
         .filter_map(|c| {
             let (label, read) = match &c.kind {
                 PncaCallKind::Nucleotide {

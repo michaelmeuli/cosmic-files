@@ -536,7 +536,19 @@ fn nt_alts_to_strings(
         .collect()
 }
 
+/// Grades below this [`confidence_rank`] ("Assoc w R", "Assoc w R - Interim") make a read
+/// resistant ([`is_susceptible_pnca`]); the alignment PDF's catalogue grid lists the same sites.
+pub(crate) const RESISTANT_RANK_BELOW: u8 = 2;
+
 impl PncaSnpCall {
+    /// Whether any catalogued allele of this site is graded "Assoc w R" or "Assoc w R -
+    /// Interim" (rank below [`RESISTANT_RANK_BELOW`]), i.e. can make a read resistant.
+    pub(crate) fn has_resistance_grade(&self) -> bool {
+        self.resistance_alts
+            .values()
+            .any(|(_, confidence)| confidence_rank(confidence) < RESISTANT_RANK_BELOW)
+    }
+
     /// HGVS-style label for this site, e.g. `"c.-11A>C"`, `"p.Ala102Pro"`, `"c.151del"` or
     /// `"c.150_151insTT"`. An indel inside a repeat may be placed at any of its equivalent
     /// positions, not necessarily the 3′-most one HGVS asks for.
@@ -881,7 +893,7 @@ pub fn is_susceptible_pnca(snp_calls: &[PncaSnpCall]) -> Option<bool> {
         }
     }
 
-    if min_resistant_rank.is_some_and(|rank| rank < 2) {
+    if min_resistant_rank.is_some_and(|rank| rank < RESISTANT_RANK_BELOW) {
         Some(false)
     } else if saw_wildtype && !saw_problem {
         Some(true)
