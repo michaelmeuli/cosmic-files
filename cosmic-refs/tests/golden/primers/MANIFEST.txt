@@ -1,0 +1,11 @@
+date:    2026-12-09T20:17:21+01:00
+host:    u24-cva0000-303
+user:    mimeul
+repo:    cosmic-seq
+commit:  ecc336a458815d2cc9f7639a7f400ccd94f748ca (clean)
+script:  scripts/02_handbook_primers.py
+env:     env_cosmic (conda list sha256 822d7876f477)
+inputs:
+  /shares/sander.imm.uzh/MM/kansasii/data/Arbeitshandbücher
+  /shares/sander.imm.uzh/MM/kansasii/repos/cosmic-seq/primers.tsv
+  /shares/sander.imm.uzh/MM/kansasii/repos/cosmic-seq/amplicons.tsv

@@ -1,0 +1,27 @@
+{
+ "edges": {
+  "1": {
+   "assembly_count": 4042086,
+   "children_status": "HAS_MORE_CHILDREN",
+   "scientific_name": "root",
+   "visible_children": [
+    299618
+   ]
+  },
+  "1210083": {
+   "assembly_count": 2,
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "STRAIN",
+   "scientific_name": "Nocardia lijiangensis NBRC 108240"
+  },
+  "299618": {
+   "assembly_count": 4,
+   "children_status": "HAS_MORE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Nocardia lijiangensis",
+   "visible_children": [
+    1210083
+   ]
+  }
+ }
+}

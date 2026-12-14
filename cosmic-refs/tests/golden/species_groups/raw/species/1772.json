@@ -1,0 +1,89 @@
+{
+ "edges": {
+  "1": {
+   "assembly_count": 4042086,
+   "children_status": "HAS_MORE_CHILDREN",
+   "scientific_name": "root",
+   "visible_children": [
+    1772
+   ]
+  },
+  "1214915": {
+   "assembly_count": 1,
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "STRAIN",
+   "scientific_name": "Mycolicibacterium smegmatis MKD8"
+  },
+  "1438830": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "STRAIN",
+   "scientific_name": "Mycolicibacterium smegmatis M45D0pre"
+  },
+  "1438831": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "STRAIN",
+   "scientific_name": "Mycolicibacterium smegmatis M45D3pre"
+  },
+  "1445611": {
+   "assembly_count": 1,
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "STRAIN",
+   "scientific_name": "Mycolicibacterium smegmatis MC2 51"
+  },
+  "1455235": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "STRAIN",
+   "scientific_name": "Mycolicibacterium smegmatis 30-MsmegS_ND_60_A"
+  },
+  "1455239": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "STRAIN",
+   "scientific_name": "Mycolicibacterium smegmatis 62-MsmegS_ND_60_B"
+  },
+  "1455243": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "STRAIN",
+   "scientific_name": "Mycolicibacterium smegmatis 31-MsmegS_CIP_60_A"
+  },
+  "1455247": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "STRAIN",
+   "scientific_name": "Mycolicibacterium smegmatis 63-MsmegS_CIP_60_B"
+  },
+  "1455251": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "STRAIN",
+   "scientific_name": "Mycolicibacterium smegmatis 32-MsmegS_CIP_30_A"
+  },
+  "1455255": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "STRAIN",
+   "scientific_name": "Mycolicibacterium smegmatis 64-MsmegS_CIP_30_B"
+  },
+  "1772": {
+   "assembly_count": 81,
+   "children_status": "HAS_MORE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycolicibacterium smegmatis",
+   "visible_children": [
+    1455235,
+    1455243,
+    1455251,
+    1455239,
+    1455247,
+    1455255,
+    1438830,
+    1438831,
+    246196,
+    1445611,
+    1214915
+   ]
+  },
+  "246196": {
+   "assembly_count": 13,
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "STRAIN",
+   "scientific_name": "Mycolicibacterium smegmatis MC2 155"
+  }
+ }
+}

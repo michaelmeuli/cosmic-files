@@ -1,0 +1,10 @@
+group	label	source	group_taxid	species	formal_species	species_with_assemblies
+Mycobacterium avium complex (MAC)	M. avium complex (MAC)	ncbi	120793	90	12	11
+Mycobacterium simiae complex	M. simiae complex	ncbi	2249310	24	20	20
+Mycobacterium tuberculosis complex	M. tuberculosis complex	ncbi	77643	371	4	4
+Mycobacterium ulcerans group	M. marinum/ulcerans group	ncbi	2993898	6	5	5
+Corynebacterium	Corynebacterium	ncbi	1716	1261	216	196
+Nocardia	Nocardia	ncbi	1817	1478	161	131
+Mycobacteroides	M. chelonae/abscessus complex	ncbi	670516	30	9	7
+Mycobacterium (subgen. Mycolicibacterium)	M. fortuitum complex	ncbi	1866885	205	102	98
+Mycobacterium kansasii complex	M. kansasii complex	curated		7	7	

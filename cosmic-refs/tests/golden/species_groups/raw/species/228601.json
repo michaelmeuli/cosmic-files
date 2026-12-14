@@ -1,0 +1,27 @@
+{
+ "edges": {
+  "1": {
+   "assembly_count": 4042086,
+   "children_status": "HAS_MORE_CHILDREN",
+   "scientific_name": "root",
+   "visible_children": [
+    228601
+   ]
+  },
+  "1206737": {
+   "assembly_count": 1,
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "STRAIN",
+   "scientific_name": "Nocardia pneumoniae NBRC 100136"
+  },
+  "228601": {
+   "assembly_count": 1,
+   "children_status": "HAS_MORE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Nocardia pneumoniae",
+   "visible_children": [
+    1206737
+   ]
+  }
+ }
+}

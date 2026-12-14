@@ -1,0 +1,27 @@
+{
+ "edges": {
+  "1": {
+   "assembly_count": 4042086,
+   "children_status": "HAS_MORE_CHILDREN",
+   "scientific_name": "root",
+   "visible_children": [
+    169292
+   ]
+  },
+  "169292": {
+   "assembly_count": 50,
+   "children_status": "HAS_MORE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Corynebacterium aurimucosum",
+   "visible_children": [
+    548476
+   ]
+  },
+  "548476": {
+   "assembly_count": 5,
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "STRAIN",
+   "scientific_name": "Corynebacterium aurimucosum ATCC 700975"
+  }
+ }
+}

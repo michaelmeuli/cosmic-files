@@ -1,0 +1,27 @@
+{
+ "edges": {
+  "1": {
+   "assembly_count": 4042086,
+   "children_status": "HAS_MORE_CHILDREN",
+   "scientific_name": "root",
+   "visible_children": [
+    1305738
+   ]
+  },
+  "1305738": {
+   "assembly_count": 6,
+   "children_status": "HAS_MORE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium orygis",
+   "visible_children": [
+    1305739
+   ]
+  },
+  "1305739": {
+   "assembly_count": 1,
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "STRAIN",
+   "scientific_name": "Mycobacterium orygis 112400015"
+  }
+ }
+}

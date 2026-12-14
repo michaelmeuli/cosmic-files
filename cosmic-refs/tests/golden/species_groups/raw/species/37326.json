@@ -1,0 +1,41 @@
+{
+ "edges": {
+  "1": {
+   "assembly_count": 4042086,
+   "children_status": "HAS_MORE_CHILDREN",
+   "scientific_name": "root",
+   "visible_children": [
+    37326
+   ]
+  },
+  "1133849": {
+   "assembly_count": 1,
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "STRAIN",
+   "scientific_name": "Nocardia brasiliensis ATCC 700358"
+  },
+  "1206724": {
+   "assembly_count": 1,
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "STRAIN",
+   "scientific_name": "Nocardia brasiliensis NBRC 14402"
+  },
+  "1406859": {
+   "assembly_count": 2,
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "STRAIN",
+   "scientific_name": "Nocardia brasiliensis IFM 10847"
+  },
+  "37326": {
+   "assembly_count": 31,
+   "children_status": "HAS_MORE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Nocardia brasiliensis",
+   "visible_children": [
+    1133849,
+    1406859,
+    1206724
+   ]
+  }
+ }
+}

@@ -1,0 +1,27 @@
+{
+ "edges": {
+  "1": {
+   "assembly_count": 4042086,
+   "children_status": "HAS_MORE_CHILDREN",
+   "scientific_name": "root",
+   "visible_children": [
+    152794
+   ]
+  },
+  "152794": {
+   "assembly_count": 3,
+   "children_status": "HAS_MORE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Corynebacterium efficiens",
+   "visible_children": [
+    196164
+   ]
+  },
+  "196164": {
+   "assembly_count": 2,
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "STRAIN",
+   "scientific_name": "Corynebacterium efficiens YS-314"
+  }
+ }
+}

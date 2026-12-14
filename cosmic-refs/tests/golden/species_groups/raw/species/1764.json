@@ -1,0 +1,190 @@
+{
+ "edges": {
+  "1": {
+   "assembly_count": 4042086,
+   "children_status": "HAS_MORE_CHILDREN",
+   "scientific_name": "root",
+   "visible_children": [
+    1764
+   ]
+  },
+  "1235987": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "STRAIN",
+   "scientific_name": "Mycobacterium avium 100"
+  },
+  "1235988": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "STRAIN",
+   "scientific_name": "Mycobacterium avium 101"
+  },
+  "1335418": {
+   "assembly_count": 1,
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "STRAIN",
+   "scientific_name": "Mycobacterium avium MAV_061107_1842"
+  },
+  "1335419": {
+   "assembly_count": 1,
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "STRAIN",
+   "scientific_name": "Mycobacterium avium MAV_120709_2344"
+  },
+  "1335420": {
+   "assembly_count": 1,
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "STRAIN",
+   "scientific_name": "Mycobacterium avium MAV_120809_2495"
+  },
+  "1391999": {
+   "assembly_count": 1,
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "STRAIN",
+   "scientific_name": "Mycobacterium avium 10-5560"
+  },
+  "1392000": {
+   "assembly_count": 1,
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "STRAIN",
+   "scientific_name": "Mycobacterium avium 10-5581"
+  },
+  "1392001": {
+   "assembly_count": 1,
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "STRAIN",
+   "scientific_name": "Mycobacterium avium 09-5983"
+  },
+  "1392002": {
+   "assembly_count": 1,
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "STRAIN",
+   "scientific_name": "Mycobacterium avium 05-4293"
+  },
+  "1392003": {
+   "assembly_count": 1,
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "STRAIN",
+   "scientific_name": "Mycobacterium avium 11-0986"
+  },
+  "1427296": {
+   "assembly_count": 1,
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "STRAIN",
+   "scientific_name": "Mycobacterium avium XTB13-223"
+  },
+  "1438812": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "STRAIN",
+   "scientific_name": "Mycobacterium avium M42D0pre"
+  },
+  "1438813": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "STRAIN",
+   "scientific_name": "Mycobacterium avium M42D1"
+  },
+  "1438814": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "STRAIN",
+   "scientific_name": "Mycobacterium avium M42D10"
+  },
+  "1438815": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "STRAIN",
+   "scientific_name": "Mycobacterium avium M42D14"
+  },
+  "1438816": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "STRAIN",
+   "scientific_name": "Mycobacterium avium M42D21"
+  },
+  "1438817": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "STRAIN",
+   "scientific_name": "Mycobacterium avium M42D28"
+  },
+  "1438818": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "STRAIN",
+   "scientific_name": "Mycobacterium avium M42D31"
+  },
+  "1438819": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "STRAIN",
+   "scientific_name": "Mycobacterium avium M42D3pre"
+  },
+  "1438820": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "STRAIN",
+   "scientific_name": "Mycobacterium avium M42D4"
+  },
+  "1438821": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "STRAIN",
+   "scientific_name": "Mycobacterium avium M42D7"
+  },
+  "1764": {
+   "assembly_count": 624,
+   "children_status": "HAS_MORE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium avium",
+   "visible_children": [
+    44454,
+    439334,
+    1770,
+    44282,
+    1392002,
+    1392001,
+    1391999,
+    1392000,
+    1235987,
+    1235988,
+    243243,
+    1392003,
+    1438812,
+    1438813,
+    1438814,
+    1438815,
+    1438816,
+    1438817,
+    1438818,
+    1438819,
+    1438820,
+    1438821,
+    1335418,
+    1335419,
+    1335420,
+    1427296
+   ]
+  },
+  "1770": {
+   "assembly_count": 234,
+   "children_status": "HAS_MORE_CHILDREN",
+   "rank": "SUBSPECIES",
+   "scientific_name": "Mycobacterium avium subsp. paratuberculosis"
+  },
+  "243243": {
+   "assembly_count": 1,
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "STRAIN",
+   "scientific_name": "Mycobacterium avium 104"
+  },
+  "439334": {
+   "assembly_count": 272,
+   "children_status": "HAS_MORE_CHILDREN",
+   "rank": "SUBSPECIES",
+   "scientific_name": "Mycobacterium avium subsp. hominissuis"
+  },
+  "44282": {
+   "assembly_count": 2,
+   "children_status": "HAS_MORE_CHILDREN",
+   "rank": "SUBSPECIES",
+   "scientific_name": "Mycobacterium avium subsp. silvaticum"
+  },
+  "44454": {
+   "assembly_count": 13,
+   "children_status": "HAS_MORE_CHILDREN",
+   "rank": "SUBSPECIES",
+   "scientific_name": "Mycobacterium avium subsp. avium"
+  }
+ }
+}

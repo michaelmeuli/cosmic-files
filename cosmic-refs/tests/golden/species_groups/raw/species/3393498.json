@@ -1,0 +1,25 @@
+{
+ "edges": {
+  "1": {
+   "assembly_count": 4042086,
+   "children_status": "HAS_MORE_CHILDREN",
+   "scientific_name": "root",
+   "visible_children": [
+    3393498
+   ]
+  },
+  "3393498": {
+   "children_status": "HAS_MORE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "[Mycobacterium] runyonii",
+   "visible_children": [
+    405840
+   ]
+  },
+  "405840": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "STRAIN",
+   "scientific_name": "Mycobacterium runyonii str. 380"
+  }
+ }
+}

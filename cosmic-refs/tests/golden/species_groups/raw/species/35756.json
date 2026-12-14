@@ -1,0 +1,27 @@
+{
+ "edges": {
+  "1": {
+   "assembly_count": 4042086,
+   "children_status": "HAS_MORE_CHILDREN",
+   "scientific_name": "root",
+   "visible_children": [
+    35756
+   ]
+  },
+  "1121366": {
+   "assembly_count": 2,
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "STRAIN",
+   "scientific_name": "Corynebacterium pilosum DSM 20521 = CIP 103422"
+  },
+  "35756": {
+   "assembly_count": 4,
+   "children_status": "HAS_MORE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Corynebacterium pilosum",
+   "visible_children": [
+    1121366
+   ]
+  }
+ }
+}

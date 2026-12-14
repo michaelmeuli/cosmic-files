@@ -1,0 +1,47 @@
+{
+ "edges": {
+  "1": {
+   "assembly_count": 4042086,
+   "children_status": "HAS_MORE_CHILDREN",
+   "scientific_name": "root",
+   "visible_children": [
+    1809
+   ]
+  },
+  "1124626": {
+   "assembly_count": 2,
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SUBSPECIES",
+   "scientific_name": "Mycobacterium ulcerans subsp. shinshuense"
+  },
+  "1299332": {
+   "assembly_count": 1,
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "STRAIN",
+   "scientific_name": "Mycobacterium ulcerans str. Harvey"
+  },
+  "1809": {
+   "assembly_count": 1037,
+   "children_status": "HAS_MORE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium ulcerans",
+   "visible_children": [
+    1124626,
+    459428,
+    362242,
+    1299332
+   ]
+  },
+  "362242": {
+   "assembly_count": 1,
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "STRAIN",
+   "scientific_name": "Mycobacterium ulcerans Agy99"
+  },
+  "459428": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "STRAIN",
+   "scientific_name": "Mycobacterium ulcerans 1615"
+  }
+ }
+}

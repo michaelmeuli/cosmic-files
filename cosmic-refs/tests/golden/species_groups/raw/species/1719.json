@@ -1,0 +1,125 @@
+{
+ "edges": {
+  "1": {
+   "assembly_count": 4042086,
+   "children_status": "HAS_MORE_CHILDREN",
+   "scientific_name": "root",
+   "visible_children": [
+    1719
+   ]
+  },
+  "1074485": {
+   "assembly_count": 1,
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "STRAIN",
+   "scientific_name": "Corynebacterium pseudotuberculosis 316"
+  },
+  "1087451": {
+   "assembly_count": 1,
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "STRAIN",
+   "scientific_name": "Corynebacterium pseudotuberculosis 31"
+  },
+  "1087452": {
+   "assembly_count": 1,
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "STRAIN",
+   "scientific_name": "Corynebacterium pseudotuberculosis 3/99-5"
+  },
+  "1087453": {
+   "assembly_count": 1,
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "STRAIN",
+   "scientific_name": "Corynebacterium pseudotuberculosis 42/02-A"
+  },
+  "1087454": {
+   "assembly_count": 1,
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "STRAIN",
+   "scientific_name": "Corynebacterium pseudotuberculosis 1/06-A"
+  },
+  "1089446": {
+   "assembly_count": 1,
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "STRAIN",
+   "scientific_name": "Corynebacterium pseudotuberculosis 267"
+  },
+  "1117942": {
+   "assembly_count": 1,
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "STRAIN",
+   "scientific_name": "Corynebacterium pseudotuberculosis P54B96"
+  },
+  "1161911": {
+   "assembly_count": 1,
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "STRAIN",
+   "scientific_name": "Corynebacterium pseudotuberculosis Cp162"
+  },
+  "1168865": {
+   "assembly_count": 1,
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "STRAIN",
+   "scientific_name": "Corynebacterium pseudotuberculosis 258"
+  },
+  "1719": {
+   "assembly_count": 258,
+   "children_status": "HAS_MORE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Corynebacterium pseudotuberculosis",
+   "visible_children": [
+    1087454,
+    679896,
+    1168865,
+    1089446,
+    1087452,
+    1087451,
+    1074485,
+    1087453,
+    681645,
+    935697,
+    1161911,
+    765874,
+    889513,
+    1117942,
+    935298
+   ]
+  },
+  "679896": {
+   "assembly_count": 1,
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "STRAIN",
+   "scientific_name": "Corynebacterium pseudotuberculosis 1002"
+  },
+  "681645": {
+   "assembly_count": 1,
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "STRAIN",
+   "scientific_name": "Corynebacterium pseudotuberculosis C231"
+  },
+  "765874": {
+   "assembly_count": 1,
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "STRAIN",
+   "scientific_name": "Corynebacterium pseudotuberculosis FRC41"
+  },
+  "889513": {
+   "assembly_count": 1,
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "STRAIN",
+   "scientific_name": "Corynebacterium pseudotuberculosis I19"
+  },
+  "935298": {
+   "assembly_count": 1,
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "STRAIN",
+   "scientific_name": "Corynebacterium pseudotuberculosis PAT10"
+  },
+  "935697": {
+   "assembly_count": 1,
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "STRAIN",
+   "scientific_name": "Corynebacterium pseudotuberculosis CIP 52.97"
+  }
+ }
+}

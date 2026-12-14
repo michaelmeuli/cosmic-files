@@ -1,0 +1,444 @@
+{
+ "edges": {
+  "1": {
+   "assembly_count": 4042086,
+   "children_status": "HAS_MORE_CHILDREN",
+   "scientific_name": "root",
+   "visible_children": [
+    36809
+   ]
+  },
+  "1001715": {
+   "assembly_count": 1,
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "STRAIN",
+   "scientific_name": "Mycobacteroides abscessus 3A-0122-R"
+  },
+  "1001716": {
+   "assembly_count": 1,
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "STRAIN",
+   "scientific_name": "Mycobacteroides abscessus 3A-0122-S"
+  },
+  "1001717": {
+   "assembly_count": 1,
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "STRAIN",
+   "scientific_name": "Mycobacteroides abscessus 3A-0810-R"
+  },
+  "1001718": {
+   "assembly_count": 1,
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "STRAIN",
+   "scientific_name": "Mycobacteroides abscessus 3A-0731"
+  },
+  "1001719": {
+   "assembly_count": 1,
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "STRAIN",
+   "scientific_name": "Mycobacteroides abscessus 3A-0930-S"
+  },
+  "1001720": {
+   "assembly_count": 1,
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "STRAIN",
+   "scientific_name": "Mycobacteroides abscessus 3A-0930-R"
+  },
+  "1001721": {
+   "assembly_count": 1,
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "STRAIN",
+   "scientific_name": "Mycobacteroides abscessus 3A-0119-R"
+  },
+  "1001722": {
+   "assembly_count": 1,
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "STRAIN",
+   "scientific_name": "Mycobacteroides abscessus 4S-0303"
+  },
+  "1001723": {
+   "assembly_count": 1,
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "STRAIN",
+   "scientific_name": "Mycobacteroides abscessus 4S-0206"
+  },
+  "1001724": {
+   "assembly_count": 1,
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "STRAIN",
+   "scientific_name": "Mycobacteroides abscessus 4S-0116-S"
+  },
+  "1001725": {
+   "assembly_count": 1,
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "STRAIN",
+   "scientific_name": "Mycobacteroides abscessus 4S-0116-R"
+  },
+  "1001726": {
+   "assembly_count": 1,
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "STRAIN",
+   "scientific_name": "Mycobacteroides abscessus 4S-0726-RA"
+  },
+  "1001727": {
+   "assembly_count": 1,
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "STRAIN",
+   "scientific_name": "Mycobacteroides abscessus 4S-0726-RB"
+  },
+  "1001728": {
+   "assembly_count": 1,
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "STRAIN",
+   "scientific_name": "Mycobacteroides abscessus 5S-0304"
+  },
+  "1001729": {
+   "assembly_count": 1,
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "STRAIN",
+   "scientific_name": "Mycobacteroides abscessus 5S-0421"
+  },
+  "1001730": {
+   "assembly_count": 1,
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "STRAIN",
+   "scientific_name": "Mycobacteroides abscessus 5S-0708"
+  },
+  "1001731": {
+   "assembly_count": 1,
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "STRAIN",
+   "scientific_name": "Mycobacteroides abscessus 5S-0422"
+  },
+  "1001732": {
+   "assembly_count": 1,
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "STRAIN",
+   "scientific_name": "Mycobacteroides abscessus 5S-0921"
+  },
+  "1001733": {
+   "assembly_count": 1,
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "STRAIN",
+   "scientific_name": "Mycobacteroides abscessus 5S-1212"
+  },
+  "1001734": {
+   "assembly_count": 1,
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "STRAIN",
+   "scientific_name": "Mycobacteroides abscessus 5S-1215"
+  },
+  "1001735": {
+   "assembly_count": 1,
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "STRAIN",
+   "scientific_name": "Mycobacteroides abscessus 5S-0817"
+  },
+  "1001736": {
+   "assembly_count": 1,
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "STRAIN",
+   "scientific_name": "Mycobacteroides abscessus 6G-0728-S"
+  },
+  "1001737": {
+   "assembly_count": 1,
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "STRAIN",
+   "scientific_name": "Mycobacteroides abscessus 6G-0728-R"
+  },
+  "1001738": {
+   "assembly_count": 1,
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "STRAIN",
+   "scientific_name": "Mycobacteroides abscessus 6G-1108"
+  },
+  "1001739": {
+   "assembly_count": 1,
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "STRAIN",
+   "scientific_name": "Mycobacteroides abscessus 6G-0212"
+  },
+  "1001740": {
+   "assembly_count": 1,
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "STRAIN",
+   "scientific_name": "Mycobacteroides abscessus 6G-0125-R"
+  },
+  "1001741": {
+   "assembly_count": 1,
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "STRAIN",
+   "scientific_name": "Mycobacteroides abscessus 6G-0125-S"
+  },
+  "1087483": {
+   "assembly_count": 1,
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "STRAIN",
+   "scientific_name": "Mycobacteroides abscessus 47J26"
+  },
+  "1132508": {
+   "assembly_count": 1,
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "STRAIN",
+   "scientific_name": "Mycobacteroides abscessus UC22"
+  },
+  "1149134": {
+   "assembly_count": 1,
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "STRAIN",
+   "scientific_name": "Mycobacteroides abscessus M93"
+  },
+  "1158135": {
+   "assembly_count": 1,
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "STRAIN",
+   "scientific_name": "Mycobacteroides abscessus M94"
+  },
+  "1162284": {
+   "assembly_count": 1,
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "STRAIN",
+   "scientific_name": "Mycobacteroides abscessus M24"
+  },
+  "1162285": {
+   "assembly_count": 1,
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "STRAIN",
+   "scientific_name": "Mycobacteroides abscessus M159"
+  },
+  "1162286": {
+   "assembly_count": 1,
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "STRAIN",
+   "scientific_name": "Mycobacteroides abscessus M172"
+  },
+  "1162287": {
+   "assembly_count": 1,
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "STRAIN",
+   "scientific_name": "Mycobacteroides abscessus M115"
+  },
+  "1162288": {
+   "assembly_count": 1,
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "STRAIN",
+   "scientific_name": "Mycobacteroides abscessus M154"
+  },
+  "1166017": {
+   "assembly_count": 1,
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "STRAIN",
+   "scientific_name": "Mycobacteroides abscessus CF"
+  },
+  "1175632": {
+   "assembly_count": 1,
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "STRAIN",
+   "scientific_name": "Mycobacteroides abscessus M139"
+  },
+  "1175633": {
+   "assembly_count": 1,
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "STRAIN",
+   "scientific_name": "Mycobacteroides abscessus M148"
+  },
+  "1176125": {
+   "assembly_count": 1,
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "STRAIN",
+   "scientific_name": "Mycobacteroides abscessus M152"
+  },
+  "1185414": {
+   "assembly_count": 1,
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "STRAIN",
+   "scientific_name": "Mycobacteroides abscessus M156"
+  },
+  "1185650": {
+   "assembly_count": 1127,
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SUBSPECIES",
+   "scientific_name": "Mycobacteroides abscessus subsp. abscessus"
+  },
+  "1246644": {
+   "assembly_count": 1,
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "STRAIN",
+   "scientific_name": "Mycobacteroides abscessus 9808"
+  },
+  "1299323": {
+   "assembly_count": 1,
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "STRAIN",
+   "scientific_name": "Mycobacteroides abscessus 1948"
+  },
+  "1299324": {
+   "assembly_count": 1,
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "STRAIN",
+   "scientific_name": "Mycobacteroides abscessus 21"
+  },
+  "1308742": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "STRAIN",
+   "scientific_name": "Mycobacteroides abscessus ADL-503"
+  },
+  "1308743": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "STRAIN",
+   "scientific_name": "Mycobacteroides abscessus ADL-514"
+  },
+  "1335409": {
+   "assembly_count": 1,
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "STRAIN",
+   "scientific_name": "Mycobacteroides abscessus MAB_030201_1061"
+  },
+  "1335410": {
+   "assembly_count": 1,
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "STRAIN",
+   "scientific_name": "Mycobacteroides abscessus MAB_030201_1075"
+  },
+  "1335411": {
+   "assembly_count": 1,
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "STRAIN",
+   "scientific_name": "Mycobacteroides abscessus MAB_082312_2258"
+  },
+  "1335412": {
+   "assembly_count": 1,
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "STRAIN",
+   "scientific_name": "Mycobacteroides abscessus MAB_082312_2272"
+  },
+  "1335413": {
+   "assembly_count": 1,
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "STRAIN",
+   "scientific_name": "Mycobacteroides abscessus MAB_082312_2273"
+  },
+  "1335414": {
+   "assembly_count": 1,
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "STRAIN",
+   "scientific_name": "Mycobacteroides abscessus MAB_091912_2446"
+  },
+  "1335415": {
+   "assembly_count": 1,
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "STRAIN",
+   "scientific_name": "Mycobacteroides abscessus MAB_091912_2455"
+  },
+  "1335416": {
+   "assembly_count": 1,
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "STRAIN",
+   "scientific_name": "Mycobacteroides abscessus MAB_110811_1470"
+  },
+  "1335417": {
+   "assembly_count": 1,
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "STRAIN",
+   "scientific_name": "Mycobacteroides abscessus MAB_110811_2726"
+  },
+  "1349823": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "STRAIN",
+   "scientific_name": "Mycobacteroides abscessus NJH8"
+  },
+  "1353275": {
+   "assembly_count": 1,
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "STRAIN",
+   "scientific_name": "Mycobacteroides abscessus V06705"
+  },
+  "1962118": {
+   "assembly_count": 445,
+   "children_status": "HAS_MORE_CHILDREN",
+   "rank": "SUBSPECIES",
+   "scientific_name": "Mycobacteroides abscessus subsp. massiliense"
+  },
+  "319705": {
+   "assembly_count": 132,
+   "children_status": "HAS_MORE_CHILDREN",
+   "rank": "SUBSPECIES",
+   "scientific_name": "Mycobacteroides abscessus subsp. bolletii"
+  },
+  "36809": {
+   "assembly_count": 2676,
+   "children_status": "HAS_MORE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacteroides abscessus",
+   "visible_children": [
+    1185650,
+    319705,
+    1962118,
+    1299323,
+    1299324,
+    1001721,
+    1001715,
+    1001716,
+    1001718,
+    1001717,
+    1001720,
+    1001719,
+    1087483,
+    1001725,
+    1001724,
+    1001723,
+    1001722,
+    1001726,
+    1001727,
+    1001728,
+    1001729,
+    1001731,
+    1001730,
+    1001735,
+    1001732,
+    1001733,
+    1001734,
+    1001740,
+    1001741,
+    1001739,
+    1001737,
+    1001736,
+    1001738,
+    1246644,
+    1308742,
+    1308743,
+    561007,
+    1166017,
+    1162287,
+    1175632,
+    1175633,
+    1176125,
+    1162288,
+    1185414,
+    1162285,
+    1162286,
+    1162284,
+    1149134,
+    1158135,
+    1335409,
+    1335410,
+    1335411,
+    1335412,
+    1335413,
+    1335414,
+    1335415,
+    1335416,
+    1335417,
+    1349823,
+    1132508,
+    1353275
+   ]
+  },
+  "561007": {
+   "assembly_count": 3,
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "STRAIN",
+   "scientific_name": "Mycobacteroides abscessus ATCC 19977"
+  }
+ }
+}

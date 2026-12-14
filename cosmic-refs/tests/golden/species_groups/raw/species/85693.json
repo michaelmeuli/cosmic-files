@@ -1,0 +1,27 @@
+{
+ "edges": {
+  "1": {
+   "assembly_count": 4042086,
+   "children_status": "HAS_MORE_CHILDREN",
+   "scientific_name": "root",
+   "visible_children": [
+    85693
+   ]
+  },
+  "1226751": {
+   "assembly_count": 3,
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "STRAIN",
+   "scientific_name": "Mycolicibacterium monacense DSM 44395"
+  },
+  "85693": {
+   "assembly_count": 6,
+   "children_status": "HAS_MORE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycolicibacterium monacense",
+   "visible_children": [
+    1226751
+   ]
+  }
+ }
+}

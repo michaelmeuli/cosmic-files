@@ -1,0 +1,41 @@
+{
+ "edges": {
+  "1": {
+   "assembly_count": 4042086,
+   "children_status": "HAS_MORE_CHILDREN",
+   "scientific_name": "root",
+   "visible_children": [
+    39791
+   ]
+  },
+  "1121361": {
+   "assembly_count": 2,
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "STRAIN",
+   "scientific_name": "Corynebacterium glucuronolyticum DSM 44120"
+  },
+  "39791": {
+   "assembly_count": 18,
+   "children_status": "HAS_MORE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Corynebacterium glucuronolyticum",
+   "visible_children": [
+    548478,
+    548477,
+    1121361
+   ]
+  },
+  "548477": {
+   "assembly_count": 1,
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "STRAIN",
+   "scientific_name": "Corynebacterium glucuronolyticum ATCC 51867"
+  },
+  "548478": {
+   "assembly_count": 1,
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "STRAIN",
+   "scientific_name": "Corynebacterium glucuronolyticum ATCC 51866"
+  }
+ }
+}

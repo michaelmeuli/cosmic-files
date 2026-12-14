@@ -1,0 +1,157 @@
+{
+ "edges": {
+  "1": {
+   "assembly_count": 4042086,
+   "children_status": "HAS_MORE_CHILDREN",
+   "scientific_name": "root",
+   "visible_children": [
+    1717
+   ]
+  },
+  "1206106": {
+   "assembly_count": 1,
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "STRAIN",
+   "scientific_name": "Corynebacterium diphtheriae DSM 43988"
+  },
+  "1206107": {
+   "assembly_count": 1,
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "STRAIN",
+   "scientific_name": "Corynebacterium diphtheriae str. Aberdeen"
+  },
+  "1717": {
+   "assembly_count": 970,
+   "children_status": "HAS_MORE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Corynebacterium diphtheriae",
+   "visible_children": [
+    2315257,
+    2315254,
+    698966,
+    698962,
+    698973,
+    698963,
+    698965,
+    1206106,
+    698967,
+    698968,
+    698969,
+    698970,
+    698972,
+    257309,
+    698964,
+    698971,
+    1206107,
+    1720349,
+    2014578,
+    1806053
+   ]
+  },
+  "1720349": {
+   "assembly_count": 86,
+   "children_status": "HAS_MORE_CHILDREN",
+   "scientific_name": "Corynebacterium diphtheriae bv. gravis"
+  },
+  "1806053": {
+   "assembly_count": 113,
+   "children_status": "HAS_MORE_CHILDREN",
+   "scientific_name": "Corynebacterium diphtheriae bv. mitis"
+  },
+  "2014578": {
+   "assembly_count": 2,
+   "children_status": "HAS_MORE_CHILDREN",
+   "scientific_name": "Corynebacterium diphtheriae bv. intermedius"
+  },
+  "2315254": {
+   "assembly_count": 4,
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SUBSPECIES",
+   "scientific_name": "Corynebacterium diphtheriae subsp. lausannense"
+  },
+  "2315257": {
+   "assembly_count": 1,
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SUBSPECIES",
+   "scientific_name": "Corynebacterium diphtheriae subsp. diphtheriae"
+  },
+  "257309": {
+   "assembly_count": 1,
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "STRAIN",
+   "scientific_name": "Corynebacterium diphtheriae NCTC 13129"
+  },
+  "698962": {
+   "assembly_count": 1,
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "STRAIN",
+   "scientific_name": "Corynebacterium diphtheriae 31A"
+  },
+  "698963": {
+   "assembly_count": 1,
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "STRAIN",
+   "scientific_name": "Corynebacterium diphtheriae C7 (beta)"
+  },
+  "698964": {
+   "assembly_count": 1,
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "STRAIN",
+   "scientific_name": "Corynebacterium diphtheriae PW8"
+  },
+  "698965": {
+   "assembly_count": 1,
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "STRAIN",
+   "scientific_name": "Corynebacterium diphtheriae CDCE 8392"
+  },
+  "698966": {
+   "assembly_count": 1,
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "STRAIN",
+   "scientific_name": "Corynebacterium diphtheriae 241"
+  },
+  "698967": {
+   "assembly_count": 1,
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "STRAIN",
+   "scientific_name": "Corynebacterium diphtheriae HC01"
+  },
+  "698968": {
+   "assembly_count": 1,
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "STRAIN",
+   "scientific_name": "Corynebacterium diphtheriae HC02"
+  },
+  "698969": {
+   "assembly_count": 1,
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "STRAIN",
+   "scientific_name": "Corynebacterium diphtheriae HC03"
+  },
+  "698970": {
+   "assembly_count": 1,
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "STRAIN",
+   "scientific_name": "Corynebacterium diphtheriae HC04"
+  },
+  "698971": {
+   "assembly_count": 1,
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "STRAIN",
+   "scientific_name": "Corynebacterium diphtheriae VA01"
+  },
+  "698972": {
+   "assembly_count": 1,
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "STRAIN",
+   "scientific_name": "Corynebacterium diphtheriae INCA 402"
+  },
+  "698973": {
+   "assembly_count": 1,
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "STRAIN",
+   "scientific_name": "Corynebacterium diphtheriae BH8"
+  }
+ }
+}

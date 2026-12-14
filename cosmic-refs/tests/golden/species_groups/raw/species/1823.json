@@ -1,0 +1,34 @@
+{
+ "edges": {
+  "1": {
+   "assembly_count": 4042086,
+   "children_status": "HAS_MORE_CHILDREN",
+   "scientific_name": "root",
+   "visible_children": [
+    1823
+   ]
+  },
+  "1206732": {
+   "assembly_count": 1,
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "STRAIN",
+   "scientific_name": "Nocardia otitidiscaviarum NBRC 14405"
+  },
+  "1406858": {
+   "assembly_count": 1,
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "STRAIN",
+   "scientific_name": "Nocardia otitidiscaviarum IFM 11049"
+  },
+  "1823": {
+   "assembly_count": 11,
+   "children_status": "HAS_MORE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Nocardia otitidiscaviarum",
+   "visible_children": [
+    1406858,
+    1206732
+   ]
+  }
+ }
+}

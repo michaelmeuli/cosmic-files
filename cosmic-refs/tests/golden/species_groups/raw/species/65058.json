@@ -1,0 +1,72 @@
+{
+ "edges": {
+  "1": {
+   "assembly_count": 4042086,
+   "children_status": "HAS_MORE_CHILDREN",
+   "scientific_name": "root",
+   "visible_children": [
+    65058
+   ]
+  },
+  "1006580": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "STRAIN",
+   "scientific_name": "Corynebacterium ulcerans 05149"
+  },
+  "1258583": {
+   "assembly_count": 1,
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "STRAIN",
+   "scientific_name": "Corynebacterium ulcerans NCTC 12077"
+  },
+  "1408268": {
+   "assembly_count": 1,
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "STRAIN",
+   "scientific_name": "Corynebacterium ulcerans FRC58"
+  },
+  "1454374": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "STRAIN",
+   "scientific_name": "Corynebacterium ulcerans RAH1"
+  },
+  "2014538": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "scientific_name": "Corynebacterium ulcerans bv. belfanti"
+  },
+  "65058": {
+   "assembly_count": 178,
+   "children_status": "HAS_MORE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Corynebacterium ulcerans",
+   "visible_children": [
+    996634,
+    1006580,
+    945711,
+    945712,
+    1408268,
+    1258583,
+    1454374,
+    2014538
+   ]
+  },
+  "945711": {
+   "assembly_count": 1,
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "STRAIN",
+   "scientific_name": "Corynebacterium ulcerans 809"
+  },
+  "945712": {
+   "assembly_count": 1,
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "STRAIN",
+   "scientific_name": "Corynebacterium ulcerans BR-AD22"
+  },
+  "996634": {
+   "assembly_count": 1,
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "STRAIN",
+   "scientific_name": "Corynebacterium ulcerans 0102"
+  }
+ }
+}

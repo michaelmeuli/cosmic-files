@@ -1,0 +1,25 @@
+{
+ "edges": {
+  "1": {
+   "assembly_count": 4042086,
+   "children_status": "HAS_MORE_CHILDREN",
+   "scientific_name": "root",
+   "visible_children": [
+    941184
+   ]
+  },
+  "941184": {
+   "children_status": "HAS_MORE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Nocardia salmonicolor",
+   "visible_children": [
+    941185
+   ]
+  },
+  "941185": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SUBSPECIES",
+   "scientific_name": "Nocardia salmonicolor subsp. aurantiaca"
+  }
+ }
+}

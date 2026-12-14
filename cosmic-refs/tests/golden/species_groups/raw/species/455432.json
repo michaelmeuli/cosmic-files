@@ -1,0 +1,26 @@
+{
+ "edges": {
+  "1": {
+   "assembly_count": 4042086,
+   "children_status": "HAS_MORE_CHILDREN",
+   "scientific_name": "root",
+   "visible_children": [
+    455432
+   ]
+  },
+  "1206738": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "STRAIN",
+   "scientific_name": "Nocardia terpenica NBRC 100888"
+  },
+  "455432": {
+   "assembly_count": 10,
+   "children_status": "HAS_MORE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Nocardia terpenica",
+   "visible_children": [
+    1206738
+   ]
+  }
+ }
+}

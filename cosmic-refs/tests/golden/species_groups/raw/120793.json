@@ -1,0 +1,574 @@
+{
+ "edges": {
+  "1": {
+   "assembly_count": 4042086,
+   "children_status": "HAS_MORE_CHILDREN",
+   "scientific_name": "root",
+   "visible_children": [
+    120793
+   ]
+  },
+  "1138383": {
+   "assembly_count": 22,
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium paraintracellulare"
+  },
+  "120793": {
+   "assembly_count": 943,
+   "children_status": "HAS_MORE_CHILDREN",
+   "rank": "SPECIES_GROUP",
+   "scientific_name": "Mycobacterium avium complex (MAC)",
+   "visible_children": [
+    425468,
+    1764,
+    37162,
+    60234,
+    2292081,
+    60233,
+    2814815,
+    2814816,
+    2814817,
+    2814818,
+    2814819,
+    2814820,
+    2814821,
+    2814822,
+    2814823,
+    2814824,
+    2814825,
+    2814826,
+    2814827,
+    2814828,
+    2814829,
+    2814830,
+    2814831,
+    2814832,
+    2814833,
+    2814834,
+    2814835,
+    2814836,
+    2814837,
+    2814838,
+    2814839,
+    2814840,
+    2814841,
+    2814842,
+    2814843,
+    2814844,
+    2814845,
+    2814846,
+    2814847,
+    2814848,
+    60232,
+    55883,
+    701041,
+    339268,
+    1767,
+    64667,
+    560555,
+    701042,
+    1138383,
+    2775496,
+    1701858,
+    1335321,
+    1335322,
+    3389096,
+    219951,
+    219950,
+    219947,
+    219952,
+    219953,
+    219954,
+    219948,
+    219963,
+    219955,
+    219956,
+    219949,
+    219957,
+    219958,
+    219945,
+    219964,
+    219946,
+    219959,
+    219960,
+    219961,
+    219962,
+    171714,
+    171705,
+    171703,
+    171711,
+    171702,
+    171706,
+    171709,
+    171712,
+    171713,
+    171710,
+    171715,
+    171707,
+    171704,
+    171708,
+    129909,
+    701043
+   ]
+  },
+  "129909": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium sp. V-1"
+  },
+  "1335321": {
+   "assembly_count": 1,
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium sp. MAC_011194_8550"
+  },
+  "1335322": {
+   "assembly_count": 1,
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium sp. MAC_080597_8934"
+  },
+  "1701858": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium sp. HNP-1"
+  },
+  "171702": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium sp. RiVM 9601388"
+  },
+  "171703": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium sp. RiVM 9600915"
+  },
+  "171704": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium sp. RiVM 9801833"
+  },
+  "171705": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium sp. RiVM 9600439"
+  },
+  "171706": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium sp. RiVM 9601800"
+  },
+  "171707": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium sp. RiVM 9801560"
+  },
+  "171708": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium sp. RiVM 9900327"
+  },
+  "171709": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium sp. RiVM 9601918"
+  },
+  "171710": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium sp. RiVM 9701605"
+  },
+  "171711": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium sp. RiVM 9601002"
+  },
+  "171712": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium sp. RiVM 9601940"
+  },
+  "171713": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium sp. RiVM 9701604"
+  },
+  "171714": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium sp. RiVM 16186"
+  },
+  "171715": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium sp. RiVM 9701619"
+  },
+  "1764": {
+   "assembly_count": 624,
+   "children_status": "HAS_MORE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium avium"
+  },
+  "1767": {
+   "assembly_count": 226,
+   "children_status": "HAS_MORE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium intracellulare"
+  },
+  "219945": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium sp. N233"
+  },
+  "219946": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium sp. N523"
+  },
+  "219947": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium sp. N105"
+  },
+  "219948": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium sp. N1728C"
+  },
+  "219949": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium sp. N1873C"
+  },
+  "219950": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium sp. N094"
+  },
+  "219951": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium sp. N083"
+  },
+  "219952": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium sp. N109C"
+  },
+  "219953": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium sp. N115"
+  },
+  "219954": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium sp. N1725C"
+  },
+  "219955": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium sp. N179"
+  },
+  "219956": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium sp. N183"
+  },
+  "219957": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium sp. N198"
+  },
+  "219958": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium sp. N199"
+  },
+  "219959": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium sp. N532C"
+  },
+  "219960": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium sp. N548"
+  },
+  "219961": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium sp. N586"
+  },
+  "219962": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium sp. N661"
+  },
+  "219963": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium sp. N1768T"
+  },
+  "219964": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium sp. N344"
+  },
+  "2292081": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium avium complex sp. CF00315-00498"
+  },
+  "2775496": {
+   "assembly_count": 2,
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium senriense"
+  },
+  "2814815": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium avium complex sp. MAC.2011415.26sc1.102"
+  },
+  "2814816": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium avium complex sp. MAC.2011415.26sc3.102"
+  },
+  "2814817": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium avium complex sp. MAC.20131104.24sc3.101"
+  },
+  "2814818": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium avium complex sp. MAC.20131104.24sc4.101"
+  },
+  "2814819": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium avium complex sp. MAC.20131104.24sc5.101"
+  },
+  "2814820": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium avium complex sp. MAC.20140522.20sc1.101"
+  },
+  "2814821": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium avium complex sp. MAC.20140522.20sc3.101"
+  },
+  "2814822": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium avium complex sp. MAC.20140522.20sc4.101"
+  },
+  "2814823": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium avium complex sp. MAC.20140522.20sc5.101"
+  },
+  "2814824": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium avium complex sp. MAC.20141211.21sc1.101"
+  },
+  "2814825": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium avium complex sp. MAC.20141211.21sc4.101"
+  },
+  "2814826": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium avium complex sp. MAC.20141211.21sc5.101"
+  },
+  "2814827": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium avium complex sp. MAC.20160608.15sc1.101"
+  },
+  "2814828": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium avium complex sp. MAC.20160608.15sc5.101"
+  },
+  "2814829": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium avium complex sp. MAC.20160627.13sc1.101"
+  },
+  "2814830": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium avium complex sp. MAC.20160817.16sc1.101"
+  },
+  "2814831": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium avium complex sp. MAC.20160817.16sc4.101"
+  },
+  "2814832": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium avium complex sp. MAC.20160817.16sc5.101"
+  },
+  "2814833": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium avium complex sp. MAC.20160824.17sc1.101"
+  },
+  "2814834": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium avium complex sp. MAC.20160824.17sc4.101"
+  },
+  "2814835": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium avium complex sp. MAC.20160824.17sc5.101"
+  },
+  "2814836": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium avium complex sp. MAC.20161019.18mc5.101"
+  },
+  "2814837": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium avium complex sp. MAC.20170213.03sc1.101"
+  },
+  "2814838": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium avium complex sp. MAC.20170213.03sc2.101"
+  },
+  "2814839": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium avium complex sp. MAC.20170213.03sc3.101"
+  },
+  "2814840": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium avium complex sp. MAC.20170213.03sc4.101"
+  },
+  "2814841": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium avium complex sp. MAC.20170213.03sc5.101"
+  },
+  "2814842": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium avium complex sp. MAC.20170503.10sc1.101"
+  },
+  "2814843": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium avium complex sp. MAC.20170503.10sc4.101"
+  },
+  "2814844": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium avium complex sp. MAC.20170503.10sc5.101"
+  },
+  "2814845": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium avium complex sp. MAC.20170801.11sc1.101"
+  },
+  "2814846": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium avium complex sp. MAC.20170801.11sc4.101"
+  },
+  "2814847": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium avium complex sp. MAC.20170801.11sc5.101"
+  },
+  "2814848": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium avium complex sp. MAC.20171213.01sc1.101"
+  },
+  "3389096": {
+   "assembly_count": 1,
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium sp. MUNTM1"
+  },
+  "339268": {
+   "assembly_count": 35,
+   "children_status": "HAS_MORE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium colombiense"
+  },
+  "37162": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium avium complex sp."
+  },
+  "425468": {
+   "assembly_count": 1,
+   "children_status": "HAS_MORE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium arosiense"
+  },
+  "55883": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium avium-intracellulare"
+  },
+  "560555": {
+   "assembly_count": 7,
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium mantenii"
+  },
+  "60232": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium avium complex sp. TMC1476"
+  },
+  "60233": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium avium complex sp. M12"
+  },
+  "60234": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium avium complex sp. 5154-O'Connor"
+  },
+  "64667": {
+   "assembly_count": 1,
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium lepraemurium"
+  },
+  "701041": {
+   "assembly_count": 3,
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium bouchedurhonense"
+  },
+  "701042": {
+   "assembly_count": 16,
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium marseillense"
+  },
+  "701043": {
+   "assembly_count": 3,
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium timonense"
+  }
+ }
+}
