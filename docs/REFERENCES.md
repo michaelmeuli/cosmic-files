@@ -164,7 +164,8 @@ The export mirrors its source FASTAs, reports changed record counts, checks head
 and primer ends, and refuses to drop a file that a `REF_*` constant embeds. Then rebuild, run
 `cargo test -- sequencing`, review the diff and commit. `references/MANIFEST.txt` records the
 tool version, commit and inputs. `build.rs` never touches this folder. A changed reference file
-changes `REF_FINGERPRINT`, which re-analyses cached AB1 files.
+changes `REF_FINGERPRINT`, which re-analyses cached AB1 files; `MANIFEST.txt` and `primers.tsv`
+don't count, so an export that changes only them re-analyses nothing.
 
 ### Command reference
 
