@@ -20,7 +20,12 @@ fn heading_names_the_primer() {
         is_susceptible: None,
         calls: crate::sequencing::SusceptibilityCalls::default(),
     };
-    let lines = heading(Ab1Gene::Hsp65, &analysis("2025500100 hsp65_TB-12w.ab1")).lines;
+    let lines = heading(
+        Ab1Gene::Hsp65,
+        &analysis("2025500100 hsp65_TB-12w.ab1"),
+        None,
+    )
+    .lines;
     assert!(
         lines.contains(&"Primer: TB-12w (reverse)".to_string()),
         "{lines:?}"
@@ -28,6 +33,7 @@ fn heading_names_the_primer() {
     let lines = heading(
         Ab1Gene::RpoB(RpoBRegion::Ntm),
         &analysis("2025500100 rpoBs.ab1"),
+        None,
     )
     .lines;
     assert!(

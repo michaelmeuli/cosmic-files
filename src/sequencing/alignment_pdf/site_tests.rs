@@ -25,8 +25,8 @@ fn read(reference: &[u8], from: usize, to: usize, changes: &[(usize, u8)]) -> Ve
 
 /// The model of a read in both orientations, which must agree.
 fn model_of(gene: Ab1Gene, read: &[u8], identify: impl Fn(&[u8]) -> Vec<SeqIdHit>) -> Model {
-    let forward = model::build(gene, "sample", &identify(read)).unwrap();
-    let reverse = model::build(gene, "sample", &identify(&reverse_complement(read))).unwrap();
+    let forward = model::build(gene, "sample", &identify(read), None).unwrap();
+    let reverse = model::build(gene, "sample", &identify(&reverse_complement(read)), None).unwrap();
     assert_eq!(forward.sites, reverse.sites);
     assert_eq!(forward.covered, reverse.covered);
     forward
@@ -203,7 +203,7 @@ fn ntm_rrl_flags_ecoli_2058() {
         .find(|(_, acc, desc, _)| acc.contains(':') && desc.contains("abscessus"))
         .expect("ntm-db M. abscessus rrl");
     let wild_type = identify_sequence_rrl_ntm(reference);
-    let index = model::build(Ab1Gene::Rrl, "sample", &wild_type)
+    let index = model::build(Ab1Gene::Rrl, "sample", &wild_type, None)
         .unwrap()
         .sites
         .iter()
@@ -219,4 +219,107 @@ fn ntm_rrl_flags_ecoli_2058() {
     assert_eq!(sites.len(), 1, "{:?}", model.sites);
     assert_eq!(sites[0].start, index);
     assert_eq!(sites[0].label, "E.coli A2058G R");
+}
+
+#[test]
+fn locate_primer_on_either_strand_with_mismatches_and_iupac() {
+    let reference = parse_fasta_seq(REF_RPOB_H37RV).to_ascii_uppercase();
+    let near = (1170, 1500);
+    // TR1 as written, then TR2b, which binds the other strand.
+    assert_eq!(
+        model::locate_primer(&reference, b"TACGGTCGGCGAGCTGATCC", near),
+        Some((1118, 1138, false, 0))
+    );
+    assert_eq!(
+        model::locate_primer(&reference, b"TACGGCGTTTCGATGAACC", near),
+        Some((1510, 1529, true, 0))
+    );
+    // One mismatch, and an IUPAC code (S = C/G) that covers the reference base.
+    assert_eq!(
+        model::locate_primer(&reference, b"TACGGTCGGCGAGCTGATCA", near),
+        Some((1118, 1138, false, 1))
+    );
+    assert_eq!(
+        model::locate_primer(&reference, b"TACGGTCGGSGAGCTGATCC", near),
+        Some((1118, 1138, false, 0))
+    );
+    // Five mismatches in 20 bases are too many.
+    assert_eq!(
+        model::locate_primer(&reference, b"GGGTTTCGGCGAGCTGATCC", near),
+        None
+    );
+}
+
+fn primer(file_name: &str) -> super::super::ab1_filename::Primer {
+    super::super::ab1_filename::primer_from_filename(file_name).unwrap()
+}
+
+/// The primer widens the alignment to its site; nothing about the read itself changes.
+#[test]
+fn primer_site_widens_the_alignment_only() {
+    let reference = parse_fasta_seq(REF_RPOB_H37RV);
+    let gene = Ab1Gene::RpoB(RpoBRegion::MtbRrdr);
+    let hits = identify_sequence_rpob(
+        &read(&reference, 1170, 1500, &[(1348, b'T')]),
+        RpoBRegion::MtbRrdr,
+    );
+    let plain = model::build(gene, "sample", &hits, None).unwrap();
+    assert!(plain.primer.is_none() && plain.primer_note.is_none());
+
+    for (file, start, end, reverse) in [
+        ("2026000001 rpoB_TR1.ab1", 1118, 1138, false),
+        ("2026000001 rpoB_TR2b.ab1", 1510, 1529, true),
+    ] {
+        let model = model::build(gene, "sample", &hits, Some(&primer(file))).unwrap();
+        let site = model.primer.as_ref().expect(file);
+        assert_eq!(
+            (
+                site.start,
+                site.end,
+                site.reverse,
+                site.mismatches,
+                site.in_alignment
+            ),
+            (start, end, reverse, 0, true),
+            "{file}"
+        );
+        let columns: Vec<usize> = model.matrix.ref_pos.iter().flatten().copied().collect();
+        assert!(
+            columns.contains(&start) && columns.contains(&(end - 1)),
+            "{file}"
+        );
+        assert_eq!(model.covered, plain.covered);
+        assert_eq!(model.sites, plain.sites);
+        assert_eq!(model.differences, plain.differences);
+        assert_eq!(model.regions, plain.regions);
+        assert_eq!(model.compare_row, plain.compare_row);
+        // The read's own columns are the unwidened matrix.
+        let read_columns = model.read_columns();
+        assert_eq!(&model.row(1)[read_columns.clone()], plain.row(1), "{file}");
+        assert_eq!(&model.row(0)[read_columns], plain.row(0), "{file}");
+    }
+
+    // A primer of another gene, and one without a sequence, get a note instead.
+    let other = model::build(gene, "sample", &hits, Some(&primer("1 hsp65_TB-11.ab1"))).unwrap();
+    assert!(other.primer.is_none());
+    assert!(
+        other
+            .primer_note
+            .as_deref()
+            .unwrap()
+            .starts_with("does not bind"),
+        "{:?}",
+        other.primer_note
+    );
+    let unknown = model::build(
+        gene,
+        "sample",
+        &hits,
+        Some(&primer("1 rpoB_xyz-primer.ab1")),
+    )
+    .unwrap();
+    assert_eq!(
+        unknown.primer_note.as_deref(),
+        Some("no sequence in primers.tsv")
+    );
 }

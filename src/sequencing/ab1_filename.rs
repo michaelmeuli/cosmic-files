@@ -12,8 +12,10 @@
 //! Gene keywords are matched only in the marker part, so digits of the lab number or run date
 //! never trigger a rule.
 
+use std::collections::HashMap;
 use std::ops::Range;
 use std::path::Path;
+use std::sync::LazyLock;
 
 use serde::{Deserialize, Serialize};
 
@@ -254,6 +256,17 @@ const KNOWN_PRIMERS: &[KnownPrimer] = {
         (&["erm41r2"], "erm41r2", Some(R)),
         (&["erm41f"], "erm41f", Some(F)),
         (&["erm41r"], "erm41r", Some(R)),
+        // The erm(41) promoter amplicon; a bare `ermprom` names no primer.
+        (
+            &["ermpromfor", "ermpromfw", "ermpromf"],
+            "ermpromfor",
+            Some(F),
+        ),
+        (
+            &["ermpromrev", "ermpromrv", "ermpromr"],
+            "ermpromrev",
+            Some(R),
+        ),
         (&["ermprom"], "ermprom", None),
         (&["tb11"], "TB-11", Some(F)),
         (&["tb12w"], "TB-12w", Some(R)),
@@ -293,7 +306,64 @@ pub fn primer_from_filename(name: &str) -> Option<Primer> {
         .unwrap_or(name);
     let lab_span = find_lab_number(stem).map(|(_, span)| span);
     let marker = marker_part(stem, lab_span.clone());
-    known_primer(&marker).or_else(|| primer_as_written(stem, lab_span))
+    let mut primer = known_primer(&marker).or_else(|| primer_as_written(stem, lab_span))?;
+    if primer.direction.is_none() {
+        primer.direction = PRIMER_TABLE
+            .get(&compact_primer_name(&primer.name))
+            .and_then(|(_, direction)| *direction);
+    }
+    Some(primer)
+}
+
+/// cosmic-seq's primer table (`name`, `sequence` 5'→3', `direction` F/R), synced with the
+/// reference amplicons.
+const PRIMERS_TSV: &str = include_str!("../../res/sequences/references/primers.tsv");
+
+/// A row of [`PRIMERS_TSV`]: the sequence (uppercase) and the direction.
+type PrimerEntry = (Vec<u8>, Option<PrimerDirection>);
+
+/// [`PRIMERS_TSV`] by [compacted](compact_primer_name) name: sequence (uppercase) and direction.
+static PRIMER_TABLE: LazyLock<HashMap<String, PrimerEntry>> = LazyLock::new(|| {
+    PRIMERS_TSV
+        .lines()
+        .skip(1)
+        .filter_map(|line| {
+            let mut fields = line.trim_end_matches('\r').split('\t');
+            let name = fields.next()?.trim();
+            let sequence = fields.next()?.trim().to_ascii_uppercase();
+            let direction = match fields.next().map(str::trim) {
+                Some("F") => Some(PrimerDirection::Forward),
+                Some("R") => Some(PrimerDirection::Reverse),
+                _ => None,
+            };
+            (!name.is_empty() && !sequence.is_empty()).then(|| {
+                (
+                    compact_primer_name(name),
+                    (sequence.into_bytes(), direction),
+                )
+            })
+        })
+        .collect()
+});
+
+/// A primer name in lowercase alphanumerics only, so `SP2 R mod`, `sp2rmod` and `SP2-R-mod`
+/// are the same name.
+fn compact_primer_name(name: &str) -> String {
+    name.chars()
+        .filter(char::is_ascii_alphanumeric)
+        .map(|c| c.to_ascii_lowercase())
+        .collect()
+}
+
+impl Primer {
+    /// The primer's sequence (5'→3', uppercase, IUPAC codes possible) from cosmic-seq's
+    /// primer table, if it lists the primer.
+    #[must_use]
+    pub fn sequence(&self) -> Option<&'static [u8]> {
+        PRIMER_TABLE
+            .get(&compact_primer_name(&self.name))
+            .map(|(sequence, _)| sequence.as_slice())
+    }
 }
 
 fn known_primer(marker: &str) -> Option<Primer> {
@@ -706,7 +776,8 @@ mod tests {
             ),
             ("2024500100 rpoB-5 f_Tb176-f.ab1", Some("Tb176-f"), Some(F)),
             ("2025500100 rpoB-F2.ab1", Some("rpoB-F2"), Some(F)),
-            ("2025500258 LC1_Mbak14.ab1", Some("Mbak14"), None),
+            // No direction in the name: from the primer table.
+            ("2025500258 LC1_Mbak14.ab1", Some("Mbak14"), Some(F)),
             ("2024500100 rrl-r_SP2 R mod.ab1", Some("SP2 R mod"), Some(R)),
             ("2025500100 SP1 F.ab1", Some("SP1 F"), Some(F)),
             (
@@ -721,7 +792,13 @@ mod tests {
                 Some("erm41f2"),
                 Some(F),
             ),
-            ("2025500100 rrs_#289.ab1", Some("#289"), None),
+            ("2025500100 rrs_#289.ab1", Some("#289"), Some(F)),
+            ("2025500100 erm_ermpromfor.ab1", Some("ermpromfor"), Some(F)),
+            (
+                "2025500100 erm prom_ermpromrev.ab1",
+                Some("ermpromrev"),
+                Some(R),
+            ),
             ("2025500100 pncA-Ber-fw.ab1", Some("pncA-Ber-fw"), Some(F)),
             // Not a known primer: as written.
             ("2026500201 inhA_inhA-rev.ab1", Some("inhA-rev"), Some(R)),
@@ -745,6 +822,41 @@ mod tests {
         }
         let p = primer_from_filename("2025500100 TB-12w.ab1").unwrap();
         assert_eq!(p.to_string(), "TB-12w (reverse)");
+    }
+
+    /// Every primer the file names are matched to has a sequence in cosmic-seq's table.
+    #[test]
+    fn known_primers_have_sequences() {
+        let mut names: Vec<&str> = KNOWN_PRIMERS.iter().map(|&(_, name, _)| name).collect();
+        names.extend(["#289", "#261"]);
+        // A file-name tag, not a primer.
+        names.retain(|&n| n != "ermprom");
+        for name in names {
+            let primer = Primer {
+                name: name.to_string(),
+                direction: None,
+            };
+            let seq = primer
+                .sequence()
+                .unwrap_or_else(|| panic!("{name} not in primers.tsv"));
+            assert!(
+                seq.len() >= 12 && seq.iter().all(|b| b"ACGTRYSWKMBDHVN".contains(b)),
+                "{name}: {}",
+                String::from_utf8_lossy(seq)
+            );
+        }
+        assert_eq!(
+            primer_from_filename("2025500100 65kDa_Tb11.ab1")
+                .unwrap()
+                .sequence(),
+            Some(b"ACCAACGATGGTGTGTCCAT".as_slice())
+        );
+    }
+
+    #[test]
+    fn primer_table_names_are_unique_when_compacted() {
+        let rows = PRIMERS_TSV.lines().skip(1).filter(|l| !l.trim().is_empty());
+        assert_eq!(rows.count(), PRIMER_TABLE.len());
     }
 
     /// Real file names from the routine Sanger archive ("Sequenzen MOL Routine", 2006–2026).

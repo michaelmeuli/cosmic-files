@@ -86,7 +86,21 @@ Two PDFs per AB1 read, in the layout of the alignments the lab exported by hand
 
 Both headers name the sequencing primer, read from the file name (`primer_from_filename` in
 [ab1_filename.rs](../src/sequencing/ab1_filename.rs)): a known primer by its lab name and
-direction, e.g. "TB-12w (reverse)", otherwise the text after the last `_` as written.
+direction, e.g. "TB-12w (reverse)", otherwise the text after the last `_` as written. A
+direction the name doesn't give comes from cosmic-seq's primer table
+(`res/sequences/references/primers.tsv`, synced with the amplicons).
+
+The alignment PDF also shows where that primer binds. Its sequence from `primers.tsv` is
+looked up on the coordinate reference, on either strand, allowing a fifth of its bases to
+mismatch (IUPAC codes count as matches; `model::locate_primer`). The site is a teal arrow under
+the read bar of the gene map and, when it lies within 150 bases of the read, an arrow over its
+columns in the alignment, which is widened to include it (the read row stays empty there), with
+the bound bases shaded on the reference. Arrows point to the primer's 3' end: right for a
+primer binding as forward, left for one binding as reverse. The heading gives the site
+(`Primer: TB-11 (forward), binds 145 to 164 (no mismatch)`) or says why there is none: the
+primer isn't in `primers.tsv`, or it doesn't bind the reference shown. The latter is the case
+where the coordinate reference stops at the gene and the primers bind outside it, e.g.
+erm(41) f2/r2. The comparison PDF still compares the rows over the read's stretch only.
 
 | Gene | Folder | Numbering and rows | Flagged positions |
 |---|---|---|---|

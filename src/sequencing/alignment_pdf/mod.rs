@@ -296,7 +296,8 @@ fn export_file(
             super::MIN_SEQ_ID_IDENTITY
         ));
     }
-    let model = match model::build(gene, &stem, &analysis.hits) {
+    let primer = super::ab1_filename::primer_from_filename(&name);
+    let model = match model::build(gene, &stem, &analysis.hits, primer.as_ref()) {
         Ok(m) => m,
         Err(why) => return Outcome::Skipped(why),
     };
@@ -305,7 +306,7 @@ fn export_file(
         .and_then(|bytes| Ab1Channels::from_bytes(&bytes))
         .and_then(|chrom| trace::base_traces(&chrom, &model.read));
 
-    let heading = heading(gene, &analysis);
+    let heading = heading(gene, &analysis, Some(&model));
     let (Some(alignment), Some(comparison)) = (
         draw::alignment_pdf(&heading, &model, traces.as_deref()),
         draw::comparison_pdf(&heading, &model),
@@ -377,17 +378,51 @@ fn write_pair(folder: &Path, stem: &str, contents: [&[u8]; 2]) -> std::io::Resul
 /// Most numbered copies [`write_pair`] tries before giving up.
 const MAX_COPIES: u32 = 999;
 
-fn heading(gene: Ab1Gene, analysis: &ReadAnalysis) -> draw::Heading {
+/// `Primer: …` line of the heading: the primer the file name names and, with the model, where
+/// it binds.
+fn primer_line(file_name: &str, model: Option<&model::Model>) -> String {
+    let Some(primer) = super::ab1_filename::primer_from_filename(file_name) else {
+        return "Primer: not named in the file name".to_string();
+    };
+    let mut line = format!("Primer: {primer}");
+    match model {
+        Some(model::Model {
+            primer: Some(site),
+            numbering,
+            ..
+        }) => {
+            line.push_str(&format!(
+                ", binds {} to {} ({}{})",
+                numbering.number(site.start),
+                numbering.number(site.end - 1),
+                match site.mismatches {
+                    0 => "no mismatch".to_string(),
+                    1 => "1 mismatch".to_string(),
+                    n => format!("{n} mismatches"),
+                },
+                if site.reverse { ", reverse strand" } else { "" },
+            ));
+            if !site.in_alignment {
+                line.push_str(", far from the read: shown on the gene map only");
+            }
+        }
+        Some(model::Model {
+            primer_note: Some(note),
+            ..
+        }) => {
+            line.push_str(", ");
+            line.push_str(note);
+        }
+        _ => {}
+    }
+    line
+}
+
+fn heading(gene: Ab1Gene, analysis: &ReadAnalysis, model: Option<&model::Model>) -> draw::Heading {
     let name = |s: &Option<String>| s.clone().unwrap_or_else(|| "-".to_string());
     let mut lines = vec![
         format!("File: {}", analysis.file_name),
-        format!(
-            "Primer: {}",
-            super::ab1_filename::primer_from_filename(&analysis.file_name).map_or_else(
-                || "not named in the file name".to_string(),
-                |p| p.to_string()
-            )
-        ),
+        primer_line(&analysis.file_name, model),
         format!(
             "Species (NCBI): {}     Species (GTDB): {}",
             name(&analysis.species),
