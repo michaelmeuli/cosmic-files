@@ -71,6 +71,11 @@ build-vendored *args: vendor-extract (build-release '--frozen --offline' args)
 refetch-sequences *args:
     cargo build {{args}}
 
+# Rebuilds res/sequences/references/ with the cosmic-refs crate (inputs in cosmic-refs/data/);
+# review the diff before committing. `just refs check` only reads and checks the inputs.
+refs subcommand='all' *args:
+    cargo run --release -p cosmic-refs --features cli,fetch -- {{subcommand}} {{args}}
+
 # Runs a clippy check
 check *args:
     cargo clippy --all-features {{args}} -- -W clippy::pedantic
