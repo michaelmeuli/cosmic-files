@@ -1053,6 +1053,24 @@ fn fork_version() -> String {
     }
 }
 
+/// Name of the `[[bin]]` target built from `src/main.rs`.
+fn bin_name(root: &Path) -> String {
+    let manifest: toml::Table = fs::read_to_string(root.join("Cargo.toml"))
+        .expect("read Cargo.toml")
+        .parse()
+        .expect("parse Cargo.toml");
+    manifest
+        .get("bin")
+        .and_then(toml::Value::as_array)
+        .into_iter()
+        .flatten()
+        .filter_map(toml::Value::as_table)
+        .find(|bin| bin.get("path").and_then(toml::Value::as_str) == Some("src/main.rs"))
+        .and_then(|bin| bin.get("name").and_then(toml::Value::as_str))
+        .expect("Cargo.toml needs a [[bin]] with path = \"src/main.rs\" and a name")
+        .to_string()
+}
+
 fn main() {
     let seq_dir = PathBuf::from(env::var("CARGO_MANIFEST_DIR").unwrap()).join("res/sequences");
     println!("cargo:rerun-if-env-changed=NCBI_API_KEY");
@@ -1071,6 +1089,10 @@ fn main() {
         "cargo:rustc-env=REF_FINGERPRINT={}",
         reference_fingerprint(&root)
     );
+
+    // Executable name (`[[bin]] name` in Cargo.toml) for `crate::BIN_NAME`.
+    println!("cargo:rerun-if-changed=Cargo.toml");
+    println!("cargo:rustc-env=TB_BIN_NAME={}", bin_name(&root));
 
     // Embed the ntm-db submodule commit hash so the UI can display it.
     let commit = Command::new("git")

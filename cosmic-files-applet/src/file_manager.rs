@@ -5,30 +5,32 @@
 
 use std::process;
 
+use cosmic_files::BIN_NAME;
+
 pub struct FileManager;
 
 impl FileManager {
     //TODO: return error?
     fn open(&self, uris: &[&str], _startup_id: &str) {
-        match process::Command::new("tb-explorer").args(uris).spawn() {
+        match process::Command::new(BIN_NAME).args(uris).spawn() {
             Ok(mut child) => {
-                log::info!("spawned cosmic-files with id {:?}", child.id());
+                log::info!("spawned {BIN_NAME} with id {:?}", child.id());
                 // clean up off-thread so the dbus reply isn't held until the window closes.
                 std::thread::spawn(move || match child.wait() {
                     Ok(status) => {
                         if status.success() {
-                            log::info!("cosmic-files exited with {status}");
+                            log::info!("{BIN_NAME} exited with {status}");
                         } else {
-                            log::warn!("failed to run cosmic-files: exited with {status}");
+                            log::warn!("failed to run {BIN_NAME}: exited with {status}");
                         }
                     }
                     Err(err) => {
-                        log::warn!("failed to run cosmic-files: {err}");
+                        log::warn!("failed to run {BIN_NAME}: {err}");
                     }
                 });
             }
             Err(err) => {
-                log::warn!("failed to spawn cosmic-files: {err}");
+                log::warn!("failed to spawn {BIN_NAME}: {err}");
             }
         }
     }
