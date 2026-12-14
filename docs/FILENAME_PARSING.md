@@ -63,7 +63,7 @@ not part of a longer run of digits.
 |---|---|---|
 | 10 digits starting with `20` | `2014900010` | `2014900010` |
 | `YYYY_NNNNNN` or `YYYY NNNNNN`, year starting with `20` | `2010_900008` | `2010900008` |
-| `NNNNNN-YY` | `900002-08` | `2008900002` |
+| `NNNNNN-YY` | `900002-08`, `900002-98` | `2008900002`, `1998900002` (`YY` from 90 on is 19YY, `TWO_DIGIT_YEAR_PIVOT`) |
 | none of the above | `12345`, `900007_12w_hsp65_…` | the whole stem |
 
 Six-digit numbers without a year are not unique across years, so they are not treated as lab
