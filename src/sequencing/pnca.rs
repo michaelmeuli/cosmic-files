@@ -227,6 +227,26 @@ pub(super) static PNCA_H37RV: LazyLock<Vec<u8>> = LazyLock::new(|| {
         .unwrap_or_default()
 });
 
+/// Assembly of the H37Rv entry in [`REF_AMPLICON_PNCA`].
+const H37RV_ASSEMBLY: &str = "GCF_000195955.2";
+
+/// The H37Rv pncA-Ber amplicon (uppercase, primer to primer) and the index at which
+/// [`PNCA_H37RV`] starts in it: the reference of the pncA alignment PDFs, which covers the
+/// primers' binding sites and the whole read.
+pub(super) static PNCA_AMPLICON_H37RV: LazyLock<(Vec<u8>, usize)> = LazyLock::new(|| {
+    let amplicon = parse_multi_fasta(REF_AMPLICON_PNCA)
+        .into_iter()
+        .find(|(acc, _, _)| acc == H37RV_ASSEMBLY)
+        .map(|(_, _, seq)| seq.to_ascii_uppercase())
+        .expect("pncA_Ber.fasta has the H37Rv amplicon");
+    let gene = &*PNCA_H37RV;
+    let offset = amplicon
+        .windows(gene.len())
+        .position(|w| w == gene.as_slice())
+        .expect("the H37Rv pncA-Ber amplicon contains H37Rv pncA");
+    (amplicon, offset)
+});
+
 /// The catalogue's pncA substitutions by position: nucleotide changes (promoter and gene) and
 /// amino-acid changes per codon, each with its drugs and best confidence. Parsed on first use.
 static PNCA_RESISTANCE_SNPS: LazyLock<(PncaNtSnpMap, PncaAaSnpMap)> = LazyLock::new(|| {

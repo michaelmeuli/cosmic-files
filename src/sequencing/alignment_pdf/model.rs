@@ -69,7 +69,6 @@ pub(crate) struct Feature {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum FeatureKind {
     Gene,
-    Promoter,
     /// A region inside the gene, e.g. the rpoB RRDR.
     Region,
 }
@@ -79,15 +78,24 @@ pub(crate) enum FeatureKind {
 pub(crate) enum Numbering {
     /// First base is 1.
     Plain,
-    /// HGVS `c.` numbering of pncA: the promoter flank counts down from -1, there is no 0.
-    Pnca,
+    /// HGVS `c.` numbering of pncA on a reference in which [`pnca::PNCA_H37RV`] starts at
+    /// `offset`: bases before the start codon count down from -1, there is no 0. Bases after
+    /// the stop codon go on counting up (c.562, ...).
+    Pnca { offset: usize },
 }
 
 impl Numbering {
     pub fn number(self, index: usize) -> isize {
         match self {
             Self::Plain => index as isize + 1,
-            Self::Pnca => pnca::ref_idx_to_nt_pos(index).unwrap_or_default(),
+            Self::Pnca { offset } => {
+                let from_start = index as isize - (offset as isize + pnca::UPSTREAM_FLANK);
+                if from_start >= 0 {
+                    from_start + 1
+                } else {
+                    from_start
+                }
+            }
         }
     }
 
@@ -95,7 +103,7 @@ impl Numbering {
     pub fn name(self, index: usize) -> String {
         let prefix = match self {
             Self::Plain => "",
-            Self::Pnca => "c.",
+            Self::Pnca { .. } => "c.",
         };
         format!("{prefix}{}", self.number(index))
     }
@@ -225,6 +233,8 @@ struct Coordinates {
     seq: Vec<u8>,
     numbering: Numbering,
     features: Vec<Feature>,
+    /// See [`Model::called`].
+    called: Option<(usize, usize)>,
 }
 
 impl Coordinates {
@@ -242,6 +252,7 @@ impl Coordinates {
             seq: seq.to_ascii_uppercase(),
             numbering: Numbering::Plain,
             features,
+            called: None,
         }
     }
 }
@@ -276,6 +287,10 @@ pub(crate) struct Model {
     pub compare_row: usize,
     /// Where the read differs from [`Self::compare_row`], in alignment order.
     pub differences: Vec<Difference>,
+    /// Reference stretch the analysis calls on, where it is narrower than the reference
+    /// (pncA: c.-50..c.561). [`Self::verdict`] judges the read there only;
+    /// [`Self::outside_note`] lists the rest.
+    pub called: Option<(usize, usize)>,
     /// Reference indices of the read's `N` bases.
     pub unread: Vec<usize>,
     /// One per [`Self::features`].
@@ -325,27 +340,53 @@ impl Model {
             .collect()
     }
 
-    /// One line on whether the whole read matches [`Self::compare_row`], and its status.
-    pub fn verdict(&self) -> (String, Status) {
-        const MAX_LISTED: usize = 12;
-        let (lo, hi) = self.covered;
-        let stretch = format!(
+    /// Whether reference index `pos` is in [`Self::called`] (always, without one).
+    fn is_called(&self, pos: usize) -> bool {
+        self.called.is_none_or(|(lo, hi)| (lo..hi).contains(&pos))
+    }
+
+    /// `"-50 to 561, 611 bp"`.
+    fn stretch(&self, lo: usize, hi: usize) -> String {
+        format!(
             "{} to {}, {} bp",
             self.numbering.number(lo),
             self.numbering.number(hi - 1),
             hi - lo
-        );
+        )
+    }
+
+    /// One line on whether the read matches [`Self::compare_row`], and its status: over the
+    /// whole read, or over the part of [`Self::called`] it covers.
+    pub fn verdict(&self) -> (String, Status) {
+        let (mut lo, mut hi) = self.covered;
+        let read_name = if let Some((from, to)) = self.called {
+            (lo, hi) = (lo.max(from), hi.min(to));
+            if lo >= hi {
+                return (
+                    format!(
+                        "The read doesn't reach the called region ({}).",
+                        self.stretch(from, to)
+                    ),
+                    Status::NotRead,
+                );
+            }
+            "Called region read"
+        } else {
+            "Whole read"
+        };
+        let stretch = self.stretch(lo, hi);
         let other = &self.labels[self.compare_row];
         let wild_type = self.compare_row == 0 && self.baseline == 0;
-        let unread = match self.unread.len() {
-            0 => String::new(),
-            1 => " 1 base unread (N).".to_string(),
-            n => format!(" {n} bases unread (N)."),
-        };
-        if self.differences.is_empty() {
-            let text = if self.unread.is_empty() {
+        let differences: Vec<&Difference> = self
+            .differences
+            .iter()
+            .filter(|d| self.is_called(d.start))
+            .collect();
+        let unread = unread_text(self.unread.iter().filter(|&&p| self.is_called(p)).count());
+        if differences.is_empty() {
+            let text = if unread.is_empty() {
                 format!(
-                    "Whole read ({stretch}) identical to {other}{}.",
+                    "{read_name} ({stretch}) identical to {other}{}.",
                     if wild_type { ": wild type" } else { "" }
                 )
             } else {
@@ -353,29 +394,88 @@ impl Model {
             };
             return (text, Status::WildType);
         }
-        let n = self.differences.len();
-        let mut listed: Vec<&str> = self
-            .differences
-            .iter()
-            .take(MAX_LISTED)
-            .map(|d| d.text.as_str())
-            .collect();
-        let more = (n > MAX_LISTED).then(|| format!("and {} more", n - MAX_LISTED));
-        listed.extend(more.as_deref());
         let status = if self.sites.iter().any(|s| s.status == Status::Resistant) {
             Status::Resistant
         } else {
             Status::Variant
         };
+        let read_name = if self.called.is_some() {
+            read_name
+        } else {
+            "Read"
+        };
         (
             format!(
-                "Read ({stretch}) differs from {other} at {n} position{}: {}.{unread}",
-                if n == 1 { "" } else { "s" },
-                listed.join(", ")
+                "{read_name} ({stretch}) differs from {other} at {}.{unread}",
+                listed(&differences)
             ),
             status,
         )
     }
+
+    /// For a read that runs past [`Self::called`]: what it shows there, which the verdict
+    /// leaves out. `None` without a called region or when the read stays inside it.
+    pub fn outside_note(&self) -> Option<String> {
+        let (from, to) = self.called?;
+        let (lo, hi) = self.covered;
+        let parts: Vec<String> = [(lo, hi.min(from)), (lo.max(to), hi)]
+            .into_iter()
+            .filter(|(a, b)| a < b)
+            .map(|(a, b)| {
+                format!(
+                    "{} to {}",
+                    self.numbering.number(a),
+                    self.numbering.number(b - 1)
+                )
+            })
+            .collect();
+        if parts.is_empty() {
+            return None;
+        }
+        let other = &self.labels[self.compare_row];
+        let differences: Vec<&Difference> = self
+            .differences
+            .iter()
+            .filter(|d| !self.is_called(d.start))
+            .collect();
+        let unread = unread_text(self.unread.iter().filter(|&&p| !self.is_called(p)).count());
+        let shows = if differences.is_empty() {
+            format!("identical to {other}.")
+        } else {
+            format!("differs from {other} at {}.", listed(&differences))
+        };
+        Some(format!(
+            "Outside the called region (read {}, not judged): {shows}{unread}",
+            parts.join(" and ")
+        ))
+    }
+}
+
+/// `" 2 bases unread (N)."`, or empty.
+fn unread_text(n: usize) -> String {
+    match n {
+        0 => String::new(),
+        1 => " 1 base unread (N).".to_string(),
+        n => format!(" {n} bases unread (N)."),
+    }
+}
+
+/// `"2 positions: c.1A>G, c.5delG"`, at most 12 named.
+fn listed(differences: &[&Difference]) -> String {
+    const MAX_LISTED: usize = 12;
+    let n = differences.len();
+    let mut texts: Vec<&str> = differences
+        .iter()
+        .take(MAX_LISTED)
+        .map(|d| d.text.as_str())
+        .collect();
+    let more = (n > MAX_LISTED).then(|| format!("and {} more", n - MAX_LISTED));
+    texts.extend(more.as_deref());
+    format!(
+        "{n} position{}: {}",
+        if n == 1 { "" } else { "s" },
+        texts.join(", ")
+    )
 }
 
 fn ungapped(seq: &[u8]) -> Vec<u8> {
@@ -423,27 +523,21 @@ fn coordinates(gene: Ab1Gene, hits: &[SeqIdHit]) -> Coordinates {
             "erm(41)",
             parse_fasta_seq(REF_ERM41_ABSCESSUS),
         ),
+        // The whole pncA-Ber amplicon, so the primers and the read's ends are on it.
         Ab1Gene::PncA => {
-            let seq = pnca::PNCA_H37RV.clone();
-            let flank = pnca::UPSTREAM_FLANK as usize;
+            let (seq, offset) = pnca::PNCA_AMPLICON_H37RV.clone();
             Coordinates {
                 label: "M. tuberculosis H37Rv".to_string(),
                 gene_name: "pncA (H37Rv, c. numbering)".to_string(),
-                numbering: Numbering::Pnca,
-                features: vec![
-                    Feature {
-                        name: "promoter".to_string(),
-                        start: 0,
-                        end: flank,
-                        kind: FeatureKind::Promoter,
-                    },
-                    Feature {
-                        name: "pncA".to_string(),
-                        start: flank,
-                        end: seq.len(),
-                        kind: FeatureKind::Gene,
-                    },
-                ],
+                numbering: Numbering::Pnca { offset },
+                features: vec![Feature {
+                    name: "pncA".to_string(),
+                    start: offset + pnca::UPSTREAM_FLANK as usize,
+                    end: offset + pnca::PNCA_H37RV.len(),
+                    kind: FeatureKind::Gene,
+                }],
+                // The stretch `identify_sequence_pnca` calls on: c.-50..c.561.
+                called: Some((offset, offset + pnca::PNCA_H37RV.len())),
                 seq,
             }
         }
@@ -790,10 +884,16 @@ fn anchor_site(model: &Model, left: &[u8], right: &[u8]) -> Option<(usize, u8)> 
     Some((model.matrix.ref_pos[column]?, model.read[index]))
 }
 
+/// Where [`pnca::PNCA_H37RV`], on which the calls are placed, starts in the PDF's reference.
+fn pnca_offset() -> usize {
+    pnca::PNCA_AMPLICON_H37RV.1
+}
+
 fn pnca_sites(hits: &[SeqIdHit]) -> Vec<Site> {
     let Some(top) = hits.first() else {
         return Vec::new();
     };
+    let offset = pnca_offset();
     top.pnca_snp_calls
         .iter()
         .filter(|c| !c.call_tag().is_empty())
@@ -817,8 +917,8 @@ fn pnca_sites(hits: &[SeqIdHit]) -> Vec<Site> {
                 Status::Variant
             };
             Site {
-                start: c.ref_pos,
-                end: c.ref_pos + len,
+                start: offset + c.ref_pos,
+                end: offset + c.ref_pos + len,
                 label: format!(
                     "{}{}",
                     c.site_label(),
@@ -872,7 +972,7 @@ fn pnca_catalogue(hits: &[SeqIdHit]) -> Vec<CatalogueSite> {
                 (_, None) => Status::Variant,
             };
             Some(CatalogueSite {
-                start: c.ref_pos,
+                start: pnca_offset() + c.ref_pos,
                 label,
                 read: read.unwrap_or_default(),
                 status,
@@ -1182,19 +1282,26 @@ fn sites(gene: Ab1Gene, model: &Model, hits: &[SeqIdHit], reference: &[u8]) -> V
 }
 
 /// Builds the model of one read from its alignment hits (best first), or says why not.
+/// `query` is the read as the analysis got it (Q20-trimmed basecalls): pncA reads are drawn
+/// from it whole, since [`pnca::identify_sequence_pnca`] cuts them to c.-50..c.561 first.
 pub(crate) fn build(
     gene: Ab1Gene,
     sample_label: &str,
     hits: &[SeqIdHit],
+    query: Option<&[u8]>,
     primer: Option<&Primer>,
 ) -> Result<Model, String> {
     // The longest aligned stretch of any hit is the read; short references cut it.
-    let read = hits
+    let aligned = hits
         .iter()
         .map(|h| ungapped(&h.aligned_query))
         .max_by_key(Vec::len)
         .filter(|r| !r.is_empty())
         .ok_or("the read matches no reference")?;
+    let read = match query {
+        Some(q) if gene == Ab1Gene::PncA && q.len() > aligned.len() => q.to_ascii_uppercase(),
+        _ => aligned,
+    };
     let coords = coordinates(gene, hits);
     let scoring = if gene == Ab1Gene::Erm41 {
         Scoring::LONG_DELETIONS
@@ -1276,6 +1383,7 @@ pub(crate) fn build(
         },
         compare_row: 0,
         differences: Vec::new(),
+        called: coords.called,
         unread: Vec::new(),
         regions: Vec::new(),
         catalogue: Vec::new(),
