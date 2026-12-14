@@ -1,7 +1,7 @@
 //! What one read's alignment PDF shows: the gene's coordinate reference, the sequences
 //! aligned to it, the gene's annotation and its relevant sites.
 
-use super::super::ab1_filename::{Ab1Gene, RpoBRegion};
+use super::super::ab1_filename::{Ab1Gene, Primer, RpoBRegion};
 use super::super::erm41::Erm41Position28;
 use super::super::pnca::{self, PncaCallKind, is_susceptible_pnca};
 use super::super::rpob::{RRDR_CODONS, RpobCallKind, is_susceptible_rpob};
@@ -10,7 +10,8 @@ use super::super::{
     REF_ERM41_BOLLETII, REF_ERM41_MASSILENSE, REF_RPOB_H37RV, REF_RRL_H37RV, REF_RRS_H37RV,
     RRS3END_ANCHOR_L, RRS3END_ANCHOR_R, RRS403_ANCHOR_L, RRS403_ANCHOR_R, RefPool, Scoring,
     SeqIdHit, best_snp_hit, canonical_binomial, ecoli_prefix, find_base_between_anchors_tolerant,
-    is_m_intracellulare, parse_fasta_seq, rrl, rrs, rrs3end, species_group,
+    is_m_intracellulare, iupac_bases, parse_fasta_seq, reverse_complement, rrl, rrs, rrs3end,
+    species_group,
 };
 use super::msa::{Matrix, Placed, UNCOVERED};
 
@@ -145,6 +146,78 @@ pub(crate) struct CatalogueSite {
     pub status: Status,
 }
 
+/// Where the read's sequencing primer binds the coordinate reference.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct PrimerSite {
+    /// The lab's name, e.g. `TB-11`.
+    pub name: String,
+    /// First reference index.
+    pub start: usize,
+    /// One past the last reference index.
+    pub end: usize,
+    /// Binds as a reverse primer: its 3' end, and the arrow, point to the gene's start.
+    pub reverse: bool,
+    /// Primer bases that don't match the reference.
+    pub mismatches: usize,
+    /// Within [`PRIMER_SLACK`] bases of the read, so the alignment blocks show it.
+    pub in_alignment: bool,
+}
+
+/// Most bases between the read and its primer site for the alignment to be widened to the
+/// site. Reads start some 20-60 bases after their primer.
+const PRIMER_SLACK: usize = 150;
+
+/// Bases between the stretch `start..end` and `near`; 0 if they overlap.
+fn gap(start: usize, end: usize, near: (usize, usize)) -> usize {
+    if end <= near.0 {
+        near.0 - end
+    } else {
+        start.saturating_sub(near.1)
+    }
+}
+
+/// The best binding site of `primer` (5'->3', IUPAC codes possible) on `reference`, either
+/// strand: the fewest mismatches, at most a fifth of the primer, then the site nearest `near`
+/// (the read's stretch). `(start, end, reverse, mismatches)`.
+pub(crate) fn locate_primer(
+    reference: &[u8],
+    primer: &[u8],
+    near: (usize, usize),
+) -> Option<(usize, usize, bool, usize)> {
+    let len = primer.len();
+    if len == 0 || len > reference.len() {
+        return None;
+    }
+    let max = len / 5;
+    let matches = |p: u8, r: u8| {
+        let (p, r) = (p.to_ascii_uppercase(), r.to_ascii_uppercase());
+        p == b'N' || p == r || iupac_bases(p).iter().any(|b| iupac_bases(r).contains(b))
+    };
+    // (mismatches, distance to the read, start, reverse)
+    let mut best: Option<(usize, usize, usize, bool)> = None;
+    for (reverse, seq) in [(false, primer.to_vec()), (true, reverse_complement(primer))] {
+        for start in 0..=reference.len() - len {
+            let mut mismatches = 0;
+            for (&p, &r) in seq.iter().zip(&reference[start..start + len]) {
+                if !matches(p, r) {
+                    mismatches += 1;
+                    if mismatches > max {
+                        break;
+                    }
+                }
+            }
+            if mismatches > max {
+                continue;
+            }
+            let key = (mismatches, gap(start, start + len, near), start, reverse);
+            if best.is_none_or(|b| (key.0, key.1) < (b.0, b.1)) {
+                best = Some(key);
+            }
+        }
+    }
+    best.map(|(mismatches, _, start, reverse)| (start, start + len, reverse, mismatches))
+}
+
 /// The sequence positions are counted on.
 struct Coordinates {
     label: String,
@@ -209,9 +282,27 @@ pub(crate) struct Model {
     pub regions: Vec<RegionSummary>,
     /// Every catalogue site of the gene, read or not (pncA only), sorted by position.
     pub catalogue: Vec<CatalogueSite>,
+    /// Where the read's sequencing primer binds, if the file name names one with a known
+    /// sequence and it binds the coordinate reference. The alignment window is widened to
+    /// it when [`PrimerSite::in_alignment`].
+    pub primer: Option<PrimerSite>,
+    /// Why there is no [`Self::primer`] although the file name names a primer.
+    pub primer_note: Option<String>,
 }
 
 impl Model {
+    /// The matrix columns of the stretch the read covers: all of them unless the window was
+    /// widened to the primer site.
+    pub fn read_columns(&self) -> std::ops::Range<usize> {
+        let (lo, hi) = self.covered;
+        let from = self.matrix.column_of(lo).unwrap_or(0);
+        let to = self
+            .matrix
+            .column_of(hi - 1)
+            .map_or(self.matrix.len(), |c| c + 1);
+        from..to
+    }
+
     /// Row `i` of [`Self::labels`].
     pub fn row(&self, i: usize) -> &[u8] {
         if i == 0 {
@@ -1091,7 +1182,12 @@ fn sites(gene: Ab1Gene, model: &Model, hits: &[SeqIdHit], reference: &[u8]) -> V
 }
 
 /// Builds the model of one read from its alignment hits (best first), or says why not.
-pub(crate) fn build(gene: Ab1Gene, sample_label: &str, hits: &[SeqIdHit]) -> Result<Model, String> {
+pub(crate) fn build(
+    gene: Ab1Gene,
+    sample_label: &str,
+    hits: &[SeqIdHit],
+    primer: Option<&Primer>,
+) -> Result<Model, String> {
     // The longest aligned stretch of any hit is the read; short references cut it.
     let read = hits
         .iter()
@@ -1114,7 +1210,37 @@ pub(crate) fn build(gene: Ab1Gene, sample_label: &str, hits: &[SeqIdHit]) -> Res
         .collect();
     let mut placed: Vec<&Placed> = others.iter().map(|(_, p)| p).collect();
     placed.push(&sample);
-    let matrix = Matrix::build(&coords.seq, sample.start, sample.end, &placed);
+
+    let read_stretch = (sample.start, sample.end);
+    let (primer, primer_note) = match primer.map(|p| (p, p.sequence())) {
+        None => (None, None),
+        Some((_, None)) => (None, Some("no sequence in primers.tsv".to_string())),
+        Some((p, Some(seq))) => match locate_primer(&coords.seq, seq, read_stretch) {
+            None => (
+                None,
+                Some(format!(
+                    "does not bind {} (the reference shown)",
+                    coords.label
+                )),
+            ),
+            Some((start, end, reverse, mismatches)) => (
+                Some(PrimerSite {
+                    name: p.name.clone(),
+                    start,
+                    end,
+                    reverse,
+                    mismatches,
+                    in_alignment: gap(start, end, read_stretch) <= PRIMER_SLACK,
+                }),
+                None,
+            ),
+        },
+    };
+    let (lo, hi) = match &primer {
+        Some(p) if p.in_alignment => (sample.start.min(p.start), sample.end.max(p.end)),
+        _ => read_stretch,
+    };
+    let matrix = Matrix::build(&coords.seq, lo, hi, &placed);
 
     let mut labels = vec![coords.label.clone()];
     labels.extend(others.iter().map(|(l, _)| l.clone()));
@@ -1153,6 +1279,8 @@ pub(crate) fn build(gene: Ab1Gene, sample_label: &str, hits: &[SeqIdHit]) -> Res
         unread: Vec::new(),
         regions: Vec::new(),
         catalogue: Vec::new(),
+        primer,
+        primer_note,
     };
     model.sites = sites(gene, &model, hits, &coords.seq);
     model.compare_row = closest_row(&model);

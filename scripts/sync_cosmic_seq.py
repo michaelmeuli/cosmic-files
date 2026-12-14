@@ -3,7 +3,8 @@
 
 The bundle is written by cosmic-seq `scripts/05_export_cosmic_files.py` (on the cluster:
 output/cosmic-seq/results/cosmic_files/): the reference amplicon FASTAs, species_groups.tsv
-(species -> group, used for 16S calls) and MANIFEST.txt. The destination is made to mirror it:
+(species -> group, used for 16S calls), primers.tsv (primer sequences, for the alignment PDFs) and
+MANIFEST.txt. The destination is made to mirror it:
 FASTA files missing from the bundle are removed. The script stops instead when the bundle lacks a
 file the code embeds with include_str! (removing it would break the build).
 
@@ -33,7 +34,7 @@ from pathlib import Path
 
 REPO = Path(__file__).resolve().parent.parent
 DEST = REPO / "res" / "sequences" / "references"
-EXTRA = ("species_groups.tsv", "MANIFEST.txt")
+EXTRA = ("species_groups.tsv", "primers.tsv", "MANIFEST.txt")
 INCLUDE = re.compile(r'include_str!\(\s*"[./]*/res/sequences/references/([^"]+)"\s*\)')
 
 
@@ -61,6 +62,8 @@ def sync(src: Path, dry_run: bool) -> int:
         sys.exit(f"no *.fasta in {src}")
     if not (src / "species_groups.tsv").is_file():
         sys.exit(f"no species_groups.tsv in {src} (rerun cosmic-seq scripts/04 and 05)")
+    if not (src / "primers.tsv").is_file():
+        sys.exit(f"no primers.tsv in {src} (rerun cosmic-seq scripts/05)")
 
     needed = embedded()
     missing = sorted(needed - set(fastas) - set(EXTRA))

@@ -948,7 +948,13 @@ fn reference_fingerprint(root: &Path) -> String {
     for sub in ["erm41", "hsp65", "pnca", "references", "rpob", "rrl", "rrs"] {
         let dir = seq.join(sub);
         println!("cargo:rerun-if-changed={}", dir.display());
-        files.extend(list(&dir));
+        // The primer table only places primers in the alignment PDFs; the analysis doesn't
+        // use it, so it mustn't invalidate cached analyses.
+        files.extend(
+            list(&dir)
+                .into_iter()
+                .filter(|p| !(sub == "references" && p.ends_with("primers.tsv"))),
+        );
     }
     if let Ok(entries) = fs::read_dir(seq.join("ntm-db/db")) {
         for entry in entries.flatten() {
