@@ -1814,6 +1814,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "cosmic-refs"
+version = "0.1.0"
+dependencies = [
+ "ordermap",
+ "thiserror 2.0.21",
+]
+
+[[package]]
 name = "cosmic-settings-config"
 version = "1.11.0"
 source = "git+https://github.com/pop-os/cosmic-settings-daemon#a8d9d84cd1c13af510a20dc0f4ab1156c5726515"

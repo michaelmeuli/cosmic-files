@@ -176,7 +176,12 @@ Order of work:
 ## Checklist
 
 - [x] 0 inputs + golden copied from the cluster (2026-12-14)
-- [ ] 1 skeleton + tables
+- [x] 1 skeleton + tables (2026-12-14). Modules `tsv`, `iupac` (`clean_primer`, `revcomp`; the matching code comes in
+  phase 4), `names`, `tables` (`Inputs::load` reads all of `data/` but the curated species groups, which phase 2 reads).
+  The TSV reader is stricter than `csv.DictReader`: a ragged row and a field that starts with `"` are errors. Features
+  `cli` and `fetch` exist but `fetch` has no dependencies yet. The CLI parses its arguments by hand and has an extra
+  `check` subcommand (`just refs check`); the other subcommands fail with "not implemented yet". `just refs` builds
+  with `--release`. Clippy pedantic is on via `[lints]` in the crate's Cargo.toml (`just check` lints only the app).
 - [ ] 2 species groups (golden from raw: identical)
 - [ ] 3 export (bundle identical), `sync_cosmic_seq.py` removed
 - [ ] 4 in-silico PCR + homology + genome download (full run identical)

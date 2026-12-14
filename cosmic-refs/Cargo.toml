@@ -1,0 +1,28 @@
+[package]
+name = "cosmic-refs"
+version = "0.1.0"
+edition = "2024"
+license = "GPL-3.0-only"
+rust-version = "1.95"
+description = "Builds the GTDB amplicon references of cosmic-files (res/sequences/references/)"
+publish = false
+
+[features]
+default = []
+# Command-line tool (`cosmic-refs <check|species-groups|amplicons|export|all>`).
+cli = []
+# NCBI Datasets v2 client: genome downloads and taxonomy (network, zip). Off by default so
+# that the app can depend on the library without pulling in a network stack.
+fetch = []
+
+[dependencies]
+ordermap = "1.2.2"
+thiserror = "2"
+
+[[bin]]
+name = "cosmic-refs"
+path = "src/main.rs"
+required-features = ["cli"]
+
+[lints.clippy]
+pedantic = { level = "warn", priority = -1 }
