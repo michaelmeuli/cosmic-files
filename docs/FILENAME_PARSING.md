@@ -63,18 +63,17 @@ not part of a longer run of digits.
 |---|---|---|
 | 10 digits starting with `20` | `2014900010` | `2014900010` |
 | `YYYY_NNNNNN` or `YYYY NNNNNN`, year starting with `20` | `2010_900008` | `2010900008` |
-| `NNNNNN-YY`, only with a run suffix and `YY` a year at most 20 years before the run | `900002-08rpob_2008-08-11_…`, `900002-98rpob_2008-08-11_…` | `2008900002`, `1998900002` |
+| `NNNNNN-…`, only with a run suffix; the year is the run date's | `900002-08rpob_2008-08-11_…`, `900003-65kDa_2008-08-22_…` | `2008900002`, `2008900003` |
 | none of the above | `12345`, `900007_12w_hsp65_…` | the whole stem |
 
-Six-digit numbers without a year are not unique across years, so they are not treated as lab
-numbers. The same holds for malformed numbers such as the 9-digit `202390026`.
+Other six-digit numbers are not unique across years, so they are not treated as lab numbers.
+The same holds for malformed numbers such as the 9-digit `202390026`.
 
-In the routine archive the two digits after `NNNNNN-` are as often something else as a year:
-a gene (`900003-65kDa`, `900104-64kda`, `900006-16S-1098s`) or a volume (`900001-10`, run in
-2006). The run date tells them apart: 20YY, else 19YY, must lie within 20 years up to the run
-year (`two_digit_lab_year`), otherwise the match is skipped and the digits stay in the marker
-part, so `900003-65kDa_2008-…` is still an hsp65 read. A name without a run suffix gets no
-`NNNNNN-YY` lab number; every real case in the archive has one.
+What follows `NNNNNN-` is never read as a year: in the routine archive it is as often a gene
+(`900003-65kDa`, `900104-64kda`, `900006-16S-1098s`) or a volume (`900001-10`) as two digits
+that look like one. The year comes from the run date after `_`, and only the six digits are
+blanked, so `-65kDa` and `-16S` stay in the marker part (`900003-65kDa_2008-…` is an hsp65
+read). A name without a run suffix gets no `NNNNNN-` lab number.
 
 ### Step 3: marker part
 
