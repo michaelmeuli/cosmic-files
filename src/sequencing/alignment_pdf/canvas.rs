@@ -133,6 +133,24 @@ impl Pdf {
         });
     }
 
+    /// Filled closed shape through `points` (`(x, y_top)`), without an outline.
+    pub fn fill_shape(&self, points: &[(f32, f32)], rgb: Colour) {
+        if points.len() < 3 {
+            return;
+        }
+        self.set_fill(rgb);
+        self.layer.add_polygon(Polygon {
+            rings: vec![
+                points
+                    .iter()
+                    .map(|&(x, y)| (Point::new(Mm(x), Mm(PAGE_H - y)), false))
+                    .collect(),
+            ],
+            mode: PaintMode::Fill,
+            winding_order: WindingOrder::NonZero,
+        });
+    }
+
     /// Rectangle with its top-left corner at `x`, `y_top`, painted with `mode`.
     fn polygon(&self, x: f32, y_top: f32, w: f32, h: f32, rgb: Colour, mode: PaintMode) {
         self.set_fill(rgb);
