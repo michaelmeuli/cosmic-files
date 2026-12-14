@@ -46,6 +46,9 @@ mod thumbnailer;
 pub(crate) mod trash;
 mod zoom;
 
+/// Executable name, from `[[bin]] name` in Cargo.toml (read by `build.rs`).
+pub const BIN_NAME: &str = env!("TB_BIN_NAME");
+
 pub(crate) type FxOrderMap<K, V> = ordermap::OrderMap<K, V, rustc_hash::FxBuildHasher>;
 
 #[allow(dead_code)]

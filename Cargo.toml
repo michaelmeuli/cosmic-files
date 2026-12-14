@@ -7,7 +7,10 @@ license = "GPL-3.0-only"
 rust-version = "1.95"
 
 # Executable name of this fork (the package keeps the upstream name, so the
-# `cosmic_files` crate paths and RUST_LOG targets stay the same).
+# `cosmic_files` crate paths and RUST_LOG targets stay the same). The code reads
+# it via build.rs as `cosmic_files::BIN_NAME`; when renaming, also update
+# justfile `bin-name`, .github/workflows/release-windows.yml, the res/*.desktop
+# Exec line and metainfo <binary>, and docs/.
 [[bin]]
 name = "tb-explorer"
 path = "src/main.rs"
