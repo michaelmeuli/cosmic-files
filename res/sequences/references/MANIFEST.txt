@@ -1,9 +1,9 @@
 tool:    cosmic-refs 0.1.0
-commit:  a3caa8202dc11991677d3b5fbba1bc69d780d6f4 (clean)
-date:    2026-12-14T13:43:36Z
-command: cosmic-refs export --fasta res/sequences/references --species-groups cosmic-refs/tests/golden/species_groups/species_groups.tsv
+commit:  8f01905754e20aa769bae2cbd248a1acd352d8c4 (clean)
+date:    2026-12-14T20:25:16Z
+command: cosmic-refs export
 inputs:
   cosmic-refs/data/primers.tsv
   cosmic-refs/data/amplicons.tsv
-  res/sequences/references
-  cosmic-refs/tests/golden/species_groups/species_groups.tsv
+  cosmic-refs/work/references/fasta
+  cosmic-refs/work/species_groups/species_groups.tsv
