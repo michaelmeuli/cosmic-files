@@ -218,6 +218,28 @@ Tests: `cargo test -p cosmic-refs` (offline; CI runs it on Windows) and
 `cargo test -p cosmic-refs --features fetch -- --ignored` (downloads 8 genomes and compares them
 with the golden cosmic-seq run).
 
+### Crate layout
+
+The library has no network code by default; the app depends on it that way, for `names` and
+`bundle`. Feature `fetch` adds the NCBI client (`ureq`, `zip`), feature `cli` the binary.
+
+| File | Contents |
+|---|---|
+| `lib.rs` | Error type, module list, re-exports of the table types |
+| `main.rs` | The command-line tool (feature `cli`): commands and options above |
+| `tables.rs` | Reads and validates the inputs of `cosmic-refs/data/` (primers, primer pairs, GTDB representatives, extra genomes, unavailable accessions) |
+| `tsv.rs` | Tab-separated tables as cosmic-seq read and wrote them (BOM and CRLF accepted, field counts checked, atomic writes) |
+| `fasta.rs` | FASTA reading and writing |
+| `iupac.rs` | IUPAC codes, reverse complement, primer clean-up |
+| `insilico.rs` | In-silico PCR: every product of a primer pair on a contig, with the mismatches of both primers |
+| `homology.rs` | Homology fallback: the region similar to the H37Rv product, for genomes without a PCR product |
+| `amplicons.rs` | The `amplicons` step: per-genome records, the cache of finished genomes, the FASTA and table writers |
+| `species_groups.rs` | The `species-groups` step: NCBI species groups plus the curated table |
+| `ncbi.rs` | NCBI Datasets v2 client (feature `fetch`): genome downloads and taxonomy |
+| `export.rs` | The `export` step: copies into `res/sequences/references/`, with all checks and `MANIFEST.txt` |
+| `names.rs` | Canonical species names (NCBI split genera → GTDB *Mycobacterium*); shared with the app |
+| `bundle.rs` | Formats of the bundle (FASTA headers, `primers.tsv`, `species_groups.tsv`), writer and reader in one place; shared with the app |
+
 ## 5. From hits to a species name
 
 For every target and each source on its own, only hits whose alignment covers at least 100 reference
@@ -291,5 +313,14 @@ Groups are edited in `cosmic-refs/data/species_groups.tsv` (the curated input), 
 For rrl, rrs and the 16S 3′ end, `best_snp_hit` takes the species of the best NCBI hit and uses
 the best hit of that species that carries catalogue calls (an ntm-db entry). Genus synonyms and
 subspecies are ignored for this, and *M. massiliense* and *M. bolletii* count as
-*M. abscessus*. The other genes take their calls from the top hit. See
-[RESISTANCE.md](RESISTANCE.md).
+*M. abscessus*. The other genes take their calls from the first hit:
+- **pncA:** `identify_sequence_pnca` lists the NCBI hits before the GTDB hits, so the first
+  hit is the best NCBI hit even when a GTDB amplicon scores higher. Only NCBI hits carry pncA
+  calls, since they need the flank + CDS coordinates.
+- **rpoB (Mtb regions), rrs Mtb, rrl Mtb:** the calls are made on the read against the H37Rv
+  gene and attached to the best hit of either source.
+- **erm(41):** position 28 (read between anchors) and the loss-of-function SNPs (from the
+  alignment to the *M. abscessus* reference) are the same on every hit; the first hit only
+  decides whether the *massiliense* override applies.
+
+See [RESISTANCE.md](RESISTANCE.md).

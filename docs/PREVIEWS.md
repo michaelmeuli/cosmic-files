@@ -56,7 +56,8 @@ Details are in [CACHE.md](CACHE.md).
 
 ## 3. Common layout
 
-A gene pane shows its results only if the top hit is at least 96 % identical and the read is not
+A gene pane shows its results only if a hit of either reference source is at least 96 % identical
+and the read is not
 a **poor read**, the same check as the reports
 ([SUSCEPTIBILITY_REPORT.md](SUSCEPTIBILITY_REPORT.md#3-which-files-are-listed): for example fewer
 than 100 bases after quality trimming, or a mean quality of the trimmed read below 20).

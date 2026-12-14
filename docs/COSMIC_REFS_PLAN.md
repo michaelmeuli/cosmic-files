@@ -54,6 +54,9 @@ side by side, `cosmic_seq/insilico.py` + `tables.py` + `homology.py` need only n
 
 ## Crate layout (target)
 
+The layout as planned before the port. The finished crate also has `bundle.rs` and `tsv.rs`;
+its current module map is in [REFERENCES.md](REFERENCES.md#crate-layout).
+
 ```
 cosmic-refs/
   Cargo.toml            workspace member; edition 2024 like the app
