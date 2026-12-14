@@ -441,10 +441,12 @@ pub(crate) fn poor_read_reason(seq: Option<&[u8]>, qual: Option<&[u8]>) -> Optio
 ///     `2098176104`).
 /// 71: `NNNNNN-YY` lab numbers only in names with a run suffix and with `YY` a year up to the
 ///     run (`180231-65kDa_2008-…` was `2065180231` with no gene, now the stem and hsp65).
+/// 72: `NNNNNN-…` lab numbers take the year of the run date, never the digits after the dash
+///     (`180231-65kDa_2008-…` → `2008180231`, hsp65; `177774-05…_2011-…` → `2011177774`).
 ///
 /// Changes to the embedded reference data (FASTAs, ntm-db `variants.csv`, the WHO catalogue)
 /// don't need a bump: [`REF_FINGERPRINT`] covers them. Bump for changes to the calls' code.
-pub(crate) const ANALYSIS_VERSION: u32 = 71;
+pub(crate) const ANALYSIS_VERSION: u32 = 72;
 
 /// Hash of the reference data the analysis embeds, computed by `build.rs`
 /// (`reference_fingerprint`). Part of the disk-cache key next to [`ANALYSIS_VERSION`], so a

@@ -144,23 +144,10 @@ fn is_isolated_digits(b: &[u8], start: usize, len: usize) -> bool {
         && b.get(start + len).is_none_or(|c| !c.is_ascii_digit())
 }
 
-/// How many years an `NNNNNN-YY` lab number may predate the run it was sequenced in.
-const MAX_LAB_NUMBER_AGE_YEARS: u16 = 20;
-
 /// The year of the run suffix (`_YYYY-MM-DD…`) of a file stem, if it has one.
 fn run_year(stem: &str) -> Option<u16> {
     let start = run_suffix_start(stem)? + 1;
     stem.get(start..start + 4)?.parse().ok()
-}
-
-/// The four-digit year of the `YY` of an `NNNNNN-YY` lab number sequenced in `run_year`: 20YY
-/// or 19YY, whichever lies in the [`MAX_LAB_NUMBER_AGE_YEARS`] up to the run. `None` if neither
-/// does: then `YY` is not a year (`180231-65kDa`, `178518-16S`, `186131-10` run in 2006).
-fn two_digit_lab_year(yy: &str, run_year: u16) -> Option<u16> {
-    let yy: u16 = yy.parse().ok()?;
-    [2000 + yy, 1900 + yy]
-        .into_iter()
-        .find(|&y| y <= run_year && run_year - y <= MAX_LAB_NUMBER_AGE_YEARS)
 }
 
 /// Find the lab number (TNR) in a file stem and return it normalised to 10 digits, together
@@ -168,13 +155,13 @@ fn two_digit_lab_year(yy: &str, run_year: u16) -> Option<u16> {
 ///
 /// 1. `YYYYNNNNNN` — 10 digits starting with `20` (2011 onwards);
 /// 2. `YYYY_NNNNNN` / `YYYY NNNNNN` (e.g. `2010_500249`);
-/// 3. `NNNNNN-YY` (e.g. `176104-08` → `2008176104`), only in names with a run suffix and only
-///    where `YY` is a plausible year for that run ([`two_digit_lab_year`]; `176104-98` run in
-///    2008 → `1998176104`). In the routine archive the digits after the dash are as often a gene
-///    (`-65kDa`, `-16S`) or a volume (`-10`) as a year, and every real case has a run suffix.
+/// 3. `NNNNNN-…` in a name with a run suffix, with the year of the run date
+///    (`176104-08rpob_2008-08-11_…` → `2008176104`). What follows the dash is never read as a
+///    year: it is as often a gene (`-65kDa`, `-16S`) or a volume (`-10`), and it stays in the
+///    marker part.
 ///
-/// Six-digit numbers without a year (common before 2011) are not unique across years and are
-/// not returned.
+/// Other six-digit numbers (common before 2011) are not unique across years and are not
+/// returned.
 fn find_lab_number(stem: &str) -> Option<(String, Range<usize>)> {
     let b = stem.as_bytes();
     let starts_20 = |i: usize| b[i..].starts_with(b"20");
@@ -194,16 +181,9 @@ fn find_lab_number(stem: &str) -> Option<(String, Range<usize>)> {
         ));
     }
     let run = run_year(stem)?;
-    (0..b.len()).find_map(|i| {
-        if !(is_isolated_digits(b, i, 6)
-            && b.get(i + 6) == Some(&b'-')
-            && is_isolated_digits(b, i + 7, 2))
-        {
-            return None;
-        }
-        let year = two_digit_lab_year(&stem[i + 7..i + 9], run)?;
-        Some((format!("{year}{}", &stem[i..i + 6]), i..i + 9))
-    })
+    (0..b.len())
+        .find(|&i| is_isolated_digits(b, i, 6) && b.get(i + 6) == Some(&b'-'))
+        .map(|i| (format!("{run}{}", &stem[i..i + 6]), i..i + 6))
 }
 
 /// The lowercase marker/primer part of a file stem (SANGER_RPOB.md, parser rule 1): the lab
@@ -665,22 +645,32 @@ mod tests {
         check("176104-08rpob_2008-08-11_42_B06.ab1", "2008176104", NTM);
         check(
             "M.chel_177774-05_rpoB_2573f_2011-12-20_10-27-18_G10.ab1",
-            "2005177774",
+            "2011177774",
             NTM,
         );
-        // `YY` is the year up to the run, also in the 1900s.
-        check("176104-98rpob_2008-08-11_42_B06.ab1", "1998176104", NTM);
-        // Not a year: later than the run, or too early for it; the digits stay in the marker.
-        for (name, gene) in [
-            ("180231-65kDa_2008-08-22_43_E07.ab1", Some(Hsp65)),
-            ("178518-65kDa-11_2009-05-14_15_G06.ab1", Some(Hsp65)),
-            ("178518-16S-1098s_2009-05-14_15_A07.ab1", Some(Rrs3End)),
-            ("186131-10_2006-11-03_55_A12.ab1", None),
-            ("176104-60rpob_2008-08-11_42_B06.ab1", NTM),
-        ] {
-            check(name, name.strip_suffix(".ab1").unwrap(), gene);
-        }
-        // Without a run suffix the digits after the dash can't be checked.
+        // What follows the dash is not a year; it stays in the marker.
+        check(
+            "180231-65kDa_2008-08-22_43_E07.ab1",
+            "2008180231",
+            Some(Hsp65),
+        );
+        check(
+            "178518-65kDa-11_2009-05-14_15_G06.ab1",
+            "2009178518",
+            Some(Hsp65),
+        );
+        check(
+            "178518-16S-1098s_2009-05-14_15_A07.ab1",
+            "2009178518",
+            Some(Rrs3End),
+        );
+        check(
+            "178518-16S-1098s_2017-03-01_10-00-00_A07.ab1",
+            "2017178518",
+            Some(Rrs3End),
+        );
+        check("186131-10_2006-11-03_55_A12.ab1", "2006186131", None);
+        // Without a run suffix there is no year.
         check("176104-08_rpoB.ab1", "176104-08_rpoB", NTM);
         check("12345.ab1", "12345", None);
         // Not inside a longer digit run.
