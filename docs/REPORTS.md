@@ -68,13 +68,17 @@ first scan after it was written that returned records.
 Two PDFs per AB1 read, in the layout of the alignments the lab exported by hand
 ([alignment_pdf/](../src/sequencing/alignment_pdf/mod.rs)):
 
-- **`<file> alignment.pdf`**: header (sample, gene, species, result), a map of the gene showing
+- **`<file> alignment.pdf`**: header (sample, gene, primer, species, result), a map of the gene showing
   the stretch read and the relevant positions, then the alignment in blocks of 80: a ruler in
   gene coordinates, the gene annotation, the references, the read and its chromatogram. Each
   relevant position is flagged (red = resistant, orange = variant or undetermined, grey = wild
   type or not read) and listed in a table at the end.
 - **`<file> alignment comparison.pdf`**: percent identity (lower left) and number of differences
   (upper right) between all rows.
+
+Both headers name the sequencing primer, read from the file name (`primer_from_filename` in
+[ab1_filename.rs](../src/sequencing/ab1_filename.rs)): a known primer by its lab name and
+direction, e.g. "TB-12w (reverse)", otherwise the text after the last `_` as written.
 
 | Gene | Folder | Numbering and rows | Flagged positions |
 |---|---|---|---|

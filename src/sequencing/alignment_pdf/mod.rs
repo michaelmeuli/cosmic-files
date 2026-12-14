@@ -382,6 +382,13 @@ fn heading(gene: Ab1Gene, analysis: &ReadAnalysis) -> draw::Heading {
     let mut lines = vec![
         format!("File: {}", analysis.file_name),
         format!(
+            "Primer: {}",
+            super::ab1_filename::primer_from_filename(&analysis.file_name).map_or_else(
+                || "not named in the file name".to_string(),
+                |p| p.to_string()
+            )
+        ),
+        format!(
             "Species (NCBI): {}     Species (GTDB): {}",
             name(&analysis.species),
             name(&analysis.species_gtdb)
