@@ -238,7 +238,8 @@ fn draw_catalogue_grid(pdf: &mut Pdf, model: &Model) {
     pdf.new_page();
     pdf.text(
         &format!(
-            "Catalogue sites: {} of {} in the stretch read, {}",
+            "Catalogue sites graded Assoc w R or Assoc w R - Interim: {} of {} in the stretch \
+             read, {}",
             read.len(),
             model.catalogue.len(),
             match changed {
@@ -256,9 +257,9 @@ fn draw_catalogue_grid(pdf: &mut Pdf, model: &Model) {
         "Sites: WHO catalogue of mutations in the M. tuberculosis complex, 2nd edition (2023), \
          as distributed in tbdb (github.com/jodyphelan/tbdb, mutations.csv at {}) by Jody \
          Phelan, author of TBProfiler (github.com/jodyphelan/TBProfiler), which the institute's \
-         immense pipeline (gitlab.uzh.ch/appliedmicrobiologyresearch/immense) uses. Every site \
-         listed is in the WHO catalogue; a few alleles at them are tbdb literature additions, \
-         graded uncertain or not associated with resistance.",
+         immense pipeline (gitlab.uzh.ch/appliedmicrobiologyresearch/immense) uses. Listed: \
+         every site with an allele graded 'Assoc w R' or 'Assoc w R - Interim', the grades that \
+         give a resistant verdict (all WHO rows). Changes at other sites are in the site table.",
         crate::sequencing::pnca::CATALOGUE_TBDB_COMMIT
     );
     for part in wrapped(&source, 190) {

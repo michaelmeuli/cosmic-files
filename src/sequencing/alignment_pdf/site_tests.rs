@@ -112,7 +112,7 @@ fn region<'a>(model: &'a Model, name: &str) -> &'a model::RegionSummary {
 }
 
 #[test]
-fn pnca_wild_type_read_lists_every_catalogue_site() {
+fn pnca_wild_type_read_lists_every_resistance_graded_site() {
     let reference = pnca::PNCA_H37RV.clone();
     let model = model_of(
         Ab1Gene::PncA,
@@ -131,8 +131,13 @@ fn pnca_wild_type_read_lists_every_catalogue_site() {
     let r = region(&model, "pncA");
     assert_eq!(r.status, Status::WildType);
     assert_eq!(r.read, Some((r.start, r.end)));
-    // ~190 sites, every one read as wild type.
+    // ~110 sites with an "Assoc w R (- Interim)" allele, every one read as wild type; sites
+    // graded only uncertain (c.-10T>C) or not associated are left out.
     assert!(model.catalogue.len() > 100, "{}", model.catalogue.len());
+    let labels: Vec<&str> = model.catalogue.iter().map(|s| s.label.as_str()).collect();
+    assert!(labels.contains(&"p.His57"), "{labels:?}");
+    assert!(!labels.contains(&"c.-10T"), "{labels:?}");
+    assert!(!labels.contains(&"c.103C"), "{labels:?}");
     assert!(
         model.catalogue.iter().all(|s| s.status == Status::WildType),
         "{:?}",

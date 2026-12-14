@@ -79,8 +79,11 @@ Two PDFs per AB1 read, in the layout of the alignments the lab exported by hand
   every difference: substitutions, mixed basecalls and indels, with `N`s counted apart. Below
   it, a table gives each annotated feature (e.g. pncA gene, rpoB RRDR) with the
   stretch read, the number of differences and unread bases, and a result. pncA PDFs end with
-  a page of their own that lists every WHO-catalogue substitution site in a compact grid (site,
-  read allele, wt / R / variant), then the sites outside the stretch read. A note under its
+  a page of their own that lists, in a compact grid (site, read allele, wt / R / variant),
+  every catalogue substitution site with an allele graded "Assoc w R" or "Assoc w R - Interim"
+  (the grades the verdict calls resistant at, `pnca::RESISTANT_RANK_BELOW`; changes at sites
+  graded only uncertain or not associated are in the site table), then the sites outside the
+  stretch read. A note under its
   heading names the source: the WHO catalogue v2 as distributed in tbdb (Jody Phelan, author of
   TBProfiler, which the institute's immense pipeline uses), at `pnca::CATALOGUE_TBDB_COMMIT`.
 - **`<file> alignment comparison.pdf`**: percent identity (lower left) and number of differences
