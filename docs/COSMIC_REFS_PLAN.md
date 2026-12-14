@@ -182,7 +182,18 @@ Order of work:
   `cli` and `fetch` exist but `fetch` has no dependencies yet. The CLI parses its arguments by hand and has an extra
   `check` subcommand (`just refs check`); the other subcommands fail with "not implemented yet". `just refs` builds
   with `--release`. Clippy pedantic is on via `[lints]` in the crate's Cargo.toml (`just check` lints only the app).
-- [ ] 2 species groups (golden from raw: identical)
+- [x] 2 species groups (golden from raw: identical) (2026-12-14). `species_groups.rs` (default features: `Taxonomy`
+  trait, `RawDir`, curated table, `build`) and `ncbi.rs` (feature `fetch`: throttled ureq client, `LiveTaxonomy`, which
+  saves `raw/` in the format of `json.dumps(indent=1, sort_keys=True)`; all 204 golden answers round-trip). The `edges`
+  are read in JSON order with their own visitor; serde_json's `preserve_order` stays off, because feature unification
+  would carry it into the app. `cosmic-refs species-groups [--from-raw DIR]` writes `cosmic-refs/work/species_groups/`
+  (gitignored). Test `tests/species_groups.rs`: byte-identical to the golden. Live run of 2026-12-14 (204 requests,
+  56 s, with API key): the same 552 species in 9 groups, with identical taxids and NCBI names. Only NCBI's counts grew:
+  `ncbi_assemblies` in 32 rows (e.g. M. abscessus 2676 → 2738, M. avium 624 → 655), and the species nodes, placeholders
+  included, of Corynebacterium (1261 → 1331), Nocardia (1478 → 1481), Mycobacteroides (30 → 35) and subgenus
+  Mycolicibacterium (205 → 241) in `groups.tsv`. **Open for phase 3:** the bundle's `species_groups.tsv` carries
+  `ncbi_assemblies`, so exporting a live run changes those 32 rows with no change to any group. It also changes `REF_FINGERPRINT`
+  (build.rs hashes every file in `references/` except `primers.tsv`), which empties the users' AB1 disk caches. Ask the user whether to export the golden or a live result, or drop the column from the bundle.
 - [ ] 3 export (bundle identical), `sync_cosmic_seq.py` removed
 - [ ] 4 in-silico PCR + homology + genome download (full run identical)
 - [ ] 5 app uses the crate's shared code

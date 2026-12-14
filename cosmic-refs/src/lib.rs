@@ -8,6 +8,9 @@
 
 pub mod iupac;
 pub mod names;
+#[cfg(feature = "fetch")]
+pub mod ncbi;
+pub mod species_groups;
 pub mod tables;
 mod tsv;
 
@@ -25,6 +28,22 @@ pub enum Error {
     Io {
         path: PathBuf,
         source: std::io::Error,
+    },
+    #[error("{origin}: {source}")]
+    Json {
+        origin: String,
+        source: serde_json::Error,
+    },
+    #[error("{url}: {message}")]
+    Http { url: String, message: String },
+    /// A check of the species-groups step failed (messages as in cosmic-seq step 04).
+    #[error("{0}")]
+    SpeciesGroups(String),
+    #[error("{file}:{line}: {message}")]
+    Curated {
+        file: String,
+        line: usize,
+        message: String,
     },
     #[error("{file}: no header line")]
     EmptyTable { file: String },

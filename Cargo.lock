@@ -1818,7 +1818,10 @@ name = "cosmic-refs"
 version = "0.1.0"
 dependencies = [
  "ordermap",
+ "serde",
+ "serde_json",
  "thiserror 2.0.21",
+ "ureq",
 ]
 
 [[package]]
