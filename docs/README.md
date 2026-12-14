@@ -20,6 +20,7 @@ files). The code is in [`src/sequencing/`](../src/sequencing/), and the preview 
 | Interpret "Calls", "Susceptible" and the warnings in the PDF | [AB1_REPORT_CALLS.md](AB1_REPORT_CALLS.md) |
 | Know how a resistance verdict is reached | [RESISTANCE.md](RESISTANCE.md) |
 | Know which references a species call rests on | [REFERENCES.md](REFERENCES.md), [NCBI.md](NCBI.md) |
+| Change a primer, primer pair or species group, or regenerate the GTDB references | [REFERENCES.md](REFERENCES.md#4-how-the-gtdb-references-are-built) (`cosmic-refs`) |
 | Know why a short reference can't win a species call by high identity | [SHORT_REFERENCES.md](SHORT_REFERENCES.md) |
 | Change the code | [SEQUENCING_INTERNALS.md](SEQUENCING_INTERNALS.md), then [MAINTENANCE.md](MAINTENANCE.md) |
 | Run or write tests | [SEQUENCING_TESTING.md](SEQUENCING_TESTING.md) |
@@ -51,7 +52,7 @@ files). The code is in [`src/sequencing/`](../src/sequencing/), and the preview 
 
 - [RESISTANCE.md](RESISTANCE.md): resistance calls per gene and the combined verdict.
 - [REFERENCES.md](REFERENCES.md): the two reference sources (NCBI and GTDB), which target uses
-  which, and how species are named.
+  which, how species are named, and how `cosmic-refs` builds the GTDB references.
 - [SHORT_REFERENCES.md](SHORT_REFERENCES.md): why short references reach high identity and
   the safeguards against it.
 - [NCBI.md](NCBI.md): background on the NCBI databases, type material and the build-time

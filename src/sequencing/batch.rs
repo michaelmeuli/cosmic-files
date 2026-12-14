@@ -632,7 +632,7 @@ fn named_from_all_hits(gene: Option<Ab1Gene>) -> bool {
 }
 
 /// Hits behind the record's GTDB species call (`species_gtdb`, `identity_gtdb`). erm(41) has
-/// no GTDB references of its own: the cosmic-seq erm41 amplicons are left out, like NCBI's
+/// no GTDB references of its own: the erm41 amplicons of `res/sequences/references/` are left out, like NCBI's
 /// `myco_erm41.fasta`, and both sources use the three `REF_ERM41_*` subspecies references, so
 /// the GTDB call is the NCBI one.
 fn gtdb_hits_for(gene: Option<Ab1Gene>, hits: &[SeqIdHit]) -> Vec<&SeqIdHit> {
@@ -832,7 +832,7 @@ const FALLBACK_ONLY_GROUPS: &[&str] = &["Mycobacterium avium", "Mycobacterium fo
 /// species ([`species_key`]) of the *M. avium* or *M. fortuitum* complex
 /// ([`FALLBACK_ONLY_GROUPS`]), that species is named, e.g. "Mycobacterium colombiense": these
 /// complex labels are only the fallback for a tie between different species. Otherwise, since 16S does not separate the members of a complex, if any of them
-/// belongs to a species group ([`species_group`], cosmic-seq `species_groups.tsv`), the call is
+/// belongs to a species group ([`species_group`], `species_groups.tsv`), the call is
 /// the group alone, e.g. "M. kansasii complex", and tied species in no group are left out. A tie
 /// that spans several groups reads "Mycobacterium sp.". Ties without any group are joined by
 /// epithet as in [`join_epithets`]. Hits in [`UNGROUPED_16S_ACCESSIONS`] count as having no

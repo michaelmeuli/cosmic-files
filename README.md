@@ -66,6 +66,8 @@ Mycobacteriaceae[Organism] AND rpoB[Gene Name] AND 400:3000[SLEN] AND type_mater
 Mycobacteriaceae[Organism] AND erm(41)[Gene Name] AND 400:3000[SLEN]  
 <ins>myco_rrl.fasta:</ins>   
 Mycobacteriaceae[Organism] AND (23S ribosomal RNA[Title] OR rrl[Gene Name]) AND 400:3000[SLEN] AND type_material[Filter]  
+<ins>res/sequences/references/:</ins>  
+Amplicon references from the GTDB species representatives of the Mycobacteriaceae, built by the workspace crate `cosmic-refs` (`just refs all`; see [docs/REFERENCES.md](docs/REFERENCES.md#4-how-the-gtdb-references-are-built)).  
    
   
 ### TBProfiler:

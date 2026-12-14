@@ -9,8 +9,9 @@ This document describes the parser, the types it produces and where they are use
 The naming conventions behind the rules are described in kansasii-docs
 [`SANGER_LABNUMBERS.md`](https://github.com/michaelmeuli/kansasii-docs/blob/master/docs/SANGER_LABNUMBERS.md)
 and [`SANGER_RPOB.md`](https://github.com/michaelmeuli/kansasii-docs/blob/master/docs/SANGER_RPOB.md),
-and primer names in cosmic-seq
-[`PRIMERS.md`](https://github.com/michaelmeuli/cosmic-seq/blob/master/docs/PRIMERS.md).
+and primer names in the lab's primer table
+[`cosmic-refs/data/primers.tsv`](../cosmic-refs/data/primers.tsv) (described in the frozen
+[`PRIMERS.md`](../cosmic-refs/data/PRIMERS.md)).
 
 ## Overview
 

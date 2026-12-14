@@ -4,8 +4,8 @@
 //! [`SANGER_LABNUMBERS.md`](https://github.com/michaelmeuli/kansasii-docs/blob/master/docs/SANGER_LABNUMBERS.md)
 //! (lab numbers) and
 //! [`SANGER_RPOB.md`](https://github.com/michaelmeuli/kansasii-docs/blob/master/docs/SANGER_RPOB.md)
-//! (rpoB regions); primer names come from cosmic-seq
-//! [`PRIMERS.md`](https://github.com/michaelmeuli/cosmic-seq/blob/master/docs/PRIMERS.md).
+//! (rpoB regions); primer names are those of `cosmic-refs/data/primers.tsv` (the lab's primer
+//! table; `cosmic-refs/data/PRIMERS.md` is the frozen description from the handbooks).
 //!
 //! A name looks like `<lab number><sep><marker/primer part>[_<run date>_<time>_<well>].ab1`, e.g.
 //! `2014500121_clr_mclr_21r_2014-08-04_12-04-17_H05.ab1` or `2025500747 rpoB_rpoB-2573f.ab1`.
@@ -223,7 +223,7 @@ pub enum PrimerDirection {
 /// The primer an AB1 read was sequenced with, as far as its file name tells.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Primer {
-    /// The lab's name of a known primer (cosmic-seq `PRIMERS.md`), or the primer part of the
+    /// The lab's name of a known primer (`cosmic-refs/data/primers.tsv`), or the primer part of the
     /// file name as written.
     pub name: String,
     pub direction: Option<PrimerDirection>,
@@ -248,7 +248,7 @@ type KnownPrimer = (
     Option<PrimerDirection>,
 );
 
-/// The lab's sequencing primers (cosmic-seq `PRIMERS.md`).
+/// The lab's sequencing primers (`cosmic-refs/data/primers.tsv`).
 const KNOWN_PRIMERS: &[KnownPrimer] = {
     use PrimerDirection::{Forward as F, Reverse as R};
     &[
@@ -315,8 +315,8 @@ pub fn primer_from_filename(name: &str) -> Option<Primer> {
     Some(primer)
 }
 
-/// cosmic-seq's primer table (`name`, `sequence` 5'→3', `direction` F/R), synced with the
-/// reference amplicons.
+/// The lab's primer table (`name`, `sequence` 5'→3', `direction` F/R), exported with the
+/// reference amplicons by `cosmic-refs` from `cosmic-refs/data/primers.tsv`.
 const PRIMERS_TSV: &str = include_str!("../../res/sequences/references/primers.tsv");
 
 /// A row of [`PRIMERS_TSV`]: the sequence (uppercase) and the direction.
@@ -344,8 +344,8 @@ static PRIMER_TABLE: LazyLock<HashMap<String, PrimerEntry>> = LazyLock::new(|| {
 use cosmic_refs::bundle::compact_primer_name;
 
 impl Primer {
-    /// The primer's sequence (5'→3', uppercase, IUPAC codes possible) from cosmic-seq's
-    /// primer table, if it lists the primer.
+    /// The primer's sequence (5'→3', uppercase, IUPAC codes possible) from the lab's
+    /// primer table ([`PRIMERS_TSV`]), if it lists the primer.
     #[must_use]
     pub fn sequence(&self) -> Option<&'static [u8]> {
         PRIMER_TABLE
@@ -812,7 +812,7 @@ mod tests {
         assert_eq!(p.to_string(), "TB-12w (reverse)");
     }
 
-    /// Every primer the file names are matched to has a sequence in cosmic-seq's table.
+    /// Every primer the file names are matched to has a sequence in the primer table.
     #[test]
     fn known_primers_have_sequences() {
         let mut names: Vec<&str> = KNOWN_PRIMERS.iter().map(|&(_, name, _)| name).collect();

@@ -105,33 +105,66 @@ Things to know:
 
 ## 4. How the GTDB references are built
 
-The [cosmic-seq](https://github.com/michaelmeuli/cosmic-seq) pipeline:
+The workspace crate `cosmic-refs` (library and command-line tool, in `cosmic-refs/`) builds them.
+It replaced the Python pipeline cosmic-seq and reproduces its last run byte for byte (golden
+outputs in `cosmic-refs/tests/golden/`). It:
 
 1. takes one representative genome per GTDB species of the family Mycobacteriaceae (release
-   r232; 1,812 genomes, 850 of them *Mycobacterium*);
+   r232; 1,812 genomes, 850 of them *Mycobacterium*), plus the genomes of `extra_genomes.tsv`
+   (the *M. abscessus* subsp. *bolletii* and *massiliense* type strains), and downloads them
+   from NCBI Datasets;
 2. runs the lab's primer pairs on each genome in silico (up to 3 mismatches per primer, IUPAC
-   codes honoured, both strands, product ≤ 3,000 bp, primers included);
+   codes honoured, both strands, product ≤ 3,000 bp, primers included) and keeps, per genome and
+   pair, the products with the fewest mismatches. For the 16S pairs marked `fallback=homology`,
+   a genome without a product gets the region homologous to the *M. tuberculosis* H37Rv product
+   (`method=homology` in the header);
 3. writes one FASTA file per amplicon, with headers
    `>accession|amplicon|N species [length=.. mismatches=f+r copies=..]`;
-4. writes `species_groups.tsv`, which maps species to complex names (section 5).
+4. writes `species_groups.tsv`, which maps species to complex names (section 5), from the NCBI
+   taxonomy and the curated `cosmic-refs/data/species_groups.tsv`.
 
 A GTDB species representative is chosen mainly by assembly quality. It is often, but not
 always, the type strain.
 
+### Inputs
+
+Everything the tool reads is in `cosmic-refs/data/` (described in its `README.md`), and that is
+where changes are made:
+
+| File | Edit it to |
+|---|---|
+| `primers.tsv` | add or correct a primer (name, sequence, direction) |
+| `amplicons.tsv` | add a primer pair, or give it the homology fallback |
+| `extra_genomes.tsv` | add a genome that is not a GTDB representative |
+| `species_groups.tsv` | change a group label or the curated *M. kansasii* complex |
+| `unavailable_accessions.txt` | (kept by the tool) genomes NCBI has no FASTA for |
+
 ### Updating them
 
-Do not edit or copy the files in `references/` by hand. The workspace crate `cosmic-refs`
-writes them (it is replacing cosmic-seq, see `docs/COSMIC_REFS_PLAN.md`). Do a dry run first:
+Do not edit or copy the files in `references/` by hand. Run the whole chain, then look at the
+dry run of the export:
 
 ```powershell
-just refs export --dry-run
+just refs all                 # species-groups, amplicons, export
+# or step by step:
+just refs species-groups      # NCBI taxonomy -> cosmic-refs/work/species_groups/
+just refs amplicons           # ~1,800 genome downloads -> cosmic-refs/work/references/
+just refs export --dry-run    # what would change in res/sequences/references/
+just refs export
 ```
 
-Then run it again without `--dry-run`. The export mirrors its source FASTAs, reports changed
-record counts, checks headers, primers and primer ends, and refuses to drop a file that a `REF_*`
-constant embeds. Then rebuild, run `cargo test -- sequencing`, review the diff and commit.
-`references/MANIFEST.txt` records the tool version, commit and inputs. `build.rs` never touches
-this folder.
+`amplicons` takes about 10 minutes with an NCBI API key (set `NCBI_API_KEY`; without one NCBI
+allows fewer requests per second) and under 300 MB of memory. Finished genomes are cached in the
+user cache directory (`cosmic-refs/per_genome.jsonl`; `--fresh` ignores it), so an interrupted
+run resumes; if a download keeps failing, nothing is written and a rerun fetches only the
+missing genomes. `--accession ACC` and `--limit N` run part of the genomes for a test (not for
+an export). Requests to NCBI carry no personal data (User-Agent `cosmic-refs/<version>`).
+
+The export mirrors its source FASTAs, reports changed record counts, checks headers, primers
+and primer ends, and refuses to drop a file that a `REF_*` constant embeds. Then rebuild, run
+`cargo test -- sequencing`, review the diff and commit. `references/MANIFEST.txt` records the
+tool version, commit and inputs. `build.rs` never touches this folder. A changed reference file
+changes `REF_FINGERPRINT`, which re-analyses cached AB1 files.
 
 ## 5. From hits to a species name
 
@@ -173,7 +206,7 @@ rrl Mtb hits in the reports, from
 
 | Group | Label | Defined by |
 |---|---|---|
-| *M. kansasii* complex | "M. kansasii complex" | curated list in cosmic-seq |
+| *M. kansasii* complex | "M. kansasii complex" | curated list in `cosmic-refs/data/species_groups.tsv` |
 | *M. chelonae* / *M. abscessus* | "M. chelonae/abscessus complex" | NCBI genus *Mycobacteroides* (taxid 670516) |
 | *M. fortuitum* complex | "M. fortuitum complex" | NCBI subgenus *Mycolicibacterium* (taxid 1866885) |
 | other complexes | e.g. "M. avium complex (MAC)" | NCBI species groups |

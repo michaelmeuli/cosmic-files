@@ -87,8 +87,8 @@ Two PDFs per AB1 read, in the layout of the alignments the lab exported by hand
 Both headers name the sequencing primer, read from the file name (`primer_from_filename` in
 [ab1_filename.rs](../src/sequencing/ab1_filename.rs)): a known primer by its lab name and
 direction, e.g. "TB-12w (reverse)", otherwise the text after the last `_` as written. A
-direction the name doesn't give comes from cosmic-seq's primer table
-(`res/sequences/references/primers.tsv`, synced with the amplicons).
+direction the name doesn't give comes from the lab's primer table
+(`res/sequences/references/primers.tsv`, exported by `cosmic-refs` from `cosmic-refs/data/primers.tsv`).
 
 The alignment PDF also shows where that primer binds. Its sequence from `primers.tsv` is
 looked up on the coordinate reference, on either strand, allowing a fifth of its bases to

@@ -236,4 +236,16 @@ Order of work:
   for non-ASCII names (the export's golden test still reproduces the bundle). `cargo test -p cosmic-files --
   sequencing`: all pass, 4 ignored, no test changed. No `ANALYSIS_VERSION` bump: calls are unchanged.
 
-- [ ] 6 docs, Windows CI, cosmic-seq retirement handed back to the cluster side
+- [x] 6 docs, Windows CI, cosmic-seq retirement handed back to the cluster side. Done 2026-12-14: CLAUDE.md (the
+  "in progress" note replaced by a description of the crate, `just refs` and `cargo test -p cosmic-refs` under
+  Commands, primer table and generator named instead of cosmic-seq), `src/sequencing/mod.rs` "# GTDB amplicon
+  references" rewritten for `cosmic-refs`, `REF_AMPLICON_*`/`REF_SPECIES_GROUPS`/`RefSource::Gtdb` docs,
+  `ab1_filename.rs`, `hsp65.rs`, `erm41.rs`, `batch.rs` comments; docs/REFERENCES.md section 4 (what the crate does,
+  which input to edit for what, the update procedure with runtime, cache and NCBI notes), README.md, docs/README.md,
+  FILENAME_PARSING.md, MAINTENANCE.md, NCBI.md, PREVIEW_REVIEW.md, REPORTS.md, SEQUENCING_CONSTANTS.md. Links to
+  cosmic-seq's `PRIMERS.md` point to the frozen copy `cosmic-refs/data/PRIMERS.md`. `ANALYSIS_VERSION` history
+  entries keep their cosmic-seq references (they describe the past). docs/SHORT_REFERENCES.md had no cosmic-seq
+  mention. CI: job `cosmic-refs - windows` (fmt, clippy `-D warnings` with all features, offline tests with default
+  and all features). Cluster-side steps (cosmic-seq README pointer + archive, kansasii-docs entry, Claude memory on
+  the cluster) are listed for the user; they are done there, not here.
+
