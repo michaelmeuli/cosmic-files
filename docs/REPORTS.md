@@ -70,7 +70,8 @@ Two PDFs per AB1 read, in the layout of the alignments the lab exported by hand
 
 - **`<file> alignment.pdf`**: header (sample, gene, primer, species, result), a map of the gene showing
   the stretch read and the relevant positions, then the alignment in blocks of 80: a ruler in
-  gene coordinates, the gene annotation, the references, the read and its chromatogram. Each
+  gene coordinates, the gene annotation (genes as arrows, with the head in the block of the
+  gene's 3′ end), the references, the read and its chromatogram. Each
   relevant position is flagged (red = resistant, orange = variant or undetermined, grey = wild
   type or not read) and listed in a table at the end. Under the gene map, one bold line says
   whether the whole read is identical to the row it is closest to (the reference for the
@@ -78,8 +79,8 @@ Two PDFs per AB1 read, in the layout of the alignments the lab exported by hand
   every difference: substitutions, mixed basecalls and indels, with `N`s counted apart. Below
   it, a table gives each annotated feature (e.g. pncA promoter and gene, rpoB RRDR) with the
   stretch read, the number of differences and unread bases, and a result. pncA PDFs end with
-  every WHO-catalogue substitution site in a compact grid (site, read allele, wt / R / variant),
-  then the sites outside the stretch read.
+  a page of their own that lists every WHO-catalogue substitution site in a compact grid (site,
+  read allele, wt / R / variant), then the sites outside the stretch read.
 - **`<file> alignment comparison.pdf`**: percent identity (lower left) and number of differences
   (upper right) between all rows.
 

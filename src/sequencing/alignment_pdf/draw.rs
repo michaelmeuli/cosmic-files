@@ -19,6 +19,10 @@ const LABEL_PT: f32 = 5.8;
 const FLAG_PT: f32 = 5.5;
 const FLAG_H: f32 = 3.0;
 const TRACE_H: f32 = 8.0;
+/// Height of one annotation row above an alignment block: the bar and an arrowhead.
+const FEATURE_ROW_H: f32 = 3.8;
+/// Height of an annotation bar (an arrow's shaft).
+const FEATURE_BAR_H: f32 = 2.2;
 /// Shading of a base that differs from the coordinate reference.
 const DIFF_RGB: Colour = (0.98, 0.68, 0.68);
 
@@ -220,8 +224,8 @@ fn draw_catalogue_grid(pdf: &mut Pdf, model: &Model) {
         .iter()
         .partition(|s| s.status != Status::NotRead);
     let changed = read.iter().filter(|s| s.status != Status::WildType).count();
-    pdf.y += 4.0;
-    pdf.need(12.0);
+    // On a page of its own: the grid is a list to look things up in, apart from the alignment.
+    pdf.new_page();
     pdf.text(
         &format!(
             "Catalogue sites: {} of {} in the stretch read, {}",
@@ -349,7 +353,15 @@ fn draw_gene_map(pdf: &mut Pdf, model: &Model) {
         let x = x_of(f.start);
         let w = (x_of(f.end) - x).max(0.6);
         if f.kind == FeatureKind::Gene {
-            gene_arrow(pdf, x, x + w, bar_y + 1.0, 2.0, feature_colour(f.kind));
+            gene_arrow(
+                pdf,
+                x,
+                x + w,
+                bar_y + 1.0,
+                2.0,
+                feature_colour(f.kind),
+                false,
+            );
         } else {
             pdf.rect(x, bar_y + 1.0, w, 2.0, feature_colour(f.kind));
         }
@@ -385,7 +397,15 @@ fn draw_gene_map(pdf: &mut Pdf, model: &Model) {
     for f in &model.features {
         let name = ascii_text(&f.name);
         if f.kind == FeatureKind::Gene {
-            gene_arrow(pdf, x, x + 3.0, pdf.y + 0.4, 1.2, feature_colour(f.kind));
+            gene_arrow(
+                pdf,
+                x,
+                x + 3.0,
+                pdf.y + 0.4,
+                1.2,
+                feature_colour(f.kind),
+                false,
+            );
         } else {
             pdf.rect(x, pdf.y, 3.0, 2.0, feature_colour(f.kind));
         }
@@ -405,16 +425,22 @@ fn draw_gene_map(pdf: &mut Pdf, model: &Model) {
     pdf.y += 6.0;
 }
 
-/// A gene from `x0` to `x1` as a right-pointing arrow: a shaft `h` mm high with its top at
-/// `y_top`, and a head at the 3' end that stands out 0.7 h above and below it.
-fn gene_arrow(pdf: &Pdf, x0: f32, x1: f32, y_top: f32, h: f32, rgb: Colour) {
+/// A stretch from `x0` to `x1` as an arrow: a shaft `h` mm high with its top at `y_top`, and
+/// a head at the 3' end that stands out 0.35 h above and below it. The head is at `x1`
+/// (pointing right), or at `x0` (pointing left) when `reverse`.
+fn gene_arrow(pdf: &Pdf, x0: f32, x1: f32, y_top: f32, h: f32, rgb: Colour, reverse: bool) {
     let head = (h * 1.25).min(x1 - x0);
-    let neck = x1 - head;
     let (top, bottom, mid) = (y_top - 0.35 * h, y_top + 1.35 * h, y_top + 0.5 * h);
-    if neck > x0 {
-        pdf.rect(x0, y_top, neck - x0, h, rgb);
+    let (neck, tip) = if reverse {
+        (x0 + head, x0)
+    } else {
+        (x1 - head, x1)
+    };
+    let (shaft_from, shaft_to) = if reverse { (neck, x1) } else { (x0, neck) };
+    if shaft_to > shaft_from {
+        pdf.rect(shaft_from, y_top, shaft_to - shaft_from, h, rgb);
     }
-    pdf.fill_shape(&[(neck, top), (x1, mid), (neck, bottom)], rgb);
+    pdf.fill_shape(&[(neck, top), (tip, mid), (neck, bottom)], rgb);
 }
 
 /// The columns a site spans within the block starting at `first`, as `(from, to)` inclusive.
@@ -477,7 +503,7 @@ fn draw_blocks(pdf: &mut Pdf, model: &Model, traces: Option<&[BaseTrace]>) {
                     .any(|c| model.matrix.ref_pos[c].is_some_and(|p| (f.start..f.end).contains(&p)))
             })
             .collect();
-        let features_h = features.len() as f32 * 3.0;
+        let features_h = features.len() as f32 * FEATURE_ROW_H;
         pdf.need(3.0 + flags_h + features_h + rows as f32 * ROW_H + trace_h + 2.0);
 
         // Ruler in gene coordinates.
@@ -513,15 +539,30 @@ fn draw_blocks(pdf: &mut Pdf, model: &Model, traces: Option<&[BaseTrace]>) {
             };
             let x = column_x(from - first);
             let w = column_x(to - first) + CELL_W - x;
-            pdf.rect(x, pdf.y + 0.3, w, 2.4, feature_colour(f.kind));
+            let shaft_top = pdf.y + (FEATURE_ROW_H - FEATURE_BAR_H) / 2.0;
+            // A gene ends in an arrowhead in the block holding its 3' end; elsewhere it is the
+            // shaft only, so the arrow runs on from block to block.
+            if f.kind == FeatureKind::Gene && model.matrix.ref_pos[to] == Some(f.end - 1) {
+                gene_arrow(
+                    pdf,
+                    x,
+                    x + w,
+                    shaft_top,
+                    FEATURE_BAR_H,
+                    feature_colour(f.kind),
+                    false,
+                );
+            } else {
+                pdf.rect(x, shaft_top, w, FEATURE_BAR_H, feature_colour(f.kind));
+            }
             pdf.text(
                 &ascii_text(&f.name),
                 5.5,
                 x + 0.8,
-                pdf.y + 0.6,
+                shaft_top + 0.15,
                 &pdf.sans_bold,
             );
-            pdf.y += 3.0;
+            pdf.y += FEATURE_ROW_H;
         }
 
         let rows_top = pdf.y;
