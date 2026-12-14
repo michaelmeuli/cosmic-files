@@ -1,0 +1,101 @@
+{
+ "edges": {
+  "1": {
+   "assembly_count": 4042086,
+   "children_status": "HAS_MORE_CHILDREN",
+   "scientific_name": "root",
+   "visible_children": [
+    1767
+   ]
+  },
+  "1134473": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "STRAIN",
+   "scientific_name": "Mycobacterium intracellulare H2"
+  },
+  "1138382": {
+   "assembly_count": 1,
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "STRAIN",
+   "scientific_name": "Mycobacterium intracellulare MOTT-02"
+  },
+  "1160713": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "STRAIN",
+   "scientific_name": "Mycobacterium intracellulare 3387"
+  },
+  "1203599": {
+   "assembly_count": 6,
+   "children_status": "HAS_MORE_CHILDREN",
+   "rank": "SUBSPECIES",
+   "scientific_name": "Mycobacterium intracellulare subsp. yongonense"
+  },
+  "1214063": {
+   "assembly_count": 2,
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "STRAIN",
+   "scientific_name": "Mycobacterium intracellulare M.i.198"
+  },
+  "1299331": {
+   "assembly_count": 1,
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "STRAIN",
+   "scientific_name": "Mycobacterium intracellulare 1956"
+  },
+  "1335421": {
+   "assembly_count": 1,
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "STRAIN",
+   "scientific_name": "Mycobacterium intracellulare MIN_052511_1280"
+  },
+  "1335422": {
+   "assembly_count": 1,
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "STRAIN",
+   "scientific_name": "Mycobacterium intracellulare MIN_061107_1834"
+  },
+  "1767": {
+   "assembly_count": 226,
+   "children_status": "HAS_MORE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium intracellulare",
+   "visible_children": [
+    222805,
+    35617,
+    1203599,
+    1299331,
+    1160713,
+    487521,
+    1134473,
+    1214063,
+    1335421,
+    1335422,
+    1138382,
+    3393505
+   ]
+  },
+  "222805": {
+   "assembly_count": 36,
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SUBSPECIES",
+   "scientific_name": "Mycobacterium intracellulare subsp. chimaera"
+  },
+  "3393505": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "STRAIN",
+   "scientific_name": "Mycobacterium intracellulare NCTC 10574"
+  },
+  "35617": {
+   "assembly_count": 28,
+   "children_status": "HAS_MORE_CHILDREN",
+   "rank": "SUBSPECIES",
+   "scientific_name": "Mycobacterium intracellulare subsp. intracellulare"
+  },
+  "487521": {
+   "assembly_count": 3,
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "STRAIN",
+   "scientific_name": "Mycobacterium intracellulare ATCC 13950"
+  }
+ }
+}

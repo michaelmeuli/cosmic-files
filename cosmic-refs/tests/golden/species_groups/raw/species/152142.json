@@ -1,0 +1,27 @@
+{
+ "edges": {
+  "1": {
+   "assembly_count": 4042086,
+   "children_status": "HAS_MORE_CHILDREN",
+   "scientific_name": "root",
+   "visible_children": [
+    152142
+   ]
+  },
+  "1226752": {
+   "assembly_count": 3,
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "STRAIN",
+   "scientific_name": "Mycolicibacterium holsaticum DSM 44478 = JCM 12374"
+  },
+  "152142": {
+   "assembly_count": 5,
+   "children_status": "HAS_MORE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycolicibacterium holsaticum",
+   "visible_children": [
+    1226752
+   ]
+  }
+ }
+}

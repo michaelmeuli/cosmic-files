@@ -1,0 +1,27 @@
+{
+ "edges": {
+  "1": {
+   "assembly_count": 4042086,
+   "children_status": "HAS_MORE_CHILDREN",
+   "scientific_name": "root",
+   "visible_children": [
+    208602
+   ]
+  },
+  "1210090": {
+   "assembly_count": 1,
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "STRAIN",
+   "scientific_name": "Nocardia puris NBRC 108233"
+  },
+  "208602": {
+   "assembly_count": 6,
+   "children_status": "HAS_MORE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Nocardia puris",
+   "visible_children": [
+    1210090
+   ]
+  }
+ }
+}

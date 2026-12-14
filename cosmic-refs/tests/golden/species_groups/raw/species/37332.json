@@ -1,0 +1,33 @@
+{
+ "edges": {
+  "1": {
+   "assembly_count": 4042086,
+   "children_status": "HAS_MORE_CHILDREN",
+   "scientific_name": "root",
+   "visible_children": [
+    37332
+   ]
+  },
+  "1210095": {
+   "assembly_count": 1,
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "STRAIN",
+   "scientific_name": "Nocardia seriolae NBRC 15557"
+  },
+  "1454200": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "STRAIN",
+   "scientific_name": "Nocardia seriolae N-2927"
+  },
+  "37332": {
+   "assembly_count": 31,
+   "children_status": "HAS_MORE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Nocardia seriolae",
+   "visible_children": [
+    1454200,
+    1210095
+   ]
+  }
+ }
+}

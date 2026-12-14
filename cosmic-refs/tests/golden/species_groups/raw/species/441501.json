@@ -1,0 +1,27 @@
+{
+ "edges": {
+  "1": {
+   "assembly_count": 4042086,
+   "children_status": "HAS_MORE_CHILDREN",
+   "scientific_name": "root",
+   "visible_children": [
+    441501
+   ]
+  },
+  "1121364": {
+   "assembly_count": 2,
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "STRAIN",
+   "scientific_name": "Corynebacterium massiliense DSM 45435"
+  },
+  "441501": {
+   "assembly_count": 3,
+   "children_status": "HAS_MORE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Corynebacterium massiliense",
+   "visible_children": [
+    1121364
+   ]
+  }
+ }
+}

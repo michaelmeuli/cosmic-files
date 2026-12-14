@@ -1,0 +1,27 @@
+{
+ "edges": {
+  "1": {
+   "assembly_count": 4042086,
+   "children_status": "HAS_MORE_CHILDREN",
+   "scientific_name": "root",
+   "visible_children": [
+    131081
+   ]
+  },
+  "1121354": {
+   "assembly_count": 2,
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "STRAIN",
+   "scientific_name": "Corynebacterium capitovis DSM 44611"
+  },
+  "131081": {
+   "assembly_count": 2,
+   "children_status": "HAS_MORE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Corynebacterium capitovis",
+   "visible_children": [
+    1121354
+   ]
+  }
+ }
+}

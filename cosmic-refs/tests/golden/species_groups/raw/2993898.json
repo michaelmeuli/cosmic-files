@@ -1,0 +1,61 @@
+{
+ "edges": {
+  "1": {
+   "assembly_count": 4042086,
+   "children_status": "HAS_MORE_CHILDREN",
+   "scientific_name": "root",
+   "visible_children": [
+    2993898
+   ]
+  },
+  "133549": {
+   "assembly_count": 2,
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium shottsii"
+  },
+  "1781": {
+   "assembly_count": 102,
+   "children_status": "HAS_MORE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium marinum"
+  },
+  "1809": {
+   "assembly_count": 1037,
+   "children_status": "HAS_MORE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium ulcerans"
+  },
+  "261524": {
+   "assembly_count": 2,
+   "children_status": "HAS_MORE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium liflandii"
+  },
+  "265949": {
+   "assembly_count": 7,
+   "children_status": "HAS_MORE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium pseudoshottsii"
+  },
+  "2993898": {
+   "assembly_count": 1150,
+   "children_status": "HAS_MORE_CHILDREN",
+   "rank": "SPECIES_GROUP",
+   "scientific_name": "Mycobacterium ulcerans group",
+   "visible_children": [
+    261524,
+    1781,
+    265949,
+    133549,
+    1809,
+    3112554
+   ]
+  },
+  "3112554": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium ulcerans group sp."
+  }
+ }
+}

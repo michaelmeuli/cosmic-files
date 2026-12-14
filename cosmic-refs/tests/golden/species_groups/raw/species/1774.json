@@ -1,0 +1,54 @@
+{
+ "edges": {
+  "1": {
+   "assembly_count": 4042086,
+   "children_status": "HAS_MORE_CHILDREN",
+   "scientific_name": "root",
+   "visible_children": [
+    1774
+   ]
+  },
+  "1299322": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "STRAIN",
+   "scientific_name": "Mycobacteroides chelonae 1518"
+  },
+  "1460372": {
+   "assembly_count": 1,
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "STRAIN",
+   "scientific_name": "Mycobacteroides chelonae CCUG 47445"
+  },
+  "1774": {
+   "assembly_count": 95,
+   "children_status": "HAS_MORE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacteroides chelonae",
+   "visible_children": [
+    2038731,
+    2099321,
+    2480908,
+    1299322,
+    1460372
+   ]
+  },
+  "2038731": {
+   "assembly_count": 1,
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SUBSPECIES",
+   "scientific_name": "[Mycobacterium] chelonae subsp. bovistauri"
+  },
+  "2099321": {
+   "assembly_count": 1,
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SUBSPECIES",
+   "scientific_name": "[Mycobacterium] chelonae subsp. chelonae"
+  },
+  "2480908": {
+   "assembly_count": 2,
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SUBSPECIES",
+   "scientific_name": "[Mycobacterium] chelonae subsp. gwanakae"
+  }
+ }
+}

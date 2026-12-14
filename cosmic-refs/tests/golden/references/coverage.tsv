@@ -1,0 +1,60 @@
+amplicon	target	scope	documented_bp	genomes	genomes_with_product	mycobacterium_genomes	mycobacterium_with_product	with_product_no_mismatch	with_product_homology	distinct_sequences	min_bp	median_bp	max_bp
+16S_Mbak283f_Mbak264r	16S rRNA gene (rrs), 5' part	genus Mycobacterium		1813	1318	852	597	369	592	1455	947	1012	1309
+16S_Mbak283f_Mbak259r	16S rRNA gene (rrs), 5' part	genus Mycobacterium		1813	1373	852	618	324	168	1423	522	575	1889
+16S_IMMF_IMMR2	16S rRNA gene (rrs), 5' part	genus Mycobacterium, direct detection		1813	1369	852	617	122	944	1412	539	552	849
+16S_Bact1098s_Bact1525a	16S rRNA gene (rrs), 3' end	bacteria (broad range)		1813	1548	852	706	1348	0	1024	51	448	3000
+rpoB_2573f_3337r	rpoB	NTM	764	1813	1523	852	691	553	0	1561	678	761	1187
+hsp65_TB11_TB12w	hsp65 (groEL2)	NTM	439	1813	1582	852	759	241	0	1566	440	441	456
+hsp65_TB11_TB12	hsp65 (groEL2)	NTM	439	1813	1553	852	753	27	0	1543	440	441	456
+ITS_1f_2r	16S-23S ITS	NTM (M. fortuitum group)	210	1813	758	852	577	548	0	984	200	306	1168
+23S_MCLR19F_MCLR21R	23S rRNA gene (rrl), clarithromycin	NTM	836	1813	1372	852	600	1367	0	1272	791	836	2327
+erm41_f2_r2	erm(41)	NTM (M. abscessus / M. chelonae)	673	1813	4	852	4	3	0	4	193	673	673
+erm41_f_r	erm(41)	NTM (M. abscessus / M. chelonae)	451	1813	3	852	3	2	0	3	175	451	451
+embB_1f_1r	embB, ethambutol	Mtb complex	678	1813	58	852	49	1	0	58	117	624	2856
+embB_2f_2r	embB, ethambutol	Mtb complex	523	1813	533	852	521	1	0	534	43	523	2836
+23S_SP1F_SP2Rmod	23S rRNA gene (rrl), clarithromycin / linezolid	genus Mycobacterium	728	1813	1356	852	603	564	0	1202	683	728	2219
+ethA_f1_r1	ethA, ethionamide	Mtb complex	839	1813	7	852	7	1	0	7	839	839	840
+ethA_f2_r2	ethA, ethionamide	Mtb complex	834	1813	10	852	6	1	0	10	195	1366	2933
+ethR_F02_R07	ethR, ethionamide	Mtb complex	1067	1813	199	852	100	1	0	213	31	1421	2969
+inhAprom_for_rev	inhA promoter (fabG1 upstream) and inhA gene, isoniazid	Mtb complex	451	1813	2	852	2	1	0	2	451	476	476
+inhA_for_rev	inhA promoter (fabG1 upstream) and inhA gene, isoniazid	Mtb complex	1044	1813	287	852	286	1	0	287	970	1060	1246
+katG_core	katG, isoniazid	Mtb complex	697	1813	8	852	2	1	0	8	697	697	697
+gyrA_174f1_72r2	gyrA, fluoroquinolones	Mtb complex	1095	1813	141	852	141	1	0	141	1075	1108	2388
+rpoB_TR1_TR2b	rpoB 81-bp core region, rifampicin	Mtb complex	411	1813	1276	852	619	1	0	1299	411	411	2345
+rpoB_Tb176f_Tb176r	rpoB 5' region, rifampicin	Mtb complex	365	1813	756	852	528	1	0	747	364	365	367
+rrs_289_261	16S rRNA gene (rrs) 3' end, amikacin / capreomycin	genus Mycobacterium	212	1813	1400	852	608	1105	0	336	193	213	316
+thyA_F1_R1	thyA, PAS	Mtb complex	1117	1813	1	852	1	1	0	1	1116	1116	1116
+rpsL_S13_S16	rpsL, streptomycin	Mtb complex	504	1813	83	852	48	1	0	86	34	1378	2986
+pncA_Ber	pncA, pyrazinamide	Mtb complex	823	1813	655	852	377	1	0	797	28	1554	3000
+rplC_5_3	rplC, linezolid	Mtb complex	419	1813	9	852	8	1	0	8	136	420	832
+atpE_F_R	atpE, bedaquiline	Mtb complex	244	1813	81	852	81	1	0	82	244	244	244
+Rv0678_F4_R1	Rv0678 (mmpR5), bedaquiline / clofazimine	Mtb complex	560	1813	1	852	1	1	0	1	560	560	560
+Rv0678_F1_R2	Rv0678 (mmpR5), bedaquiline / clofazimine	Mtb complex		1813	1	852	1	1	0	1	485	485	485
+Rv0678_F2_R2	Rv0678 (mmpR5), bedaquiline / clofazimine	Mtb complex		1813	4	852	1	1	0	4	457	2359	2741
+tlyA_F3_R3	tlyA, capreomycin	Mtb complex	981	1813	7	852	7	1	0	7	978	981	1064
+tlyA_1f_1r	tlyA, capreomycin	Mtb complex		1813	68	852	61	1	0	68	521	586	2956
+tlyA_1fmod_1r	tlyA, capreomycin	Mtb complex		1813	109	852	108	1	0	109	118	732	2541
+tlyA_2f_2r	tlyA, capreomycin	Mtb complex		1813	13	852	13	1	0	13	620	623	635
+tlyA_2fmod_2rmod	tlyA, capreomycin	Mtb complex		1813	167	852	162	1	0	167	442	813	2491
+ddn_Rv3547_F_R	ddn (Rv3547), delamanid	Mtb complex		1813	95	852	94	1	0	95	50	1139	2757
+eisprom_F_R	eis promoter, kanamycin	Mtb complex	567	1813	1	852	1	1	0	1	567	567	567
+eis_F_R	eis, kanamycin	Mtb complex	1368	1813	1	852	1	1	0	1	1368	1368	1368
+gyrA_Pri8_Pri9	gyrA (QRDR)	genus Mycobacterium		1813	765	852	743	5	0	766	216	216	2849
+gyrA_Pri8_Pri10	gyrA (QRDR)	genus Mycobacterium		1813	649	852	638	0	0	648	192	192	2950
+panD_F_R	panD, pyrazinamide	Mtb complex	663	1813	17	852	17	1	0	17	648	657	699
+gidB_5_3	gidB (gid), streptomycin	Mtb complex	886	1813	208	852	114	1	0	220	38	1623	3000
+gyrA_Mchim	gyrA	M. chimaera	522	1813	4	852	4	0	0	4	521	521	1781
+gyrA_Mabs	gyrA	M. abscessus	822	1813	12	852	12	2	0	12	822	823	825
+erm39_CME1Y_CME2	erm(38) / erm(39) / erm(40)	M. fortuitum group	175	1813	46	852	32	7	0	44	175	175	175
+rpoB_Xpert_F1_R	rpoB (Xpert MTB/RIF region), rifampicin	Mtb complex	192	1813	84	852	81	0	0	84	192	192	192
+rpoB_Xpert_F2_R2	rpoB (Xpert MTB/RIF region), rifampicin	Mtb complex	146	1813	312	852	209	2	0	288	146	146	147
+rpoB_Xpert_F2_R	rpoB (Xpert MTB/RIF region), rifampicin	Mtb complex	164	1813	80	852	79	0	0	79	164	164	164
+embB_151_131	embB, ethambutol (alternative)	genus Mycobacterium		1813	85	852	85	1	0	85	260	260	261
+rpsA_1	rpsA, pyrazinamide	Mtb complex	408	1813	735	852	714	66	0	730	407	408	2719
+rpsA_2	rpsA, pyrazinamide	Mtb complex	464	1813	726	852	629	1	0	723	58	464	2972
+rpsA_3	rpsA, pyrazinamide	Mtb complex	536	1813	621	852	300	1	0	638	279	537	540
+rpsA_4	rpsA, pyrazinamide	Mtb complex	241	1813	138	852	127	1	0	138	229	238	2816
+rpsA_M5	rpsA, pyrazinamide	Mtb complex	163	1813	5	852	5	1	0	5	163	163	163
+folC_F1_R1	folC, PAS	Mtb complex	887	1813	21	852	18	1	0	21	76	864	2869
+folC_F2_R2	folC, PAS	Mtb complex	1039	1813	174	852	135	1	0	176	61	1047	2955
+erm41prom_for_rev	erm(41) promoter region	M. abscessus	400	1813	3	852	3	2	0	3	398	400	400

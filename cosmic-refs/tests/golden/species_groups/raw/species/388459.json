@@ -1,0 +1,27 @@
+{
+ "edges": {
+  "1": {
+   "assembly_count": 4042086,
+   "children_status": "HAS_MORE_CHILDREN",
+   "scientific_name": "root",
+   "visible_children": [
+    388459
+   ]
+  },
+  "1305862": {
+   "assembly_count": 1,
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "STRAIN",
+   "scientific_name": "Mycolicibacterium crocinum JCM 16369"
+  },
+  "388459": {
+   "assembly_count": 4,
+   "children_status": "HAS_MORE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycolicibacterium crocinum",
+   "visible_children": [
+    1305862
+   ]
+  }
+ }
+}

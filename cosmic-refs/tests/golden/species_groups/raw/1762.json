@@ -1,0 +1,2351 @@
+{
+ "edges": {
+  "1": {
+   "assembly_count": 4042086,
+   "children_status": "HAS_MORE_CHILDREN",
+   "scientific_name": "root",
+   "visible_children": [
+    1762
+   ]
+  },
+  "1069220": {
+   "assembly_count": 4,
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium koreense"
+  },
+  "1069221": {
+   "assembly_count": 3,
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium parakoreense"
+  },
+  "110505": {
+   "assembly_count": 5,
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium heckeshornense"
+  },
+  "1108812": {
+   "assembly_count": 2,
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium longobardum"
+  },
+  "1118379": {
+   "assembly_count": 5,
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium minnesotense"
+  },
+  "114977": {
+   "assembly_count": 4,
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycolicibacterium acapulense"
+  },
+  "1164336": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacteriaceae bacterium 'ARUP UnID 416'"
+  },
+  "1164337": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacteriaceae bacterium 'ARUP UnID 417'"
+  },
+  "1164338": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacteriaceae bacterium 'ARUP UnID 418'"
+  },
+  "117567": {
+   "assembly_count": 8,
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycolicibacterium frederiksbergense"
+  },
+  "120793": {
+   "assembly_count": 943,
+   "children_status": "HAS_MORE_CHILDREN",
+   "rank": "SPECIES_GROUP",
+   "scientific_name": "Mycobacterium avium complex (MAC)"
+  },
+  "122367": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium chesapeaki"
+  },
+  "123714": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Elbe River snow isolate Iso37neu"
+  },
+  "1249101": {
+   "assembly_count": 5,
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycolicibacterium celeriflavum"
+  },
+  "1260918": {
+   "assembly_count": 3,
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium fragae"
+  },
+  "126673": {
+   "assembly_count": 3,
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycolicibacterium doricum"
+  },
+  "1273442": {
+   "assembly_count": 3,
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium bourgelatii"
+  },
+  "1286180": {
+   "assembly_count": 3,
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycolicibacterium sediminis"
+  },
+  "1286181": {
+   "assembly_count": 2,
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycolicibacterium arabiense"
+  },
+  "1288388": {
+   "assembly_count": 8,
+   "children_status": "HAS_MORE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium algericum"
+  },
+  "134601": {
+   "assembly_count": 8,
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycolicibacterium goodii"
+  },
+  "1389713": {
+   "assembly_count": 9,
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium paragordonae"
+  },
+  "1430326": {
+   "assembly_count": 2,
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium decipiens"
+  },
+  "1431246": {
+   "assembly_count": 2,
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycolicibacterium anyangense"
+  },
+  "146017": {
+   "assembly_count": 6,
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycolicibacterium boenickei"
+  },
+  "146018": {
+   "assembly_count": 2,
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycolicibacterium neworleansense"
+  },
+  "146020": {
+   "assembly_count": 5,
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycolicibacterium brisbanense"
+  },
+  "146021": {
+   "assembly_count": 10,
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycolicibacterium houstonense"
+  },
+  "1487726": {
+   "assembly_count": 13,
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium persicum"
+  },
+  "151080": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium fuerthensis"
+  },
+  "1520670": {
+   "assembly_count": 2,
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacteroides stephanolepidis"
+  },
+  "152142": {
+   "assembly_count": 5,
+   "children_status": "HAS_MORE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycolicibacterium holsaticum"
+  },
+  "1534348": {
+   "assembly_count": 1,
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycolicibacterium sarraceniae"
+  },
+  "1534349": {
+   "assembly_count": 2,
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycolicibacterium helvum"
+  },
+  "1552759": {
+   "assembly_count": 2,
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycolicibacterium grossiae"
+  },
+  "1566885": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycolicibacterium komanii"
+  },
+  "1566886": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycolicibacterium malmesburyense"
+  },
+  "157184": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium siernhoferi"
+  },
+  "1578165": {
+   "assembly_count": 4,
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacteroides saopaulense"
+  },
+  "1641990": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycolicibacterium montmartrense"
+  },
+  "1641992": {
+   "assembly_count": 3,
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycolicibacterium lutetiense"
+  },
+  "1648871": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycolicibacterium oryzae"
+  },
+  "1649257": {
+   "assembly_count": 1,
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycolicibacterium arcueilense"
+  },
+  "1682113": {
+   "assembly_count": 2,
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium adipatum"
+  },
+  "1688787": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium suricattae"
+  },
+  "169765": {
+   "assembly_count": 4,
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium lacus"
+  },
+  "1719132": {
+   "assembly_count": 1,
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium vicinigordonae"
+  },
+  "1762": {
+   "assembly_count": 17293,
+   "children_status": "HAS_MORE_CHILDREN",
+   "rank": "FAMILY",
+   "scientific_name": "Mycobacteriaceae",
+   "visible_children": [
+    120793,
+    2249310,
+    77643,
+    2993898,
+    3110407,
+    2943498,
+    3027808,
+    2954114,
+    123714,
+    2448780,
+    1164336,
+    1164337,
+    1164338,
+    2419991,
+    1834080,
+    305244,
+    305245,
+    305246,
+    305247,
+    305248,
+    305249,
+    305250,
+    305251,
+    305252,
+    305253,
+    305254,
+    305255,
+    305256,
+    305257,
+    305258,
+    305259,
+    305260,
+    305261,
+    305262,
+    305263,
+    305264,
+    305265,
+    305266,
+    305267,
+    305268,
+    305269,
+    305270,
+    305271,
+    305272,
+    305273,
+    305274,
+    305275,
+    305276,
+    305277,
+    305278,
+    305279,
+    305280,
+    305281,
+    305282,
+    305283,
+    305284,
+    305285,
+    305286,
+    305287,
+    305288,
+    305289,
+    305243,
+    305290,
+    305291,
+    3693103,
+    384218,
+    384219,
+    384220,
+    673309,
+    2961997,
+    3347083,
+    2835306,
+    1682113,
+    470075,
+    2825890,
+    230710,
+    1288388,
+    324058,
+    470074,
+    3023370,
+    69970,
+    2939269,
+    1927124,
+    3844306,
+    627680,
+    342002,
+    1790,
+    2341086,
+    319709,
+    2094119,
+    56425,
+    84962,
+    1273442,
+    43348,
+    476538,
+    59444,
+    3238985,
+    3064286,
+    3383487,
+    3471837,
+    3076709,
+    28045,
+    99118,
+    122367,
+    64528,
+    44010,
+    1775,
+    2872309,
+    1430326,
+    2978347,
+    482462,
+    2035343,
+    188915,
+    1802,
+    2600579,
+    1260918,
+    151080,
+    39689,
+    1777,
+    1778,
+    228909,
+    29311,
+    3393512,
+    3289775,
+    110505,
+    2592811,
+    512402,
+    29314,
+    3016340,
+    3064288,
+    1867256,
+    1811,
+    1792835,
+    2341083,
+    53377,
+    344984,
+    3042320,
+    1768,
+    2871094,
+    3064287,
+    1069220,
+    354243,
+    282404,
+    2212479,
+    487514,
+    188916,
+    39690,
+    169765,
+    2048550,
+    1769,
+    480418,
+    1108812,
+    29312,
+    1780,
+    190147,
+    1118379,
+    2855503,
+    244292,
+    242737,
+    3393513,
+    2048551,
+    1782,
+    459858,
+    2492438,
+    1841861,
+    2738409,
+    53378,
+    1389713,
+    1069221,
+    590652,
+    577492,
+    1487726,
+    188917,
+    2994102,
+    368455,
+    3025189,
+    2341080,
+    3073562,
+    1841860,
+    486698,
+    233858,
+    2918943,
+    282403,
+    1783,
+    3393511,
+    386913,
+    386911,
+    3237418,
+    29313,
+    398694,
+    3721261,
+    157184,
+    627089,
+    875328,
+    886343,
+    1688787,
+    86002,
+    1908205,
+    1787,
+    1858794,
+    1788,
+    1841859,
+    44467,
+    3350041,
+    1798,
+    2162698,
+    354244,
+    2875777,
+    3434109,
+    1719132,
+    1795032,
+    180224,
+    3064284,
+    1789,
+    368477,
+    2872311,
+    36809,
+    1774,
+    948102,
+    83262,
+    404941,
+    1578165,
+    1520670,
+    114977,
+    36811,
+    1799,
+    67081,
+    1431246,
+    1286181,
+    1649257,
+    2952157,
+    318425,
+    3062257,
+    319707,
+    2692455,
+    1791,
+    39687,
+    564198,
+    2761578,
+    146017,
+    146020,
+    85968,
+    228230,
+    1249101,
+    3090601,
+    1792,
+    37916,
+    1800,
+    28047,
+    258533,
+    388459,
+    2860311,
+    1801,
+    126673,
+    39688,
+    81858,
+    1793,
+    1776,
+    258505,
+    1766,
+    117567,
+    1794,
+    1804,
+    134601,
+    1552759,
+    46351,
+    1534349,
+    659824,
+    49897,
+    152142,
+    146021,
+    444597,
+    912594,
+    1566885,
+    1779,
+    2895283,
+    758802,
+    280871,
+    1641992,
+    212765,
+    53462,
+    1566886,
+    2736649,
+    85693,
+    1641990,
+    39691,
+    56689,
+    1795,
+    146018,
+    2487344,
+    59813,
+    1807,
+    1648871,
+    2034511,
+    370524,
+    39692,
+    43304,
+    1771,
+    319706,
+    39693,
+    39694,
+    216929,
+    36813,
+    187102,
+    36814,
+    318424,
+    370526,
+    1534348,
+    1286180,
+    1796,
+    98668,
+    431269,
+    3090602,
+    1772,
+    1786,
+    2358193,
+    1797,
+    39695,
+    75922,
+    1810,
+    2736928,
+    547163,
+    59750,
+    2796469,
+    1938594,
+    3393498,
+    36531,
+    234102,
+    234103,
+    234104,
+    234105,
+    234106,
+    234107,
+    234108,
+    234109,
+    234110,
+    234111,
+    234112,
+    234113,
+    234114,
+    234115,
+    234116,
+    234117,
+    234118,
+    234119,
+    234120,
+    234121,
+    234122,
+    234123,
+    257460
+   ]
+  },
+  "1766": {
+   "assembly_count": 93,
+   "children_status": "HAS_MORE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycolicibacterium fortuitum"
+  },
+  "1768": {
+   "assembly_count": 207,
+   "children_status": "HAS_MORE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium kansasii"
+  },
+  "1769": {
+   "assembly_count": 8,
+   "children_status": "HAS_MORE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium leprae"
+  },
+  "1771": {
+   "assembly_count": 13,
+   "children_status": "HAS_MORE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycolicibacterium phlei"
+  },
+  "1772": {
+   "assembly_count": 81,
+   "children_status": "HAS_MORE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycolicibacterium smegmatis"
+  },
+  "1774": {
+   "assembly_count": 95,
+   "children_status": "HAS_MORE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacteroides chelonae"
+  },
+  "1775": {
+   "assembly_count": 3,
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium cookii"
+  },
+  "1776": {
+   "assembly_count": 4,
+   "children_status": "HAS_MORE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycolicibacterium flavescens"
+  },
+  "1777": {
+   "assembly_count": 2,
+   "children_status": "HAS_MORE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium gastri"
+  },
+  "1778": {
+   "assembly_count": 15,
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium gordonae"
+  },
+  "1779": {
+   "assembly_count": 1,
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycolicibacterium komossense"
+  },
+  "1780": {
+   "assembly_count": 9,
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium malmoense"
+  },
+  "1782": {
+   "assembly_count": 2,
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium nonchromogenicum"
+  },
+  "1783": {
+   "assembly_count": 4,
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium scrofulaceum"
+  },
+  "1786": {
+   "assembly_count": 3,
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycolicibacterium sphagni"
+  },
+  "1787": {
+   "assembly_count": 2,
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium szulgai"
+  },
+  "1788": {
+   "assembly_count": 5,
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium terrae"
+  },
+  "1789": {
+   "assembly_count": 11,
+   "children_status": "HAS_MORE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium xenopi"
+  },
+  "1790": {
+   "assembly_count": 11,
+   "children_status": "HAS_MORE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium asiaticum"
+  },
+  "1791": {
+   "assembly_count": 4,
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycolicibacterium aurum"
+  },
+  "1792": {
+   "assembly_count": 3,
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycolicibacterium chitae"
+  },
+  "1792835": {
+   "assembly_count": 1,
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium icosiumassilensis"
+  },
+  "1793": {
+   "assembly_count": 6,
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycolicibacterium fallax"
+  },
+  "1794": {
+   "assembly_count": 4,
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycolicibacterium gadium"
+  },
+  "1795": {
+   "assembly_count": 18,
+   "children_status": "HAS_MORE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycolicibacterium neoaurum"
+  },
+  "1795032": {
+   "assembly_count": 2,
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium virginiense"
+  },
+  "1796": {
+   "assembly_count": 27,
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycolicibacterium senegalense"
+  },
+  "1797": {
+   "assembly_count": 8,
+   "children_status": "HAS_MORE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycolicibacterium thermoresistibile"
+  },
+  "1798": {
+   "assembly_count": 6,
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium triviale"
+  },
+  "1799": {
+   "assembly_count": 4,
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycolicibacterium aichiense"
+  },
+  "1800": {
+   "assembly_count": 5,
+   "children_status": "HAS_MORE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycolicibacterium chubuense"
+  },
+  "1801": {
+   "assembly_count": 6,
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycolicibacterium diernhoferi"
+  },
+  "1802": {
+   "assembly_count": 4,
+   "children_status": "HAS_MORE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium farcinogenes"
+  },
+  "180224": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium visibile"
+  },
+  "1804": {
+   "assembly_count": 6,
+   "children_status": "HAS_MORE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycolicibacterium gilvum"
+  },
+  "1807": {
+   "assembly_count": 8,
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycolicibacterium obuense"
+  },
+  "1810": {
+   "assembly_count": 6,
+   "children_status": "HAS_MORE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycolicibacterium vaccae"
+  },
+  "1811": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium hyorhinis"
+  },
+  "1834080": {
+   "assembly_count": 1,
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacteriaceae bacterium 1482268.1"
+  },
+  "1841859": {
+   "assembly_count": 1,
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium terramassiliense"
+  },
+  "1841860": {
+   "assembly_count": 1,
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium rhizamassiliense"
+  },
+  "1841861": {
+   "assembly_count": 1,
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium numidiamassiliense"
+  },
+  "1858794": {
+   "assembly_count": 2,
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium talmoniae"
+  },
+  "1867256": {
+   "assembly_count": 1,
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium hubeiense"
+  },
+  "187102": {
+   "assembly_count": 3,
+   "children_status": "HAS_MORE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycolicibacterium pyrenivorans"
+  },
+  "188915": {
+   "assembly_count": 1,
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium engbaekii"
+  },
+  "188916": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium lacticola"
+  },
+  "188917": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium petroleophilum"
+  },
+  "190147": {
+   "assembly_count": 1,
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium manitobense"
+  },
+  "1908205": {
+   "assembly_count": 6,
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium syngnathidarum"
+  },
+  "1927124": {
+   "assembly_count": 1,
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium aquaticum"
+  },
+  "1938594": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "[Mycobacterium] fukienense"
+  },
+  "2034511": {
+   "assembly_count": 1,
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycolicibacterium palauense"
+  },
+  "2035343": {
+   "assembly_count": 1,
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium eburneum"
+  },
+  "2048550": {
+   "assembly_count": 2,
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium lehmannii"
+  },
+  "2048551": {
+   "assembly_count": 2,
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium neumannii"
+  },
+  "2094119": {
+   "assembly_count": 2,
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium basiliense"
+  },
+  "212765": {
+   "assembly_count": 2,
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycolicibacterium madagascariense"
+  },
+  "2162698": {
+   "assembly_count": 1,
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium uberis"
+  },
+  "216929": {
+   "assembly_count": 3,
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycolicibacterium psychrotolerans"
+  },
+  "2212479": {
+   "assembly_count": 2,
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium kyogaense"
+  },
+  "2249310": {
+   "assembly_count": 117,
+   "children_status": "HAS_MORE_CHILDREN",
+   "rank": "SPECIES_GROUP",
+   "scientific_name": "Mycobacterium simiae complex"
+  },
+  "228230": {
+   "assembly_count": 5,
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycolicibacterium canariasense"
+  },
+  "228909": {
+   "assembly_count": 1,
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium hackensackense"
+  },
+  "230710": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium album"
+  },
+  "233858": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium sacrum"
+  },
+  "234102": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "bacterium Ellin5007"
+  },
+  "234103": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "bacterium Ellin5026"
+  },
+  "234104": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "bacterium Ellin5030"
+  },
+  "234105": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "bacterium Ellin5035"
+  },
+  "234106": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "bacterium Ellin5036"
+  },
+  "234107": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "bacterium Ellin5050"
+  },
+  "234108": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "bacterium Ellin5071"
+  },
+  "2341080": {
+   "assembly_count": 4,
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium pseudokansasii"
+  },
+  "2341083": {
+   "assembly_count": 1,
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium innocens"
+  },
+  "2341086": {
+   "assembly_count": 3,
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium attenuatum"
+  },
+  "234109": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "bacterium Ellin5077"
+  },
+  "234110": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "bacterium Ellin5087"
+  },
+  "234111": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "bacterium Ellin5097"
+  },
+  "234112": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "bacterium Ellin5110"
+  },
+  "234113": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "bacterium Ellin5127"
+  },
+  "234114": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "bacterium Ellin5214"
+  },
+  "234115": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "bacterium Ellin5229"
+  },
+  "234116": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "bacterium Ellin5242"
+  },
+  "234117": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "bacterium Ellin5246"
+  },
+  "234118": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "bacterium Ellin5253"
+  },
+  "234119": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "bacterium Ellin5292"
+  },
+  "234120": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "bacterium Ellin6013"
+  },
+  "234121": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "bacterium Ellin6032"
+  },
+  "234122": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "bacterium Ellin6040"
+  },
+  "234123": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "bacterium Ellin6104"
+  },
+  "2358193": {
+   "assembly_count": 1,
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycolicibacterium stellerae"
+  },
+  "2419991": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacteriaceae bacterium 1165133.8"
+  },
+  "242737": {
+   "assembly_count": 1,
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium neglectum"
+  },
+  "244292": {
+   "assembly_count": 5,
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium nebraskense"
+  },
+  "2448780": {
+   "assembly_count": 69,
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacteriaceae bacterium"
+  },
+  "2487344": {
+   "assembly_count": 25,
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycolicibacterium nivoides"
+  },
+  "2492438": {
+   "assembly_count": 2,
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium novum"
+  },
+  "257460": {
+   "assembly_count": 46,
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "uncultured Mycobacteriaceae bacterium"
+  },
+  "258505": {
+   "assembly_count": 5,
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycolicibacterium fluoranthenivorans"
+  },
+  "258533": {
+   "assembly_count": 5,
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycolicibacterium cosmeticum"
+  },
+  "2592811": {
+   "assembly_count": 4,
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium helveticum"
+  },
+  "2600579": {
+   "assembly_count": 1,
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium fortunisiensis"
+  },
+  "2692455": {
+   "assembly_count": 1,
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycolicibacterium aurantiacum"
+  },
+  "2736649": {
+   "assembly_count": 2,
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycolicibacterium mengxianglii"
+  },
+  "2736928": {
+   "assembly_count": 1,
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycolicibacterium vinylchloridicum"
+  },
+  "2738409": {
+   "assembly_count": 3,
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium ostraviense"
+  },
+  "2761578": {
+   "assembly_count": 3,
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycolicibacterium baixiangningiae"
+  },
+  "2796469": {
+   "assembly_count": 1,
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycolicibacterium xanthum"
+  },
+  "28045": {
+   "assembly_count": 3,
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium celatum"
+  },
+  "28047": {
+   "assembly_count": 3,
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycolicibacterium confluentis"
+  },
+  "280871": {
+   "assembly_count": 10,
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycolicibacterium llatzerense"
+  },
+  "282403": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium savoniae"
+  },
+  "282404": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium kuopiense"
+  },
+  "2825890": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium albicans"
+  },
+  "2835306": {
+   "assembly_count": 1,
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium acidiphilum"
+  },
+  "2855503": {
+   "assembly_count": 1,
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium nativiensis"
+  },
+  "2860311": {
+   "assembly_count": 3,
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycolicibacterium cyprinidarum"
+  },
+  "2871094": {
+   "assembly_count": 17,
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium kiyosense"
+  },
+  "2872309": {
+   "assembly_count": 1,
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium crassicus"
+  },
+  "2872311": {
+   "assembly_count": 2,
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium zoologicum"
+  },
+  "2875777": {
+   "assembly_count": 1,
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium vasticus"
+  },
+  "2895283": {
+   "assembly_count": 1,
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycolicibacterium lacusdiani"
+  },
+  "2918943": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium salfingeri"
+  },
+  "29311": {
+   "assembly_count": 8,
+   "children_status": "HAS_MORE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium haemophilum"
+  },
+  "29312": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium lufu"
+  },
+  "29313": {
+   "assembly_count": 4,
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium shimoidei"
+  },
+  "29314": {
+   "assembly_count": 3,
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium hiberniae"
+  },
+  "2939269": {
+   "assembly_count": 1,
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium appelbergii"
+  },
+  "2943498": {
+   "assembly_count": 2,
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Candidatus Mycobacterium methanotrophicum"
+  },
+  "2952157": {
+   "assembly_count": 1,
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycolicibacterium arenosum"
+  },
+  "2954114": {
+   "assembly_count": 1,
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Candidatus Mycolicibacterium alkanivorans"
+  },
+  "2961997": {
+   "assembly_count": 1,
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacteriaceae bacterium Msp059"
+  },
+  "2978347": {
+   "assembly_count": 1,
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium deserti"
+  },
+  "2993898": {
+   "assembly_count": 1150,
+   "children_status": "HAS_MORE_CHILDREN",
+   "rank": "SPECIES_GROUP",
+   "scientific_name": "Mycobacterium ulcerans group"
+  },
+  "2994102": {
+   "assembly_count": 2,
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium pinniadriaticum"
+  },
+  "3016340": {
+   "assembly_count": 1,
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium hippophais"
+  },
+  "3023370": {
+   "assembly_count": 3,
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium antarcticum"
+  },
+  "3025189": {
+   "assembly_count": 1,
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium polyniensis"
+  },
+  "3027808": {
+   "assembly_count": 1,
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Candidatus Mycobacterium wuenschmannii"
+  },
+  "3042320": {
+   "assembly_count": 1,
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium jinjuense"
+  },
+  "305243": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacteriaceae bacterium Ellin7177"
+  },
+  "305244": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacteriaceae bacterium Ellin5409"
+  },
+  "305245": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacteriaceae bacterium Ellin7001"
+  },
+  "305246": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacteriaceae bacterium Ellin7005"
+  },
+  "305247": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacteriaceae bacterium Ellin7017"
+  },
+  "305248": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacteriaceae bacterium Ellin7018"
+  },
+  "305249": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacteriaceae bacterium Ellin7019"
+  },
+  "305250": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacteriaceae bacterium Ellin7022"
+  },
+  "305251": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacteriaceae bacterium Ellin7023"
+  },
+  "305252": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacteriaceae bacterium Ellin7029"
+  },
+  "305253": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacteriaceae bacterium Ellin7030"
+  },
+  "305254": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacteriaceae bacterium Ellin7031"
+  },
+  "305255": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacteriaceae bacterium Ellin7032"
+  },
+  "305256": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacteriaceae bacterium Ellin7033"
+  },
+  "305257": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacteriaceae bacterium Ellin7036"
+  },
+  "305258": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacteriaceae bacterium Ellin7039"
+  },
+  "305259": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacteriaceae bacterium Ellin7040"
+  },
+  "305260": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacteriaceae bacterium Ellin7041"
+  },
+  "305261": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacteriaceae bacterium Ellin7044"
+  },
+  "305262": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacteriaceae bacterium Ellin7049"
+  },
+  "305263": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacteriaceae bacterium Ellin7052"
+  },
+  "305264": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacteriaceae bacterium Ellin7053"
+  },
+  "305265": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacteriaceae bacterium Ellin7054"
+  },
+  "305266": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacteriaceae bacterium Ellin7055"
+  },
+  "305267": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacteriaceae bacterium Ellin7057"
+  },
+  "305268": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacteriaceae bacterium Ellin7058"
+  },
+  "305269": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacteriaceae bacterium Ellin7059"
+  },
+  "305270": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacteriaceae bacterium Ellin7061"
+  },
+  "305271": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacteriaceae bacterium Ellin7063"
+  },
+  "305272": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacteriaceae bacterium Ellin7064"
+  },
+  "305273": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacteriaceae bacterium Ellin7066"
+  },
+  "305274": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacteriaceae bacterium Ellin7067"
+  },
+  "305275": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacteriaceae bacterium Ellin7070"
+  },
+  "305276": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacteriaceae bacterium Ellin7083"
+  },
+  "305277": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacteriaceae bacterium Ellin7086"
+  },
+  "305278": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacteriaceae bacterium Ellin7087"
+  },
+  "305279": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacteriaceae bacterium Ellin7092"
+  },
+  "305280": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacteriaceae bacterium Ellin7093"
+  },
+  "305281": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacteriaceae bacterium Ellin7095"
+  },
+  "305282": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacteriaceae bacterium Ellin7096"
+  },
+  "305283": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacteriaceae bacterium Ellin7100"
+  },
+  "305284": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacteriaceae bacterium Ellin7101"
+  },
+  "305285": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacteriaceae bacterium Ellin7104"
+  },
+  "305286": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacteriaceae bacterium Ellin7117"
+  },
+  "305287": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacteriaceae bacterium Ellin7131"
+  },
+  "305288": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacteriaceae bacterium Ellin7138"
+  },
+  "305289": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacteriaceae bacterium Ellin7139"
+  },
+  "305290": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacteriaceae bacterium Ellin7234"
+  },
+  "305291": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacteriaceae bacterium Ellin7236"
+  },
+  "3062257": {
+   "assembly_count": 1,
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycolicibacterium arseniciresistens"
+  },
+  "3064284": {
+   "assembly_count": 1,
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium wendilense"
+  },
+  "3064286": {
+   "assembly_count": 1,
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium burgundiense"
+  },
+  "3064287": {
+   "assembly_count": 1,
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium kokjensenii"
+  },
+  "3064288": {
+   "assembly_count": 1,
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium holstebronense"
+  },
+  "3073562": {
+   "assembly_count": 1,
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium pumcae"
+  },
+  "3076709": {
+   "assembly_count": 1,
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium cavoris"
+  },
+  "3090601": {
+   "assembly_count": 1,
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycolicibacterium chengduense"
+  },
+  "3090602": {
+   "assembly_count": 1,
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycolicibacterium sichuanense"
+  },
+  "3110407": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Candidatus Mycobacterium methanica"
+  },
+  "318424": {
+   "assembly_count": 5,
+   "children_status": "HAS_MORE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycolicibacterium rufum"
+  },
+  "318425": {
+   "assembly_count": 3,
+   "children_status": "HAS_MORE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycolicibacterium aromaticivorans"
+  },
+  "319706": {
+   "assembly_count": 10,
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycolicibacterium phocaicum"
+  },
+  "319707": {
+   "assembly_count": 5,
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycolicibacterium aubagnense"
+  },
+  "319709": {
+   "assembly_count": 1,
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium barrassiae"
+  },
+  "3237418": {
+   "assembly_count": 1,
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium servetii"
+  },
+  "3238985": {
+   "assembly_count": 1,
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium bulgaricum"
+  },
+  "324058": {
+   "assembly_count": 5,
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium alsense"
+  },
+  "3289775": {
+   "assembly_count": 1,
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium hainanense"
+  },
+  "3347083": {
+   "assembly_count": 1,
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacteriaceae bacterium NPDC060252"
+  },
+  "3350041": {
+   "assembly_count": 5,
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium toneyamaense"
+  },
+  "3383487": {
+   "assembly_count": 1,
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium cajalii"
+  },
+  "3393498": {
+   "children_status": "HAS_MORE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "[Mycobacterium] runyonii"
+  },
+  "3393511": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium selandiae"
+  },
+  "3393512": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium hafniae"
+  },
+  "3393513": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium neolactis"
+  },
+  "342002": {
+   "assembly_count": 6,
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium arupense"
+  },
+  "3434109": {
+   "assembly_count": 1,
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium venezuelense"
+  },
+  "344984": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium jacuzzii"
+  },
+  "3471837": {
+   "assembly_count": 1,
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium camsae"
+  },
+  "354243": {
+   "assembly_count": 3,
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium kumamotonense"
+  },
+  "354244": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium uekiense"
+  },
+  "36531": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "atypical mycobacterium"
+  },
+  "36809": {
+   "assembly_count": 2676,
+   "children_status": "HAS_MORE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacteroides abscessus"
+  },
+  "36811": {
+   "assembly_count": 2,
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycolicibacterium agri"
+  },
+  "36813": {
+   "assembly_count": 6,
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycolicibacterium pulveris"
+  },
+  "36814": {
+   "assembly_count": 4,
+   "children_status": "HAS_MORE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycolicibacterium rhodesiae"
+  },
+  "368455": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium piscinum"
+  },
+  "368477": {
+   "assembly_count": 1,
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium yunnanensis"
+  },
+  "3693103": {
+   "assembly_count": 1,
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacteriaceae bacterium GW460-12-10-14-LB6"
+  },
+  "370524": {
+   "assembly_count": 4,
+   "children_status": "HAS_MORE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycolicibacterium pallens"
+  },
+  "370526": {
+   "assembly_count": 2,
+   "children_status": "HAS_MORE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycolicibacterium rutilum"
+  },
+  "3721261": {
+   "assembly_count": 2,
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium shunyiense"
+  },
+  "37916": {
+   "assembly_count": 4,
+   "children_status": "HAS_MORE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycolicibacterium chlorophenolicum"
+  },
+  "384218": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacteriaceae bacterium KVD-1894-11"
+  },
+  "384219": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacteriaceae bacterium KVD-unk-22"
+  },
+  "384220": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacteriaceae bacterium KVD-unk-29"
+  },
+  "3844306": {
+   "assembly_count": 1,
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium aquicola (SeqCode)"
+  },
+  "386911": {
+   "assembly_count": 9,
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium seoulense"
+  },
+  "386913": {
+   "assembly_count": 3,
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium senuense"
+  },
+  "388459": {
+   "assembly_count": 4,
+   "children_status": "HAS_MORE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycolicibacterium crocinum"
+  },
+  "39687": {
+   "assembly_count": 16,
+   "children_status": "HAS_MORE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycolicibacterium austroafricanum"
+  },
+  "39688": {
+   "assembly_count": 3,
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycolicibacterium duvalii"
+  },
+  "39689": {
+   "assembly_count": 1,
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium gallinarum"
+  },
+  "39690": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium lactis"
+  },
+  "39691": {
+   "assembly_count": 6,
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycolicibacterium moriokaense"
+  },
+  "39692": {
+   "assembly_count": 5,
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycolicibacterium parafortuitum"
+  },
+  "39693": {
+   "assembly_count": 15,
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycolicibacterium porcinum"
+  },
+  "39694": {
+   "assembly_count": 127,
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycolicibacterium poriferae"
+  },
+  "39695": {
+   "assembly_count": 9,
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycolicibacterium tokaiense"
+  },
+  "398694": {
+   "assembly_count": 9,
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium shinjukuense"
+  },
+  "404941": {
+   "assembly_count": 11,
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacteroides salmoniphilum"
+  },
+  "431269": {
+   "assembly_count": 6,
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycolicibacterium setense"
+  },
+  "43304": {
+   "assembly_count": 16,
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycolicibacterium peregrinum"
+  },
+  "43348": {
+   "assembly_count": 4,
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium branderi"
+  },
+  "44010": {
+   "assembly_count": 3,
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium conspicuum"
+  },
+  "444597": {
+   "assembly_count": 7,
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycolicibacterium insubricum"
+  },
+  "44467": {
+   "assembly_count": 1,
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium tilburgii"
+  },
+  "459858": {
+   "assembly_count": 3,
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium noviomagense"
+  },
+  "46351": {
+   "assembly_count": 7,
+   "children_status": "HAS_MORE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycolicibacterium hassiacum"
+  },
+  "470074": {
+   "assembly_count": 2,
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium angelicum"
+  },
+  "470075": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium aemonae"
+  },
+  "476538": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium brasiliensis"
+  },
+  "480418": {
+   "assembly_count": 3,
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium lepromatosis"
+  },
+  "482462": {
+   "assembly_count": 1,
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium dioxanotrophicus"
+  },
+  "486698": {
+   "assembly_count": 14,
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium riyadhense"
+  },
+  "487514": {
+   "assembly_count": 4,
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium kyorinense"
+  },
+  "49897": {
+   "assembly_count": 5,
+   "children_status": "HAS_MORE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycolicibacterium hodleri"
+  },
+  "512402": {
+   "assembly_count": 9,
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium heraklionense"
+  },
+  "53377": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium isoniacini"
+  },
+  "53378": {
+   "assembly_count": 4,
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium paraffinicum"
+  },
+  "53462": {
+   "assembly_count": 9,
+   "children_status": "HAS_MORE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycolicibacterium mageritense"
+  },
+  "547163": {
+   "assembly_count": 5,
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycolicibacterium vulneris"
+  },
+  "564198": {
+   "assembly_count": 4,
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycolicibacterium bacteremicum"
+  },
+  "56425": {
+   "assembly_count": 3,
+   "children_status": "HAS_MORE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium bohemicum"
+  },
+  "56689": {
+   "assembly_count": 12,
+   "children_status": "HAS_MORE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycolicibacterium mucogenicum"
+  },
+  "577492": {
+   "assembly_count": 1,
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium paraterrae"
+  },
+  "590652": {
+   "assembly_count": 3,
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium paraseoulense"
+  },
+  "59444": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium buckleii"
+  },
+  "59750": {
+   "assembly_count": 8,
+   "children_status": "HAS_MORE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycolicibacterium wolinskyi"
+  },
+  "59813": {
+   "assembly_count": 6,
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycolicibacterium novocastrense"
+  },
+  "627089": {
+   "assembly_count": 2,
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium simulans"
+  },
+  "627680": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium aquiterrae"
+  },
+  "64528": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium columbarii"
+  },
+  "659824": {
+   "assembly_count": 9,
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycolicibacterium hippocampi"
+  },
+  "67081": {
+   "assembly_count": 3,
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycolicibacterium alvei"
+  },
+  "673309": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacteriaceae bacterium MI-6.3 U19"
+  },
+  "69970": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium anthracenicum"
+  },
+  "758802": {
+   "assembly_count": 8,
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycolicibacterium litorale"
+  },
+  "75922": {
+   "assembly_count": 2,
+   "children_status": "HAS_MORE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycolicibacterium tusciae"
+  },
+  "77643": {
+   "assembly_count": 9165,
+   "children_status": "HAS_MORE_CHILDREN",
+   "rank": "SPECIES_GROUP",
+   "scientific_name": "Mycobacterium tuberculosis complex"
+  },
+  "81858": {
+   "assembly_count": 19,
+   "children_status": "HAS_MORE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycolicibacterium elephantis"
+  },
+  "83262": {
+   "assembly_count": 20,
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacteroides immunogenum"
+  },
+  "84962": {
+   "assembly_count": 1,
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium botniense"
+  },
+  "85693": {
+   "assembly_count": 6,
+   "children_status": "HAS_MORE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycolicibacterium monacense"
+  },
+  "85968": {
+   "assembly_count": 5,
+   "children_status": "HAS_MORE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycolicibacterium brumae"
+  },
+  "86002": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium sydneyiensis"
+  },
+  "875328": {
+   "assembly_count": 10,
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium sinensis"
+  },
+  "886343": {
+   "assembly_count": 1,
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium spongiae"
+  },
+  "912594": {
+   "assembly_count": 13,
+   "children_status": "HAS_MORE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycolicibacterium iranicum"
+  },
+  "948102": {
+   "assembly_count": 12,
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacteroides franklinii"
+  },
+  "98668": {
+   "assembly_count": 26,
+   "children_status": "HAS_MORE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycolicibacterium septicum"
+  },
+  "99118": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium cf. xenopi 'Hymi_Wue Tb_939/99'"
+  }
+ }
+}

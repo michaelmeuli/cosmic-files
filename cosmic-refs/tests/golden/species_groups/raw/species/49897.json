@@ -1,0 +1,27 @@
+{
+ "edges": {
+  "1": {
+   "assembly_count": 4042086,
+   "children_status": "HAS_MORE_CHILDREN",
+   "scientific_name": "root",
+   "visible_children": [
+    49897
+   ]
+  },
+  "1305625": {
+   "assembly_count": 1,
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "STRAIN",
+   "scientific_name": "Mycolicibacterium hodleri JCM 12141"
+  },
+  "49897": {
+   "assembly_count": 5,
+   "children_status": "HAS_MORE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycolicibacterium hodleri",
+   "visible_children": [
+    1305625
+   ]
+  }
+ }
+}

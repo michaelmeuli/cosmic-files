@@ -1,0 +1,25 @@
+{
+ "edges": {
+  "1": {
+   "assembly_count": 4042086,
+   "children_status": "HAS_MORE_CHILDREN",
+   "scientific_name": "root",
+   "visible_children": [
+    1311812
+   ]
+  },
+  "1311812": {
+   "children_status": "HAS_MORE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Nocardia argentinensis",
+   "visible_children": [
+    1311813
+   ]
+  },
+  "1311813": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "STRAIN",
+   "scientific_name": "Nocardia argentinensis ATCC 31306"
+  }
+ }
+}

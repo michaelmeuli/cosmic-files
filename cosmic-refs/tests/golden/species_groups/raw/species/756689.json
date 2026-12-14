@@ -1,0 +1,27 @@
+{
+ "edges": {
+  "1": {
+   "assembly_count": 4042086,
+   "children_status": "HAS_MORE_CHILDREN",
+   "scientific_name": "root",
+   "visible_children": [
+    756689
+   ]
+  },
+  "1379680": {
+   "assembly_count": 1,
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "STRAIN",
+   "scientific_name": "Nocardia amikacinitolerans NBRC 108937"
+  },
+  "756689": {
+   "assembly_count": 7,
+   "children_status": "HAS_MORE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Nocardia amikacinitolerans",
+   "visible_children": [
+    1379680
+   ]
+  }
+ }
+}

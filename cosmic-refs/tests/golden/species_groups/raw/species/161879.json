@@ -1,0 +1,34 @@
+{
+ "edges": {
+  "1": {
+   "assembly_count": 4042086,
+   "children_status": "HAS_MORE_CHILDREN",
+   "scientific_name": "root",
+   "visible_children": [
+    161879
+   ]
+  },
+  "161879": {
+   "assembly_count": 67,
+   "children_status": "HAS_MORE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Corynebacterium kroppenstedtii",
+   "visible_children": [
+    2736648,
+    645127
+   ]
+  },
+  "2736648": {
+   "assembly_count": 1,
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SUBSPECIES",
+   "scientific_name": "Corynebacterium kroppenstedtii subsp. demodicis"
+  },
+  "645127": {
+   "assembly_count": 1,
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "STRAIN",
+   "scientific_name": "Corynebacterium kroppenstedtii DSM 44385"
+  }
+ }
+}

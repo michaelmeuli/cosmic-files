@@ -1,0 +1,224 @@
+{
+ "edges": {
+  "1": {
+   "assembly_count": 4042086,
+   "children_status": "HAS_MORE_CHILDREN",
+   "scientific_name": "root",
+   "visible_children": [
+    670516
+   ]
+  },
+  "1520670": {
+   "assembly_count": 2,
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacteroides stephanolepidis"
+  },
+  "1578165": {
+   "assembly_count": 4,
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacteroides saopaulense"
+  },
+  "1720565": {
+   "assembly_count": 1,
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacteroides sp. H001"
+  },
+  "1720566": {
+   "assembly_count": 1,
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacteroides sp. H002"
+  },
+  "1720567": {
+   "assembly_count": 1,
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacteroides sp. H054"
+  },
+  "1720568": {
+   "assembly_count": 1,
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacteroides sp. H072"
+  },
+  "1720569": {
+   "assembly_count": 1,
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacteroides sp. H003"
+  },
+  "1720570": {
+   "assembly_count": 1,
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacteroides sp. H063"
+  },
+  "1720571": {
+   "assembly_count": 1,
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacteroides sp. H070"
+  },
+  "1720572": {
+   "assembly_count": 1,
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacteroides sp. H079"
+  },
+  "1720573": {
+   "assembly_count": 1,
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacteroides sp. H092"
+  },
+  "1720574": {
+   "assembly_count": 1,
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacteroides sp. H101"
+  },
+  "1720575": {
+   "assembly_count": 1,
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacteroides sp. H110"
+  },
+  "1720576": {
+   "assembly_count": 1,
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacteroides sp. HXVII"
+  },
+  "1720577": {
+   "assembly_count": 1,
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacteroides sp. HXXIII"
+  },
+  "1774": {
+   "assembly_count": 95,
+   "children_status": "HAS_MORE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacteroides chelonae"
+  },
+  "1904945": {
+   "assembly_count": 1,
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacteroides sp. CBMA 326"
+  },
+  "1938594": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "[Mycobacterium] fukienense"
+  },
+  "2003579": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacteroides sp. PCH-221"
+  },
+  "2184241": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacteroides sp."
+  },
+  "2184243": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "unculutred Mycobacteroides sp."
+  },
+  "2606608": {
+   "assembly_count": 1,
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacteroides sp. CBMA 271"
+  },
+  "2750814": {
+   "assembly_count": 1,
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacteroides sp. LB1"
+  },
+  "3074106": {
+   "assembly_count": 1,
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacteroides sp. PCS013"
+  },
+  "3393498": {
+   "children_status": "HAS_MORE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "[Mycobacterium] runyonii"
+  },
+  "36809": {
+   "assembly_count": 2676,
+   "children_status": "HAS_MORE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacteroides abscessus"
+  },
+  "3902981": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacteroides sp. UCD9"
+  },
+  "404941": {
+   "assembly_count": 11,
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacteroides salmoniphilum"
+  },
+  "670516": {
+   "assembly_count": 2837,
+   "children_status": "HAS_MORE_CHILDREN",
+   "rank": "GENUS",
+   "scientific_name": "Mycobacteroides",
+   "visible_children": [
+    36809,
+    1774,
+    948102,
+    83262,
+    404941,
+    1578165,
+    2184241,
+    2606608,
+    1904945,
+    1720565,
+    1720566,
+    1720569,
+    1720567,
+    1720570,
+    1720571,
+    1720568,
+    1720572,
+    1720573,
+    1720574,
+    1720575,
+    1720576,
+    1720577,
+    2750814,
+    2003579,
+    3074106,
+    3902981,
+    1520670,
+    1938594,
+    3393498,
+    2184243
+   ]
+  },
+  "83262": {
+   "assembly_count": 20,
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacteroides immunogenum"
+  },
+  "948102": {
+   "assembly_count": 12,
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacteroides franklinii"
+  }
+ }
+}

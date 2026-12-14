@@ -1,0 +1,184 @@
+{
+ "edges": {
+  "1": {
+   "assembly_count": 4042086,
+   "children_status": "HAS_MORE_CHILDREN",
+   "scientific_name": "root",
+   "visible_children": [
+    2249310
+   ]
+  },
+  "119478": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium cf. triplex 'isolate 23'"
+  },
+  "120959": {
+   "assembly_count": 8,
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium kubicae"
+  },
+  "141349": {
+   "assembly_count": 3,
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium lentiflavum"
+  },
+  "153971": {
+   "assembly_count": 2,
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium palustre"
+  },
+  "154654": {
+   "assembly_count": 11,
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium montefiorense"
+  },
+  "1784": {
+   "assembly_count": 7,
+   "children_status": "HAS_MORE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium simiae"
+  },
+  "185642": {
+   "assembly_count": 3,
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium parmense"
+  },
+  "1964395": {
+   "assembly_count": 1,
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium ahvazicum"
+  },
+  "216894": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium cf. triplex"
+  },
+  "220927": {
+   "assembly_count": 38,
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium saskatchewanense"
+  },
+  "2249310": {
+   "assembly_count": 117,
+   "children_status": "HAS_MORE_CHILDREN",
+   "rank": "SPECIES_GROUP",
+   "scientific_name": "Mycobacterium simiae complex",
+   "visible_children": [
+    1964395,
+    216894,
+    119478,
+    761804,
+    292462,
+    36812,
+    53376,
+    33895,
+    28445,
+    120959,
+    141349,
+    154654,
+    153971,
+    767916,
+    240125,
+    185642,
+    220927,
+    243061,
+    722731,
+    1784,
+    2518601,
+    3459605,
+    470076,
+    47839
+   ]
+  },
+  "240125": {
+   "assembly_count": 3,
+   "children_status": "HAS_MORE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium parascrofulaceum"
+  },
+  "243061": {
+   "assembly_count": 7,
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium sherrisii"
+  },
+  "2518601": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium simiae complex sp."
+  },
+  "28445": {
+   "assembly_count": 5,
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium intermedium"
+  },
+  "292462": {
+   "assembly_count": 3,
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium florentinum"
+  },
+  "33895": {
+   "assembly_count": 3,
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium interjectum"
+  },
+  "3459605": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium sp. WG524"
+  },
+  "36812": {
+   "assembly_count": 1,
+   "children_status": "HAS_MORE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium genavense"
+  },
+  "470076": {
+   "assembly_count": 2,
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium stomatepiae"
+  },
+  "47839": {
+   "assembly_count": 3,
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium triplex"
+  },
+  "53376": {
+   "assembly_count": 4,
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium heidelbergense"
+  },
+  "722731": {
+   "assembly_count": 4,
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium shigaense"
+  },
+  "761804": {
+   "assembly_count": 4,
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium europaeum"
+  },
+  "767916": {
+   "assembly_count": 5,
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium paraense"
+  }
+ }
+}

@@ -1,0 +1,27 @@
+{
+ "edges": {
+  "1": {
+   "assembly_count": 4042086,
+   "children_status": "HAS_MORE_CHILDREN",
+   "scientific_name": "root",
+   "visible_children": [
+    1288393
+   ]
+  },
+  "1288393": {
+   "assembly_count": 5,
+   "children_status": "HAS_MORE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Corynebacterium pilbarense",
+   "visible_children": [
+    630407
+   ]
+  },
+  "630407": {
+   "assembly_count": 1,
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "STRAIN",
+   "scientific_name": "Corynebacterium pilbarense DSM 45350 = CCUG 57942"
+  }
+ }
+}

@@ -1,0 +1,2257 @@
+{
+ "edges": {
+  "1": {
+   "assembly_count": 4042086,
+   "children_status": "HAS_MORE_CHILDREN",
+   "scientific_name": "root",
+   "visible_children": [
+    77643
+   ]
+  },
+  "105643": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium sp. 9502227"
+  },
+  "1074466": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium sp. 17263"
+  },
+  "1305738": {
+   "assembly_count": 6,
+   "children_status": "HAS_MORE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium orygis"
+  },
+  "1316273": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium sp. N0003"
+  },
+  "1316274": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium sp. N0004"
+  },
+  "1316275": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium sp. N0005"
+  },
+  "1316276": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium sp. N0007"
+  },
+  "1316277": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium sp. N0008"
+  },
+  "1316278": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium sp. N0010"
+  },
+  "1316279": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium sp. N0011"
+  },
+  "1316280": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium sp. N0014"
+  },
+  "1316281": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium sp. N0017"
+  },
+  "1316282": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium sp. N0019"
+  },
+  "1316283": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium sp. N0020"
+  },
+  "1316284": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium sp. N0022"
+  },
+  "1316285": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium sp. N0033"
+  },
+  "1316286": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium sp. N0034"
+  },
+  "1316287": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium sp. N0037"
+  },
+  "1316288": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium sp. N0038"
+  },
+  "1316289": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium sp. N0041"
+  },
+  "1316290": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium sp. N0044"
+  },
+  "1316291": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium sp. N0046"
+  },
+  "1316292": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium sp. N0050"
+  },
+  "1316293": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium sp. N0051"
+  },
+  "1316294": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium sp. N0054"
+  },
+  "1316295": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium sp. N0056"
+  },
+  "1316296": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium sp. N0059"
+  },
+  "1316297": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium sp. N0060"
+  },
+  "1316298": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium sp. N0062"
+  },
+  "1316299": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium sp. N0065"
+  },
+  "1316300": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium sp. N0067"
+  },
+  "1316301": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium sp. N0069"
+  },
+  "1316302": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium sp. N0072"
+  },
+  "1316303": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium sp. N0079"
+  },
+  "1316304": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium sp. N0088"
+  },
+  "1316305": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium sp. N0089"
+  },
+  "1316306": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium sp. N0090"
+  },
+  "1316307": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium sp. N0091"
+  },
+  "1316308": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium sp. N0092"
+  },
+  "1316309": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium sp. N0094"
+  },
+  "1316310": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium sp. N0098"
+  },
+  "1316311": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium sp. N0099"
+  },
+  "1316312": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium sp. N0101"
+  },
+  "1316313": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium sp. N0102"
+  },
+  "1316314": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium sp. N0103"
+  },
+  "1316315": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium sp. N0107"
+  },
+  "1316316": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium sp. N0109"
+  },
+  "1316317": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium sp. N0112"
+  },
+  "1316318": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium sp. N0115"
+  },
+  "1316319": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium sp. N0125"
+  },
+  "1316320": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium sp. N0126"
+  },
+  "1316321": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium sp. N0127"
+  },
+  "1316322": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium sp. N0128"
+  },
+  "1316323": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium sp. N0130"
+  },
+  "1316324": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium sp. N0131"
+  },
+  "1316325": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium sp. N0132"
+  },
+  "1316326": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium sp. N0134"
+  },
+  "1316327": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium sp. N0135"
+  },
+  "1316328": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium sp. N0136"
+  },
+  "1316329": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium sp. N0138"
+  },
+  "1316330": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium sp. N0140"
+  },
+  "1316331": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium sp. N0141"
+  },
+  "1316332": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium sp. N0142"
+  },
+  "1316333": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium sp. N0143"
+  },
+  "1316334": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium sp. N0144"
+  },
+  "1316335": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium sp. N0146"
+  },
+  "1316336": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium sp. N0148"
+  },
+  "1316337": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium sp. N0149"
+  },
+  "1316338": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium sp. N0150"
+  },
+  "1316339": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium sp. N0151"
+  },
+  "1316340": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium sp. N0153"
+  },
+  "1316341": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium sp. N0155"
+  },
+  "1316342": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium sp. N0157"
+  },
+  "1316343": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium sp. N0158"
+  },
+  "1316344": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium sp. N0163"
+  },
+  "1316345": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium sp. N0167"
+  },
+  "1316346": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium sp. N0182"
+  },
+  "1316347": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium sp. N0185"
+  },
+  "1316348": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium sp. N0197"
+  },
+  "1316349": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium sp. N0203"
+  },
+  "1316350": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium sp. N1001"
+  },
+  "1316351": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium sp. N1003"
+  },
+  "1316352": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium sp. N1004"
+  },
+  "1316353": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium sp. N1006"
+  },
+  "1316354": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium sp. N1007"
+  },
+  "1316355": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium sp. N1008"
+  },
+  "1316356": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium sp. N1009"
+  },
+  "1316357": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium sp. N1011"
+  },
+  "1316358": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium sp. N1012"
+  },
+  "1316359": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium sp. N1013"
+  },
+  "1316360": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium sp. N1014"
+  },
+  "1316361": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium sp. N1015"
+  },
+  "1316362": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium sp. N1016"
+  },
+  "1316363": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium sp. N1017"
+  },
+  "1316364": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium sp. N1019"
+  },
+  "1316365": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium sp. N1021"
+  },
+  "1316366": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium sp. N1022"
+  },
+  "1316367": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium sp. N1024"
+  },
+  "1324269": {
+   "assembly_count": 1,
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium sp. TKK-01-0059"
+  },
+  "1494075": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium tuberculosis complex sp."
+  },
+  "1773": {
+   "assembly_count": 9113,
+   "children_status": "HAS_MORE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium tuberculosis"
+  },
+  "1844474": {
+   "assembly_count": 1,
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium mungi"
+  },
+  "1871904": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium tuberculosis complex sp. (ex Procavia capensis) 47"
+  },
+  "1871905": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium tuberculosis complex sp. (ex Suricata suricatta) 48"
+  },
+  "1871906": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium tuberculosis complex sp. (ex Procavia capensis) 49"
+  },
+  "1871907": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium tuberculosis complex sp. (ex Procavia capensis) 50"
+  },
+  "219965": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium sp. N256"
+  },
+  "219966": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium sp. N405"
+  },
+  "219967": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium sp. N406"
+  },
+  "2583589": {
+   "assembly_count": 1,
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium tuberculosis complex sp. N0052"
+  },
+  "2583590": {
+   "assembly_count": 1,
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium tuberculosis complex sp. N0072"
+  },
+  "2583591": {
+   "assembly_count": 1,
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium tuberculosis complex sp. N0153"
+  },
+  "2583592": {
+   "assembly_count": 1,
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium tuberculosis complex sp. N0155"
+  },
+  "2583593": {
+   "assembly_count": 1,
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium tuberculosis complex sp. N0157"
+  },
+  "2583631": {
+   "assembly_count": 1,
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium tuberculosis complex sp. N0145"
+  },
+  "2664891": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium tuberculosis complex sp. AY1MRC"
+  },
+  "280783": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium sp. CHTN-E"
+  },
+  "283017": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium sp. CIPT 140070001"
+  },
+  "283018": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium sp. CIPT 140070002"
+  },
+  "283019": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium sp. CIPT 140070003"
+  },
+  "283020": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium sp. CIPT 140070005"
+  },
+  "283021": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium sp. CIPT 19980863"
+  },
+  "283022": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium sp. CIPT 140070007"
+  },
+  "3397253": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium tuberculosis complex sp. 3511-120"
+  },
+  "3397254": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium tuberculosis complex sp. 3511-148"
+  },
+  "3397255": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium tuberculosis complex sp. 3511-153"
+  },
+  "3397256": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium tuberculosis complex sp. 3511-157"
+  },
+  "3397257": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium tuberculosis complex sp. 3511-158"
+  },
+  "3397258": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium tuberculosis complex sp. 3511-169"
+  },
+  "3397259": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium tuberculosis complex sp. 3511-170"
+  },
+  "3397260": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium tuberculosis complex sp. 3511-172"
+  },
+  "3397261": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium tuberculosis complex sp. 3511-173"
+  },
+  "3397262": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium tuberculosis complex sp. 3511-176"
+  },
+  "3397263": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium tuberculosis complex sp. 3511-177"
+  },
+  "3397264": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium tuberculosis complex sp. 3511-186"
+  },
+  "3397265": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium tuberculosis complex sp. 3511-188"
+  },
+  "3397266": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium tuberculosis complex sp. 3511-189"
+  },
+  "3397267": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium tuberculosis complex sp. 3511-190"
+  },
+  "3397268": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium tuberculosis complex sp. 3511-192"
+  },
+  "3397269": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium tuberculosis complex sp. 3511-193"
+  },
+  "3397270": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium tuberculosis complex sp. 3511-194"
+  },
+  "3397271": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium tuberculosis complex sp. 3511-195"
+  },
+  "3397272": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium tuberculosis complex sp. 3511-199"
+  },
+  "3397273": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium tuberculosis complex sp. 3511-200"
+  },
+  "3397274": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium tuberculosis complex sp. 3511-202"
+  },
+  "3397275": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium tuberculosis complex sp. 3511-203"
+  },
+  "3397276": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium tuberculosis complex sp. 3511-205"
+  },
+  "3397277": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium tuberculosis complex sp. 3511-207"
+  },
+  "3397278": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium tuberculosis complex sp. 3511-209"
+  },
+  "3397279": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium tuberculosis complex sp. 3511-211"
+  },
+  "3397280": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium tuberculosis complex sp. 3511-213"
+  },
+  "3397281": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium tuberculosis complex sp. 3511-215"
+  },
+  "3397282": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium tuberculosis complex sp. 3511-216"
+  },
+  "3397283": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium tuberculosis complex sp. 3511-219"
+  },
+  "3397284": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium tuberculosis complex sp. 3511-220"
+  },
+  "3397285": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium tuberculosis complex sp. 3511-222"
+  },
+  "3397286": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium tuberculosis complex sp. 3511-223"
+  },
+  "3397287": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium tuberculosis complex sp. 3511-224"
+  },
+  "3397288": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium tuberculosis complex sp. 3511-225"
+  },
+  "3397289": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium tuberculosis complex sp. 3511-226"
+  },
+  "3397290": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium tuberculosis complex sp. 3511-227"
+  },
+  "3397291": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium tuberculosis complex sp. 3511-228"
+  },
+  "3397292": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium tuberculosis complex sp. 3511-229"
+  },
+  "3397293": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium tuberculosis complex sp. 3511-230"
+  },
+  "3397294": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium tuberculosis complex sp. 3511-231"
+  },
+  "3397295": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium tuberculosis complex sp. 3511-234"
+  },
+  "3397296": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium tuberculosis complex sp. 3511-235"
+  },
+  "3397297": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium tuberculosis complex sp. 3511-238"
+  },
+  "3397298": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium tuberculosis complex sp. 3511-239"
+  },
+  "3397299": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium tuberculosis complex sp. 3511-243"
+  },
+  "3397300": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium tuberculosis complex sp. 3511-244"
+  },
+  "3397301": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium tuberculosis complex sp. 3511-245"
+  },
+  "3397302": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium tuberculosis complex sp. 3511-248"
+  },
+  "3397303": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium tuberculosis complex sp. 3511-249"
+  },
+  "3397304": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium tuberculosis complex sp. 3511-251"
+  },
+  "3397305": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium tuberculosis complex sp. 3511-253"
+  },
+  "3397306": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium tuberculosis complex sp. 3511-254"
+  },
+  "3397307": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium tuberculosis complex sp. 3511-255"
+  },
+  "3397308": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium tuberculosis complex sp. 3511-256"
+  },
+  "3397309": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium tuberculosis complex sp. 3511-257"
+  },
+  "3397310": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium tuberculosis complex sp. 3511-258"
+  },
+  "3397311": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium tuberculosis complex sp. 3511-259"
+  },
+  "3397312": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium tuberculosis complex sp. 3511-261"
+  },
+  "3397313": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium tuberculosis complex sp. 3511-263"
+  },
+  "3397314": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium tuberculosis complex sp. 3511-264"
+  },
+  "3397315": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium tuberculosis complex sp. 3511-265"
+  },
+  "3397316": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium tuberculosis complex sp. 3511-266"
+  },
+  "3397317": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium tuberculosis complex sp. 3511-267"
+  },
+  "3397318": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium tuberculosis complex sp. 3511-268"
+  },
+  "3397319": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium tuberculosis complex sp. 3511-270"
+  },
+  "3397320": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium tuberculosis complex sp. 3511-271"
+  },
+  "3397321": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium tuberculosis complex sp. 3511-272"
+  },
+  "3397322": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium tuberculosis complex sp. 3511-274"
+  },
+  "3397323": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium tuberculosis complex sp. 3511-277"
+  },
+  "3397324": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium tuberculosis complex sp. 3511-278"
+  },
+  "3397325": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium tuberculosis complex sp. 3511-279"
+  },
+  "3397326": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium tuberculosis complex sp. 3511-282"
+  },
+  "3397327": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium tuberculosis complex sp. 3511-283"
+  },
+  "3397328": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium tuberculosis complex sp. 3511-285"
+  },
+  "3397329": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium tuberculosis complex sp. 3511-286"
+  },
+  "3397330": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium tuberculosis complex sp. 3511-287"
+  },
+  "3397331": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium tuberculosis complex sp. 3511-288"
+  },
+  "3397332": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium tuberculosis complex sp. 3511-290"
+  },
+  "3397333": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium tuberculosis complex sp. 3511-291"
+  },
+  "3397334": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium tuberculosis complex sp. 3511-292"
+  },
+  "3397335": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium tuberculosis complex sp. 3511-293"
+  },
+  "3397336": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium tuberculosis complex sp. 3511-295"
+  },
+  "3397337": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium tuberculosis complex sp. 3511-296"
+  },
+  "3397338": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium tuberculosis complex sp. 3511-299"
+  },
+  "3397339": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium tuberculosis complex sp. 3511-300"
+  },
+  "3397340": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium tuberculosis complex sp. 3511-301"
+  },
+  "3397341": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium tuberculosis complex sp. 3511-304"
+  },
+  "3397342": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium tuberculosis complex sp. 3511-305"
+  },
+  "3397343": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium tuberculosis complex sp. 3511-306"
+  },
+  "3397344": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium tuberculosis complex sp. 3511-309"
+  },
+  "3397345": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium tuberculosis complex sp. 3511-310"
+  },
+  "3397346": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium tuberculosis complex sp. 3511-311"
+  },
+  "3397347": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium tuberculosis complex sp. 3511-312"
+  },
+  "3397348": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium tuberculosis complex sp. 3511-313"
+  },
+  "3397349": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium tuberculosis complex sp. 3511-316"
+  },
+  "3397350": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium tuberculosis complex sp. 3511-322"
+  },
+  "3397351": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium tuberculosis complex sp. 3511-324"
+  },
+  "3397352": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium tuberculosis complex sp. 3511-325"
+  },
+  "3397353": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium tuberculosis complex sp. 3511-326"
+  },
+  "3397354": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium tuberculosis complex sp. 3511-328"
+  },
+  "3397355": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium tuberculosis complex sp. 3511-329"
+  },
+  "3397356": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium tuberculosis complex sp. 3511-33"
+  },
+  "3397357": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium tuberculosis complex sp. 3511-330"
+  },
+  "3397358": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium tuberculosis complex sp. 3511-331"
+  },
+  "3397359": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium tuberculosis complex sp. 3511-332"
+  },
+  "3397360": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium tuberculosis complex sp. 3511-333"
+  },
+  "3397361": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium tuberculosis complex sp. 3511-335"
+  },
+  "3397362": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium tuberculosis complex sp. 3511-336"
+  },
+  "3397363": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium tuberculosis complex sp. 3511-337"
+  },
+  "3397364": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium tuberculosis complex sp. 3511-339"
+  },
+  "3397365": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium tuberculosis complex sp. 3511-342"
+  },
+  "3397366": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium tuberculosis complex sp. 3511-345"
+  },
+  "3397367": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium tuberculosis complex sp. 3511-347"
+  },
+  "3397368": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium tuberculosis complex sp. 3511-348"
+  },
+  "3397369": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium tuberculosis complex sp. 3511-349"
+  },
+  "3397370": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium tuberculosis complex sp. 3511-351"
+  },
+  "3397371": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium tuberculosis complex sp. 3511-352"
+  },
+  "3397372": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium tuberculosis complex sp. 3511-353"
+  },
+  "3397373": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium tuberculosis complex sp. 3511-355"
+  },
+  "3397374": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium tuberculosis complex sp. 3511-357"
+  },
+  "3397375": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium tuberculosis complex sp. 3511-359"
+  },
+  "3397376": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium tuberculosis complex sp. 3511-361"
+  },
+  "3397377": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium tuberculosis complex sp. 3511-362"
+  },
+  "3397378": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium tuberculosis complex sp. 3511-363"
+  },
+  "3397379": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium tuberculosis complex sp. 3511-364"
+  },
+  "3397380": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium tuberculosis complex sp. 3511-368"
+  },
+  "3397381": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium tuberculosis complex sp. 3511-370"
+  },
+  "3397382": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium tuberculosis complex sp. 3511-371"
+  },
+  "3397383": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium tuberculosis complex sp. 3511-372"
+  },
+  "3397384": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium tuberculosis complex sp. 3511-83"
+  },
+  "3397385": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium tuberculosis complex sp. YA00292415"
+  },
+  "3397386": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium tuberculosis complex sp. YA00292416"
+  },
+  "3397387": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium tuberculosis complex sp. YA00292418"
+  },
+  "3397388": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium tuberculosis complex sp. YA00292760"
+  },
+  "3397389": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium tuberculosis complex sp. YA00293045"
+  },
+  "3397390": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium tuberculosis complex sp. YA00293194"
+  },
+  "3397391": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium tuberculosis complex sp. YA00293734"
+  },
+  "3397392": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium tuberculosis complex sp. YA00293936"
+  },
+  "3397393": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium tuberculosis complex sp. YA00293940"
+  },
+  "3397394": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium tuberculosis complex sp. YA00294943"
+  },
+  "3397395": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium tuberculosis complex sp. YA00295115"
+  },
+  "3397396": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium tuberculosis complex sp. YA00295116"
+  },
+  "3397397": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium tuberculosis complex sp. YA00295359"
+  },
+  "3397398": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium tuberculosis complex sp. YA00295365"
+  },
+  "3397399": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium tuberculosis complex sp. YA00295393"
+  },
+  "3397400": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium tuberculosis complex sp. YA00295394"
+  },
+  "3397401": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium tuberculosis complex sp. YA00295637"
+  },
+  "3397402": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium tuberculosis complex sp. YA00295751"
+  },
+  "3397403": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium tuberculosis complex sp. YA00295754"
+  },
+  "3397404": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium tuberculosis complex sp. YA00296106"
+  },
+  "3397405": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium tuberculosis complex sp. YA00422622"
+  },
+  "3397406": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium tuberculosis complex sp. YA00424405"
+  },
+  "3397407": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium tuberculosis complex sp. YA00424637"
+  },
+  "3397408": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium tuberculosis complex sp. YA00424639"
+  },
+  "3397409": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium tuberculosis complex sp. YA00429508"
+  },
+  "3397410": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium tuberculosis complex sp. YA00434270"
+  },
+  "3397411": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium tuberculosis complex sp. YA00435050"
+  },
+  "3397412": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium tuberculosis complex sp. YA00436041"
+  },
+  "3397413": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium tuberculosis complex sp. YA00438550"
+  },
+  "3397414": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium tuberculosis complex sp. YA00438861"
+  },
+  "3397415": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium tuberculosis complex sp. YA00443441"
+  },
+  "3397416": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium tuberculosis complex sp. YA00450080"
+  },
+  "3397417": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium tuberculosis complex sp. YA00450083"
+  },
+  "3397418": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium tuberculosis complex sp. YA00451140"
+  },
+  "3397419": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium tuberculosis complex sp. YA00452473"
+  },
+  "3397420": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium tuberculosis complex sp. YA00453712"
+  },
+  "3397421": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium tuberculosis complex sp. YA00453717"
+  },
+  "3397422": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium tuberculosis complex sp. YA00454303"
+  },
+  "3397423": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium tuberculosis complex sp. YA00454304"
+  },
+  "3397424": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium tuberculosis complex sp. YA00455283"
+  },
+  "3397425": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium tuberculosis complex sp. YA00455287"
+  },
+  "3397426": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium tuberculosis complex sp. YA00455839"
+  },
+  "3397427": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium tuberculosis complex sp. YA00456783"
+  },
+  "3397428": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium tuberculosis complex sp. YA00457519"
+  },
+  "3397429": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium tuberculosis complex sp. YA00458449"
+  },
+  "3397430": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium tuberculosis complex sp. YA00458452"
+  },
+  "3397431": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium tuberculosis complex sp. YA00459493"
+  },
+  "3397432": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium tuberculosis complex sp. YA00459495"
+  },
+  "3397433": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium tuberculosis complex sp. YA00462120"
+  },
+  "3397434": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium tuberculosis complex sp. YA00466629"
+  },
+  "3397435": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium tuberculosis complex sp. YA00466631"
+  },
+  "3397436": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium tuberculosis complex sp. YA00470677"
+  },
+  "3397437": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium tuberculosis complex sp. YA00470967"
+  },
+  "3397438": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium tuberculosis complex sp. YA00470968"
+  },
+  "3397439": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium tuberculosis complex sp. YA00472019"
+  },
+  "3397440": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium tuberculosis complex sp. YA00472255"
+  },
+  "3397441": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium tuberculosis complex sp. YA00473819"
+  },
+  "3397442": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium tuberculosis complex sp. YA00474123"
+  },
+  "3397443": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium tuberculosis complex sp. YA00474762"
+  },
+  "3397444": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium tuberculosis complex sp. YA00474782"
+  },
+  "3397445": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium tuberculosis complex sp. YA00475749"
+  },
+  "3397446": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium tuberculosis complex sp. YA00480416"
+  },
+  "3397447": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium tuberculosis complex sp. YA00482559"
+  },
+  "3397448": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium tuberculosis complex sp. YA00483935"
+  },
+  "3397449": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium tuberculosis complex sp. YA00484658"
+  },
+  "3397450": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium tuberculosis complex sp. YA00486527"
+  },
+  "3397451": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium tuberculosis complex sp. YA00486528"
+  },
+  "3397452": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium tuberculosis complex sp. YA00487010"
+  },
+  "3397453": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium tuberculosis complex sp. YA00487520"
+  },
+  "3397454": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium tuberculosis complex sp. YA00488605"
+  },
+  "3397455": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium tuberculosis complex sp. YA00488607"
+  },
+  "3397456": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium tuberculosis complex sp. YA00490264"
+  },
+  "3397457": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium tuberculosis complex sp. YA00490643"
+  },
+  "3397458": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium tuberculosis complex sp. YA00490779"
+  },
+  "3397459": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium tuberculosis complex sp. YA00491032"
+  },
+  "3397460": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium tuberculosis complex sp. YA00493057"
+  },
+  "3397461": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium tuberculosis complex sp. YA00493059"
+  },
+  "3397462": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium tuberculosis complex sp. YA00493060"
+  },
+  "3397463": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium tuberculosis complex sp. YA00493937"
+  },
+  "3397464": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium tuberculosis complex sp. YA00494121"
+  },
+  "3397465": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium tuberculosis complex sp. YA00495789"
+  },
+  "3397466": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium tuberculosis complex sp. YA00495790"
+  },
+  "3397467": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium tuberculosis complex sp. YA00496837"
+  },
+  "3397468": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium tuberculosis complex sp. YA00496838"
+  },
+  "3397469": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium tuberculosis complex sp. YA00498205"
+  },
+  "3397470": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium tuberculosis complex sp. YA00498208"
+  },
+  "3397471": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium tuberculosis complex sp. YA00498775"
+  },
+  "3397472": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium tuberculosis complex sp. YA00499193"
+  },
+  "3397473": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium tuberculosis complex sp. YA00499196"
+  },
+  "3397474": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium tuberculosis complex sp. YA00500245"
+  },
+  "3397475": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium tuberculosis complex sp. YA00500571"
+  },
+  "3397476": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium tuberculosis complex sp. YA00500801"
+  },
+  "3397477": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium tuberculosis complex sp. YA00501171"
+  },
+  "3397478": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium tuberculosis complex sp. YA00501173"
+  },
+  "3397479": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium tuberculosis complex sp. YA00509955"
+  },
+  "3397480": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium tuberculosis complex sp. YA00510533"
+  },
+  "3397481": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium tuberculosis complex sp. YA00510534"
+  },
+  "3397482": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium tuberculosis complex sp. YA00510676"
+  },
+  "3397483": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium tuberculosis complex sp. YA00511490"
+  },
+  "3397484": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium tuberculosis complex sp. YA00514551"
+  },
+  "3397485": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium tuberculosis complex sp. YA00515331"
+  },
+  "3397486": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium tuberculosis complex sp. YA00515952"
+  },
+  "3397487": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium tuberculosis complex sp. YA00515953"
+  },
+  "3397488": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium tuberculosis complex sp. YA00517146"
+  },
+  "392322": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium sp. 'sarcoidosis patient #1a'"
+  },
+  "392323": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium sp. 'sarcoidosis patient #2'"
+  },
+  "392401": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium sp. CIPT 140060001"
+  },
+  "394232": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium sp. 'sarcoidosis patient #1b'"
+  },
+  "394233": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium sp. 'sarcoidosis patient #3'"
+  },
+  "394234": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium sp. 'sarcoidosis patient #4'"
+  },
+  "394235": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium sp. 'sarcoidosis patient #5'"
+  },
+  "467593": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium sp. 68/7171"
+  },
+  "77643": {
+   "assembly_count": 9165,
+   "children_status": "HAS_MORE_CHILDREN",
+   "rank": "SPECIES_GROUP",
+   "scientific_name": "Mycobacterium tuberculosis complex",
+   "visible_children": [
+    78331,
+    1844474,
+    1305738,
+    392322,
+    394232,
+    392323,
+    394233,
+    394234,
+    394235,
+    1074466,
+    467593,
+    105643,
+    933040,
+    933041,
+    933042,
+    280783,
+    392401,
+    283017,
+    283018,
+    283019,
+    283020,
+    283022,
+    283021,
+    1316273,
+    1316274,
+    1316275,
+    1316276,
+    1316277,
+    1316278,
+    1316279,
+    1316280,
+    1316281,
+    1316282,
+    1316283,
+    1316284,
+    1316285,
+    1316286,
+    1316287,
+    1316288,
+    1316289,
+    1316290,
+    1316291,
+    1316292,
+    1316293,
+    1316294,
+    1316295,
+    1316296,
+    1316297,
+    1316298,
+    1316299,
+    1316300,
+    1316301,
+    1316302,
+    1316303,
+    1316304,
+    1316305,
+    1316306,
+    1316307,
+    1316308,
+    1316309,
+    1316310,
+    1316311,
+    1316312,
+    1316313,
+    1316314,
+    1316315,
+    1316316,
+    1316317,
+    1316318,
+    1316319,
+    1316320,
+    1316321,
+    1316322,
+    1316323,
+    1316324,
+    1316325,
+    1316326,
+    1316327,
+    1316328,
+    1316329,
+    1316330,
+    1316331,
+    1316332,
+    1316333,
+    1316334,
+    1316335,
+    1316336,
+    1316337,
+    1316338,
+    1316339,
+    1316340,
+    1316341,
+    1316342,
+    1316343,
+    1316344,
+    1316345,
+    1316346,
+    1316347,
+    1316348,
+    1316349,
+    1316350,
+    1316351,
+    1316352,
+    1316353,
+    1316354,
+    1316355,
+    1316356,
+    1316357,
+    1316358,
+    1316359,
+    1316360,
+    1316361,
+    1316362,
+    1316363,
+    1316364,
+    1316365,
+    1316366,
+    1316367,
+    219965,
+    219966,
+    219967,
+    1324269,
+    1773,
+    1494075,
+    1871904,
+    1871906,
+    1871907,
+    1871905,
+    3397253,
+    3397254,
+    3397255,
+    3397256,
+    3397257,
+    3397258,
+    3397259,
+    3397260,
+    3397261,
+    3397262,
+    3397263,
+    3397264,
+    3397265,
+    3397266,
+    3397267,
+    3397268,
+    3397269,
+    3397270,
+    3397271,
+    3397272,
+    3397273,
+    3397274,
+    3397275,
+    3397276,
+    3397277,
+    3397278,
+    3397279,
+    3397280,
+    3397281,
+    3397282,
+    3397283,
+    3397284,
+    3397285,
+    3397286,
+    3397287,
+    3397288,
+    3397289,
+    3397290,
+    3397291,
+    3397292,
+    3397293,
+    3397294,
+    3397295,
+    3397296,
+    3397297,
+    3397298,
+    3397299,
+    3397300,
+    3397301,
+    3397302,
+    3397303,
+    3397304,
+    3397305,
+    3397306,
+    3397307,
+    3397308,
+    3397309,
+    3397310,
+    3397311,
+    3397312,
+    3397313,
+    3397314,
+    3397315,
+    3397316,
+    3397317,
+    3397318,
+    3397319,
+    3397320,
+    3397321,
+    3397322,
+    3397323,
+    3397324,
+    3397325,
+    3397326,
+    3397327,
+    3397328,
+    3397329,
+    3397330,
+    3397331,
+    3397332,
+    3397333,
+    3397334,
+    3397335,
+    3397336,
+    3397337,
+    3397338,
+    3397339,
+    3397340,
+    3397341,
+    3397342,
+    3397343,
+    3397344,
+    3397345,
+    3397346,
+    3397347,
+    3397348,
+    3397349,
+    3397350,
+    3397351,
+    3397352,
+    3397353,
+    3397354,
+    3397355,
+    3397356,
+    3397357,
+    3397358,
+    3397359,
+    3397360,
+    3397361,
+    3397362,
+    3397363,
+    3397364,
+    3397365,
+    3397366,
+    3397367,
+    3397368,
+    3397369,
+    3397370,
+    3397371,
+    3397372,
+    3397373,
+    3397374,
+    3397375,
+    3397376,
+    3397377,
+    3397378,
+    3397379,
+    3397380,
+    3397381,
+    3397382,
+    3397383,
+    3397384,
+    2664891,
+    2583589,
+    2583590,
+    2583631,
+    2583591,
+    2583592,
+    2583593,
+    3397385,
+    3397386,
+    3397387,
+    3397388,
+    3397389,
+    3397390,
+    3397391,
+    3397392,
+    3397393,
+    3397394,
+    3397395,
+    3397396,
+    3397397,
+    3397398,
+    3397399,
+    3397400,
+    3397401,
+    3397402,
+    3397403,
+    3397404,
+    3397405,
+    3397406,
+    3397407,
+    3397408,
+    3397409,
+    3397410,
+    3397411,
+    3397412,
+    3397413,
+    3397414,
+    3397415,
+    3397416,
+    3397417,
+    3397418,
+    3397419,
+    3397420,
+    3397421,
+    3397422,
+    3397423,
+    3397424,
+    3397425,
+    3397426,
+    3397427,
+    3397428,
+    3397429,
+    3397430,
+    3397431,
+    3397432,
+    3397433,
+    3397434,
+    3397435,
+    3397436,
+    3397437,
+    3397438,
+    3397439,
+    3397440,
+    3397441,
+    3397442,
+    3397443,
+    3397444,
+    3397445,
+    3397446,
+    3397447,
+    3397448,
+    3397449,
+    3397450,
+    3397451,
+    3397452,
+    3397453,
+    3397454,
+    3397455,
+    3397456,
+    3397457,
+    3397458,
+    3397459,
+    3397460,
+    3397461,
+    3397462,
+    3397463,
+    3397464,
+    3397465,
+    3397466,
+    3397467,
+    3397468,
+    3397469,
+    3397470,
+    3397471,
+    3397472,
+    3397473,
+    3397474,
+    3397475,
+    3397476,
+    3397477,
+    3397478,
+    3397479,
+    3397480,
+    3397481,
+    3397482,
+    3397483,
+    3397484,
+    3397485,
+    3397486,
+    3397487,
+    3397488
+   ]
+  },
+  "78331": {
+   "assembly_count": 38,
+   "children_status": "HAS_MORE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium canetti"
+  },
+  "933040": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium sp. ANT 07"
+  },
+  "933041": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium sp. ANT 08"
+  },
+  "933042": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium sp. ANT 09"
+  }
+ }
+}

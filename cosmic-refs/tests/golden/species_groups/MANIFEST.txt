@@ -1,0 +1,10 @@
+date:    2026-11-28T19:24:57+01:00
+host:    u24-cva0ls0-516
+user:    mimeul
+repo:    cosmic-seq
+commit:  529e40dcdec9152f473b522f67fc9c8e982a43ef (clean)
+script:  scripts/04_ncbi_species_groups.py
+env:     env_cosmic (conda list sha256 822d7876f477)
+inputs:
+  /shares/sander.imm.uzh/MM/kansasii/repos/cosmic-seq/species_groups.tsv
+  https://api.ncbi.nlm.nih.gov/datasets/v2/taxonomy/taxon/1762/filtered_subtree

@@ -1,0 +1,51 @@
+{
+ "edges": {
+  "1": {
+   "assembly_count": 4042086,
+   "children_status": "HAS_MORE_CHILDREN",
+   "scientific_name": "root",
+   "visible_children": [
+    38304
+   ]
+  },
+  "1073359": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "STRAIN",
+   "scientific_name": "Corynebacterium tuberculostearicum CC40_002C"
+  },
+  "1736004": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "STRAIN",
+   "scientific_name": "Corynebacterium cf. tuberculostearicum 1237_CAUR"
+  },
+  "1736005": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "STRAIN",
+   "scientific_name": "Corynebacterium cf. tuberculostearicum 620_CAUR"
+  },
+  "1736006": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "STRAIN",
+   "scientific_name": "Corynebacterium cf. tuberculostearicum 911_CAUR"
+  },
+  "38304": {
+   "assembly_count": 59,
+   "children_status": "HAS_MORE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Corynebacterium tuberculostearicum",
+   "visible_children": [
+    1736004,
+    1736005,
+    1736006,
+    1073359,
+    553206
+   ]
+  },
+  "553206": {
+   "assembly_count": 1,
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "STRAIN",
+   "scientific_name": "Corynebacterium tuberculostearicum SK141"
+  }
+ }
+}

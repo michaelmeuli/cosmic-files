@@ -1,0 +1,27 @@
+{
+ "edges": {
+  "1": {
+   "assembly_count": 4042086,
+   "children_status": "HAS_MORE_CHILDREN",
+   "scientific_name": "root",
+   "visible_children": [
+    598660
+   ]
+  },
+  "1125779": {
+   "assembly_count": 1,
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "STRAIN",
+   "scientific_name": "Corynebacterium pyruviciproducens ATCC BAA-1742"
+  },
+  "598660": {
+   "assembly_count": 16,
+   "children_status": "HAS_MORE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Corynebacterium pyruviciproducens",
+   "visible_children": [
+    1125779
+   ]
+  }
+ }
+}

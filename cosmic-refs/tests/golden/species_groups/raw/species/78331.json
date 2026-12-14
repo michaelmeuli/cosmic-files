@@ -1,0 +1,83 @@
+{
+ "edges": {
+  "1": {
+   "assembly_count": 4042086,
+   "children_status": "HAS_MORE_CHILDREN",
+   "scientific_name": "root",
+   "visible_children": [
+    78331
+   ]
+  },
+  "1048245": {
+   "assembly_count": 1,
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "STRAIN",
+   "scientific_name": "Mycobacterium canetti CIPT 140010059"
+  },
+  "1205674": {
+   "assembly_count": 1,
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "STRAIN",
+   "scientific_name": "Mycobacterium canetti CIPT 140070010"
+  },
+  "1205675": {
+   "assembly_count": 1,
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "STRAIN",
+   "scientific_name": "Mycobacterium canetti CIPT 140070008"
+  },
+  "1205676": {
+   "assembly_count": 1,
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "STRAIN",
+   "scientific_name": "Mycobacterium canetti CIPT 140060008"
+  },
+  "1205677": {
+   "assembly_count": 1,
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "STRAIN",
+   "scientific_name": "Mycobacterium canetti CIPT 140070017"
+  },
+  "1246119": {
+   "assembly_count": 2,
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "STRAIN",
+   "scientific_name": "Mycobacterium canetti CIPT 140070002"
+  },
+  "1246120": {
+   "assembly_count": 2,
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "STRAIN",
+   "scientific_name": "Mycobacterium canetti CIPT 140070005"
+  },
+  "1246121": {
+   "assembly_count": 2,
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "STRAIN",
+   "scientific_name": "Mycobacterium canetti CIPT 140070013"
+  },
+  "1246634": {
+   "assembly_count": 2,
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "STRAIN",
+   "scientific_name": "Mycobacterium canetti CIPT 140070007"
+  },
+  "78331": {
+   "assembly_count": 38,
+   "children_status": "HAS_MORE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Mycobacterium canetti",
+   "visible_children": [
+    1048245,
+    1205676,
+    1246119,
+    1246120,
+    1246634,
+    1205675,
+    1205674,
+    1246121,
+    1205677
+   ]
+  }
+ }
+}

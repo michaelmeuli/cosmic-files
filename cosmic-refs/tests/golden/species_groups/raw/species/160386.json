@@ -1,0 +1,34 @@
+{
+ "edges": {
+  "1": {
+   "assembly_count": 4042086,
+   "children_status": "HAS_MORE_CHILDREN",
+   "scientific_name": "root",
+   "visible_children": [
+    160386
+   ]
+  },
+  "1110505": {
+   "assembly_count": 1,
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "STRAIN",
+   "scientific_name": "Corynebacterium casei UCMA 3821"
+  },
+  "1285583": {
+   "assembly_count": 1,
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "STRAIN",
+   "scientific_name": "Corynebacterium casei LMG S-19264"
+  },
+  "160386": {
+   "assembly_count": 118,
+   "children_status": "HAS_MORE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Corynebacterium casei",
+   "visible_children": [
+    1285583,
+    1110505
+   ]
+  }
+ }
+}

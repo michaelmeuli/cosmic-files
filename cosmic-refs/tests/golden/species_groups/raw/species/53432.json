@@ -1,0 +1,33 @@
+{
+ "edges": {
+  "1": {
+   "assembly_count": 4042086,
+   "children_status": "HAS_MORE_CHILDREN",
+   "scientific_name": "root",
+   "visible_children": [
+    53432
+   ]
+  },
+  "1210100": {
+   "assembly_count": 1,
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "STRAIN",
+   "scientific_name": "Nocardia uniformis NBRC 13702"
+  },
+  "53432": {
+   "assembly_count": 2,
+   "children_status": "HAS_MORE_CHILDREN",
+   "rank": "SPECIES",
+   "scientific_name": "Nocardia uniformis",
+   "visible_children": [
+    96045,
+    1210100
+   ]
+  },
+  "96045": {
+   "children_status": "NO_VISIBLE_CHILDREN",
+   "rank": "SUBSPECIES",
+   "scientific_name": "Nocardia uniformis subsp. tsuyamanensis"
+  }
+ }
+}
