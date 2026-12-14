@@ -247,6 +247,10 @@ pub(super) static PNCA_AMPLICON_H37RV: LazyLock<(Vec<u8>, usize)> = LazyLock::ne
     (amplicon, offset)
 });
 
+/// The tbdb (<https://github.com/jodyphelan/tbdb>) commit whose `mutations.csv` is vendored as
+/// `tbprofiler/mutations.csv`. Named in the pncA alignment PDF; update it with the file.
+pub(crate) const CATALOGUE_TBDB_COMMIT: &str = "618cf0f";
+
 /// The catalogue's pncA substitutions by position: nucleotide changes (promoter and gene) and
 /// amino-acid changes per codon, each with its drugs and best confidence. Parsed on first use.
 static PNCA_RESISTANCE_SNPS: LazyLock<(PncaNtSnpMap, PncaAaSnpMap)> = LazyLock::new(|| {

@@ -121,7 +121,8 @@ by pnca.rs, rpob.rs, rrs_mtb.rs and rrl_mtb.rs. Never edit it by hand.
 5. Run the sequencing tests (some rpob.rs tests read the catalogue directly).
 6. Raise `ANALYSIS_VERSION` if any call can change. If none can (e.g. only comments changed, or
    a new row has the same grade as an existing one), leave it and say why in the commit message.
-7. Update the commit and its date in [RESISTANCE.md](RESISTANCE.md#2-per-gene).
+7. Update the commit and its date in [RESISTANCE.md](RESISTANCE.md#2-per-gene), and the short
+   commit in `pnca::CATALOGUE_TBDB_COMMIT` (named on the pncA PDF's catalogue page).
 8. Commit with the old and new tbdb commit and a per-gene summary of what changed.
 
 ## Change a resistance rule or catalogue
