@@ -63,17 +63,18 @@ not part of a longer run of digits.
 |---|---|---|
 | 10 digits starting with `20` | `2014900010` | `2014900010` |
 | `YYYY_NNNNNN` or `YYYY NNNNNN`, year starting with `20` | `2010_900008` | `2010900008` |
-| `NNNNNN-…`, only with a run suffix; the year is the run date's | `900002-08rpob_2008-08-11_…`, `900003-65kDa_2008-08-22_…` | `2008900002`, `2008900003` |
-| none of the above | `12345`, `900007_12w_hsp65_…` | the whole stem |
+| `NNNNNN` before a run suffix from a run up to 2012 (`LAST_SIX_DIGIT_RUN_YEAR`); the year is the run date's | `900002-08rpob_2008-08-11_…`, `900003-65kDa_2008-08-22_…`, `900005k_2008-08-11_…` | `2008900002`, `2008900003`, `2008900005` |
+| none of the above | `12345`, `900002-08_rpoB` | the whole stem |
 
-Other six-digit numbers are not unique across years, so they are not treated as lab numbers.
-The same holds for malformed numbers such as the 9-digit `202390026`.
+Six-digit numbers in names without a run suffix are not unique across years, so they are not
+treated as lab numbers. Names from later runs carry the 10-digit form, so a six-digit number
+there is something else (`QCCH_2023_1_900105_…`, a QC strain) and is not one either. The same holds for malformed numbers such as the 9-digit `202390026`.
 
-What follows `NNNNNN-` is never read as a year: in the routine archive it is as often a gene
+What follows the six digits is never read as a year: after a dash it is as often a gene
 (`900003-65kDa`, `900104-64kda`, `900006-16S-1098s`) or a volume (`900001-10`) as two digits
 that look like one. The year comes from the run date after `_`, and only the six digits are
 blanked, so `-65kDa` and `-16S` stay in the marker part (`900003-65kDa_2008-…` is an hsp65
-read). A name without a run suffix gets no `NNNNNN-` lab number.
+read).
 
 ### Step 3: marker part
 
