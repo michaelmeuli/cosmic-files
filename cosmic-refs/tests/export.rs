@@ -1,0 +1,113 @@
+//! An export from the golden inputs (the FASTAs of `res/sequences/references/`, the golden
+//! species groups) reproduces the committed bundle, apart from `MANIFEST.txt`.
+
+use std::collections::BTreeSet;
+use std::path::{Path, PathBuf};
+
+use cosmic_refs::Inputs;
+use cosmic_refs::export::{Export, Manifest, embedded_references, export};
+
+fn crate_dir() -> &'static Path {
+    Path::new(env!("CARGO_MANIFEST_DIR"))
+}
+
+fn bundle() -> PathBuf {
+    crate_dir().join("../res/sequences/references")
+}
+
+/// A fresh directory below the system temp dir, removed when dropped.
+struct TempDir(PathBuf);
+
+impl TempDir {
+    fn new(name: &str) -> Self {
+        let dir = std::env::temp_dir().join(format!("cosmic-refs-{name}-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        Self(dir)
+    }
+}
+
+impl Drop for TempDir {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_dir_all(&self.0);
+    }
+}
+
+fn files(dir: &Path) -> BTreeSet<String> {
+    std::fs::read_dir(dir)
+        .unwrap()
+        .map(|e| e.unwrap().file_name().to_string_lossy().into_owned())
+        .collect()
+}
+
+fn text(path: &Path) -> String {
+    std::fs::read_to_string(path)
+        .unwrap_or_else(|e| panic!("{}: {e}", path.display()))
+        .replace("\r\n", "\n")
+}
+
+fn golden_export(
+    out: &Path,
+    embedded: BTreeSet<String>,
+) -> cosmic_refs::Result<cosmic_refs::export::Report> {
+    let inputs = Inputs::load(&Inputs::default_dir()).unwrap();
+    export(
+        &inputs,
+        &Export {
+            fasta_dir: bundle(),
+            species_groups: crate_dir().join("tests/golden/species_groups/species_groups.tsv"),
+            out: out.to_owned(),
+            embedded,
+            manifest: Manifest::default(),
+            dry_run: false,
+        },
+    )
+}
+
+#[test]
+fn golden_export_reproduces_the_bundle() {
+    let out = TempDir::new("export");
+    let embedded = embedded_references(&crate_dir().join("../src")).unwrap();
+    assert!(embedded.contains("species_groups.tsv") && embedded.contains("primers.tsv"));
+    let report = golden_export(&out.0, embedded).unwrap();
+    assert_eq!(report.removed, 0);
+    assert_eq!(files(&out.0), files(&bundle()));
+    for name in files(&bundle()) {
+        if name != "MANIFEST.txt" {
+            assert!(
+                text(&out.0.join(&name)) == text(&bundle().join(&name)),
+                "{name} differs from the committed bundle"
+            );
+        }
+    }
+    // Every PCR record starts and ends with its primers, as in the cosmic-seq export.
+    assert!(
+        !report.checks.iter().any(|l| l.contains("<-- not all")),
+        "{:#?}",
+        report.checks
+    );
+}
+
+#[test]
+fn stale_fastas_are_removed_unless_embedded() {
+    let out = TempDir::new("stale");
+    std::fs::write(out.0.join("old_amplicon.fasta"), ">a|b|1 M. x\nACGT\n").unwrap();
+    let report = golden_export(&out.0, BTreeSet::new()).unwrap();
+    assert_eq!(report.removed, 1);
+    assert!(!out.0.join("old_amplicon.fasta").exists());
+
+    // An embedded file the source lacks stops the export before anything is written.
+    let out = TempDir::new("embedded");
+    let embedded = BTreeSet::from(["gone.fasta".to_owned()]);
+    let error = golden_export(&out.0, embedded).unwrap_err();
+    assert!(error.to_string().contains("gone.fasta"), "{error}");
+    assert!(files(&out.0).is_empty());
+}
+
+#[test]
+fn second_export_changes_nothing() {
+    let out = TempDir::new("again");
+    golden_export(&out.0, BTreeSet::new()).unwrap();
+    let report = golden_export(&out.0, BTreeSet::new()).unwrap();
+    assert_eq!((report.added, report.changed, report.removed), (0, 0, 0));
+}

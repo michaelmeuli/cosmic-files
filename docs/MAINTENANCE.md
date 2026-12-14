@@ -50,15 +50,15 @@ When you change a value, also update [SEQUENCING_CONSTANTS.md](SEQUENCING_CONSTA
 
 Background and pitfalls: [NCBI.md](NCBI.md#5-pitfalls).
 
-## Update the GTDB amplicons from cosmic-seq
+## Update the GTDB amplicons
 
-1. `scripts/sync_cosmic_seq.py --dry-run` (see [REFERENCES.md](REFERENCES.md#updating-them)).
+1. `just refs export --dry-run` (see [REFERENCES.md](REFERENCES.md#updating-them)).
 2. Run it without `--dry-run`.
-3. Check `references/MANIFEST.txt` for the cosmic-seq commit.
+3. Check `references/MANIFEST.txt` for the commit and inputs.
 4. Rebuild, run the tests, review the diff, commit (`REF_FINGERPRINT` invalidates the cache).
 
-Never edit or copy files in `res/sequences/references/` by hand. Species groups are edited in
-cosmic-seq (`species_groups.tsv`), not here.
+Never edit or copy files in `res/sequences/references/` by hand. Primers, primer pairs and
+species groups are edited in `cosmic-refs/data/`.
 
 ## Use another amplicon file for an existing gene
 

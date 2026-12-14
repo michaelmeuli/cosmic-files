@@ -155,7 +155,7 @@ rebuild. Paths are relative to `res/sequences/`.
 | `REF_AMPLICON_PNCA` | `references/pncA_Ber.fasta` | GTDB; only the *M. tuberculosis* complex entries are used |
 | `REF_SPECIES_GROUPS` | `references/species_groups.tsv` | species → complex label |
 
-The `references/` folder is synced from cosmic-seq with `scripts/sync_cosmic_seq.py`; do not edit
+The `references/` folder is written by the `cosmic-refs` crate (`just refs export`); do not edit
 or copy files there by hand. A file in that folder is used only if a `REF_*` constant embeds it.
 
 The resistance catalogues (`res/sequences/ntm-db/db/<species>/variants.csv`,

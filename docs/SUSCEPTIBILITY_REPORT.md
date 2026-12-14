@@ -179,7 +179,7 @@ applied each time the report is written.
 | `UNGROUPED_16S_ACCESSIONS` | `GCF_003284975.1` | [batch.rs](../src/sequencing/batch.rs) | References that give no complex name. | yes |
 | `MIN_RRS3END_SPECIES_IDENTITY` | 99 | [mod.rs](../src/sequencing/mod.rs) | Identity needed to name a 16S 3′-end read without a 16S read of the sample. Redone after every scan. | no |
 
-Complex names come from `species_groups.tsv`, which is edited in cosmic-seq (see
+Complex names come from `species_groups.tsv`, whose curated input is `cosmic-refs/data/species_groups.tsv` (see
 [REFERENCES.md](REFERENCES.md)).
 
 ### Verdicts, calls and warnings

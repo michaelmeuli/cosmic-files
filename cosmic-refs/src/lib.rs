@@ -6,6 +6,9 @@
 //! The inputs are in `cosmic-refs/data/` ([`Inputs::load`]). The default features have no network
 //! access, so that the app can share this crate's code (species names, primer table).
 
+pub mod export;
+pub mod fasta;
+pub mod insilico;
 pub mod iupac;
 pub mod names;
 #[cfg(feature = "fetch")]
@@ -39,6 +42,9 @@ pub enum Error {
     /// A check of the species-groups step failed (messages as in cosmic-seq step 04).
     #[error("{0}")]
     SpeciesGroups(String),
+    /// A check of the export failed (messages as in cosmic-seq step 05).
+    #[error("{0}")]
+    Export(String),
     #[error("{file}:{line}: {message}")]
     Curated {
         file: String,
