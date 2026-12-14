@@ -978,11 +978,42 @@ pub(crate) fn truncate_per_source(hits: &mut Vec<SeqIdHit>, n: usize, gene: Opti
     });
 }
 
+/// The hits [`batch::susceptibility_from_hits`] reads calls from, whatever their identity: the
+/// first hit (pncA: the best NCBI hit, listed before the GTDB hits), the best NCBI hit, which
+/// [`best_snp_hit`] takes the species from, and the hits [`best_snp_hit`] picks for the rrl,
+/// rrs and rrs 3'-end SNP calls.
+fn call_hits(hits: &[SeqIdHit]) -> Vec<*const SeqIdHit> {
+    [
+        hits.first(),
+        hits.iter().find(|h| h.source == RefSource::Ncbi),
+        best_snp_hit(hits, |h| !h.rrl_snp_calls.is_empty()),
+        best_snp_hit(hits, |h| !h.rrs_snp_calls.is_empty()),
+        best_snp_hit(hits, |h| !h.rrs_snp_calls_3end.is_empty()),
+    ]
+    .into_iter()
+    .flatten()
+    .map(std::ptr::from_ref)
+    .collect()
+}
+
 /// Reduces `hits` of a `gene` read to what the caches store: hits with identity ≥
 /// [`MIN_SEQ_ID_IDENTITY`], cut to [`MAX_HITS_PER_SOURCE`] per source by
-/// [`truncate_per_source`], preserving order.
+/// [`truncate_per_source`], preserving order. If any hit reaches [`MIN_SEQ_ID_IDENTITY`], the
+/// hits the calls rest on ([`call_hits`]) are kept below it too, in their places, so that the
+/// preview, which recomputes the calls from the stored hits, gets the record's calls. Without
+/// such a hit nothing is stored: the read gets no calls anywhere.
 pub(crate) fn retain_cacheable(hits: &mut Vec<SeqIdHit>, gene: Option<Ab1Gene>) {
-    hits.retain(|h| h.identity >= MIN_SEQ_ID_IDENTITY);
+    let keep: Vec<bool> = if hits.iter().any(|h| h.identity >= MIN_SEQ_ID_IDENTITY) {
+        let needed = call_hits(hits);
+        hits.iter()
+            .map(|h| h.identity >= MIN_SEQ_ID_IDENTITY || needed.contains(&std::ptr::from_ref(h)))
+            .collect()
+    } else {
+        vec![false; hits.len()]
+    };
+    // Decided before `retain`, which moves the hits the pointers refer to.
+    let mut keep = keep.into_iter();
+    hits.retain(|_| keep.next() == Some(true));
     truncate_per_source(hits, MAX_HITS_PER_SOURCE, gene);
 }
 
@@ -1994,7 +2025,7 @@ pub struct SeqData {
 /// State of the preview's "show alignments below [`MIN_SEQ_ID_IDENTITY`]" request for one item.
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
 pub enum MoreHits {
-    /// `seq_id_hits` are the cached hits (≥ [`MIN_SEQ_ID_IDENTITY`] only).
+    /// `seq_id_hits` are the cached hits ([`retain_cacheable`]).
     #[default]
     NotLoaded,
     /// The unfiltered re-alignment is running.
@@ -2710,6 +2741,54 @@ mod tests {
                 "n0", "n1", "n2", "n3", "n4", "n5", "n6", "n7", "n8", "n9", "g1"
             ]
         );
+    }
+
+    /// The ntm-db hit carrying the rrl SNP calls is below 96 % while a type-material hit of the
+    /// same species is above: the cache keeps it, so the preview's calls equal the record's.
+    #[test]
+    fn retain_cacheable_keeps_the_snp_hit_below_the_threshold() {
+        use super::RefSource::Ncbi;
+        use super::batch::susceptibility_from_hits;
+        let mut snp_hit = hit("NC_010397.1:1-3000", "Mycobacterium abscessus", Ncbi, 95.5);
+        snp_hit.rrl_snp_calls = vec![super::rrl::RrlSnpCall {
+            ref_pos: 10,
+            query_base: Some(b'G'),
+            wt_base: b'A',
+            resistance_bases: [(b'G', (vec!["clarithromycin".into()], "A2058G".into()))].into(),
+        }];
+        let mut hits = vec![
+            hit("NR_1", "Mycobacteroides abscessus", Ncbi, 97.0),
+            snp_hit,
+            hit("NR_2", "Mycobacterium chelonae", Ncbi, 90.0),
+        ];
+        let record = susceptibility_from_hits(&hits);
+        assert_eq!(record.0, Some(false));
+        super::retain_cacheable(&mut hits, None);
+        let kept: Vec<&str> = hits.iter().map(|h| h.accession.as_str()).collect();
+        assert_eq!(kept, ["NR_1", "NC_010397.1:1-3000"]);
+        assert_eq!(susceptibility_from_hits(&hits).0, record.0);
+    }
+
+    /// pncA lists the NCBI hits first; the first one carries the calls and stays cached below
+    /// 96 % when a GTDB hit reaches it. Without any hit ≥ 96 % nothing is cached.
+    #[test]
+    fn retain_cacheable_keeps_the_first_hit_of_a_callable_read() {
+        use super::RefSource::{Gtdb, Ncbi};
+        let mut hits = vec![
+            hit("pncA_h37rv", "Mycobacterium tuberculosis", Ncbi, 95.0),
+            hit("pncA_bovis", "Mycobacterium bovis", Ncbi, 94.0),
+            hit("GCF_1", "Mycobacterium tuberculosis", Gtdb, 97.0),
+        ];
+        super::retain_cacheable(&mut hits, Some(super::Ab1Gene::PncA));
+        let kept: Vec<&str> = hits.iter().map(|h| h.accession.as_str()).collect();
+        assert_eq!(kept, ["pncA_h37rv", "GCF_1"]);
+
+        let mut weak = vec![
+            hit("pncA_h37rv", "Mycobacterium tuberculosis", Ncbi, 95.0),
+            hit("GCF_1", "Mycobacterium tuberculosis", Gtdb, 94.0),
+        ];
+        super::retain_cacheable(&mut weak, Some(super::Ab1Gene::PncA));
+        assert!(weak.is_empty());
     }
 
     #[test]

@@ -83,17 +83,20 @@ pub fn read_ab1(path: &Path, bytes: &[u8]) -> Ab1Read {
             None => seq.as_slice(),
         };
         let trimmed_length = trimmed.len();
+        // `None` if the quality values don't cover the trimmed read: a damaged file can have
+        // fewer of them than basecalls, and with no window reaching Q20 the whole read is kept.
         let trimmed_avg_quality_opt =
             ab1_qual
                 .as_ref()
                 .filter(|_| trimmed_length > 0)
-                .map(|qual| {
+                .and_then(|qual| {
                     let start = trimmed.as_ptr() as usize - seq.as_ptr() as usize;
-                    let sum: u32 = qual[start..start + trimmed_length]
+                    let sum: u32 = qual
+                        .get(start..start + trimmed_length)?
                         .iter()
-                        .map(|&q| q as u32)
+                        .map(|&q| u32::from(q))
                         .sum();
-                    sum as f32 / trimmed_length as f32
+                    Some(sum as f32 / trimmed_length as f32)
                 });
         (length, trimmed_length, trimmed_avg_quality_opt)
     } else {
@@ -299,14 +302,14 @@ fn no_call_reason(
 }
 
 impl Item {
-    /// Whether the preview shows results for the read: its best hit reaches
+    /// Whether the preview shows results for the read: a hit of either source reaches
     /// [`MIN_SEQ_ID_IDENTITY`] and it is not a poor read ([`poor_read_reason`]), like in the
-    /// reports.
+    /// reports. Any hit, not the first: pncA lists the NCBI hits first, and the cache keeps the
+    /// hits the calls rest on even below the threshold
+    /// ([`retain_cacheable`](crate::sequencing::retain_cacheable)).
     fn read_is_callable(&self, hits: &[SeqIdHit]) -> bool {
         self.metadata.poor_read().is_none()
-            && hits
-                .first()
-                .is_some_and(|h| h.identity >= MIN_SEQ_ID_IDENTITY)
+            && hits.iter().any(|h| h.identity >= MIN_SEQ_ID_IDENTITY)
     }
 
     /// Text for a preview whose read could not be called ([`no_call_reason`]).
@@ -315,7 +318,7 @@ impl Item {
             return "Aligning…".to_string();
         }
         no_call_reason(
-            hits.first().map(|h| h.identity),
+            hits.iter().map(|h| h.identity).reduce(f32::max),
             self.metadata.sequence_length_trimmed(),
             self.metadata.poor_read(),
             self.metadata.ab1_more_hits() == MoreHits::Loaded,
@@ -2054,6 +2057,18 @@ mod tests {
             "No alignment with ≥96% identity."
         );
         assert_eq!(reason(None, 220, None, true), "default");
+    }
+
+    /// Fewer quality values than basecalls and no window reaching Q20: the whole read is kept,
+    /// and its mean quality is unknown instead of a slice past the quality values.
+    #[test]
+    fn read_ab1_with_short_quality_track_does_not_panic() {
+        let bases = b"ACGT".repeat(15);
+        let file = abif(&[(b"PBAS", 2, &bases), (b"PCON", 2, &[5u8; 10])]);
+        let read = read_ab1(Path::new("x.ab1"), &file);
+        assert_eq!((read.length, read.trimmed_length), (60, 60));
+        assert_eq!(read.trimmed_avg_quality_opt, None);
+        assert!(read.poor_read.is_some());
     }
 
     #[test]

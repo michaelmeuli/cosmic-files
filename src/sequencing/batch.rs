@@ -435,10 +435,12 @@ pub(crate) fn poor_read_reason(seq: Option<&[u8]>, qual: Option<&[u8]>) -> Optio
 /// 68: the coverage rule of rrs Mtb, rrl and Mtb rrl ([`MIN_SPECIES_SPAN_SHARE`]) also applies
 ///     to 16S, 16S 3' end, pncA and erm(41) species calls and identities ([`species_hits`]),
 ///     with 80 % of the longest span instead of 95 %.
+/// 69: the cached hits keep the hits the calls rest on below 96 % (`retain_cacheable`), so the
+///     preview recomputes the record's calls (rrl/rrs/3'-end SNP hit, the first pncA hit).
 ///
 /// Changes to the embedded reference data (FASTAs, ntm-db `variants.csv`, the WHO catalogue)
 /// don't need a bump: [`REF_FINGERPRINT`] covers them. Bump for changes to the calls' code.
-pub(crate) const ANALYSIS_VERSION: u32 = 68;
+pub(crate) const ANALYSIS_VERSION: u32 = 69;
 
 /// Hash of the reference data the analysis embeds, computed by `build.rs`
 /// (`reference_fingerprint`). Part of the disk-cache key next to [`ANALYSIS_VERSION`], so a
@@ -1295,8 +1297,8 @@ impl ReadAnalysis {
 /// Run the full pipeline on one AB1 file: align it ([`align_ab1`]) and derive the species and
 /// susceptibility calls from the unfiltered hits.
 ///
-/// Only the hits that pass [`retain_cacheable`] (identity ≥ [`MIN_SEQ_ID_IDENTITY`], cut by
-/// [`truncate_per_source`]) are stored: in [`AB1_SEQ_CACHE`] (with `stamp`, the
+/// Only the hits that pass [`retain_cacheable`] (identity ≥ [`MIN_SEQ_ID_IDENTITY`] and the
+/// hits the calls rest on, cut by [`truncate_per_source`]) are stored: in [`AB1_SEQ_CACHE`] (with `stamp`, the
 /// file's [`file_stamp`]), for 16S reads in [`SIXTEEN_S_HITS_CACHE`], and in the returned
 /// record's `seq_id_hits`. The record's species, identity and calls still come from all hits,
 /// so the reports don't depend on the filter. Returns `None` if the file can't be read.
@@ -1338,7 +1340,7 @@ fn analyse_ab1_file(
 
     // Populate the in-memory cache using the canonical path so it matches what item_from_entry() uses.
     log::debug!(
-        "ab1_scan: alignment done for {} → {} cached hits ≥{MIN_SEQ_ID_IDENTITY:.0}% (top: {:?}, canonical={})",
+        "ab1_scan: alignment done for {} → {} cached hits (top: {:?}, canonical={})",
         path.display(),
         seq_id_hits.len(),
         seq_id_hits.first().map(|h| (&h.description, h.identity)),
@@ -1493,7 +1495,7 @@ pub(crate) fn analyse_ab1_for_preview(
 /// The record of one AB1 file, from the scan caches `scan_cache_files` (opened read-only, only
 /// if they exist) or the preview cache `cache_file`, each only while the file's mtime and size
 /// are unchanged. Only when none has it does it run [`analyse_ab1_file`] and store the record
-/// (cached hits only: ≥ [`MIN_SEQ_ID_IDENTITY`], at most 10 per source) in `cache_file`. The
+/// (cached hits only: [`retain_cacheable`]) in `cache_file`. The
 /// hits end up in [`AB1_SEQ_CACHE`] too. `None` if the file can't be read.
 /// Blocking: call from a worker thread.
 pub(crate) fn ab1_record(

@@ -266,8 +266,8 @@ impl ItemMetadata {
 
     pub fn is_seq_id(&self) -> bool {
         self.seq_id_hits()
-            .first()
-            .is_some_and(|h| h.identity >= crate::sequencing::MIN_SEQ_ID_IDENTITY)
+            .iter()
+            .any(|h| h.identity >= crate::sequencing::MIN_SEQ_ID_IDENTITY)
     }
 
     pub fn sequence_length(&self) -> Option<usize> {
