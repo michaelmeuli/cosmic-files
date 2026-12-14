@@ -144,6 +144,11 @@ fn is_isolated_digits(b: &[u8], start: usize, len: usize) -> bool {
         && b.get(start + len).is_none_or(|c| !c.is_ascii_digit())
 }
 
+/// The last run year whose names can carry a six-digit lab number (form 3 of
+/// [`find_lab_number`]); newer names carry the 10-digit form, and a six-digit number in them is
+/// something else (`QCCH_2023_1_500010_…`, a QC strain).
+const LAST_SIX_DIGIT_RUN_YEAR: u16 = 2012;
+
 /// The year of the run suffix (`_YYYY-MM-DD…`) of a file stem, if it has one.
 fn run_year(stem: &str) -> Option<u16> {
     let start = run_suffix_start(stem)? + 1;
@@ -155,13 +160,15 @@ fn run_year(stem: &str) -> Option<u16> {
 ///
 /// 1. `YYYYNNNNNN` — 10 digits starting with `20` (2011 onwards);
 /// 2. `YYYY_NNNNNN` / `YYYY NNNNNN` (e.g. `2010_500249`);
-/// 3. `NNNNNN-…` in a name with a run suffix, with the year of the run date
-///    (`176104-08rpob_2008-08-11_…` → `2008176104`). What follows the dash is never read as a
-///    year: it is as often a gene (`-65kDa`, `-16S`) or a volume (`-10`), and it stays in the
-///    marker part.
+/// 3. `NNNNNN` before the run suffix of a name from a run up to [`LAST_SIX_DIGIT_RUN_YEAR`],
+///    with the year of the run date (`176104-08rpob_2008-08-11_…` → `2008176104`,
+///    `315317k_2008-08-11_…` → `2008315317`).
+///    What follows the six digits is never read as a year: after a dash it is as often a gene
+///    (`-65kDa`, `-16S`) or a volume (`-10`) as two digits that look like one, and it stays in
+///    the marker part.
 ///
-/// Other six-digit numbers (common before 2011) are not unique across years and are not
-/// returned.
+/// Six-digit numbers in names without a run suffix (common before 2011) are not unique across
+/// years and are not returned.
 fn find_lab_number(stem: &str) -> Option<(String, Range<usize>)> {
     let b = stem.as_bytes();
     let starts_20 = |i: usize| b[i..].starts_with(b"20");
@@ -180,9 +187,10 @@ fn find_lab_number(stem: &str) -> Option<(String, Range<usize>)> {
             i..i + 11,
         ));
     }
-    let run = run_year(stem)?;
-    (0..b.len())
-        .find(|&i| is_isolated_digits(b, i, 6) && b.get(i + 6) == Some(&b'-'))
+    let run = run_year(stem).filter(|&y| y <= LAST_SIX_DIGIT_RUN_YEAR)?;
+    let end = run_suffix_start(stem)?;
+    (0..end)
+        .find(|&i| i + 6 <= end && is_isolated_digits(b, i, 6))
         .map(|i| (format!("{run}{}", &stem[i..i + 6]), i..i + 6))
 }
 
@@ -664,12 +672,16 @@ mod tests {
             "2009178518",
             Some(Rrs3End),
         );
+        // Newer runs carry the 10-digit form; six digits there are no lab number.
         check(
             "178518-16S-1098s_2017-03-01_10-00-00_A07.ab1",
-            "2017178518",
+            "178518-16S-1098s_2017-03-01_10-00-00_A07",
             Some(Rrs3End),
         );
         check("186131-10_2006-11-03_55_A12.ab1", "2006186131", None);
+        // Six digits without a dash.
+        check("180593rpob_2008-08-11_42_F06.ab1", "2008180593", NTM);
+        check("315317k_2008-08-11_42_H04.ab1", "2008315317", None);
         // Without a run suffix there is no year.
         check("176104-08_rpoB.ab1", "176104-08_rpoB", NTM);
         check("12345.ab1", "12345", None);
@@ -922,7 +934,7 @@ mod tests {
             ("2023 335278 MTB A9_Mbak14.ab1", "2023335278", Some(Rrs16S)),
             (
                 "176797_12w_hsp65_2010-03-19_16-38-37_E06.ab1",
-                "176797_12w_hsp65_2010-03-19_16-38-37_E06",
+                "2010176797",
                 Some(Hsp65),
             ),
             (
