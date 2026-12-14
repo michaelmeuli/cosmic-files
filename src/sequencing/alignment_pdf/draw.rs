@@ -77,8 +77,10 @@ pub(crate) fn alignment_pdf(
     let mut pdf = Pdf::new(&ascii_text(&heading.title))?;
     draw_heading(&mut pdf, heading);
     draw_gene_map(&mut pdf, model);
+    draw_region_table(&mut pdf, model);
     draw_blocks(&mut pdf, model, traces);
     draw_site_table(&mut pdf, model);
+    draw_catalogue_grid(&mut pdf, model);
     pdf.into_bytes()
 }
 
@@ -93,21 +95,193 @@ fn draw_heading(pdf: &mut Pdf, heading: &Heading) {
     pdf.y += 6.5;
     for line in &heading.lines {
         // Long call lists wrap.
-        let text = ascii_text(line);
-        let mut rest = text.as_str();
-        while !rest.is_empty() {
-            let cut = if rest.len() <= 190 {
-                rest.len()
-            } else {
-                rest[..190].rfind(' ').map_or(190, |i| i + 1)
-            };
+        for part in wrapped(&ascii_text(line), 190) {
             pdf.need(3.8);
-            pdf.text(&rest[..cut], 8.0, MARGIN, pdf.y, &pdf.sans);
+            pdf.text(part, 8.0, MARGIN, pdf.y, &pdf.sans);
             pdf.y += 3.8;
-            rest = &rest[cut..];
         }
     }
     pdf.y += 3.0;
+}
+
+/// `text` (ASCII) cut into lines of at most `width` characters, at spaces where possible.
+fn wrapped(text: &str, width: usize) -> Vec<&str> {
+    let mut lines = Vec::new();
+    let mut rest = text;
+    while !rest.is_empty() {
+        let cut = if rest.len() <= width {
+            rest.len()
+        } else {
+            rest[..width].rfind(' ').map_or(width, |i| i + 1)
+        };
+        lines.push(&rest[..cut]);
+        rest = &rest[cut..];
+    }
+    lines
+}
+
+/// Fill of the read verdict box: green for wild type, otherwise the site colours.
+fn verdict_fill(status: Status) -> Colour {
+    match status {
+        Status::WildType => (0.80, 0.93, 0.80),
+        other => status_colour(other).1,
+    }
+}
+
+/// The bold line on whether the whole read matches its closest reference, on a coloured box.
+fn draw_read_verdict(pdf: &mut Pdf, model: &Model) {
+    let (text, status) = model.verdict();
+    for line in wrapped(&ascii_text(&text), 170) {
+        pdf.need(4.2);
+        let w = sans_width(line.trim_end(), 8.0) * 1.08 + 2.0;
+        pdf.rect(MARGIN - 1.0, pdf.y - 0.6, w, 4.0, verdict_fill(status));
+        pdf.text(line, 8.0, MARGIN, pdf.y, &pdf.sans_bold);
+        pdf.y += 4.2;
+    }
+}
+
+/// One row per annotated feature: how much of it the read covers and whether it differs.
+fn draw_region_table(pdf: &mut Pdf, model: &Model) {
+    if model.regions.is_empty() {
+        return;
+    }
+    const COLUMNS: [f32; 6] = [0.0, 58.0, 88.0, 140.0, 165.0, 185.0];
+    let headers = [
+        "Feature",
+        "Positions",
+        "Read covers",
+        "Differences",
+        "Unread (N)",
+        "Result",
+    ];
+    pdf.need(13.0 + 3.8 * model.regions.len() as f32);
+    pdf.text(
+        &ascii_text(&format!(
+            "Regions read, differences from {}",
+            model.labels[model.compare_row]
+        )),
+        8.0,
+        MARGIN,
+        pdf.y,
+        &pdf.sans_bold,
+    );
+    pdf.y += 4.2;
+    for (x, h) in COLUMNS.iter().zip(headers) {
+        pdf.text(h, 7.0, MARGIN + x, pdf.y, &pdf.sans_bold);
+    }
+    pdf.y += 4.0;
+    let range = |from: usize, to: usize| {
+        format!(
+            "{} to {}",
+            model.numbering.number(from),
+            model.numbering.number(to - 1)
+        )
+    };
+    for region in &model.regions {
+        let covers = match region.read {
+            None => "not read".to_string(),
+            Some((from, to)) if from == region.start && to == region.end => {
+                format!("{} (complete)", range(from, to))
+            }
+            Some((from, to)) => format!("{} (partly read)", range(from, to)),
+        };
+        let (_, fill) = status_colour(region.status);
+        let fill = if region.status == Status::WildType {
+            verdict_fill(region.status)
+        } else {
+            fill
+        };
+        pdf.rect(MARGIN + COLUMNS[5] - 0.8, pdf.y - 0.4, 25.0, 3.4, fill);
+        let values = [
+            truncate(&ascii_text(&region.name), 40),
+            range(region.start, region.end),
+            covers,
+            region.differences.to_string(),
+            region.unread.to_string(),
+            status_word(region.status).to_string(),
+        ];
+        for (x, v) in COLUMNS.iter().zip(&values) {
+            pdf.text(v, 7.0, MARGIN + x, pdf.y, &pdf.sans);
+        }
+        pdf.y += 3.8;
+    }
+    pdf.y += 4.0;
+}
+
+/// Every catalogue site of the gene in a compact grid, then those the read doesn't reach.
+fn draw_catalogue_grid(pdf: &mut Pdf, model: &Model) {
+    const PER_LINE: usize = 5;
+    const LINE_H: f32 = 3.6;
+    if model.catalogue.is_empty() {
+        return;
+    }
+    let (read, not_read): (Vec<_>, Vec<_>) = model
+        .catalogue
+        .iter()
+        .partition(|s| s.status != Status::NotRead);
+    let changed = read.iter().filter(|s| s.status != Status::WildType).count();
+    pdf.y += 4.0;
+    pdf.need(12.0);
+    pdf.text(
+        &format!(
+            "Catalogue sites: {} of {} in the stretch read, {}",
+            read.len(),
+            model.catalogue.len(),
+            match changed {
+                0 => "all wild type".to_string(),
+                n => format!("{n} not wild type"),
+            }
+        ),
+        9.0,
+        MARGIN,
+        pdf.y,
+        &pdf.sans_bold,
+    );
+    pdf.y += 5.0;
+    let cell_w = (PAGE_W - 2.0 * MARGIN) / PER_LINE as f32;
+    for line in read.chunks(PER_LINE) {
+        pdf.need(LINE_H);
+        for (k, site) in line.iter().enumerate() {
+            let x = MARGIN + k as f32 * cell_w;
+            let word = match site.status {
+                Status::Resistant => "R",
+                Status::Variant => "variant",
+                Status::WildType => "wt",
+                Status::NotRead => "?",
+                Status::Marker => "marker",
+            };
+            let fill = if site.status == Status::WildType {
+                verdict_fill(site.status)
+            } else {
+                status_colour(site.status).1
+            };
+            pdf.text(&ascii_text(&site.label), 7.0, x, pdf.y, &pdf.sans);
+            pdf.text(
+                &truncate(&ascii_text(&site.read), 9),
+                7.0,
+                x + 19.0,
+                pdf.y,
+                &pdf.sans,
+            );
+            pdf.rect(x + 33.0, pdf.y - 0.4, 11.0, 3.2, fill);
+            pdf.text(word, 7.0, x + 33.6, pdf.y, &pdf.sans);
+        }
+        pdf.y += LINE_H;
+    }
+    if !not_read.is_empty() {
+        let labels: Vec<String> = not_read.iter().map(|s| ascii_text(&s.label)).collect();
+        let text = format!(
+            "Outside the stretch read ({}): {}",
+            labels.len(),
+            labels.join(", ")
+        );
+        pdf.y += 2.0;
+        for part in wrapped(&text, 190) {
+            pdf.need(3.8);
+            pdf.text(part, 7.0, MARGIN, pdf.y, &pdf.sans);
+            pdf.y += 3.8;
+        }
+    }
 }
 
 /// The whole gene as a bar: annotation, the stretch the read covers, and the relevant sites.
@@ -134,7 +308,9 @@ fn draw_gene_map(pdf: &mut Pdf, model: &Model) {
         pdf.y,
         &pdf.sans_bold,
     );
-    pdf.y += 5.0;
+    pdf.y += 4.4;
+    draw_read_verdict(pdf, model);
+    pdf.y += 1.0;
 
     // Labels of the sites, in as many levels as fit; the rest get a tick only. Sites the
     // read shows a change at are placed first.
