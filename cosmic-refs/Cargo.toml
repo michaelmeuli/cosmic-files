@@ -13,11 +13,17 @@ default = []
 cli = []
 # NCBI Datasets v2 client: genome downloads and taxonomy (network, zip). Off by default so
 # that the app can depend on the library without pulling in a network stack.
-fetch = []
+fetch = ["dep:ureq"]
 
 [dependencies]
 ordermap = "1.2.2"
+# No `preserve_order`: it would change serde_json's maps in the app too (feature
+# unification). Order-sensitive JSON is read with its own visitor (`species_groups::Edges`).
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
 thiserror = "2"
+# Same major version as the app's build.rs; default features = rustls + gzip.
+ureq = { version = "2.12", optional = true }
 
 [[bin]]
 name = "cosmic-refs"

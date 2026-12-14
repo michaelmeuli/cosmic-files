@@ -4,7 +4,51 @@
 //! go wrong: a row must have as many fields as the header, and quoted fields (which Python would
 //! unquote) are refused, since none of the tables uses them.
 
+use std::path::Path;
+
 use crate::{Error, Result};
+
+/// A field as Python's `csv.writer(delimiter="\t")` writes it (`QUOTE_MINIMAL`): quoted, with
+/// quotes doubled, only if it holds a tab, a quote or a line break.
+fn quote(field: &str) -> std::borrow::Cow<'_, str> {
+    if field.contains(['\t', '"', '\n', '\r']) {
+        format!("\"{}\"", field.replace('"', "\"\"")).into()
+    } else {
+        field.into()
+    }
+}
+
+/// A table with `\n` line ends, as cosmic-seq writes its TSV outputs.
+pub(crate) fn render<S: AsRef<str>>(header: &[&str], rows: &[Vec<S>]) -> String {
+    let mut out = String::new();
+    out.push_str(
+        &header
+            .iter()
+            .map(|f| quote(f))
+            .collect::<Vec<_>>()
+            .join("\t"),
+    );
+    out.push('\n');
+    for row in rows {
+        let fields: Vec<_> = row.iter().map(|f| quote(f.as_ref())).collect();
+        out.push_str(&fields.join("\t"));
+        out.push('\n');
+    }
+    out
+}
+
+/// Writes `text` to `path` through `<path>.part`, so a reader never sees half a file.
+pub(crate) fn write_atomic(path: &Path, text: &str) -> Result<()> {
+    let mut part = path.as_os_str().to_owned();
+    part.push(".part");
+    let part = std::path::PathBuf::from(part);
+    let io = |source| Error::Io {
+        path: path.to_owned(),
+        source,
+    };
+    std::fs::write(&part, text).map_err(io)?;
+    std::fs::rename(&part, path).map_err(io)
+}
 
 pub(crate) struct Table<'a> {
     file: &'a str,
