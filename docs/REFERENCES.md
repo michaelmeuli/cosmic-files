@@ -166,6 +166,58 @@ and primer ends, and refuses to drop a file that a `REF_*` constant embeds. Then
 tool version, commit and inputs. `build.rs` never touches this folder. A changed reference file
 changes `REF_FINGERPRINT`, which re-analyses cached AB1 files.
 
+### Command reference
+
+`just refs <command> [options]` runs
+`cargo run --release -p cosmic-refs --features cli,fetch -- <command> [options]`;
+`just refs --help` prints the same list. Paths are relative to the repository root.
+
+| Command | What it does | Writes |
+|---|---|---|
+| `check` | Reads and checks every input of `cosmic-refs/data/`, and prints counts | nothing |
+| `species-groups` | Species → complex table from the NCBI taxonomy and the curated `species_groups.tsv` | `WORK/species_groups/species_groups.tsv`, `groups.tsv`, NCBI answers in `raw/` |
+| `amplicons` | Downloads the genomes and runs the in-silico PCR | `WORK/references/fasta/*.fasta`, `amplicons.tsv`, `coverage.tsv`, `missing_genomes.tsv` |
+| `export` | Copies the results into the bundle the app embeds, with all checks | `res/sequences/references/` |
+| `all` | `species-groups`, then `amplicons`, then `export` | all of the above |
+
+`WORK` is `cosmic-refs/work/` (not committed).
+
+| Option | Command | Meaning |
+|---|---|---|
+| `--data DIR` | all | Inputs (default `cosmic-refs/data/`). |
+| `--work DIR` | all | Intermediate outputs (default `cosmic-refs/work/`). |
+| `--from-raw DIR` | `species-groups` | Read saved NCBI answers (e.g. `WORK/species_groups/raw/`) instead of asking NCBI; no network. |
+| `--family-taxid N` | `species-groups` | Family searched for groups (default 1762, Mycobacteriaceae). |
+| `--accession ACC[,ACC]` | `amplicons` | Only these genomes (repeatable). For tests: the output then covers only them, so don't export it. Not allowed with `all`. |
+| `--limit N` | `amplicons` | Only the first N genomes; same caveats as `--accession`. |
+| `--jobs N` | `amplicons` | Genomes processed in parallel (default: one per CPU core). NCBI's rate limit applies to all of them together. |
+| `--cache FILE` | `amplicons` | Cache of finished genomes (default `<user cache dir>/cosmic-refs/per_genome.jsonl`, on Windows under `%LOCALAPPDATA%`). A cached genome is redone only when primers, pairs, fallbacks or limits change. |
+| `--no-cache` | `amplicons` | No cache: every genome is downloaded and computed. |
+| `--fresh` | `amplicons` | Ignore the cache and overwrite it. |
+| `--retry-unavailable` | `amplicons` | Also try the genomes listed in `unavailable_accessions.txt` (see below). |
+| `--genomes DIR` | `amplicons` | Read genomes from `DIR/<accession>/*_genomic.fna` (an NCBI datasets folder) instead of downloading them. |
+| `--keep-genomes DIR` | `amplicons` | Store the downloaded zips as `DIR/<accession>.zip` and read them from there next time (about 3 GB for all genomes). Not with `--genomes`. |
+| `--fasta DIR` | `export` | Amplicon FASTAs (default `WORK/references/fasta/`). |
+| `--species-groups FILE` | `export` | Species groups (default `WORK/species_groups/species_groups.tsv`). |
+| `--out DIR` | `export` | Target folder (default `res/sequences/references/`). |
+| `--dry-run` | `export` | Run every check and report what would change, without writing. |
+
+Behaviour worth knowing:
+
+- **Failed downloads.** A download that fails is retried twice, after 5 and 10 seconds. If a
+  genome still can't be fetched, `amplicons` writes no tables and exits with an error; run it
+  again and only the missing genomes are fetched.
+- **`unavailable_accessions.txt`.** Genomes listed there are skipped and appear in
+  `missing_genomes.tsv`. A full run (no `--accession` or `--limit`) **changes this file in
+  `cosmic-refs/data/`**: it adds genomes NCBI has no FASTA for, and with `--retry-unavailable` it
+  also removes listed genomes that now have one. Review and commit the change like any input.
+- **NCBI.** Set `NCBI_API_KEY` for about 10 requests per second instead of 3. Requests carry no
+  personal data (User-Agent `cosmic-refs/<version>`).
+
+Tests: `cargo test -p cosmic-refs` (offline; CI runs it on Windows) and
+`cargo test -p cosmic-refs --features fetch -- --ignored` (downloads 8 genomes and compares them
+with the golden cosmic-seq run).
+
 ## 5. From hits to a species name
 
 For every target and each source on its own, only hits whose alignment covers at least 100 reference
