@@ -1,6 +1,6 @@
 //! Where each gene's relevant sites land, on reads cut from a reference.
 
-use super::super::ab1_filename::{Ab1Gene, RpoBRegion};
+use super::super::ab1_filename::{Ab1Gene, RpoBRegion, primer_from_filename};
 use super::super::erm41::identify_sequence_erm41;
 use super::super::pnca::identify_sequence_pnca;
 use super::super::rpob::identify_sequence_rpob;
@@ -25,8 +25,15 @@ fn read(reference: &[u8], from: usize, to: usize, changes: &[(usize, u8)]) -> Ve
 
 /// The model of a read in both orientations, which must agree.
 fn model_of(gene: Ab1Gene, read: &[u8], identify: impl Fn(&[u8]) -> Vec<SeqIdHit>) -> Model {
-    let forward = model::build(gene, "sample", &identify(read), None).unwrap();
-    let reverse = model::build(gene, "sample", &identify(&reverse_complement(read)), None).unwrap();
+    let forward = model::build(gene, "sample", &identify(read), None, None).unwrap();
+    let reverse = model::build(
+        gene,
+        "sample",
+        &identify(&reverse_complement(read)),
+        None,
+        None,
+    )
+    .unwrap();
     assert_eq!(forward.sites, reverse.sites);
     assert_eq!(forward.covered, reverse.covered);
     forward
@@ -66,7 +73,10 @@ fn pnca_flags_the_mutated_codon_only() {
     );
     let sites = resistant(&model);
     assert_eq!(sites.len(), 1, "{:?}", model.sites);
-    assert!((sites[0].start..sites[0].end).contains(&index));
+    // The PDF's reference is the pncA-Ber amplicon, in which the gene sits further in.
+    let in_amplicon = pnca::PNCA_AMPLICON_H37RV.1 + index;
+    assert!((sites[0].start..sites[0].end).contains(&in_amplicon));
+    assert_eq!(model.sample_at(sites[0]), "GAC");
     assert_eq!(model.sites.len(), 1);
 
     let texts: Vec<&str> = model.differences.iter().map(|d| d.text.as_str()).collect();
@@ -77,8 +87,13 @@ fn pnca_flags_the_mutated_codon_only() {
         verdict.contains("differs") && verdict.contains("c.169C>G"),
         "{verdict}"
     );
-    assert_eq!(region(&model, "promoter").status, Status::WildType);
     assert_eq!(region(&model, "pncA").status, Status::Resistant);
+    assert_eq!(
+        model.regions.len(),
+        1,
+        "no promoter feature: {:?}",
+        model.regions
+    );
     let codon_57 = model
         .catalogue
         .iter()
@@ -113,11 +128,9 @@ fn pnca_wild_type_read_lists_every_catalogue_site() {
         verdict.ends_with("identical to M. tuberculosis H37Rv: wild type."),
         "{verdict}"
     );
-    for name in ["promoter", "pncA"] {
-        let r = region(&model, name);
-        assert_eq!(r.status, Status::WildType);
-        assert_eq!(r.read, Some((r.start, r.end)));
-    }
+    let r = region(&model, "pncA");
+    assert_eq!(r.status, Status::WildType);
+    assert_eq!(r.read, Some((r.start, r.end)));
     // ~190 sites, every one read as wild type.
     assert!(model.catalogue.len() > 100, "{}", model.catalogue.len());
     assert!(
@@ -143,8 +156,97 @@ fn pnca_promoter_deletion_is_a_difference() {
     let model = model_of(Ab1Gene::PncA, &seq, identify_sequence_pnca);
     assert_eq!(model.differences.len(), 1, "{:?}", model.differences);
     assert_eq!(model.differences[0].kind, model::DifferenceKind::Indel);
-    assert!(model.differences[0].text.contains("del"));
-    assert_ne!(region(&model, "promoter").status, Status::WildType);
+    assert_eq!(model.differences[0].text, "c.-17delG");
+    assert_eq!(region(&model, "pncA").status, Status::WildType);
+}
+
+#[test]
+fn pnca_amplicon_reference_holds_the_gene_and_both_primers() {
+    let (amplicon, offset) = &*pnca::PNCA_AMPLICON_H37RV;
+    assert_eq!(*offset, 178);
+    assert!(amplicon.starts_with(b"CGCTGACCTGGGTGGAG"), "pncA-Ber-fw");
+    assert!(
+        amplicon.ends_with(&reverse_complement(b"GCCGCCAACAGTTCATCC")),
+        "pncA-Ber-rv"
+    );
+}
+
+#[test]
+fn pnca_ber_read_shows_its_primer_and_reads_past_the_gene() {
+    let (amplicon, offset) = pnca::PNCA_AMPLICON_H37RV.clone();
+    let primer = primer_from_filename("2026340343 pncA_pncA-Ber-fw.ab1").expect("known primer");
+    let seq = read(&amplicon, 40, 800, &[]);
+    let model = model::build(
+        Ab1Gene::PncA,
+        "sample",
+        &identify_sequence_pnca(&seq),
+        Some(&seq),
+        Some(&primer),
+    )
+    .unwrap();
+    assert_eq!(model.primer_note, None);
+    let site = model
+        .primer
+        .as_ref()
+        .expect("the primer binds the amplicon");
+    assert_eq!((site.start, site.end, site.reverse), (0, 17, false));
+    assert_eq!(site.mismatches, 0);
+    assert!(site.in_alignment);
+    // The read runs beyond the old c.-50..c.561 reference on both sides.
+    assert_eq!(model.covered, (40, 800));
+    assert_eq!(model.numbering.number(0), -228);
+    assert_eq!(model.numbering.number(offset + 49), -1);
+    assert_eq!(model.numbering.number(offset + 50), 1);
+    assert_eq!(model.numbering.name(39), "c.-189");
+    assert!(model.differences.is_empty(), "{:?}", model.differences);
+    let (verdict, status) = model.verdict();
+    assert_eq!(status, Status::WildType);
+    assert_eq!(
+        verdict,
+        "Called region read (-50 to 561, 611 bp) identical to M. tuberculosis H37Rv: wild type."
+    );
+    assert_eq!(
+        model.outside_note().as_deref(),
+        Some(
+            "Outside the called region (read -188 to -51 and 562 to 572, not judged): \
+             identical to M. tuberculosis H37Rv."
+        )
+    );
+}
+
+#[test]
+fn pnca_differences_outside_the_called_region_are_listed_apart() {
+    let (amplicon, offset) = pnca::PNCA_AMPLICON_H37RV.clone();
+    // c.-168 (upstream of the 50 bp the calls cover) and c.567 (after the stop codon).
+    let (before, after) = (60, offset + pnca::PNCA_H37RV.len() + 5);
+    let change = |b: u8| if b == b'A' { b'C' } else { b'A' };
+    let seq = read(
+        &amplicon,
+        40,
+        800,
+        &[
+            (before, change(amplicon[before])),
+            (after, change(amplicon[after])),
+        ],
+    );
+    let model = model::build(
+        Ab1Gene::PncA,
+        "sample",
+        &identify_sequence_pnca(&seq),
+        Some(&seq),
+        None,
+    )
+    .unwrap();
+    assert_eq!(model.differences.len(), 2, "{:?}", model.differences);
+    let (verdict, status) = model.verdict();
+    assert_eq!(status, Status::WildType, "{verdict}");
+    assert!(verdict.ends_with(": wild type."), "{verdict}");
+    let note = model.outside_note().unwrap();
+    assert!(
+        note.contains("differs from M. tuberculosis H37Rv at 2 positions: c.-168")
+            && note.contains(", c.567"),
+        "{note}"
+    );
     assert_eq!(region(&model, "pncA").status, Status::WildType);
 }
 
@@ -203,7 +305,7 @@ fn ntm_rrl_flags_ecoli_2058() {
         .find(|(_, acc, desc, _)| acc.contains(':') && desc.contains("abscessus"))
         .expect("ntm-db M. abscessus rrl");
     let wild_type = identify_sequence_rrl_ntm(reference);
-    let index = model::build(Ab1Gene::Rrl, "sample", &wild_type, None)
+    let index = model::build(Ab1Gene::Rrl, "sample", &wild_type, None, None)
         .unwrap()
         .sites
         .iter()
@@ -263,14 +365,14 @@ fn primer_site_widens_the_alignment_only() {
         &read(&reference, 1170, 1500, &[(1348, b'T')]),
         RpoBRegion::MtbRrdr,
     );
-    let plain = model::build(gene, "sample", &hits, None).unwrap();
+    let plain = model::build(gene, "sample", &hits, None, None).unwrap();
     assert!(plain.primer.is_none() && plain.primer_note.is_none());
 
     for (file, start, end, reverse) in [
         ("2026000001 rpoB_TR1.ab1", 1118, 1138, false),
         ("2026000001 rpoB_TR2b.ab1", 1510, 1529, true),
     ] {
-        let model = model::build(gene, "sample", &hits, Some(&primer(file))).unwrap();
+        let model = model::build(gene, "sample", &hits, None, Some(&primer(file))).unwrap();
         let site = model.primer.as_ref().expect(file);
         assert_eq!(
             (
@@ -300,7 +402,14 @@ fn primer_site_widens_the_alignment_only() {
     }
 
     // A primer of another gene, and one without a sequence, get a note instead.
-    let other = model::build(gene, "sample", &hits, Some(&primer("1 hsp65_TB-11.ab1"))).unwrap();
+    let other = model::build(
+        gene,
+        "sample",
+        &hits,
+        None,
+        Some(&primer("1 hsp65_TB-11.ab1")),
+    )
+    .unwrap();
     assert!(other.primer.is_none());
     assert!(
         other
@@ -315,6 +424,7 @@ fn primer_site_widens_the_alignment_only() {
         gene,
         "sample",
         &hits,
+        None,
         Some(&primer("1 rpoB_xyz-primer.ab1")),
     )
     .unwrap();

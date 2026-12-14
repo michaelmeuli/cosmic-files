@@ -297,13 +297,21 @@ fn export_file(
         ));
     }
     let primer = super::ab1_filename::primer_from_filename(&name);
-    let model = match model::build(gene, &stem, &analysis.hits, primer.as_ref()) {
+    let bytes = std::fs::read(path).ok();
+    let query = bytes.as_deref().and_then(super::blast::ab1_blast_query);
+    let model = match model::build(
+        gene,
+        &stem,
+        &analysis.hits,
+        query.as_deref(),
+        primer.as_ref(),
+    ) {
         Ok(m) => m,
         Err(why) => return Outcome::Skipped(why),
     };
-    let traces = std::fs::read(path)
-        .ok()
-        .and_then(|bytes| Ab1Channels::from_bytes(&bytes))
+    let traces = bytes
+        .as_deref()
+        .and_then(Ab1Channels::from_bytes)
         .and_then(|chrom| trace::base_traces(&chrom, &model.read));
 
     let heading = heading(gene, &analysis, Some(&model));

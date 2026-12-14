@@ -51,7 +51,6 @@ fn status_colour(status: Status) -> (Colour, Colour) {
 fn feature_colour(kind: FeatureKind) -> Colour {
     match kind {
         FeatureKind::Gene => (0.50, 0.55, 0.95),
-        FeatureKind::Promoter => (0.65, 0.85, 0.65),
         FeatureKind::Region => (0.95, 0.75, 0.25),
     }
 }
@@ -145,6 +144,13 @@ fn draw_read_verdict(pdf: &mut Pdf, model: &Model) {
         pdf.rect(MARGIN - 1.0, pdf.y - 0.6, w, 4.0, verdict_fill(status));
         pdf.text(line, 8.0, MARGIN, pdf.y, &pdf.sans_bold);
         pdf.y += 4.2;
+    }
+    if let Some(note) = model.outside_note() {
+        for line in wrapped(&ascii_text(&note), 170) {
+            pdf.need(4.2);
+            pdf.text(line, 8.0, MARGIN, pdf.y, &pdf.sans);
+            pdf.y += 4.2;
+        }
     }
 }
 
