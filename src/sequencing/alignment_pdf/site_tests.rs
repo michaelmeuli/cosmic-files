@@ -68,6 +68,84 @@ fn pnca_flags_the_mutated_codon_only() {
     assert_eq!(sites.len(), 1, "{:?}", model.sites);
     assert!((sites[0].start..sites[0].end).contains(&index));
     assert_eq!(model.sites.len(), 1);
+
+    let texts: Vec<&str> = model.differences.iter().map(|d| d.text.as_str()).collect();
+    assert_eq!(texts, ["c.169C>G"]);
+    let (verdict, status) = model.verdict();
+    assert_eq!(status, Status::Resistant);
+    assert!(
+        verdict.contains("differs") && verdict.contains("c.169C>G"),
+        "{verdict}"
+    );
+    assert_eq!(region(&model, "promoter").status, Status::WildType);
+    assert_eq!(region(&model, "pncA").status, Status::Resistant);
+    let codon_57 = model
+        .catalogue
+        .iter()
+        .find(|s| s.label == "p.His57")
+        .expect("codon 57 is catalogued");
+    assert_eq!(codon_57.status, Status::Resistant);
+    assert_eq!(codon_57.read, "Asp");
+}
+
+fn region<'a>(model: &'a Model, name: &str) -> &'a model::RegionSummary {
+    model
+        .regions
+        .iter()
+        .find(|r| r.name == name)
+        .unwrap_or_else(|| panic!("no region {name}: {:?}", model.regions))
+}
+
+#[test]
+fn pnca_wild_type_read_lists_every_catalogue_site() {
+    let reference = pnca::PNCA_H37RV.clone();
+    let model = model_of(
+        Ab1Gene::PncA,
+        &read(&reference, 0, reference.len(), &[]),
+        identify_sequence_pnca,
+    );
+    assert!(model.sites.is_empty(), "{:?}", model.sites);
+    assert!(model.differences.is_empty(), "{:?}", model.differences);
+    assert!(model.unread.is_empty());
+    let (verdict, status) = model.verdict();
+    assert_eq!(status, Status::WildType);
+    assert!(
+        verdict.ends_with("identical to M. tuberculosis H37Rv: wild type."),
+        "{verdict}"
+    );
+    for name in ["promoter", "pncA"] {
+        let r = region(&model, name);
+        assert_eq!(r.status, Status::WildType);
+        assert_eq!(r.read, Some((r.start, r.end)));
+    }
+    // ~190 sites, every one read as wild type.
+    assert!(model.catalogue.len() > 100, "{}", model.catalogue.len());
+    assert!(
+        model.catalogue.iter().all(|s| s.status == Status::WildType),
+        "{:?}",
+        model
+            .catalogue
+            .iter()
+            .filter(|s| s.status != Status::WildType)
+            .collect::<Vec<_>>()
+    );
+}
+
+#[test]
+fn pnca_promoter_deletion_is_a_difference() {
+    let reference = pnca::PNCA_H37RV.clone();
+    // A whole read with one promoter base deleted: the G of c.-17, between C and A, so the gap
+    // has one place only.
+    let index = pnca::UPSTREAM_FLANK as usize - 17;
+    assert_eq!(&reference[index - 1..=index + 1], b"CGA");
+    let mut seq = reference.clone();
+    seq.remove(index);
+    let model = model_of(Ab1Gene::PncA, &seq, identify_sequence_pnca);
+    assert_eq!(model.differences.len(), 1, "{:?}", model.differences);
+    assert_eq!(model.differences[0].kind, model::DifferenceKind::Indel);
+    assert!(model.differences[0].text.contains("del"));
+    assert_ne!(region(&model, "promoter").status, Status::WildType);
+    assert_eq!(region(&model, "pncA").status, Status::WildType);
 }
 
 #[test]
@@ -84,6 +162,9 @@ fn mtb_rpob_flags_s450l() {
     assert_eq!((sites[0].start, sites[0].end), (1347, 1350));
     assert!(sites[0].label.contains("450"), "{}", sites[0].label);
     assert_eq!(model.sample_at(sites[0]), "TTG");
+    let texts: Vec<&str> = model.differences.iter().map(|d| d.text.as_str()).collect();
+    assert_eq!(texts, ["1349C>T"]);
+    assert!(model.catalogue.is_empty());
 }
 
 #[test]

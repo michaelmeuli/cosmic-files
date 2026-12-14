@@ -89,6 +89,60 @@ impl Numbering {
             Self::Pnca => pnca::ref_idx_to_nt_pos(index).unwrap_or_default(),
         }
     }
+
+    /// The position as written in a variant name: `c.-11` for pncA, `1401` otherwise.
+    pub fn name(self, index: usize) -> String {
+        let prefix = match self {
+            Self::Plain => "",
+            Self::Pnca => "c.",
+        };
+        format!("{prefix}{}", self.number(index))
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum DifferenceKind {
+    Substitution,
+    /// A mixed basecall (IUPAC code other than `N`).
+    Mixed,
+    Indel,
+}
+
+/// One place where the read differs from the row it is compared with.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct Difference {
+    /// First reference index; an insertion's is the base it follows.
+    pub start: usize,
+    /// One past the last reference index.
+    pub end: usize,
+    /// E.g. `c.169C>G`, `c.-5delG`, `1400_1401insT`.
+    pub text: String,
+    pub kind: DifferenceKind,
+}
+
+/// How much of one annotated feature the read covers and whether it differs there.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct RegionSummary {
+    pub name: String,
+    pub start: usize,
+    pub end: usize,
+    /// Reference stretch of the feature the read covers.
+    pub read: Option<(usize, usize)>,
+    pub differences: usize,
+    /// `N` bases of the read in the feature.
+    pub unread: usize,
+    pub status: Status,
+}
+
+/// One catalogue site of the gene and what the read shows there.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct CatalogueSite {
+    pub start: usize,
+    /// E.g. `p.His57`, `c.-11A`.
+    pub label: String,
+    /// The read's base or amino acid; empty if the read doesn't reach the site.
+    pub read: String,
+    pub status: Status,
 }
 
 /// The sequence positions are counted on.
@@ -144,6 +198,17 @@ pub(crate) struct Model {
     pub baseline: usize,
     /// The line under the alignment when [`Self::sites`] is empty.
     pub no_sites_note: &'static str,
+    /// Row of [`Self::labels`] the read is judged against: the closest one other than the
+    /// sample.
+    pub compare_row: usize,
+    /// Where the read differs from [`Self::compare_row`], in alignment order.
+    pub differences: Vec<Difference>,
+    /// Reference indices of the read's `N` bases.
+    pub unread: Vec<usize>,
+    /// One per [`Self::features`].
+    pub regions: Vec<RegionSummary>,
+    /// Every catalogue site of the gene, read or not (pncA only), sorted by position.
+    pub catalogue: Vec<CatalogueSite>,
 }
 
 impl Model {
@@ -167,6 +232,58 @@ impl Model {
             .filter(|&b| b != UNCOVERED)
             .map(char::from)
             .collect()
+    }
+
+    /// One line on whether the whole read matches [`Self::compare_row`], and its status.
+    pub fn verdict(&self) -> (String, Status) {
+        const MAX_LISTED: usize = 12;
+        let (lo, hi) = self.covered;
+        let stretch = format!(
+            "{} to {}, {} bp",
+            self.numbering.number(lo),
+            self.numbering.number(hi - 1),
+            hi - lo
+        );
+        let other = &self.labels[self.compare_row];
+        let wild_type = self.compare_row == 0 && self.baseline == 0;
+        let unread = match self.unread.len() {
+            0 => String::new(),
+            1 => " 1 base unread (N).".to_string(),
+            n => format!(" {n} bases unread (N)."),
+        };
+        if self.differences.is_empty() {
+            let text = if self.unread.is_empty() {
+                format!(
+                    "Whole read ({stretch}) identical to {other}{}.",
+                    if wild_type { ": wild type" } else { "" }
+                )
+            } else {
+                format!("No difference from {other} in the read ({stretch}), but{unread}")
+            };
+            return (text, Status::WildType);
+        }
+        let n = self.differences.len();
+        let mut listed: Vec<&str> = self
+            .differences
+            .iter()
+            .take(MAX_LISTED)
+            .map(|d| d.text.as_str())
+            .collect();
+        let more = (n > MAX_LISTED).then(|| format!("and {} more", n - MAX_LISTED));
+        listed.extend(more.as_deref());
+        let status = if self.sites.iter().any(|s| s.status == Status::Resistant) {
+            Status::Resistant
+        } else {
+            Status::Variant
+        };
+        (
+            format!(
+                "Read ({stretch}) differs from {other} at {n} position{}: {}.{unread}",
+                if n == 1 { "" } else { "s" },
+                listed.join(", ")
+            ),
+            status,
+        )
     }
 }
 
@@ -627,6 +744,204 @@ fn pnca_sites(hits: &[SeqIdHit]) -> Vec<Site> {
         .collect()
 }
 
+/// Every catalogued substitution site of the top hit, whether the read reaches it or not.
+/// Indels and changes at unlisted positions are [`Site`]s, not catalogue sites.
+fn pnca_catalogue(hits: &[SeqIdHit]) -> Vec<CatalogueSite> {
+    let Some(top) = hits.first() else {
+        return Vec::new();
+    };
+    let mut sites: Vec<CatalogueSite> = top
+        .pnca_snp_calls
+        .iter()
+        .filter(|c| !c.resistance_alts.is_empty())
+        .filter_map(|c| {
+            let (label, read) = match &c.kind {
+                PncaCallKind::Nucleotide {
+                    wt_base,
+                    query_base,
+                } => (
+                    format!(
+                        "c.{}{}",
+                        pnca::ref_idx_to_nt_pos(c.ref_pos)?,
+                        *wt_base as char
+                    ),
+                    query_base.map(|b| (b as char).to_string()),
+                ),
+                PncaCallKind::Codon {
+                    codon,
+                    wt_aa,
+                    query_aa,
+                } => (format!("p.{wt_aa}{codon}"), query_aa.clone()),
+                PncaCallKind::Indel { .. } => return None,
+            };
+            let status = match (&read, is_susceptible_pnca(std::slice::from_ref(c))) {
+                (None, _) => Status::NotRead,
+                (_, Some(false)) => Status::Resistant,
+                (_, Some(true)) => Status::WildType,
+                (_, None) => Status::Variant,
+            };
+            Some(CatalogueSite {
+                start: c.ref_pos,
+                label,
+                read: read.unwrap_or_default(),
+                status,
+            })
+        })
+        .collect();
+    sites.sort_by_key(|s| s.start);
+    sites
+}
+
+/// The row other than the sample that the read differs least from. Columns the row doesn't
+/// reach count as differences, so a short row isn't preferred for being short.
+fn closest_row(model: &Model) -> usize {
+    let sample = model.labels.len() - 1;
+    let read = model.row(sample);
+    (0..sample)
+        .min_by_key(|&i| {
+            read.iter()
+                .zip(model.row(i))
+                .filter(|&(&s, &o)| s != UNCOVERED && s != o)
+                .count()
+        })
+        .unwrap_or(0)
+}
+
+/// Where `sample` differs from `other` (rows of `matrix`), and the reference indices of the
+/// sample's `N` bases. A base of `other` that isn't A, C, G or T is not compared.
+fn read_differences(
+    matrix: &Matrix,
+    sample: &[u8],
+    other: &[u8],
+    numbering: Numbering,
+) -> (Vec<Difference>, Vec<usize>) {
+    // Reference index of each column; an insertion column takes the one of the base before it.
+    let anchor: Vec<usize> = matrix
+        .ref_pos
+        .iter()
+        .scan(0, |last, p| {
+            *last = p.unwrap_or(*last);
+            Some(*last)
+        })
+        .collect();
+    let name = |p: usize| numbering.name(p);
+    let mut differences = Vec::new();
+    let mut unread = Vec::new();
+    let mut c = 0;
+    while c < matrix.len() {
+        let (s, o) = (sample[c], other[c]);
+        if s == UNCOVERED || o == UNCOVERED || s == o {
+            c += 1;
+            continue;
+        }
+        let pos = anchor[c];
+        if s == b'-' || o == b'-' {
+            let deletion = s == b'-';
+            let mut bases = String::new();
+            let mut last = pos;
+            while c < matrix.len() {
+                let (s, o) = (sample[c], other[c]);
+                if s == b'-' && o == b'-' {
+                    c += 1;
+                    continue;
+                }
+                let in_run = if deletion {
+                    s == b'-' && o != UNCOVERED
+                } else {
+                    o == b'-' && s != UNCOVERED
+                };
+                if !in_run {
+                    break;
+                }
+                bases.push(char::from(if deletion { o } else { s }));
+                last = anchor[c];
+                c += 1;
+            }
+            let (text, end) = if !deletion {
+                (
+                    format!("{}_{}ins{bases}", name(pos), name(pos + 1)),
+                    pos + 1,
+                )
+            } else if bases.len() == 1 {
+                (format!("{}del{bases}", name(pos)), pos + 1)
+            } else {
+                (format!("{}_{}del{bases}", name(pos), name(last)), last + 1)
+            };
+            differences.push(Difference {
+                start: pos,
+                end,
+                text,
+                kind: DifferenceKind::Indel,
+            });
+            continue;
+        }
+        c += 1;
+        if s == b'N' {
+            unread.push(pos);
+            continue;
+        }
+        if !b"ACGT".contains(&o) {
+            continue;
+        }
+        let mixed = !b"ACGT".contains(&s);
+        differences.push(Difference {
+            start: pos,
+            end: pos + 1,
+            text: format!(
+                "{}{}>{}{}",
+                name(pos),
+                o as char,
+                s as char,
+                if mixed { " (mixed)" } else { "" }
+            ),
+            kind: if mixed {
+                DifferenceKind::Mixed
+            } else {
+                DifferenceKind::Substitution
+            },
+        });
+    }
+    (differences, unread)
+}
+
+/// Coverage and differences of the read per annotated feature.
+fn region_summaries(model: &Model) -> Vec<RegionSummary> {
+    let (lo, hi) = model.covered;
+    model
+        .features
+        .iter()
+        .map(|f| {
+            let (from, to) = (lo.max(f.start), hi.min(f.end));
+            let read = (from < to).then_some((from, to));
+            let inside = |p: usize| (f.start..f.end).contains(&p);
+            let differences = model.differences.iter().filter(|d| inside(d.start)).count();
+            let unread = model.unread.iter().filter(|&&p| inside(p)).count();
+            let resistant = model
+                .sites
+                .iter()
+                .any(|s| s.status == Status::Resistant && s.start < f.end && f.start < s.end);
+            let status = if read.is_none() {
+                Status::NotRead
+            } else if resistant {
+                Status::Resistant
+            } else if differences > 0 {
+                Status::Variant
+            } else {
+                Status::WildType
+            };
+            RegionSummary {
+                name: f.name.clone(),
+                start: f.start,
+                end: f.end,
+                read,
+                differences,
+                unread,
+                status,
+            }
+        })
+        .collect()
+}
+
 /// Every variant, plus the catalogued codons outside the RRDR whatever they show.
 fn rpob_sites(hits: &[SeqIdHit]) -> Vec<Site> {
     let Some(top) = hits.first() else {
@@ -825,13 +1140,33 @@ pub(crate) fn build(gene: Ab1Gene, sample_label: &str, hits: &[SeqIdHit]) -> Res
             _ => 0,
         },
         no_sites_note: match gene {
-            Ab1Gene::PncA => "No change found at the pncA catalogue positions in the stretch read.",
+            Ab1Gene::PncA => {
+                "No change at any pncA catalogue site in the stretch read (all sites listed below)."
+            }
             Ab1Gene::RpoB(RpoBRegion::Ntm) | Ab1Gene::Hsp65 => {
                 "No resistance or signature positions are defined for this amplicon."
             }
             _ => "No change found at the catalogue positions in the stretch read.",
         },
+        compare_row: 0,
+        differences: Vec::new(),
+        unread: Vec::new(),
+        regions: Vec::new(),
+        catalogue: Vec::new(),
     };
     model.sites = sites(gene, &model, hits, &coords.seq);
+    model.compare_row = closest_row(&model);
+    let (differences, unread) = read_differences(
+        &model.matrix,
+        model.row(labels_len - 1),
+        model.row(model.compare_row),
+        model.numbering,
+    );
+    model.differences = differences;
+    model.unread = unread;
+    model.regions = region_summaries(&model);
+    if gene == Ab1Gene::PncA {
+        model.catalogue = pnca_catalogue(hits);
+    }
     Ok(model)
 }
