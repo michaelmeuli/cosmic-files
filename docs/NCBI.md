@@ -31,9 +31,9 @@ NCBI hosts many linked databases. The ones relevant to sequences:
 | **Nucleotide** (`nuccore`) | DNA and RNA sequences: single genes, complete genomes, draft-genome contigs | yes |
 | **SRA** (Sequence Read Archive) | Raw reads from high-throughput sequencing | no |
 | **Trace Archive** | Older raw Sanger traces | no |
-| **Assembly** / Datasets | Whole genome assemblies as units | no (cosmic-seq uses GTDB genomes) |
+| **Assembly** / Datasets | Whole genome assemblies as units | only by the reference generator `cosmic-refs` (GTDB representative genomes), never at build time or in the app |
 | **BioProject**, **BioSample** | Description of a study and of a biological sample | no |
-| **Taxonomy** | Names, ranks and the tree used to label records | indirectly, through `[Organism]` and `type_material` |
+| **Taxonomy** | Names, ranks and the tree used to label records | indirectly, through `[Organism]` and `type_material`; `cosmic-refs` reads it for the species groups |
 | **Gene**, **Protein** | Gene summaries and protein sequences | no |
 
 `build.rs` uses the E-utilities web interface: `esearch` finds records and `efetch` downloads them.

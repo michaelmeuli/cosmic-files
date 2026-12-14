@@ -140,7 +140,7 @@ rebuild. Paths are relative to `res/sequences/`.
 | `REF_PNCA` | `pnca/pnca_h37rv`, `pnca_bovis_AF2122_97`, `pnca_canettii_CIPT_140010059` (`.fasta`) | CDS + 50 bp promoter |
 | `REF_RPOB_H37RV` | `rpob/rpob_h37rv.fasta` | H37Rv Rv0667 CDS (3519 bp), coordinate system for rifampicin calls |
 | `REF_HSP65_H37RV` | `hsp65/hsp65_h37rv.fasta` | H37Rv groEL2, via `sequences.toml`; numbering of the hsp65 alignment PDFs only, not in the species pool (defined in [alignment_pdf/model.rs](../src/sequencing/alignment_pdf/model.rs)) |
-| `REF_AMPLICON_HSP65` | `references/hsp65_TB11_TB12`, `hsp65_TB11_TB12w` (`.fasta`) | GTDB (cosmic-seq) |
+| `REF_AMPLICON_HSP65` | `references/hsp65_TB11_TB12`, `hsp65_TB11_TB12w` (`.fasta`) | GTDB (`cosmic-refs`) |
 | `REF_AMPLICON_RPOB` | `references/rpoB_2573f_3337r.fasta` | GTDB |
 | `REF_AMPLICON_RPOB_RRDR` | `references/rpoB_TR1_TR2b.fasta` | GTDB |
 | `REF_AMPLICON_RPOB_5PRIME` | `references/rpoB_Tb176f_Tb176r.fasta` | GTDB |
@@ -169,7 +169,7 @@ without a named constant.
 | `DESC_ABSCESSUS` | `M. abscessus subsp. abscessus` | [mod.rs](../src/sequencing/mod.rs) | Description of erm(41) hits. |
 | `DESC_BOLLETII` | `M. abscessus subsp. bolletii` | [mod.rs](../src/sequencing/mod.rs) | Same. |
 | `DESC_MASSILIENSE` | `M. abscessus subsp. massiliense` | [mod.rs](../src/sequencing/mod.rs) | Same. A top hit with exactly this description is reported susceptible. |
-| `MYCOBACTERIUM_SYNONYMS` | `Mycobacteroides`, `Mycolicibacterium`, `Mycolicibacter`, `Mycolicibacillus` | [mod.rs](../src/sequencing/mod.rs) | Genera read as *Mycobacterium* in the species-group lookup. Keep in sync with cosmic-seq `cosmic_seq/names.py`. |
+| `MYCOBACTERIUM_SYNONYMS` | `Mycobacteroides`, `Mycolicibacterium`, `Mycolicibacter`, `Mycolicibacillus` | [names.rs](../cosmic-refs/src/names.rs) | Genera read as *Mycobacterium* in the species-group lookup. Shared with the reference generator (`cosmic_refs::names`). |
 | `UNGROUPED_16S_ACCESSIONS` | `GCF_003284975.1` | [batch.rs](../src/sequencing/batch.rs) | References whose group-named species calls (16S, rrs Mtb, rrl) get no species group (GTDB *M. europaeum_A*, see [REFERENCES.md](REFERENCES.md#species-groups-16s-rrs-mtb-and-rrl)). |
 | `M_AVIUM_TAXON` | *M. avium*, *hominissuis*, *paratuberculosis*, *silvaticum* | [mod.rs](../src/sequencing/mod.rs) | NCBI taxid 1764 (*M. avium* and its subspecies): when every tied top hit is one of them, the species call is "Mycobacterium avium" (all genes but the 16S 3′ end). |
 | `MIN_SPECIES_SPAN` | 100 | [batch.rs](../src/sequencing/batch.rs) | Reference bases (`SeqIdHit::ref_span`) a hit's alignment must cover to count for any species call and the record's identity; without such a hit the call reads `NO_SPECIES_SPAN` ("no alignment >= 100 bp"). |
