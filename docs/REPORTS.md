@@ -80,7 +80,9 @@ Two PDFs per AB1 read, in the layout of the alignments the lab exported by hand
   it, a table gives each annotated feature (e.g. pncA gene, rpoB RRDR) with the
   stretch read, the number of differences and unread bases, and a result. pncA PDFs end with
   a page of their own that lists every WHO-catalogue substitution site in a compact grid (site,
-  read allele, wt / R / variant), then the sites outside the stretch read.
+  read allele, wt / R / variant), then the sites outside the stretch read. A note under its
+  heading names the source: the WHO catalogue v2 as distributed in tbdb (Jody Phelan, author of
+  TBProfiler, which the institute's immense pipeline uses), at `pnca::CATALOGUE_TBDB_COMMIT`.
 - **`<file> alignment comparison.pdf`**: percent identity (lower left) and number of differences
   (upper right) between all rows.
 

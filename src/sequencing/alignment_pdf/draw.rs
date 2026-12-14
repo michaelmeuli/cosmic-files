@@ -251,7 +251,22 @@ fn draw_catalogue_grid(pdf: &mut Pdf, model: &Model) {
         pdf.y,
         &pdf.sans_bold,
     );
-    pdf.y += 5.0;
+    pdf.y += 4.5;
+    let source = format!(
+        "Sites: WHO catalogue of mutations in the M. tuberculosis complex, 2nd edition (2023), \
+         as distributed in tbdb (github.com/jodyphelan/tbdb, mutations.csv at {}) by Jody \
+         Phelan, author of TBProfiler (github.com/jodyphelan/TBProfiler), which the institute's \
+         immense pipeline (gitlab.uzh.ch/appliedmicrobiologyresearch/immense) uses. Every site \
+         listed is in the WHO catalogue; a few alleles at them are tbdb literature additions, \
+         graded uncertain or not associated with resistance.",
+        crate::sequencing::pnca::CATALOGUE_TBDB_COMMIT
+    );
+    for part in wrapped(&source, 190) {
+        pdf.need(3.8);
+        pdf.text(part, 7.0, MARGIN, pdf.y, &pdf.sans);
+        pdf.y += 3.4;
+    }
+    pdf.y += 2.5;
     let cell_w = (PAGE_W - 2.0 * MARGIN) / PER_LINE as f32;
     for line in read.chunks(PER_LINE) {
         pdf.need(LINE_H);
