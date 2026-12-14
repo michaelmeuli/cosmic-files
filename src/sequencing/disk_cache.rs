@@ -364,8 +364,9 @@ impl DiskCache {
 
     /// Deletes rows for files under `root` whose key isn't in `keep`, i.e. files a scan of
     /// `root` no longer found (deleted, renamed, or outside the age window). Rows outside
-    /// `root` are left alone, so one database can serve several scan directories. Returns the
-    /// number of rows deleted.
+    /// `root` are left alone, so one database can serve several scan directories. The rows are
+    /// deleted in one transaction (one sync to disk however many there are); if that fails,
+    /// none is deleted and the next scan tries again. Returns the number of rows deleted.
     pub(crate) fn prune_under(&mut self, root: &Path, keep: &HashSet<String>) -> usize {
         let stale: Vec<String> = {
             let mut stmt = match self.conn.prepare("SELECT path FROM ab1_record") {
@@ -382,17 +383,32 @@ impl DiskCache {
                 .filter(|p| Path::new(p).starts_with(root) && !keep.contains(p))
                 .collect()
         };
+        if stale.is_empty() {
+            return 0;
+        }
+        self.delete_rows(&stale).unwrap_or_else(|e| {
+            log::warn!(
+                "ab1 cache: failed to prune {} rows from {}: {e}",
+                stale.len(),
+                self.display()
+            );
+            0
+        })
+    }
+
+    /// Deletes the rows of `paths` in one transaction; rolls back, by dropping it, on any error.
+    fn delete_rows(&self, paths: &[String]) -> rusqlite::Result<usize> {
+        // Immediate: takes the write lock up front, where the busy timeout applies.
+        let tx = Transaction::new_unchecked(&self.conn, TransactionBehavior::Immediate)?;
         let mut deleted = 0;
-        for path in &stale {
-            match self
-                .conn
-                .execute("DELETE FROM ab1_record WHERE path = ?1", params![path])
-            {
-                Ok(n) => deleted += n,
-                Err(e) => log::warn!("ab1 cache: failed to prune {path}: {e}"),
+        {
+            let mut stmt = tx.prepare("DELETE FROM ab1_record WHERE path = ?1")?;
+            for path in paths {
+                deleted += stmt.execute(params![path])?;
             }
         }
-        deleted
+        tx.commit()?;
+        Ok(deleted)
     }
 
     /// The database file this cache was opened from.
@@ -623,6 +639,38 @@ mod tests {
         assert!(cache.get(&kept, 1, 1).is_some());
         assert!(cache.get(&gone, 1, 1).is_none());
         assert!(cache.get(&elsewhere, 1, 1).is_some(), "outside root");
+    }
+
+    /// A prune that can't commit deletes nothing (all rows go in one transaction), and the next
+    /// one deletes them all.
+    #[test]
+    fn busy_prune_deletes_nothing_and_is_redone() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("c.sqlite");
+        let mut cache = DiskCache::open(&path).unwrap();
+        cache.conn.busy_timeout(Duration::from_millis(50)).unwrap();
+        let root = dir.path().join("scan");
+        let keys: Vec<String> = (0..3)
+            .map(|i| root.join(format!("{i}.ab1")).to_string_lossy().into_owned())
+            .collect();
+        for key in &keys {
+            cache.put(key, 1, 1, &record("x"));
+        }
+
+        // A read transaction keeps the shared lock, so the commit can't get the exclusive one.
+        let reader = Connection::open(&path).unwrap();
+        reader.execute_batch("BEGIN").unwrap();
+        let rows: i64 = reader
+            .query_row("SELECT COUNT(*) FROM ab1_record", [], |r| r.get(0))
+            .unwrap();
+        assert_eq!(rows, 3);
+        assert_eq!(cache.prune_under(&root, &HashSet::new()), 0);
+        assert!(cache.conn.is_autocommit(), "rolled back");
+        assert!(keys.iter().all(|k| cache.get(k, 1, 1).is_some()));
+        reader.execute_batch("COMMIT").unwrap();
+
+        assert_eq!(cache.prune_under(&root, &HashSet::new()), 3);
+        assert!(keys.iter().all(|k| cache.get(k, 1, 1).is_none()));
     }
 
     #[test]
