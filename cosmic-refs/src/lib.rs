@@ -6,8 +6,10 @@
 //! The inputs are in `cosmic-refs/data/` ([`Inputs::load`]). The default features have no network
 //! access, so that the app can share this crate's code (species names, primer table).
 
+pub mod amplicons;
 pub mod export;
 pub mod fasta;
+pub mod homology;
 pub mod insilico;
 pub mod iupac;
 pub mod names;
@@ -45,6 +47,9 @@ pub enum Error {
     /// A check of the export failed (messages as in cosmic-seq step 05).
     #[error("{0}")]
     Export(String),
+    /// A genome or the amplicon run failed (download, cache, transient errors).
+    #[error("{0}")]
+    Amplicons(String),
     #[error("{file}:{line}: {message}")]
     Curated {
         file: String,

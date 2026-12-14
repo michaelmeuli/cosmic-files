@@ -3,12 +3,15 @@
 //! Requests carry no personal data: the User-Agent is `cosmic-refs/<version>`, and an optional
 //! API key is read from the environment variable `NCBI_API_KEY` (sent as the `api-key` header).
 //! Requests are spaced to stay within NCBI's rate limits (about 3 per second without a key, 10
-//! with one), and failed requests are retried with a growing pause.
+//! with one), also across threads, and failed requests are retried with a growing pause.
 
 use std::fmt::Write as _;
+use std::io::Read as _;
 use std::path::{Path, PathBuf};
+use std::sync::{Mutex, PoisonError};
 use std::time::{Duration, Instant};
 
+use crate::amplicons::GenomeSource;
 use crate::species_groups::{Edges, Level, Taxonomy, parse_answer};
 use crate::{Error, Result};
 
@@ -16,14 +19,19 @@ pub const API: &str = "https://api.ncbi.nlm.nih.gov/datasets/v2";
 pub const USER_AGENT: &str = concat!("cosmic-refs/", env!("CARGO_PKG_VERSION"));
 /// Attempts per request; attempt `n` that fails waits `5 n` seconds before the next.
 pub const RETRIES: u32 = 3;
-const TIMEOUT: Duration = Duration::from_mins(1);
+const CONNECT_TIMEOUT: Duration = Duration::from_secs(30);
+/// Longest pause between two reads of an answer (no limit on the whole download: genome zips
+/// are large).
+const READ_TIMEOUT: Duration = Duration::from_mins(1);
+/// Largest answer read (a genome zip is a few MB).
+const MAX_BODY: u64 = 1 << 30;
 
-/// A throttled HTTP client for the Datasets API.
+/// A throttled HTTP client for the Datasets API; shared by the download threads.
 pub struct Client {
     agent: ureq::Agent,
     api_key: Option<String>,
     interval: Duration,
-    last: Option<Instant>,
+    last: Mutex<Option<Instant>>,
 }
 
 impl Default for Client {
@@ -42,14 +50,15 @@ impl Client {
             .filter(|key| !key.is_empty());
         let interval = Duration::from_millis(if api_key.is_some() { 110 } else { 350 });
         let agent = ureq::AgentBuilder::new()
-            .timeout(TIMEOUT)
+            .timeout_connect(CONNECT_TIMEOUT)
+            .timeout_read(READ_TIMEOUT)
             .user_agent(USER_AGENT)
             .build();
         Self {
             agent,
             api_key,
             interval,
-            last: None,
+            last: Mutex::new(None),
         }
     }
 
@@ -58,60 +67,189 @@ impl Client {
         self.api_key.is_some()
     }
 
-    fn wait_turn(&mut self) {
-        if let Some(last) = self.last {
-            let next = last + self.interval;
+    /// Waits until `interval` has passed since the previous request of any thread.
+    fn wait_turn(&self) {
+        let mut last = self.last.lock().unwrap_or_else(PoisonError::into_inner);
+        if let Some(previous) = *last {
+            let next = previous + self.interval;
             let now = Instant::now();
             if next > now {
                 std::thread::sleep(next - now);
             }
         }
-        self.last = Some(Instant::now());
+        *last = Some(Instant::now());
     }
 
-    fn get_once(&mut self, url: &str) -> std::result::Result<String, String> {
+    /// One GET; `Ok(None)` if NCBI answers that the resource doesn't exist (400, 404, 410).
+    fn request(
+        &self,
+        url: &str,
+        accept: &str,
+    ) -> std::result::Result<Option<ureq::Response>, String> {
         self.wait_turn();
-        let mut request = self.agent.get(url).set("Accept", "application/json");
+        let mut request = self.agent.get(url).set("Accept", accept);
         if let Some(key) = &self.api_key {
             request = request.set("api-key", key);
         }
-        let response = request.call().map_err(|error| error.to_string())?;
-        response.into_string().map_err(|error| error.to_string())
+        match request.call() {
+            Ok(response) => Ok(Some(response)),
+            Err(ureq::Error::Status(400 | 404 | 410, _)) => Ok(None),
+            Err(error) => Err(error.to_string()),
+        }
     }
 
-    /// GET `url` as text; `check` validates the body (a failure is retried like a network
-    /// error, as cosmic-seq retries a JSON decode error).
-    ///
-    /// # Errors
-    ///
-    /// [`Error::Http`] after [`RETRIES`] failed attempts.
-    pub fn get_text<T>(
-        &mut self,
+    /// Runs `attempt` up to [`RETRIES`] times, pausing `5 n` seconds after failure `n`.
+    fn retrying<T>(
         url: &str,
-        check: impl Fn(&str) -> Result<T>,
-    ) -> Result<(String, T)> {
-        let mut attempt = 1;
+        mut attempt: impl FnMut() -> std::result::Result<T, String>,
+    ) -> Result<T> {
+        let mut n = 1;
         loop {
-            let outcome = self.get_once(url).and_then(|text| {
-                check(&text)
-                    .map(|value| (text, value))
-                    .map_err(|e| e.to_string())
-            });
-            match outcome {
+            match attempt() {
                 Ok(ok) => return Ok(ok),
-                Err(message) if attempt == RETRIES => {
+                Err(message) if n == RETRIES => {
                     return Err(Error::Http {
                         url: url.to_owned(),
                         message,
                     });
                 }
                 Err(message) => {
-                    eprintln!("  {url}: {message}; retry {attempt}/{}", RETRIES - 1);
-                    std::thread::sleep(Duration::from_secs(5 * u64::from(attempt)));
-                    attempt += 1;
+                    eprintln!("  {url}: {message}; retry {n}/{}", RETRIES - 1);
+                    std::thread::sleep(Duration::from_secs(5 * u64::from(n)));
+                    n += 1;
                 }
             }
         }
+    }
+
+    /// GET `url` as text; `check` validates the body (a failure is retried like a network
+    /// error, as cosmic-seq retries a JSON decode error). A missing resource is retried too.
+    ///
+    /// # Errors
+    ///
+    /// [`Error::Http`] after [`RETRIES`] failed attempts.
+    pub fn get_text<T>(&self, url: &str, check: impl Fn(&str) -> Result<T>) -> Result<(String, T)> {
+        Self::retrying(url, || {
+            let response = self
+                .request(url, "application/json")?
+                .ok_or_else(|| "not found".to_owned())?;
+            let text = response.into_string().map_err(|error| error.to_string())?;
+            check(&text)
+                .map(|value| (text, value))
+                .map_err(|error| error.to_string())
+        })
+    }
+
+    /// GET `url` as bytes, read by `check` (a failure is retried like a network error);
+    /// `Ok(None)` if the resource doesn't exist (not retried).
+    ///
+    /// # Errors
+    ///
+    /// [`Error::Http`] after [`RETRIES`] failed attempts.
+    pub fn get_bytes<T>(
+        &self,
+        url: &str,
+        accept: &str,
+        check: impl Fn(Vec<u8>) -> Result<T>,
+    ) -> Result<Option<T>> {
+        Self::retrying(url, || {
+            let Some(response) = self.request(url, accept)? else {
+                return Ok(None);
+            };
+            let mut body = Vec::new();
+            response
+                .into_reader()
+                .take(MAX_BODY)
+                .read_to_end(&mut body)
+                .map_err(|error| error.to_string())?;
+            check(body).map(Some).map_err(|error| error.to_string())
+        })
+    }
+}
+
+/// `true` for an NCBI assembly accession (`GCF_000195955.2`): safe in URLs and file names.
+#[must_use]
+pub fn is_assembly_accession(accession: &str) -> bool {
+    let Some((prefix, rest)) = accession.split_once('_') else {
+        return false;
+    };
+    let Some((number, version)) = rest.split_once('.') else {
+        return false;
+    };
+    matches!(prefix, "GCF" | "GCA")
+        && number.len() == 9
+        && number.bytes().all(|b| b.is_ascii_digit())
+        && !version.is_empty()
+        && version.bytes().all(|b| b.is_ascii_digit())
+}
+
+/// The genome FASTA in an NCBI datasets zip: the first `ncbi_dataset/data/<accession>/*_genomic.fna`
+/// by name; `Ok(None)` if the zip has none (NCBI has no FASTA for the accession).
+///
+/// # Errors
+///
+/// `zip` is not a readable zip file.
+pub fn genome_from_zip(zip: &[u8], accession: &str) -> Result<Option<Vec<u8>>> {
+    let bad = |message: String| Error::Amplicons(format!("{accession}: {message}"));
+    let mut archive = zip::ZipArchive::new(std::io::Cursor::new(zip))
+        .map_err(|error| bad(format!("not a zip file: {error}")))?;
+    let dir = format!("ncbi_dataset/data/{accession}/");
+    let mut names: Vec<String> = archive
+        .file_names()
+        .filter_map(|name| name.ok().map(std::borrow::Cow::into_owned))
+        .filter(|name| {
+            name.strip_prefix(&dir)
+                .is_some_and(|file| !file.contains('/') && file.ends_with("_genomic.fna"))
+        })
+        .collect();
+    names.sort();
+    let Some(name) = names.first() else {
+        return Ok(None);
+    };
+    let mut file = archive
+        .by_name(name)
+        .map_err(|error| bad(format!("{name}: {error}")))?;
+    let mut fasta = Vec::new();
+    file.read_to_end(&mut fasta)
+        .map_err(|error| bad(format!("{name}: {error}")))?;
+    Ok(Some(fasta))
+}
+
+/// Genomes downloaded from NCBI Datasets, one zip per accession, read in memory. With `keep`,
+/// the zips are stored there as `<accession>.zip` and read from there by later runs.
+pub struct NcbiGenomes {
+    pub client: Client,
+    pub keep: Option<PathBuf>,
+}
+
+impl GenomeSource for NcbiGenomes {
+    fn fasta(&self, accession: &str) -> Result<Option<Vec<u8>>> {
+        if !is_assembly_accession(accession) {
+            return Err(Error::Amplicons(format!(
+                "{accession:?} is not an NCBI assembly accession"
+            )));
+        }
+        let kept = self
+            .keep
+            .as_ref()
+            .map(|dir| dir.join(format!("{accession}.zip")));
+        if let Some(path) = &kept
+            && let Ok(zip) = std::fs::read(path)
+            && let Ok(fasta) = genome_from_zip(&zip, accession)
+        {
+            return Ok(fasta);
+        }
+        let url = format!(
+            "{API}/genome/accession/{accession}/download?include_annotation_type=GENOME_FASTA"
+        );
+        let found = self.client.get_bytes(&url, "application/zip", |zip| {
+            let fasta = genome_from_zip(&zip, accession)?;
+            if let Some(path) = &kept {
+                crate::tsv::write_atomic(path, &zip)?;
+            }
+            Ok(fasta)
+        })?;
+        Ok(found.flatten())
     }
 }
 

@@ -1,14 +1,16 @@
 //! `cosmic-refs`: builds `res/sequences/references/` from `cosmic-refs/data/`.
 //!
-//! `check`, `species-groups` and `export` work; `amplicons` comes with phase 4 of
-//! `docs/COSMIC_REFS_PLAN.md`.
+//! See `docs/COSMIC_REFS_PLAN.md` and `cosmic-refs --help`.
 
+use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
+use std::time::Instant;
 
+use cosmic_refs::amplicons::{self, GenomeSource, LocalGenomes, Run, Settings};
 use cosmic_refs::export::{self, Export, Manifest};
 use cosmic_refs::species_groups::{self, MYCOBACTERIACEAE_TAXID, RawDir, SpeciesGroups};
-use cosmic_refs::{Inputs, tables};
+use cosmic_refs::{Genome, Inputs, tables};
 
 const USAGE: &str = "usage: cosmic-refs <command> [options]
 
@@ -16,7 +18,8 @@ commands:
   check           read and check the inputs
   species-groups  NCBI taxonomy + curated table -> WORK/species_groups/{species_groups,groups}.tsv
                   (NCBI answers saved to WORK/species_groups/raw/)
-  amplicons       in-silico PCR on the GTDB representatives (not yet implemented)
+  amplicons       in-silico PCR on the GTDB representatives and extra genomes (downloaded from
+                  NCBI) -> WORK/references/{fasta/,amplicons.tsv,coverage.tsv,missing_genomes.tsv}
   export          write the bundle (FASTAs, species_groups.tsv, primers.tsv, MANIFEST.txt) to OUT
   all             species-groups, amplicons and export
 
@@ -25,11 +28,24 @@ options:
   --work DIR             intermediate outputs (default: the crate's work/)
   --from-raw DIR         species-groups: read saved NCBI answers from DIR instead of asking NCBI
   --family-taxid N       species-groups: the family to search for groups (default 1762)
+  --accession ACC[,ACC]  amplicons: only these genomes (repeatable; not with `all`)
+  --limit N              amplicons: only the first N genomes (not with `all`)
+  --jobs N               amplicons: genomes in parallel (default: one per core)
+  --cache FILE           amplicons: finished genomes (default: <user cache dir>/cosmic-refs/per_genome.jsonl)
+  --no-cache             amplicons: no cache
+  --fresh                amplicons: ignore and overwrite the cache
+  --retry-unavailable    amplicons: also try the genomes of unavailable_accessions.txt (a full run
+                         then drops those that now have a FASTA from the file)
+  --genomes DIR          amplicons: read genomes from DIR/<accession>/*_genomic.fna, not from NCBI
+  --keep-genomes DIR     amplicons: store the downloaded zips in DIR (and reuse them)
   --fasta DIR            export: amplicon FASTAs (default: WORK/references/fasta)
   --species-groups FILE  export: species_groups.tsv (default: WORK/species_groups/species_groups.tsv)
   --out DIR              export: the bundle (default: res/sequences/references/ of this repository)
-  --dry-run              export: only report what would change";
+  --dry-run              export: only report what would change
 
+NCBI requests carry no personal data; set NCBI_API_KEY for higher rate limits.";
+
+#[allow(clippy::struct_excessive_bools)] // Command-line flags.
 struct Args {
     command: String,
     /// The arguments as given, for MANIFEST.txt.
@@ -42,6 +58,29 @@ struct Args {
     species_groups: Option<PathBuf>,
     out: PathBuf,
     dry_run: bool,
+    accessions: Vec<String>,
+    limit: Option<usize>,
+    jobs: Option<usize>,
+    cache: Option<PathBuf>,
+    no_cache: bool,
+    fresh: bool,
+    retry_unavailable: bool,
+    genomes: Option<PathBuf>,
+    keep_genomes: Option<PathBuf>,
+}
+
+impl Args {
+    /// `--accession` or `--limit`: a run on part of the genomes.
+    fn partial(&self) -> bool {
+        !self.accessions.is_empty() || self.limit.is_some()
+    }
+}
+
+fn number(name: &str, text: &str) -> Result<usize, String> {
+    text.parse()
+        .ok()
+        .filter(|&n| n > 0)
+        .ok_or(format!("{name} {text:?} is no positive number"))
 }
 
 /// The repository root (the crate is one of its workspace members).
@@ -65,6 +104,15 @@ fn parse_args() -> Result<Option<Args>, String> {
         species_groups: None,
         out: repo().join("res/sequences/references"),
         dry_run: false,
+        accessions: Vec::new(),
+        limit: None,
+        jobs: None,
+        cache: None,
+        no_cache: false,
+        fresh: false,
+        retry_unavailable: false,
+        genomes: None,
+        keep_genomes: None,
     };
     while let Some(arg) = args.next() {
         let mut value = |name: &str| args.next().ok_or(format!("{name} needs a value"));
@@ -77,6 +125,21 @@ fn parse_args() -> Result<Option<Args>, String> {
             "--species-groups" => parsed.species_groups = Some(value("--species-groups")?.into()),
             "--out" => parsed.out = value("--out")?.into(),
             "--dry-run" => parsed.dry_run = true,
+            "--accession" => parsed.accessions.extend(
+                value("--accession")?
+                    .split(',')
+                    .map(str::trim)
+                    .filter(|a| !a.is_empty())
+                    .map(str::to_owned),
+            ),
+            "--limit" => parsed.limit = Some(number("--limit", &value("--limit")?)?),
+            "--jobs" => parsed.jobs = Some(number("--jobs", &value("--jobs")?)?),
+            "--cache" => parsed.cache = Some(value("--cache")?.into()),
+            "--no-cache" => parsed.no_cache = true,
+            "--fresh" => parsed.fresh = true,
+            "--retry-unavailable" => parsed.retry_unavailable = true,
+            "--genomes" => parsed.genomes = Some(value("--genomes")?.into()),
+            "--keep-genomes" => parsed.keep_genomes = Some(value("--keep-genomes")?.into()),
             "--family-taxid" => {
                 let text = value("--family-taxid")?;
                 parsed.family_taxid = text
@@ -95,6 +158,12 @@ fn parse_args() -> Result<Option<Args>, String> {
         "check" | "species-groups" | "amplicons" | "export" | "all"
     ) {
         return Err(format!("unknown command {:?}", parsed.command));
+    }
+    if parsed.command == "all" && parsed.partial() {
+        return Err("`all` runs on every genome: no --accession or --limit".to_owned());
+    }
+    if parsed.genomes.is_some() && parsed.keep_genomes.is_some() {
+        return Err("--genomes and --keep-genomes exclude each other".to_owned());
     }
     Ok(Some(parsed))
 }
@@ -149,15 +218,216 @@ fn run(args: &Args) -> Result<(), String> {
             Ok(())
         }
         "species-groups" => run_species_groups(args).map(|_| ()),
+        "amplicons" => run_amplicons(args, &inputs),
         "export" => run_export(args, &inputs),
         "all" => {
             run_species_groups(args)?;
-            Err("`amplicons` is not implemented yet (see docs/COSMIC_REFS_PLAN.md)".to_owned())
+            run_amplicons(args, &inputs)?;
+            run_export(args, &inputs)
         }
-        other => Err(format!(
-            "`{other}` is not implemented yet (see docs/COSMIC_REFS_PLAN.md)"
-        )),
+        other => Err(format!("unknown command {other:?}")),
     }
+}
+
+/// The genomes of the run: all, or those of `--accession` (in table order), the first
+/// `--limit`.
+fn selected_genomes(args: &Args, inputs: &Inputs) -> Result<Vec<Genome>, String> {
+    let mut genomes = inputs.genomes.clone();
+    if !args.accessions.is_empty() {
+        let known: HashSet<&str> = genomes.iter().map(|g| g.accession.as_str()).collect();
+        let unknown: Vec<&str> = args
+            .accessions
+            .iter()
+            .map(String::as_str)
+            .filter(|a| !known.contains(a))
+            .collect();
+        if !unknown.is_empty() {
+            return Err(format!("not in the genome tables: {}", unknown.join(", ")));
+        }
+        let wanted: HashSet<&str> = args.accessions.iter().map(String::as_str).collect();
+        genomes.retain(|g| wanted.contains(g.accession.as_str()));
+    }
+    if let Some(limit) = args.limit {
+        genomes.truncate(limit);
+    }
+    Ok(genomes)
+}
+
+fn cache_path(args: &Args) -> Result<Option<PathBuf>, String> {
+    if args.no_cache {
+        return Ok(None);
+    }
+    if let Some(path) = &args.cache {
+        return Ok(Some(path.clone()));
+    }
+    default_cache().map(Some)
+}
+
+fn default_cache() -> Result<PathBuf, String> {
+    dirs::cache_dir()
+        .map(|dir| dir.join("cosmic-refs").join("per_genome.jsonl"))
+        .ok_or_else(|| "no user cache directory: use --cache FILE or --no-cache".to_owned())
+}
+
+fn run_amplicons(args: &Args, inputs: &Inputs) -> Result<(), String> {
+    let started = Instant::now();
+    let genomes = selected_genomes(args, inputs)?;
+    let cache = cache_path(args)?;
+    let skip: HashSet<String> = if args.retry_unavailable {
+        HashSet::new()
+    } else {
+        inputs.unavailable.iter().cloned().collect()
+    };
+    let source = genome_source(args)?;
+    println!(
+        "cache: {}",
+        cache
+            .as_ref()
+            .map_or_else(|| "none".to_owned(), |p| p.display().to_string())
+    );
+    let outcome = amplicons::run(
+        &Run {
+            primers: &inputs.primers,
+            amplicons: &inputs.amplicons,
+            genomes: &genomes,
+            settings: Settings::default(),
+            cache,
+            fresh: args.fresh,
+            skip,
+            jobs: args.jobs,
+        },
+        source.as_ref(),
+        &|line| println!("{line}"),
+    )
+    .map_err(|e| e.to_string())?;
+    println!(
+        "{} genomes: {} from the cache, {} computed, {} missing ({:.0} s)",
+        genomes.len(),
+        outcome.cached,
+        outcome.computed,
+        outcome.missing.len(),
+        started.elapsed().as_secs_f64()
+    );
+    let failed: Vec<&amplicons::Missing> =
+        outcome.missing.iter().filter(|m| !m.unavailable).collect();
+    for missing in &outcome.missing {
+        let kind = if missing.unavailable {
+            "unavailable"
+        } else {
+            "failed"
+        };
+        eprintln!(
+            "{kind}: {} ({}): {}",
+            missing.genome.accession, missing.genome.species, missing.reason
+        );
+    }
+    if !failed.is_empty() {
+        return Err(format!(
+            "{} genomes could not be fetched; nothing written. Run again: finished genomes are \
+             cached",
+            failed.len()
+        ));
+    }
+    if !args.partial() {
+        update_unavailable(args, inputs, &outcome.missing)?;
+    }
+    let missing: Vec<Genome> = outcome.missing.iter().map(|m| m.genome.clone()).collect();
+    let tables = amplicons::tables(&inputs.amplicons, &genomes, &outcome.records, &missing);
+    let out = args.work.join("references");
+    tables.write(&out).map_err(|e| e.to_string())?;
+    println!(
+        "{} records in {} FASTAs written to {}{}",
+        tables.n_records,
+        tables.fastas.len(),
+        out.display(),
+        if args.partial() {
+            " (part of the genomes only: not for export)"
+        } else {
+            ""
+        }
+    );
+    Ok(())
+}
+
+/// Full runs: adds genomes without a FASTA to `unavailable_accessions.txt` and, with
+/// `--retry-unavailable`, drops listed genomes that now have one. Accessions that are not in
+/// the genome tables stay.
+fn update_unavailable(
+    args: &Args,
+    inputs: &Inputs,
+    missing: &[amplicons::Missing],
+) -> Result<(), String> {
+    let in_tables: HashSet<&str> = inputs
+        .genomes
+        .iter()
+        .map(|g| g.accession.as_str())
+        .collect();
+    let now: HashSet<&str> = missing
+        .iter()
+        .map(|m| m.genome.accession.as_str())
+        .collect();
+    let mut list: Vec<&str> = inputs
+        .unavailable
+        .iter()
+        .map(String::as_str)
+        .filter(|a| !args.retry_unavailable || !in_tables.contains(a) || now.contains(a))
+        .chain(now.iter().copied())
+        .collect();
+    list.sort_unstable();
+    list.dedup();
+    let mut before: Vec<&str> = inputs.unavailable.iter().map(String::as_str).collect();
+    before.sort_unstable();
+    before.dedup();
+    if list == before {
+        return Ok(());
+    }
+    let path = args.data.join(tables::UNAVAILABLE_ACCESSIONS_TXT);
+    let mut text = list.join("\n");
+    text.push('\n');
+    std::fs::write(&path, text).map_err(|e| format!("{}: {e}", path.display()))?;
+    println!(
+        "{} updated: {} accessions (was {})",
+        path.display(),
+        list.len(),
+        before.len()
+    );
+    Ok(())
+}
+
+fn genome_source(args: &Args) -> Result<Box<dyn GenomeSource>, String> {
+    if let Some(dir) = &args.genomes {
+        return Ok(Box::new(LocalGenomes(dir.clone())));
+    }
+    ncbi_genomes(args)
+}
+
+#[cfg(feature = "fetch")]
+#[allow(clippy::unnecessary_wraps)] // Same signature as the version without `fetch`.
+fn ncbi_genomes(args: &Args) -> Result<Box<dyn GenomeSource>, String> {
+    use cosmic_refs::ncbi::{Client, NcbiGenomes};
+    let client = Client::new();
+    if let Some(dir) = &args.keep_genomes {
+        std::fs::create_dir_all(dir).map_err(|e| format!("{}: {e}", dir.display()))?;
+    }
+    println!(
+        "genomes from NCBI ({}API key){}",
+        if client.has_api_key() { "" } else { "no " },
+        args.keep_genomes
+            .as_ref()
+            .map_or_else(String::new, |d| format!(", zips kept in {}", d.display()))
+    );
+    Ok(Box::new(NcbiGenomes {
+        client,
+        keep: args.keep_genomes.clone(),
+    }))
+}
+
+#[cfg(not(feature = "fetch"))]
+fn ncbi_genomes(_: &Args) -> Result<Box<dyn GenomeSource>, String> {
+    Err(
+        "built without feature `fetch`: use --genomes DIR or build with --features fetch"
+            .to_owned(),
+    )
 }
 
 fn run_species_groups(args: &Args) -> Result<SpeciesGroups, String> {

@@ -207,6 +207,22 @@ Order of work:
   records match both primer ends (as in the cosmic-seq run). Mentions of the sync script updated in CLAUDE.md,
   docs/MAINTENANCE.md, REFERENCES.md, SEQUENCING_CONSTANTS.md, SUSCEPTIBILITY_REPORT.md and `sequencing/mod.rs` (the
   "groups are edited in cosmic-seq" lines too, since they had become wrong). The rest of the cosmic-seq wording is phase 6.
-- [ ] 4 in-silico PCR + homology + genome download (full run identical)
+- [x] 4 in-silico PCR + homology + genome download (full run identical). Done 2026-12-14: `insilico.rs` (bit-parallel
+  shift-add matcher for primers up to 32 nt with up to 7 mismatches, else a scan; a randomized test checks both agree),
+  `homology.rs` (seeds, anchor alignment, banded edit distance as in cosmic-seq `homology.py`), `amplicons.rs` (per-genome
+  records, JSON-lines cache keyed by FNV-1a of primers, pairings, fallbacks, H37Rv templates, limits and
+  `HOMOLOGY_VERSION`; rayon over genomes; tables), `ncbi.rs` (`NcbiGenomes`: Datasets zip read in memory, 400/404/410 or
+  a zip without `*_genomic.fna` = unavailable, other failures retried; one throttle shared by all threads; connect/read
+  timeouts). `cosmic-refs amplicons [--accession ACC,..] [--limit N] [--jobs N] [--cache FILE | --no-cache] [--fresh]
+  [--retry-unavailable] [--genomes DIR | --keep-genomes DIR]` writes `work/references/`; it writes nothing if a genome
+  failed transiently (rerun resumes from the cache), and a full run adds new unavailable genomes to
+  `unavailable_accessions.txt` (with `--retry-unavailable` it also drops those that now have a FASTA). `all` runs
+  species-groups, amplicons and export and refuses `--accession`/`--limit`. Ignored network test `tests/amplicons.rs`
+  (H37Rv, 16S homology on three copies, homology on the minus strand, a four-copy 16S, hsp65 next to groEL1, a GCA
+  genome, both extra genomes) equals the golden rows. Full run (Windows, NCBI API key, default jobs): 1,813 genomes
+  downloaded and computed in 610 s, peak working set 288 MB, 13 transient download errors all recovered by retries;
+  `amplicons.tsv`, `coverage.tsv`, `missing_genomes.tsv` identical to the golden, all 59 FASTAs identical to
+  `res/sequences/references/`, `export --dry-run` changes nothing. No differences caused by NCBI.
+
 - [ ] 5 app uses the crate's shared code
 - [ ] 6 docs, Windows CI, cosmic-seq retirement handed back to the cluster side

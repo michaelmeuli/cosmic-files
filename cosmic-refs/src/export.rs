@@ -552,7 +552,7 @@ pub fn export(inputs: &Inputs, export: &Export) -> Result<Report> {
     report.warnings.append(&mut warnings);
 
     if !export.dry_run {
-        crate::tsv::write_atomic(&export.out.join("MANIFEST.txt"), &export.manifest.render())?;
+        crate::tsv::write_atomic(&export.out.join("MANIFEST.txt"), export.manifest.render())?;
     }
     report.files.push(format!(
         "{} FASTA ({n_records} records), species_groups.tsv ({n_species} species), primers.tsv ({} primers); \
