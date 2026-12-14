@@ -191,6 +191,14 @@ fn marker_part(stem: &str, lab_span: Option<Range<usize>>) -> String {
     if let Some(span) = lab_span {
         s.replace_range(span, " ");
     }
+    if let Some(cut) = run_suffix_start(&s) {
+        s.truncate(cut);
+    }
+    s.replace("_peaktraced", " ")
+}
+
+/// Byte offset of the run suffix (`_YYYY-MM-DD…` or ` YYYY-MM-DD…`) in a file stem, if any.
+fn run_suffix_start(s: &str) -> Option<usize> {
     let b = s.as_bytes();
     let is_date = |i: usize| {
         let d = |j: usize| b.get(i + j).is_some_and(u8::is_ascii_digit);
@@ -200,10 +208,166 @@ fn marker_part(stem: &str, lab_span: Option<Range<usize>>) -> String {
             && b.get(i + 7) == Some(&b'-')
             && (8..10).all(d)
     };
-    if let Some(cut) = (0..b.len()).find(|&i| matches!(b[i], b'_' | b' ') && is_date(i + 1)) {
-        s.truncate(cut);
+    (0..b.len()).find(|&i| matches!(b[i], b'_' | b' ') && is_date(i + 1))
+}
+
+/// Which strand a sequencing primer reads.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum PrimerDirection {
+    Forward,
+    Reverse,
+}
+
+/// The primer an AB1 read was sequenced with, as far as its file name tells.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Primer {
+    /// The lab's name of a known primer (cosmic-seq `PRIMERS.md`), or the primer part of the
+    /// file name as written.
+    pub name: String,
+    pub direction: Option<PrimerDirection>,
+}
+
+impl std::fmt::Display for Primer {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(&self.name)?;
+        match self.direction {
+            Some(PrimerDirection::Forward) => f.write_str(" (forward)"),
+            Some(PrimerDirection::Reverse) => f.write_str(" (reverse)"),
+            None => Ok(()),
+        }
     }
-    s.replace("_peaktraced", " ")
+}
+
+/// A known sequencing primer: its spellings in the compacted marker part (lowercase
+/// alphanumerics only), the lab's name and the direction.
+type KnownPrimer = (
+    &'static [&'static str],
+    &'static str,
+    Option<PrimerDirection>,
+);
+
+/// The lab's sequencing primers (cosmic-seq `PRIMERS.md`).
+const KNOWN_PRIMERS: &[KnownPrimer] = {
+    use PrimerDirection::{Forward as F, Reverse as R};
+    &[
+        (&["erm41f2"], "erm41f2", Some(F)),
+        (&["erm41r2"], "erm41r2", Some(R)),
+        (&["erm41f"], "erm41f", Some(F)),
+        (&["erm41r"], "erm41r", Some(R)),
+        (&["ermprom"], "ermprom", None),
+        (&["tb11"], "TB-11", Some(F)),
+        (&["tb12w"], "TB-12w", Some(R)),
+        (&["tb12"], "TB-12", Some(R)),
+        (&["2573f"], "rpoB-2573f", Some(F)),
+        (&["3337r"], "rpoB-3337r", Some(R)),
+        (&["tr1"], "TR1", Some(F)),
+        (&["tr2b"], "TR2b", Some(R)),
+        (&["tb176f"], "Tb176-f", Some(F)),
+        (&["tb176r"], "Tb176-r", Some(R)),
+        (&["rpobf1"], "rpoB-F1", Some(F)),
+        (&["rpobf2"], "rpoB-F2", Some(F)),
+        (&["rpobr2"], "rpoB-R2", Some(R)),
+        (&["mbak14"], "Mbak14", None),
+        (&["mbak283f"], "Mbak283f", Some(F)),
+        (&["mbak259r"], "Mbak259r", Some(R)),
+        (&["mbak264r"], "Mbak264r", Some(R)),
+        (&["1098s"], "Bact-1098s", Some(F)),
+        (&["1525a"], "Bact-1525a", Some(R)),
+        (&["mclr19f", "mcrl19f"], "MCLR 19F", Some(F)),
+        (&["mclr21r", "mcrl21r"], "MCLR 21R", Some(R)),
+        (&["sp1f"], "SP1 F", Some(F)),
+        (&["sp2r"], "SP2 R mod", Some(R)),
+        (&["pncaberfw", "pncaberfor"], "pncA-Ber-fw", Some(F)),
+        (&["pncaberrv", "pncaberrev"], "pncA-Ber-rv", Some(R)),
+    ]
+};
+
+/// The primer named in an AB1 file name. A known primer ([`KNOWN_PRIMERS`]; the one ending
+/// last in the name wins, as the primer ends Microsynth names) is given by the lab's name;
+/// otherwise the text after the last `_` of the name (without lab number and run suffix) is
+/// taken as written. `None` if the name has no such part.
+pub fn primer_from_filename(name: &str) -> Option<Primer> {
+    let stem = Path::new(name)
+        .file_stem()
+        .and_then(|s| s.to_str())
+        .unwrap_or(name);
+    let lab_span = find_lab_number(stem).map(|(_, span)| span);
+    let marker = marker_part(stem, lab_span.clone());
+    known_primer(&marker).or_else(|| primer_as_written(stem, lab_span))
+}
+
+fn known_primer(marker: &str) -> Option<Primer> {
+    // #289 / #261 (Mtb rrs): only as a token of its own, as other numbers are common.
+    let toks = tokens(marker);
+    for num in ["289", "261"] {
+        if toks
+            .iter()
+            .any(|t| t == num || t.strip_prefix("rrs") == Some(num))
+        {
+            return Some(Primer {
+                name: format!("#{num}"),
+                direction: None,
+            });
+        }
+    }
+    let compact: String = marker.chars().filter(char::is_ascii_alphanumeric).collect();
+    let b = compact.as_bytes();
+    // (end, length, name, direction) of the match ending last, the longer one on a tie.
+    let mut best: Option<(usize, usize, &str, Option<PrimerDirection>)> = None;
+    for &(spellings, name, direction) in KNOWN_PRIMERS {
+        for pat in spellings {
+            let ends_in_digit = pat.as_bytes().last().is_some_and(u8::is_ascii_digit);
+            for (i, _) in compact.match_indices(pat) {
+                let end = i + pat.len();
+                // `tr1` must not match `tr12`, `rpobf1` not `rpobf10`.
+                if ends_in_digit && b.get(end).is_some_and(u8::is_ascii_digit) {
+                    continue;
+                }
+                if best.is_none_or(|(e, l, ..)| (end, pat.len()) > (e, l)) {
+                    best = Some((end, pat.len(), name, direction));
+                }
+            }
+        }
+    }
+    best.map(|(_, _, name, direction)| Primer {
+        name: name.to_string(),
+        direction,
+    })
+}
+
+/// The text after the last `_` of the stem, without run suffix and `_Peaktraced`, if it lies
+/// after the lab number.
+fn primer_as_written(stem: &str, lab_span: Option<Range<usize>>) -> Option<Primer> {
+    const PEAKTRACED: &str = "_peaktraced";
+    let mut s = &stem[..run_suffix_start(stem).unwrap_or(stem.len())];
+    if s.len() >= PEAKTRACED.len()
+        && s.is_char_boundary(s.len() - PEAKTRACED.len())
+        && s[s.len() - PEAKTRACED.len()..].eq_ignore_ascii_case(PEAKTRACED)
+    {
+        s = &s[..s.len() - PEAKTRACED.len()];
+    }
+    let underscore = s.rfind('_')?;
+    if lab_span.is_some_and(|span| underscore < span.end) {
+        return None;
+    }
+    let name = s[underscore + 1..].trim();
+    if name.is_empty() {
+        return None;
+    }
+    let last = name
+        .split(|c: char| !c.is_ascii_alphanumeric())
+        .rfind(|t| !t.is_empty())
+        .unwrap_or_default()
+        .to_ascii_lowercase();
+    let direction = match last.as_str() {
+        "f" | "fw" | "fwd" | "for" | "forward" => Some(PrimerDirection::Forward),
+        "r" | "rv" | "rev" | "reverse" => Some(PrimerDirection::Reverse),
+        _ => None,
+    };
+    Some(Primer {
+        name: name.to_string(),
+        direction,
+    })
 }
 
 /// Split the marker part into tokens on `_`, space and `.`, dropping punctuation that primer
@@ -507,6 +671,80 @@ mod tests {
         ] {
             check(&format!("{id} {marker}.ab1"), id, gene);
         }
+    }
+
+    #[test]
+    fn primers() {
+        use PrimerDirection::{Forward as F, Reverse as R};
+        for (name, primer, direction) in [
+            (
+                "2025500747 rpoB_rpoB-2573f.ab1",
+                Some("rpoB-2573f"),
+                Some(F),
+            ),
+            ("2023333227_rpoBS_3337r.ab1", Some("rpoB-3337r"), Some(R)),
+            (
+                "2026311072 rrl R 2.4.26_MCLR 21R.ab1",
+                Some("MCLR 21R"),
+                Some(R),
+            ),
+            (
+                "2014500121_clr_mclr_21r_2014-08-04_12-04-17_H05.ab1",
+                Some("MCLR 21R"),
+                Some(R),
+            ),
+            ("2014500121 clr f_mclr19f.ab1", Some("MCLR 19F"), Some(F)),
+            (
+                "2024340653 rpoB 81bp 10ul_TR2b r.ab1",
+                Some("TR2b"),
+                Some(R),
+            ),
+            (
+                "2024340653 rpoB-81 coreregion f_TR1.ab1",
+                Some("TR1"),
+                Some(F),
+            ),
+            ("2024500100 rpoB-5 f_Tb176-f.ab1", Some("Tb176-f"), Some(F)),
+            ("2025500100 rpoB-F2.ab1", Some("rpoB-F2"), Some(F)),
+            ("2025500258 LC1_Mbak14.ab1", Some("Mbak14"), None),
+            ("2024500100 rrl-r_SP2 R mod.ab1", Some("SP2 R mod"), Some(R)),
+            ("2025500100 SP1 F.ab1", Some("SP1 F"), Some(F)),
+            (
+                "2024336969 16S rRNA 3'End_Bact-1098s.ab1",
+                Some("Bact-1098s"),
+                Some(F),
+            ),
+            ("2025500100 TB-12w.ab1", Some("TB-12w"), Some(R)),
+            ("202300268 65kDa_Tb11.ab1", Some("TB-11"), Some(F)),
+            (
+                "ATCC_19977_erm41_f2_2023-01-27_11-50-48_E04.ab1",
+                Some("erm41f2"),
+                Some(F),
+            ),
+            ("2025500100 rrs_#289.ab1", Some("#289"), None),
+            ("2025500100 pncA-Ber-fw.ab1", Some("pncA-Ber-fw"), Some(F)),
+            // Not a known primer: as written.
+            ("2026500201 inhA_inhA-rev.ab1", Some("inhA-rev"), Some(R)),
+            ("2022340459_rpoB_10uL_r.ab1", Some("r"), Some(R)),
+            ("2026316065 K_Bak11w.ab1", Some("Bak11w"), None),
+            ("2026316065 K_Bak11w_Peaktraced.ab1", Some("Bak11w"), None),
+            ("2025500100 rpoBs.ab1", None, None),
+            ("2010_500249.ab1", None, None),
+        ] {
+            let got = primer_from_filename(name);
+            assert_eq!(
+                got.as_ref().map(|p| p.name.as_str()),
+                primer,
+                "primer of {name:?}"
+            );
+            assert_eq!(
+                got.and_then(|p| p.direction),
+                direction,
+                "direction of {name:?}"
+            );
+        }
+        let p = primer_from_filename("2025500100 TB-12w.ab1").unwrap();
+        assert_eq!(p.to_string(), "TB-12w (reverse)");
     }
 
     /// Real file names from the routine Sanger archive ("Sequenzen MOL Routine", 2006–2026).

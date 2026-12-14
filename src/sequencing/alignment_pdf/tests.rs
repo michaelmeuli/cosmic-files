@@ -9,6 +9,34 @@ fn year_subfolder_unless_the_folder_is_a_year() {
 }
 
 #[test]
+fn heading_names_the_primer() {
+    let analysis = |file_name: &str| ReadAnalysis {
+        sample_id: "2025500100".to_string(),
+        file_name: file_name.to_string(),
+        poor_read: None,
+        hits: Vec::new(),
+        species: None,
+        species_gtdb: None,
+        is_susceptible: None,
+        calls: crate::sequencing::SusceptibilityCalls::default(),
+    };
+    let lines = heading(Ab1Gene::Hsp65, &analysis("2025500100 hsp65_TB-12w.ab1")).lines;
+    assert!(
+        lines.contains(&"Primer: TB-12w (reverse)".to_string()),
+        "{lines:?}"
+    );
+    let lines = heading(
+        Ab1Gene::RpoB(RpoBRegion::Ntm),
+        &analysis("2025500100 rpoBs.ab1"),
+    )
+    .lines;
+    assert!(
+        lines.contains(&"Primer: not named in the file name".to_string()),
+        "{lines:?}"
+    );
+}
+
+#[test]
 fn existing_files_are_not_overwritten() {
     let dir = tempfile::tempdir().unwrap();
     let folder = dir.path().join("2026");
