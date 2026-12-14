@@ -1817,11 +1817,15 @@ dependencies = [
 name = "cosmic-refs"
 version = "0.1.0"
 dependencies = [
+ "dirs 7.0.0",
+ "memchr",
  "ordermap",
+ "rayon",
  "serde",
  "serde_json",
  "thiserror 2.0.21",
  "ureq",
+ "zip",
 ]
 
 [[package]]

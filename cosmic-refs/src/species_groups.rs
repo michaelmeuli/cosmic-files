@@ -416,8 +416,8 @@ impl SpeciesGroups {
             path: dir.to_owned(),
             source,
         })?;
-        write_atomic(&dir.join("species_groups.tsv"), &self.species_groups_tsv())?;
-        write_atomic(&dir.join("groups.tsv"), &self.groups_tsv())
+        write_atomic(&dir.join("species_groups.tsv"), self.species_groups_tsv())?;
+        write_atomic(&dir.join("groups.tsv"), self.groups_tsv())
     }
 }
 

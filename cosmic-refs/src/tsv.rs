@@ -38,7 +38,7 @@ pub(crate) fn render<S: AsRef<str>>(header: &[&str], rows: &[Vec<S>]) -> String 
 }
 
 /// Writes `text` to `path` through `<path>.part`, so a reader never sees half a file.
-pub(crate) fn write_atomic(path: &Path, text: &str) -> Result<()> {
+pub(crate) fn write_atomic(path: &Path, text: impl AsRef<[u8]>) -> Result<()> {
     let mut part = path.as_os_str().to_owned();
     part.push(".part");
     let part = std::path::PathBuf::from(part);

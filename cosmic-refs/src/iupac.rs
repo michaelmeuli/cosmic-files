@@ -48,6 +48,22 @@ pub fn revcomp(seq: &str) -> String {
     seq.chars().rev().map(complement).collect()
 }
 
+/// [`revcomp`] of bytes (genome sequences); bytes that are no IUPAC code are kept.
+#[must_use]
+pub fn revcomp_bytes(seq: &[u8]) -> Vec<u8> {
+    seq.iter()
+        .rev()
+        .map(|&b| {
+            if b.is_ascii() {
+                // Every IUPAC code and its complement are ASCII.
+                u8::try_from(u32::from(complement(char::from(b)))).unwrap_or(b)
+            } else {
+                b
+            }
+        })
+        .collect()
+}
+
 /// A primer as written in a protocol (spaces, triplets, lower case, `U`) → upper-case IUPAC.
 ///
 /// # Errors
