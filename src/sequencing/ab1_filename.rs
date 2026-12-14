@@ -324,36 +324,24 @@ type PrimerEntry = (Vec<u8>, Option<PrimerDirection>);
 
 /// [`PRIMERS_TSV`] by [compacted](compact_primer_name) name: sequence (uppercase) and direction.
 static PRIMER_TABLE: LazyLock<HashMap<String, PrimerEntry>> = LazyLock::new(|| {
-    PRIMERS_TSV
-        .lines()
-        .skip(1)
-        .filter_map(|line| {
-            let mut fields = line.trim_end_matches('\r').split('\t');
-            let name = fields.next()?.trim();
-            let sequence = fields.next()?.trim().to_ascii_uppercase();
-            let direction = match fields.next().map(str::trim) {
-                Some("F") => Some(PrimerDirection::Forward),
-                Some("R") => Some(PrimerDirection::Reverse),
-                _ => None,
-            };
-            (!name.is_empty() && !sequence.is_empty()).then(|| {
-                (
-                    compact_primer_name(name),
-                    (sequence.into_bytes(), direction),
-                )
-            })
+    cosmic_refs::bundle::parse_primers_tsv(PRIMERS_TSV)
+        .into_iter()
+        .map(|primer| {
+            let direction = primer.direction.map(|direction| match direction {
+                cosmic_refs::Direction::Forward => PrimerDirection::Forward,
+                cosmic_refs::Direction::Reverse => PrimerDirection::Reverse,
+            });
+            (
+                compact_primer_name(primer.name),
+                (primer.sequence.into_bytes(), direction),
+            )
         })
         .collect()
 });
 
-/// A primer name in lowercase alphanumerics only, so `SP2 R mod`, `sp2rmod` and `SP2-R-mod`
-/// are the same name.
-fn compact_primer_name(name: &str) -> String {
-    name.chars()
-        .filter(char::is_ascii_alphanumeric)
-        .map(|c| c.to_ascii_lowercase())
-        .collect()
-}
+// A primer name in lowercase alphanumerics only, so `SP2 R mod`, `sp2rmod` and `SP2-R-mod` are
+// the same name (shared with the generator, which checks the names are unique).
+use cosmic_refs::bundle::compact_primer_name;
 
 impl Primer {
     /// The primer's sequence (5'→3', uppercase, IUPAC codes possible) from cosmic-seq's

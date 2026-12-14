@@ -17,7 +17,6 @@
 #![allow(clippy::implicit_hasher)] // The maps are built here, with the std hasher.
 
 use std::collections::{BTreeSet, HashMap, HashSet};
-use std::fmt::Write as _;
 use std::io::Write as _;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicUsize, Ordering};
@@ -27,6 +26,7 @@ use ordermap::OrderMap;
 use rayon::prelude::*;
 use serde::{Deserialize, Serialize};
 
+use crate::bundle::{fasta_header, record_id};
 use crate::fasta::{read_fasta, wrap80};
 use crate::homology::homology_products;
 use crate::insilico::{
@@ -630,28 +630,23 @@ pub fn tables(
                 let acc = genome.accession.as_str();
                 let n = counter.entry(acc).or_default();
                 *n += 1;
-                let record_id = format!("{acc}|{name}|{n}");
-                let method = if record.method == "pcr" {
-                    String::new()
-                } else {
-                    format!(" method={}", record.method)
-                };
-                let _ = writeln!(
-                    fasta,
-                    ">{record_id} {} [length={} mismatches={}+{} copies={}{method}]",
-                    genome.species,
+                let id = record_id(acc, name, *n);
+                fasta.push_str(&fasta_header(
+                    &id,
+                    &genome.species,
                     record.length,
-                    record.mismatches_forward,
-                    record.mismatches_reverse,
-                    record.copies
-                );
+                    (record.mismatches_forward, record.mismatches_reverse),
+                    record.copies,
+                    record.method == "homology",
+                ));
+                fasta.push('\n');
                 fasta.push_str(&wrap80(&record.sequence));
                 table_rows.push(vec![
                     name.clone(),
                     acc.to_owned(),
                     genome.genus.clone(),
                     genome.species.clone(),
-                    record_id,
+                    id,
                     record.length.to_string(),
                     record.mismatches_forward.to_string(),
                     record.mismatches_reverse.to_string(),

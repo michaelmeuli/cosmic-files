@@ -224,5 +224,16 @@ Order of work:
   `amplicons.tsv`, `coverage.tsv`, `missing_genomes.tsv` identical to the golden, all 59 FASTAs identical to
   `res/sequences/references/`, `export --dry-run` changes nothing. No differences caused by NCBI.
 
-- [ ] 5 app uses the crate's shared code
+- [x] 5 app uses the crate's shared code. Done 2026-12-14: the app depends on `cosmic-refs` (default features: no
+  network, no zip). New crate module `bundle.rs` holds the formats of the embedded files, writer next to reader:
+  `record_id`/`fasta_header` (written by `amplicons.rs`), `record_accession`/`gtdb_epithet` (read by the app's
+  `parse_multi_fasta` and `kansasii_align_pdf.rs`), `primers_tsv`/`parse_primers_tsv`/`compact_primer_name` (export;
+  the app's `PRIMER_TABLE` in `ab1_filename.rs`), `species_labels` (the app's `parse_species_groups`), and the
+  bundle headers. `names.rs` has `canonical_genus`, shared by `canonical_species` (generator) and
+  `canonical_binomial` (moved from the app, unchanged). Removed from `src/sequencing/`: `MYCOBACTERIUM_SYNONYMS`,
+  `canonical_binomial`, `compact_primer_name`, the primers.tsv and species_groups.tsv parsers, the amplicon-id split.
+  `compact_primer_name` is the app's ASCII version; the export used Python's `lower()` version, which differs only
+  for non-ASCII names (the export's golden test still reproduces the bundle). `cargo test -p cosmic-files --
+  sequencing`: all pass, 4 ignored, no test changed. No `ANALYSIS_VERSION` bump: calls are unchanged.
+
 - [ ] 6 docs, Windows CI, cosmic-seq retirement handed back to the cluster side
