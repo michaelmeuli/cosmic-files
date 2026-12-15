@@ -66,10 +66,24 @@ build-release *args: (build-debug '--release' args)
 build-vendored *args: vendor-extract (build-release '--frozen --offline' args)
 
 # Deletes and redownloads the NCBI reference FASTAs (res/sequences/myco_*.fasta and the
-# sequences.toml [[genome]] outputs); review `git diff res/sequences` afterwards
+# sequences.toml [[genome]] outputs); review `git diff res/sequences` afterwards, then
+# `just references-lock`
 [env('REFETCH_SEQUENCES', '1')]
 refetch-sequences *args:
     cargo build {{args}}
+
+# Rewrites res/sequences/references.lock, the checksums of the reference data the analysis
+# embeds; run after a reviewed change to res/sequences/ or tbprofiler/mutations.csv
+[env('UPDATE_REFERENCES_LOCK', '1')]
+references-lock *args:
+    cargo build {{args}}
+
+# Rewrites src/sequencing/testdata/golden_calls.txt, the reviewed calls for reads cut from the
+# committed references; run after a reviewed reference or catalogue change (and bump
+# ANALYSIS_VERSION when the calls themselves moved)
+[env('UPDATE_GOLDEN_CALLS', '1')]
+golden-calls *args:
+    cargo test --release {{args}} sequencing::golden_calls -- --nocapture
 
 # Rebuilds res/sequences/references/ with the cosmic-refs crate (inputs in cosmic-refs/data/);
 # review the diff before committing. `just refs check` only reads and checks the inputs.

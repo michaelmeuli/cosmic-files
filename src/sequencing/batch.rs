@@ -1250,30 +1250,37 @@ fn align_ab1(
                 Some(qual) => trim_to_min_quality(seq, qual, 20).unwrap_or(seq.as_slice()),
                 None => seq.as_slice(),
             };
-            match gene {
-                Ab1Gene::Erm41 => identify_sequence_erm41(trimmed),
-                Ab1Gene::Hsp65 => identify_sequence_hsp65(trimmed),
-                Ab1Gene::RpoB(region) => identify_sequence_rpob(trimmed, region),
-                Ab1Gene::Rrl => identify_sequence_rrl_ntm(trimmed),
-                Ab1Gene::Rrs16S => identify_sequence_16s(trimmed),
-                Ab1Gene::Rrs3End => identify_sequence_16s3end(trimmed),
-                Ab1Gene::RrsMtb => identify_sequence_rrs_mtb(trimmed),
-                Ab1Gene::RrlMtb => identify_sequence_rrl_mtb(trimmed),
-                Ab1Gene::PncA => identify_sequence_pnca(trimmed),
-            }
+            hits_for_read(gene, trimmed)
         }
         _ => Vec::new(),
     };
-    // pncA calls (~190 catalogue sites per hit) are only ever read from the top hit — here and
-    // in the preview's `ab1_susceptibility` — so drop them from the rest.
-    for hit in seq_id_hits.iter_mut().skip(1) {
-        hit.pnca_snp_calls = Vec::new();
-    }
     for hit in &mut seq_id_hits {
         hit.rrl_hidden_peak_opt = rrl_hidden_peak;
     }
     let poor_read = poor_read_reason(ab1_seq.as_deref(), ab1_qual.as_deref());
     Some((sample_id, gene, file_name, poor_read, seq_id_hits))
+}
+
+/// Every hit of a (Q20-trimmed) read of `gene`: the alignment step of [`align_ab1`], without
+/// the parts that need the AB1 file (quality trimming, the rrl trace check).
+pub(crate) fn hits_for_read(gene: Ab1Gene, read: &[u8]) -> Vec<SeqIdHit> {
+    let mut hits = match gene {
+        Ab1Gene::Erm41 => identify_sequence_erm41(read),
+        Ab1Gene::Hsp65 => identify_sequence_hsp65(read),
+        Ab1Gene::RpoB(region) => identify_sequence_rpob(read, region),
+        Ab1Gene::Rrl => identify_sequence_rrl_ntm(read),
+        Ab1Gene::Rrs16S => identify_sequence_16s(read),
+        Ab1Gene::Rrs3End => identify_sequence_16s3end(read),
+        Ab1Gene::RrsMtb => identify_sequence_rrs_mtb(read),
+        Ab1Gene::RrlMtb => identify_sequence_rrl_mtb(read),
+        Ab1Gene::PncA => identify_sequence_pnca(read),
+    };
+    // pncA calls (~190 catalogue sites per hit) are only ever read from the top hit — here and
+    // in the preview's `ab1_susceptibility` — so drop them from the rest.
+    for hit in hits.iter_mut().skip(1) {
+        hit.pnca_snp_calls = Vec::new();
+    }
+    hits
 }
 
 /// What the alignment PDFs ([`alignment_pdf`](super::alignment_pdf)) need of one read.
@@ -1320,8 +1327,47 @@ fn analyse_ab1_file(
 ) -> Option<SampleSusceptibilityRecord> {
     // Canonicalize so the key matches the \\?\ -prefixed paths the file manager uses.
     let canonical_path = path.canonicalize().unwrap_or_else(|_| path.to_path_buf());
-    let (sample_id, gene, file_name, poor_read, mut all_hits) = align_ab1(path)?;
+    let (sample_id, gene, file_name, poor_read, all_hits) = align_ab1(path)?;
+    let record = record_from_hits(
+        sample_id,
+        gene,
+        file_name,
+        path.to_path_buf(),
+        file_created,
+        poor_read,
+        all_hits,
+    );
 
+    // Populate the in-memory cache using the canonical path so it matches what item_from_entry() uses.
+    log::debug!(
+        "ab1_scan: alignment done for {} → {} cached hits (top: {:?}, canonical={})",
+        path.display(),
+        record.seq_id_hits.len(),
+        record
+            .seq_id_hits
+            .first()
+            .map(|h| (&h.description, h.identity)),
+        canonical_path.display()
+    );
+    insert_hits(canonical_path, stamp, record_analysis(&record));
+    if gene == Some(Ab1Gene::Rrs16S) && record.poor_read.is_none() {
+        insert_16s_hits(&record.sample_id, &record.seq_id_hits);
+    }
+    Some(record)
+}
+
+/// The record of one read from all its hits ([`align_ab1`] or [`hits_for_read`]): species,
+/// identities and calls from the unfiltered hits, then the hits cut to what the caches keep
+/// ([`retain_cacheable`]). A poor read keeps its hits but gets no calls. No cache is touched.
+pub(crate) fn record_from_hits(
+    sample_id: String,
+    gene: Option<Ab1Gene>,
+    file_name: String,
+    file_path: PathBuf,
+    file_created: Option<SystemTime>,
+    poor_read: Option<String>,
+    mut all_hits: Vec<SeqIdHit>,
+) -> SampleSusceptibilityRecord {
     // These species calls need every tied hit, so they come before the cut below.
     let uncut_species = named_from_all_hits(gene).then(|| {
         [RefSource::Ncbi, RefSource::Gtdb]
@@ -1349,31 +1395,11 @@ fn analyse_ab1_file(
     let mut seq_id_hits = all_hits;
     retain_cacheable(&mut seq_id_hits, gene);
 
-    // Populate the in-memory cache using the canonical path so it matches what item_from_entry() uses.
-    log::debug!(
-        "ab1_scan: alignment done for {} → {} cached hits (top: {:?}, canonical={})",
-        path.display(),
-        seq_id_hits.len(),
-        seq_id_hits.first().map(|h| (&h.description, h.identity)),
-        canonical_path.display()
-    );
-    insert_hits(
-        canonical_path,
-        stamp,
-        Ab1Analysis {
-            hits: seq_id_hits.clone(),
-            poor_read: poor_read.clone(),
-        },
-    );
-    if gene == Some(Ab1Gene::Rrs16S) && poor_read.is_none() {
-        insert_16s_hits(&sample_id, &seq_id_hits);
-    }
-
     let record = SampleSusceptibilityRecord {
         sample_id,
         gene: gene.map(|g| g.label().to_string()),
         file_name,
-        file_path: path.to_path_buf(),
+        file_path,
         file_created,
         susceptibility_calls,
         species,
@@ -1385,7 +1411,7 @@ fn analyse_ab1_file(
         analysis_version: ANALYSIS_VERSION,
         poor_read: None,
     };
-    Some(match poor_read {
+    match poor_read {
         Some(reason) => SampleSusceptibilityRecord {
             susceptibility_calls: SusceptibilityCalls::default(),
             species: None,
@@ -1397,7 +1423,7 @@ fn analyse_ab1_file(
             ..record
         },
         None => record,
-    })
+    }
 }
 
 /// All hits for one AB1 file for the preview's "show alignments below [`MIN_SEQ_ID_IDENTITY`]" request: the top
@@ -1587,6 +1613,177 @@ pub(crate) fn within_report_age(
     })
 }
 
+/// The columns of [`write_ab1_csv`], one per cell of [`ab1_csv_row`].
+pub(crate) const AB1_CSV_HEADER: [&str; 32] = [
+    "file_name",
+    "sample_id",
+    "gene",
+    "overall_susceptible",
+    "species",
+    "identity_pct",
+    "erm41_position_28",
+    "erm41_lof_snp_calls",
+    "erm41_susceptible",
+    "rrl_position_2058_2059",
+    "rrl_snp_calls",
+    "rrl_susceptible",
+    "rrs_snp_calls",
+    "rrs_susceptible",
+    "rrs3end_position_1248",
+    "rrs3end_snp_calls",
+    "rrs3end_susceptible",
+    "pnca_snp_calls",
+    "pnca_susceptible",
+    "file_created",
+    "rpob_snp_calls",
+    "rpob_susceptible",
+    "rpob_species_validated",
+    "species_gtdb",
+    "identity_gtdb_pct",
+    "rrs_mtb_snp_calls",
+    "rrs_mtb_susceptible",
+    "rrs_mtb_species_validated",
+    "rrl_mtb_snp_calls",
+    "rrl_mtb_susceptible",
+    "rrl_mtb_species_validated",
+    "warning",
+];
+
+/// One record's row of [`write_ab1_csv`], under [`AB1_CSV_HEADER`].
+pub(crate) fn ab1_csv_row(rec: &SampleSusceptibilityRecord) -> [String; 32] {
+    let file_created = rec
+        .file_created
+        .map(system_time_to_iso8601)
+        .unwrap_or_default();
+
+    let erm41_pos = rec
+        .susceptibility_calls
+        .erm41
+        .position_28
+        .map(|p| p.to_string())
+        .unwrap_or_default();
+    let erm41_sus = fmt_susceptible(rec.susceptibility_calls.erm41.is_susceptible);
+    let erm41_lof = snp_calls_str(
+        rec.susceptibility_calls
+            .erm41
+            .lof_snp_calls
+            .iter()
+            .map(|s| (s.ref_pos, s.report_tag())),
+    );
+
+    let rrl_pos = rec
+        .susceptibility_calls
+        .rrl
+        .position_2058_2059
+        .map(|p| p.to_string())
+        .unwrap_or_default();
+    let rrl_sus = fmt_susceptible(rec.susceptibility_calls.rrl.is_susceptible);
+    let rrl_snps = snp_calls_str(
+        rec.susceptibility_calls
+            .rrl
+            .snp_calls
+            .iter()
+            .map(|s| (s.ref_pos, s.report_tag())),
+    );
+
+    let rrs_sus = fmt_susceptible(rec.susceptibility_calls.rrs.is_susceptible);
+    let rrs_snps = snp_calls_str(
+        rec.susceptibility_calls
+            .rrs
+            .snp_calls
+            .iter()
+            .map(|s| (s.ref_pos, s.report_tag())),
+    );
+
+    let rrs3end_pos = rec
+        .susceptibility_calls
+        .rrs3end
+        .position_1248
+        .map(|p| p.to_string())
+        .unwrap_or_default();
+    let rrs3end_sus = fmt_susceptible(rec.susceptibility_calls.rrs3end.is_susceptible);
+    let rrs3end_snps = snp_calls_str(
+        rec.susceptibility_calls
+            .rrs3end
+            .snp_calls
+            .iter()
+            .map(|s| (s.ref_pos, s.report_tag())),
+    );
+
+    let pnca_sus = fmt_susceptible(rec.susceptibility_calls.pnca.is_susceptible);
+    let pnca_snps = pnca_snp_calls_str(&rec.susceptibility_calls.pnca.snp_calls);
+
+    let rpob = &rec.susceptibility_calls.rpob;
+    let rpob_sus = fmt_susceptible(rpob.is_susceptible);
+    let rpob_snps = rpob_snp_calls_str(&rpob.snp_calls);
+    // Only meaningful when rifampicin calls were made at all.
+    let rpob_validated = fmt_species_validated(!rpob.snp_calls.is_empty(), rpob.species_validated);
+
+    let rrs_mtb = &rec.susceptibility_calls.rrs_mtb;
+    let rrs_mtb_sus = fmt_susceptible(rrs_mtb.is_susceptible);
+    let rrs_mtb_snps = snp_calls_str(
+        rrs_mtb
+            .snp_calls
+            .iter()
+            .map(|s| (s.ref_pos, s.report_tag())),
+    );
+    let rrs_mtb_validated =
+        fmt_species_validated(!rrs_mtb.snp_calls.is_empty(), rrs_mtb.species_validated);
+
+    let rrl_mtb = &rec.susceptibility_calls.rrl_mtb;
+    let rrl_mtb_sus = fmt_susceptible(rrl_mtb.is_susceptible);
+    let rrl_mtb_snps = snp_calls_str(
+        rrl_mtb
+            .snp_calls
+            .iter()
+            .map(|s| (s.ref_pos, s.report_tag())),
+    );
+    let rrl_mtb_validated =
+        fmt_species_validated(!rrl_mtb.snp_calls.is_empty(), rrl_mtb.species_validated);
+
+    let overall = fmt_susceptible(rec.is_susceptible);
+
+    [
+        rec.file_name.as_str(),
+        rec.sample_id.as_str(),
+        rec.gene.as_deref().unwrap_or(""),
+        overall.as_str(),
+        rec.species.as_deref().unwrap_or(""),
+        &rec.identity
+            .map(|i| format!("{:.1}", i))
+            .unwrap_or_default(),
+        erm41_pos.as_str(),
+        erm41_lof.as_str(),
+        erm41_sus.as_str(),
+        rrl_pos.as_str(),
+        rrl_snps.as_str(),
+        rrl_sus.as_str(),
+        rrs_snps.as_str(),
+        rrs_sus.as_str(),
+        rrs3end_pos.as_str(),
+        rrs3end_snps.as_str(),
+        rrs3end_sus.as_str(),
+        pnca_snps.as_str(),
+        pnca_sus.as_str(),
+        file_created.as_str(),
+        rpob_snps.as_str(),
+        rpob_sus.as_str(),
+        rpob_validated,
+        rec.species_gtdb.as_deref().unwrap_or(""),
+        &rec.identity_gtdb
+            .map(|i| format!("{:.1}", i))
+            .unwrap_or_default(),
+        rrs_mtb_snps.as_str(),
+        rrs_mtb_sus.as_str(),
+        rrs_mtb_validated,
+        rrl_mtb_snps.as_str(),
+        rrl_mtb_sus.as_str(),
+        rrl_mtb_validated,
+        rec.warnings().join(" ").as_str(),
+    ]
+    .map(str::to_owned)
+}
+
 /// Write `records` to a CSV file at `out_path`.
 ///
 /// Filters the same way [`super::build_report_pdf`] does: `gene` must be known, the best
@@ -1594,15 +1791,8 @@ pub(crate) fn within_report_age(
 /// meet [`MIN_SEQ_ID_IDENTITY`], and `file_created` (when known) must fall within
 /// `report_max_age_days` (see [`within_report_age`]).
 ///
-/// Columns: `file_name, sample_id, gene, overall_susceptible, species, identity_pct,
-/// erm41_position_28, erm41_lof_snp_calls, erm41_susceptible, rrl_position_2058_2059,
-/// rrl_snp_calls, rrl_susceptible, rrs_snp_calls, rrs_susceptible, rrs3end_position_1248,
-/// rrs3end_snp_calls, rrs3end_susceptible, pnca_snp_calls, pnca_susceptible, file_created,
-/// rpob_snp_calls, rpob_susceptible, rpob_species_validated, species_gtdb, identity_gtdb_pct,
-/// rrs_mtb_snp_calls, rrs_mtb_susceptible, rrs_mtb_species_validated, rrl_mtb_snp_calls,
-/// rrl_mtb_susceptible, rrl_mtb_species_validated, warning`.
-/// `species`/`identity_pct` are the NCBI call; later additions (rpoB, GTDB, Mtb rrs) are
-/// appended so existing column positions stay stable.
+/// Columns: [`AB1_CSV_HEADER`]. `species`/`identity_pct` are the NCBI call; later additions
+/// (rpoB, GTDB, Mtb rrs) are appended so existing column positions stay stable.
 pub fn write_ab1_csv(
     records: &[SampleSusceptibilityRecord],
     out_path: &std::path::Path,
@@ -1612,40 +1802,7 @@ pub fn write_ab1_csv(
 
     let mut wtr = csv::Writer::from_writer(Vec::new());
 
-    wtr.write_record([
-        "file_name",
-        "sample_id",
-        "gene",
-        "overall_susceptible",
-        "species",
-        "identity_pct",
-        "erm41_position_28",
-        "erm41_lof_snp_calls",
-        "erm41_susceptible",
-        "rrl_position_2058_2059",
-        "rrl_snp_calls",
-        "rrl_susceptible",
-        "rrs_snp_calls",
-        "rrs_susceptible",
-        "rrs3end_position_1248",
-        "rrs3end_snp_calls",
-        "rrs3end_susceptible",
-        "pnca_snp_calls",
-        "pnca_susceptible",
-        "file_created",
-        "rpob_snp_calls",
-        "rpob_susceptible",
-        "rpob_species_validated",
-        "species_gtdb",
-        "identity_gtdb_pct",
-        "rrs_mtb_snp_calls",
-        "rrs_mtb_susceptible",
-        "rrs_mtb_species_validated",
-        "rrl_mtb_snp_calls",
-        "rrl_mtb_susceptible",
-        "rrl_mtb_species_validated",
-        "warning",
-    ])?;
+    wtr.write_record(AB1_CSV_HEADER)?;
 
     for rec in records {
         if !rec.is_listed() {
@@ -1655,137 +1812,7 @@ pub fn write_ab1_csv(
             continue;
         }
 
-        let file_created = rec
-            .file_created
-            .map(system_time_to_iso8601)
-            .unwrap_or_default();
-
-        let erm41_pos = rec
-            .susceptibility_calls
-            .erm41
-            .position_28
-            .map(|p| p.to_string())
-            .unwrap_or_default();
-        let erm41_sus = fmt_susceptible(rec.susceptibility_calls.erm41.is_susceptible);
-        let erm41_lof = snp_calls_str(
-            rec.susceptibility_calls
-                .erm41
-                .lof_snp_calls
-                .iter()
-                .map(|s| (s.ref_pos, s.report_tag())),
-        );
-
-        let rrl_pos = rec
-            .susceptibility_calls
-            .rrl
-            .position_2058_2059
-            .map(|p| p.to_string())
-            .unwrap_or_default();
-        let rrl_sus = fmt_susceptible(rec.susceptibility_calls.rrl.is_susceptible);
-        let rrl_snps = snp_calls_str(
-            rec.susceptibility_calls
-                .rrl
-                .snp_calls
-                .iter()
-                .map(|s| (s.ref_pos, s.report_tag())),
-        );
-
-        let rrs_sus = fmt_susceptible(rec.susceptibility_calls.rrs.is_susceptible);
-        let rrs_snps = snp_calls_str(
-            rec.susceptibility_calls
-                .rrs
-                .snp_calls
-                .iter()
-                .map(|s| (s.ref_pos, s.report_tag())),
-        );
-
-        let rrs3end_pos = rec
-            .susceptibility_calls
-            .rrs3end
-            .position_1248
-            .map(|p| p.to_string())
-            .unwrap_or_default();
-        let rrs3end_sus = fmt_susceptible(rec.susceptibility_calls.rrs3end.is_susceptible);
-        let rrs3end_snps = snp_calls_str(
-            rec.susceptibility_calls
-                .rrs3end
-                .snp_calls
-                .iter()
-                .map(|s| (s.ref_pos, s.report_tag())),
-        );
-
-        let pnca_sus = fmt_susceptible(rec.susceptibility_calls.pnca.is_susceptible);
-        let pnca_snps = pnca_snp_calls_str(&rec.susceptibility_calls.pnca.snp_calls);
-
-        let rpob = &rec.susceptibility_calls.rpob;
-        let rpob_sus = fmt_susceptible(rpob.is_susceptible);
-        let rpob_snps = rpob_snp_calls_str(&rpob.snp_calls);
-        // Only meaningful when rifampicin calls were made at all.
-        let rpob_validated =
-            fmt_species_validated(!rpob.snp_calls.is_empty(), rpob.species_validated);
-
-        let rrs_mtb = &rec.susceptibility_calls.rrs_mtb;
-        let rrs_mtb_sus = fmt_susceptible(rrs_mtb.is_susceptible);
-        let rrs_mtb_snps = snp_calls_str(
-            rrs_mtb
-                .snp_calls
-                .iter()
-                .map(|s| (s.ref_pos, s.report_tag())),
-        );
-        let rrs_mtb_validated =
-            fmt_species_validated(!rrs_mtb.snp_calls.is_empty(), rrs_mtb.species_validated);
-
-        let rrl_mtb = &rec.susceptibility_calls.rrl_mtb;
-        let rrl_mtb_sus = fmt_susceptible(rrl_mtb.is_susceptible);
-        let rrl_mtb_snps = snp_calls_str(
-            rrl_mtb
-                .snp_calls
-                .iter()
-                .map(|s| (s.ref_pos, s.report_tag())),
-        );
-        let rrl_mtb_validated =
-            fmt_species_validated(!rrl_mtb.snp_calls.is_empty(), rrl_mtb.species_validated);
-
-        let overall = fmt_susceptible(rec.is_susceptible);
-
-        wtr.write_record([
-            rec.file_name.as_str(),
-            rec.sample_id.as_str(),
-            rec.gene.as_deref().unwrap_or(""),
-            overall.as_str(),
-            rec.species.as_deref().unwrap_or(""),
-            &rec.identity
-                .map(|i| format!("{:.1}", i))
-                .unwrap_or_default(),
-            erm41_pos.as_str(),
-            erm41_lof.as_str(),
-            erm41_sus.as_str(),
-            rrl_pos.as_str(),
-            rrl_snps.as_str(),
-            rrl_sus.as_str(),
-            rrs_snps.as_str(),
-            rrs_sus.as_str(),
-            rrs3end_pos.as_str(),
-            rrs3end_snps.as_str(),
-            rrs3end_sus.as_str(),
-            pnca_snps.as_str(),
-            pnca_sus.as_str(),
-            file_created.as_str(),
-            rpob_snps.as_str(),
-            rpob_sus.as_str(),
-            rpob_validated,
-            rec.species_gtdb.as_deref().unwrap_or(""),
-            &rec.identity_gtdb
-                .map(|i| format!("{:.1}", i))
-                .unwrap_or_default(),
-            rrs_mtb_snps.as_str(),
-            rrs_mtb_sus.as_str(),
-            rrs_mtb_validated,
-            rrl_mtb_snps.as_str(),
-            rrl_mtb_sus.as_str(),
-            rrl_mtb_validated,
-            rec.warnings().join(" ").as_str(),
-        ])?;
+        wtr.write_record(ab1_csv_row(rec))?;
     }
 
     let bytes = wtr.into_inner().map_err(|e| e.into_error())?;

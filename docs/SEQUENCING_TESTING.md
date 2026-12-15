@@ -70,6 +70,7 @@ files.
 | [tb_data.rs](../src/sequencing/tb_data.rs) | Sample names of TB-Profiler results |
 | [alignment_pdf/](../src/sequencing/alignment_pdf/mod.rs) | Merging pairwise alignments, trace mapping, flagged sites per gene, year subfolders, no overwriting, concurrent exports; one test on real files (ignored) |
 | [item/sequencing.rs](../src/item/sequencing.rs) | File reading, which files get a gene preview, 16S sibling lookup, verdict texts |
+| [golden_calls.rs](../src/sequencing/golden_calls.rs) | Golden snapshot: the calls for a fixed set of reads, against `testdata/golden_calls.txt` |
 
 These files have no tests of their own: `bed.rs` and `serde_helpers.rs`. Count the current tests
 with `cargo test -p cosmic-files -- sequencing --list`.
@@ -94,6 +95,14 @@ catch a wrong coordinate frame after a catalogue or reference update.
 
 **Files go to temporary directories.** Cache, CSV and sync tests write there, not to the user's
 cache or report folders.
+
+**Two snapshots guard the reference data.** `golden_calls.rs` runs a fixed set of reads through
+the whole pipeline and compares the resulting CSV cells with a reviewed snapshot, so a reference
+or catalogue change that moves a species call or a resistance call fails loudly; `mod.rs`'s
+`references_lock_is_current` compares the checksums of every embedded reference file with
+`res/sequences/references.lock`. Rewrite them with `just golden-calls` and `just references-lock`
+after a reviewed change, and commit them with it. See
+[REFERENCES.md](REFERENCES.md#3a-safeguards-against-unnoticed-reference-changes).
 
 ## 5. Writing a new test
 
@@ -189,7 +198,9 @@ default features and all features.
   reference file is committed. Pull requests from forks do not receive secrets, so their build
   stops.
 - CI tests against the committed `res/sequences/myco_*.fasta` files; nothing is cached or
-  downloaded.
+  downloaded. A fetch step that would download a missing file panics there instead
+  (`build.rs::guard_ncbi_fetch`), so CI can never build against whatever NCBI serves that day;
+  restore the file or refetch it locally.
 - `just check` (clippy) and `cargo fmt` are separate local steps; the workflow runs neither.
 
 ## 9. Not covered

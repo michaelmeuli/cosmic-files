@@ -1,0 +1,167 @@
+# Calls the pipeline makes for reads cut from the committed references; see
+# src/sequencing/golden_calls.rs. Cells of the CSV report's row, empty ones left out.
+# Rewrite after a reviewed reference or catalogue change: `just golden-calls`.
+
+[hsp65 TB11/TB12, M. kansasii]
+  gene = hsp65
+  species = Mycobacterium kansasii
+  identity_pct = 100.0
+  species_gtdb = Mycobacterium kansasii
+  identity_gtdb_pct = 100.0
+
+[hsp65 TB11/TB12, M. tuberculosis, reverse strand]
+  gene = hsp65
+  species = Mycobacterium tuberculosis subsp. tuberculosis
+  identity_pct = 100.0
+  species_gtdb = Mycobacterium tuberculosis
+  identity_gtdb_pct = 100.0
+
+[hsp65 TB11/TB12, M. abscessus]
+  gene = hsp65
+  species = Mycobacterium abscessus
+  identity_pct = 100.0
+  species_gtdb = Mycobacterium abscessus
+  identity_gtdb_pct = 100.0
+
+[16S Mbak283f/264r, M. intracellulare]
+  gene = 16S
+  species = M. avium complex (MAC)
+  identity_pct = 100.0
+  species_gtdb = M. avium complex (MAC)
+  identity_gtdb_pct = 100.0
+
+[16S Mbak283f/264r, M. avium]
+  gene = 16S
+  species = Mycobacterium avium
+  identity_pct = 100.0
+  species_gtdb = Mycobacterium avium
+  identity_gtdb_pct = 100.0
+
+[16S 3'-end Bact1098s/1525a, M. marinum]
+  gene = 16S 3'-End
+  species = Mycobacterium marinum
+  identity_pct = 100.0
+  rrs3end_position_1248 = A1248
+  species_gtdb = Mycobacterium marinum
+  identity_gtdb_pct = 100.0
+
+[rpoB 2573f/3337r, M. abscessus]
+  gene = rpoB
+  species = M. abscessus subsp. abscessus
+  identity_pct = 100.0
+  species_gtdb = M. abscessus subsp. abscessus
+  identity_gtdb_pct = 100.0
+
+[erm(41) reference of M. abscessus subsp. abscessus ATCC 19977 (T28)]
+  gene = erm(41)
+  overall_susceptible = resistant
+  species = M. abscessus subsp. abscessus
+  identity_pct = 100.0
+  erm41_position_28 = T28
+  erm41_susceptible = resistant
+  species_gtdb = M. abscessus subsp. abscessus
+  identity_gtdb_pct = 100.0
+
+[erm(41) reference of M. abscessus subsp. massiliense CCUG 48898]
+  gene = erm(41)
+  overall_susceptible = susceptible
+  species = M. abscessus subsp. massiliense
+  identity_pct = 100.0
+  erm41_susceptible = susceptible
+  species_gtdb = M. abscessus subsp. massiliense
+  identity_gtdb_pct = 100.0
+
+[rrl MCLR19F/21R, M. abscessus, wild type]
+  gene = rrl
+  overall_susceptible = susceptible
+  species = M. chelonae/abscessus complex
+  identity_pct = 100.0
+  rrl_position_2058_2059 = A2058/A2059 wildtype
+  rrl_susceptible = susceptible
+  species_gtdb = M. chelonae/abscessus complex
+  identity_gtdb_pct = 100.0
+
+[rrl MCLR19F/21R, M. abscessus, A2058G]
+  gene = rrl
+  overall_susceptible = resistant
+  species = M. chelonae/abscessus complex
+  identity_pct = 99.9
+  rrl_position_2058_2059 = Mutation 2058/2059
+  rrl_snp_calls = A2270G (macrolides, E.coli: A2058G)
+  rrl_susceptible = resistant
+  species_gtdb = M. chelonae/abscessus complex
+  identity_gtdb_pct = 99.9
+
+[rpoB RRDR TR1/TR2b, H37Rv codons 400-520, wild type]
+  gene = rpoB RRDR
+  overall_susceptible = susceptible
+  rpob_susceptible = susceptible
+  rpob_species_validated = true
+  species_gtdb = Mycobacterium tuberculosis
+  identity_gtdb_pct = 100.0
+
+[rpoB RRDR TR1/TR2b, H37Rv codons 400-520, S450L]
+  gene = rpoB RRDR
+  overall_susceptible = resistant
+  rpob_snp_calls = p.Ser450Leu: (rifampicin, Assoc w R)
+  rpob_susceptible = resistant
+  rpob_species_validated = true
+  species_gtdb = Mycobacterium tuberculosis
+  identity_gtdb_pct = 99.7
+
+[rrs #289/#261, H37Rv 1324-1535, wild type]
+  gene = rrs Mtb
+  species = Mycobacterium sp.
+  identity_pct = 100.0
+  species_gtdb = Mycobacterium sp.
+  identity_gtdb_pct = 100.0
+  rrs_mtb_species_validated = true
+
+[rrs #289/#261, H37Rv 1324-1535, A1401G]
+  gene = rrs Mtb
+  overall_susceptible = resistant
+  species = Mycobacterium sp.
+  identity_pct = 99.5
+  species_gtdb = Mycobacterium sp.
+  identity_gtdb_pct = 99.5
+  rrs_mtb_snp_calls = A1401G (amikacin, capreomycin, kanamycin, E.coli: A1408G)
+  rrs_mtb_susceptible = resistant
+  rrs_mtb_species_validated = true
+
+[rrl SP1F/SP2Rmod, H37Rv 2199-2926, wild type]
+  gene = rrl Mtb
+  species = M. tuberculosis complex
+  identity_pct = 100.0
+  species_gtdb = M. tuberculosis complex
+  identity_gtdb_pct = 100.0
+  rrl_mtb_species_validated = true
+
+[rrl SP1F/SP2Rmod, H37Rv 2199-2926, G2814T]
+  gene = rrl Mtb
+  overall_susceptible = resistant
+  species = M. tuberculosis complex
+  identity_pct = 99.9
+  species_gtdb = M. tuberculosis complex
+  identity_gtdb_pct = 99.9
+  rrl_mtb_snp_calls = G2814T (WHO interim, protocol 32.43604; E.coli: G2576T)
+  rrl_mtb_susceptible = resistant
+  rrl_mtb_species_validated = true
+
+[pncA-Ber, H37Rv amplicon, wild type]
+  gene = pncA
+  overall_susceptible = susceptible
+  species = Mycobacterium tuberculosis
+  identity_pct = 100.0
+  pnca_susceptible = susceptible
+  species_gtdb = Mycobacterium tuberculosis
+  identity_gtdb_pct = 100.0
+
+[pncA-Ber, H37Rv amplicon, p.Ala102Pro]
+  gene = pncA
+  overall_susceptible = resistant
+  species = Mycobacterium tuberculosis
+  identity_pct = 99.8
+  pnca_snp_calls = p.Ala102Pro: (pyrazinamide, Assoc w R)
+  pnca_susceptible = resistant
+  species_gtdb = Mycobacterium tuberculosis
+  identity_gtdb_pct = 99.8
