@@ -191,7 +191,9 @@ exactly; if the tied top hits are all one MAC species, the column names it (for 
 the same way: a single species of it is named (for example `Mycobacterium smegmatis`). If every tied top hit is
 *M. avium* (NCBI taxid 1764, any
 subspecies), the column reads `Mycobacterium avium` instead of the MAC label; the same holds for every gene except the
-16S 3′ end.
+16S 3′ end and rpoB. For rpoB, if the tied top hits are all MAC, a single hit is named as written (for example
+`Mycobacterium avium subsp. hominissuis`), several hits that are all *M. avium* give `Mycobacterium avium`, and any
+other tie `M. avium complex (MAC)`.
 
 ### 2.3 16S (rrs, 5′ part): aminoglycosides
 

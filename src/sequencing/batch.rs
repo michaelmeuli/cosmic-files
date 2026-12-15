@@ -451,7 +451,7 @@ pub(crate) fn poor_read_reason(seq: Option<&[u8]>, qual: Option<&[u8]>) -> Optio
 ///
 /// Changes to the embedded reference data (FASTAs, ntm-db `variants.csv`, the WHO catalogue)
 /// don't need a bump: [`REF_FINGERPRINT`] covers them. Bump for changes to the calls' code.
-pub(crate) const ANALYSIS_VERSION: u32 = 74;
+pub(crate) const ANALYSIS_VERSION: u32 = 75;
 
 /// Hash of the reference data the analysis embeds, computed by `build.rs`
 /// (`reference_fingerprint`). Part of the disk-cache key next to [`ANALYSIS_VERSION`], so a
@@ -592,6 +592,26 @@ fn m_avium_call(hits: &[&SeqIdHit]) -> Option<String> {
     let ties = tied_hits(hits);
     (!ties.is_empty() && ties.iter().all(|hit| is_m_avium(&hit.description)))
         .then(|| "Mycobacterium avium".to_string())
+}
+
+/// rpoB call for top tied hits ([`tied_hits`]) that are all of the *M. avium* complex (NCBI
+/// taxid 120793; [`species_group`] of *M. avium*): a single hit is named as written
+/// ([`display_description`]), several hits that are all *M. avium* (taxid 1764, [`is_m_avium`])
+/// give "Mycobacterium avium", and any other tie gives the complex label, "M. avium complex
+/// (MAC)". `None` if a tied hit is outside the complex.
+fn mac_rpob_call(hits: &[&SeqIdHit]) -> Option<String> {
+    let mac = species_group("Mycobacterium avium")?;
+    let ties = tied_hits(hits);
+    if ties.is_empty() || !ties.iter().all(|hit| species_group(&hit.description) == Some(mac)) {
+        return None;
+    }
+    Some(match ties.as_slice() {
+        [single] => display_description(&single.description).into_owned(),
+        _ if ties.iter().all(|hit| is_m_avium(&hit.description)) => {
+            "Mycobacterium avium".to_string()
+        }
+        _ => mac.to_string(),
+    })
 }
 
 /// *M. intracellulare* (NCBI taxid 1767) call of a 16S read, by subspecies from position 403
@@ -1009,10 +1029,11 @@ fn resolve_rrs3end_species(records: &mut [SampleSusceptibilityRecord]) {
 /// For rpoB hits, the best hit's description as the reference writes it: rpoB resolves species
 /// and subspecies, so ties are not joined and no complex label is used. *M. abscessus*
 /// subspecies are named like erm(41) ([`super::abscessus_subspecies_desc`]), hits outside
-/// Mycobacteriaceae by genus alone ([`display_description`]).
+/// Mycobacteriaceae by genus alone ([`display_description`]). Ties within the *M. avium*
+/// complex are named by [`mac_rpob_call`].
 pub(crate) fn species_from_rpob_hits(hits: &[&SeqIdHit]) -> Option<String> {
-    if let Some(avium) = m_avium_call(hits) {
-        return Some(avium);
+    if let Some(mac) = mac_rpob_call(hits) {
+        return Some(mac);
     }
     hits.first().map(|hit| {
         super::abscessus_subspecies_desc(&hit.description).map_or_else(
@@ -2523,13 +2544,6 @@ mod tests {
         );
         assert_eq!(
             call(
-                Ab1Gene::RpoB(RpoBRegion::Ntm),
-                &[("Mycobacterium avium subsp. hominissuis", 99.5)]
-            ),
-            avium
-        );
-        assert_eq!(
-            call(
                 Ab1Gene::Hsp65,
                 &[
                     ("Mycobacterium avium", 99.0),
@@ -2546,7 +2560,66 @@ mod tests {
                     ("Mycobacterium colombiense", 99.0),
                 ]
             ),
-            Some("Mycobacterium avium subsp. hominissuis".to_string())
+            Some("M. avium complex (MAC)".to_string())
+        );
+    }
+
+    #[test]
+    fn rpob_species_within_mac() {
+        let call = |hits: &[(&str, f32)]| {
+            let hits: Vec<SeqIdHit> = hits.iter().map(|&(d, i)| hit(d, i)).collect();
+            species_call(
+                Some(Ab1Gene::RpoB(RpoBRegion::Ntm)),
+                &hits.iter().collect::<Vec<_>>(),
+            )
+        };
+        // A single top hit in the complex is named as written.
+        assert_eq!(
+            call(&[
+                ("Mycobacterium avium subsp. hominissuis", 99.5),
+                ("Mycobacterium colombiense", 99.0),
+            ])
+            .as_deref(),
+            Some("Mycobacterium avium subsp. hominissuis")
+        );
+        assert_eq!(
+            call(&[("Mycobacterium colombiense", 99.5)]).as_deref(),
+            Some("Mycobacterium colombiense")
+        );
+        // Several M. avium (taxid 1764) hits: the species.
+        assert_eq!(
+            call(&[
+                ("Mycobacterium avium subsp. hominissuis", 99.5),
+                ("Mycobacterium avium subsp. paratuberculosis", 99.5),
+            ])
+            .as_deref(),
+            Some("Mycobacterium avium")
+        );
+        // Several MAC hits, not all M. avium: the complex, also for one other species.
+        assert_eq!(
+            call(&[
+                ("Mycobacterium intracellulare", 99.5),
+                ("Mycobacterium intracellulare subsp. chimaera", 99.5),
+            ])
+            .as_deref(),
+            Some("M. avium complex (MAC)")
+        );
+        // A tie reaching outside the complex keeps the best-hit name.
+        assert_eq!(
+            call(&[
+                ("Mycobacterium avium", 99.5),
+                ("Mycobacterium kansasii", 99.5),
+            ])
+            .as_deref(),
+            Some("Mycobacterium avium")
+        );
+        assert_eq!(
+            call(&[
+                ("Mycobacterium kansasii", 99.5),
+                ("Mycobacterium avium", 99.5),
+            ])
+            .as_deref(),
+            Some("Mycobacterium kansasii")
         );
     }
 
