@@ -10,6 +10,7 @@ pub mod amplicons;
 pub mod bundle;
 pub mod export;
 pub mod fasta;
+pub mod gtdb;
 pub mod homology;
 pub mod insilico;
 pub mod iupac;

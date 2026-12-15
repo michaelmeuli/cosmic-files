@@ -10,12 +10,14 @@ use std::time::Instant;
 use cosmic_refs::amplicons::{self, GenomeSource, LocalGenomes, Run, Settings};
 use cosmic_refs::export::{self, Export, Manifest};
 use cosmic_refs::species_groups::{self, MYCOBACTERIACEAE_TAXID, RawDir, SpeciesGroups};
-use cosmic_refs::{Genome, Inputs, tables};
+use cosmic_refs::{Genome, Inputs, gtdb, tables};
 
 const USAGE: &str = "usage: cosmic-refs <command> [options]
 
 commands:
   check           read and check the inputs
+  update-gtdb     GTDB metadata of a release (downloaded to WORK/gtdb/) -> the representatives of
+                  f__Mycobacteriaceae in DATA/mycobacteriaceae_representatives.tsv
   species-groups  NCBI taxonomy + curated table -> WORK/species_groups/{species_groups,groups}.tsv
                   (NCBI answers saved to WORK/species_groups/raw/)
   amplicons       in-silico PCR on the GTDB representatives and extra genomes (downloaded from
@@ -26,6 +28,10 @@ commands:
 options:
   --data DIR             inputs (default: the crate's data/)
   --work DIR             intermediate outputs (default: the crate's work/)
+  --release N            update-gtdb: the GTDB release, e.g. 232 (needed unless --metadata)
+  --metadata FILE        update-gtdb: read this bac120_metadata_r<N>.tsv[.gz] instead of downloading
+  --whole-line           update-gtdb: take rows that name the family in any column, as cosmic-seq
+                         did (also genomes of other GTDB families); default: gtdb_taxonomy only
   --from-raw DIR         species-groups: read saved NCBI answers from DIR instead of asking NCBI
   --family-taxid N       species-groups: the family to search for groups (default 1762)
   --accession ACC[,ACC]  amplicons: only these genomes (repeatable; not with `all`)
@@ -41,7 +47,7 @@ options:
   --fasta DIR            export: amplicon FASTAs (default: WORK/references/fasta)
   --species-groups FILE  export: species_groups.tsv (default: WORK/species_groups/species_groups.tsv)
   --out DIR              export: the bundle (default: res/sequences/references/ of this repository)
-  --dry-run              export: only report what would change
+  --dry-run              update-gtdb, export: only report what would change
 
 NCBI requests carry no personal data; set NCBI_API_KEY for higher rate limits.";
 
@@ -67,6 +73,9 @@ struct Args {
     retry_unavailable: bool,
     genomes: Option<PathBuf>,
     keep_genomes: Option<PathBuf>,
+    release: Option<u32>,
+    metadata: Option<PathBuf>,
+    whole_line: bool,
 }
 
 impl Args {
@@ -113,6 +122,9 @@ fn parse_args() -> Result<Option<Args>, String> {
         retry_unavailable: false,
         genomes: None,
         keep_genomes: None,
+        release: None,
+        metadata: None,
+        whole_line: false,
     };
     while let Some(arg) = args.next() {
         let mut value = |name: &str| args.next().ok_or(format!("{name} needs a value"));
@@ -140,6 +152,17 @@ fn parse_args() -> Result<Option<Args>, String> {
             "--retry-unavailable" => parsed.retry_unavailable = true,
             "--genomes" => parsed.genomes = Some(value("--genomes")?.into()),
             "--keep-genomes" => parsed.keep_genomes = Some(value("--keep-genomes")?.into()),
+            "--metadata" => parsed.metadata = Some(value("--metadata")?.into()),
+            "--whole-line" => parsed.whole_line = true,
+            "--release" => {
+                let text = value("--release")?;
+                parsed.release = Some(
+                    text.parse()
+                        .ok()
+                        .filter(|&n| n > 0)
+                        .ok_or(format!("--release {text:?} is no release number"))?,
+                );
+            }
             "--family-taxid" => {
                 let text = value("--family-taxid")?;
                 parsed.family_taxid = text
@@ -155,9 +178,15 @@ fn parse_args() -> Result<Option<Args>, String> {
     }
     if !matches!(
         parsed.command.as_str(),
-        "check" | "species-groups" | "amplicons" | "export" | "all"
+        "check" | "update-gtdb" | "species-groups" | "amplicons" | "export" | "all"
     ) {
         return Err(format!("unknown command {:?}", parsed.command));
+    }
+    if parsed.command == "update-gtdb" && parsed.release.is_none() && parsed.metadata.is_none() {
+        return Err(format!(
+            "update-gtdb needs --release N (the data are r{}) or --metadata FILE",
+            gtdb::CURRENT_RELEASE
+        ));
     }
     if parsed.command == "all" && parsed.partial() {
         return Err("`all` runs on every genome: no --accession or --limit".to_owned());
@@ -217,6 +246,7 @@ fn run(args: &Args) -> Result<(), String> {
             );
             Ok(())
         }
+        "update-gtdb" => run_update_gtdb(args),
         "species-groups" => run_species_groups(args).map(|_| ()),
         "amplicons" => run_amplicons(args, &inputs),
         "export" => run_export(args, &inputs),
@@ -428,6 +458,149 @@ fn ncbi_genomes(_: &Args) -> Result<Box<dyn GenomeSource>, String> {
         "built without feature `fetch`: use --genomes DIR or build with --features fetch"
             .to_owned(),
     )
+}
+
+/// Prints up to 25 genomes of a change list, with `sign` in front.
+fn print_genomes<'a>(sign: &str, genomes: impl ExactSizeIterator<Item = String> + 'a) {
+    const SHOWN: usize = 25;
+    let n = genomes.len();
+    for line in genomes.take(SHOWN) {
+        println!("  {sign} {line}");
+    }
+    if n > SHOWN {
+        println!("  {sign} ... and {} more", n - SHOWN);
+    }
+}
+
+fn run_update_gtdb(args: &Args) -> Result<(), String> {
+    let started = Instant::now();
+    let metadata = match (&args.metadata, args.release) {
+        (Some(path), _) => path.clone(),
+        (None, Some(release)) => download_gtdb(release, &args.work.join("gtdb"))?,
+        (None, None) => unreachable!("checked by parse_args"),
+    };
+    let mode = if args.whole_line {
+        gtdb::Match::WholeLine
+    } else {
+        gtdb::Match::Taxonomy
+    };
+    let genomes = gtdb::representatives(
+        open_gtdb(&metadata)?,
+        &metadata.display().to_string(),
+        gtdb::FAMILY,
+        mode,
+    )
+    .map_err(|e| e.to_string())?;
+    let mycobacterium = genomes
+        .iter()
+        .filter(|g| g.genus == "Mycobacterium")
+        .count();
+    println!(
+        "{}: {} representatives of {} ({mycobacterium} Mycobacterium; {}) ({:.0} s)",
+        metadata.display(),
+        genomes.len(),
+        gtdb::FAMILY,
+        match mode {
+            gtdb::Match::Taxonomy => "by gtdb_taxonomy",
+            gtdb::Match::WholeLine => "by whole line, as cosmic-seq",
+        },
+        started.elapsed().as_secs_f64()
+    );
+
+    // The extra genomes must stay outside the representatives (`combine_genomes`).
+    let extra_path = args.data.join(tables::EXTRA_GENOMES_TSV);
+    let extra = cosmic_refs::load_extra_genomes(&extra_path).map_err(|e| e.to_string())?;
+    tables::combine_genomes(genomes.clone(), &extra, &extra_path.display().to_string())
+        .map_err(|e| format!("{e}: remove it from {}", tables::EXTRA_GENOMES_TSV))?;
+
+    let path = args.data.join(tables::REPRESENTATIVES_TSV);
+    let old = cosmic_refs::load_genomes(&path, None).map_err(|e| e.to_string())?;
+    let changes = gtdb::Changes::between(&old, &genomes);
+    let unchanged_order = changes.is_empty() && old == genomes;
+    println!(
+        "{}: {} genomes so far; {} added, {} removed, {} renamed{}",
+        path.display(),
+        old.len(),
+        changes.added.len(),
+        changes.removed.len(),
+        changes.renamed.len(),
+        if changes.is_empty() && !unchanged_order {
+            " (order changed)"
+        } else {
+            ""
+        }
+    );
+    let line = |g: &Genome| format!("{} {}", g.accession, g.species);
+    print_genomes("+", changes.added.iter().map(line));
+    print_genomes("-", changes.removed.iter().map(line));
+    print_genomes(
+        "~",
+        changes
+            .renamed
+            .iter()
+            .map(|(was, now)| format!("{} {} -> {}", now.accession, was.species, now.species)),
+    );
+
+    let unavailable: Vec<String> =
+        cosmic_refs::load_unavailable(&args.data.join(tables::UNAVAILABLE_ACCESSIONS_TXT))
+            .map_err(|e| e.to_string())?;
+    let stale = unavailable
+        .iter()
+        .filter(|a| {
+            !genomes.iter().any(|g| &g.accession == *a) && !extra.iter().any(|e| &e.accession == *a)
+        })
+        .count();
+    if stale > 0 {
+        println!(
+            "{}: {stale} of {} accessions are in no genome table now (harmless; `amplicons \
+             --retry-unavailable` keeps them)",
+            tables::UNAVAILABLE_ACCESSIONS_TXT,
+            unavailable.len()
+        );
+    }
+
+    if unchanged_order {
+        println!("nothing to change");
+    } else if args.dry_run {
+        println!("dry run: nothing written");
+    } else {
+        gtdb::write(&path, &genomes).map_err(|e| e.to_string())?;
+        println!(
+            "{} written. Next: `just refs all`, review the diff of res/sequences/references/, \
+             and update the release and counts in cosmic-refs/data/README.md, \
+             gtdb::CURRENT_RELEASE and tests/data.rs",
+            path.display()
+        );
+    }
+    Ok(())
+}
+
+#[cfg(feature = "fetch")]
+fn download_gtdb(release: u32, dir: &Path) -> Result<PathBuf, String> {
+    gtdb::download(release, dir, &|line| println!("{line}")).map_err(|e| e.to_string())
+}
+
+#[cfg(feature = "fetch")]
+fn open_gtdb(path: &Path) -> Result<Box<dyn std::io::BufRead>, String> {
+    gtdb::open(path).map_err(|e| e.to_string())
+}
+
+#[cfg(not(feature = "fetch"))]
+fn download_gtdb(_: u32, _: &Path) -> Result<PathBuf, String> {
+    Err(
+        "built without feature `fetch`: use --metadata FILE or build with --features fetch"
+            .to_owned(),
+    )
+}
+
+/// Without `fetch` (no gzip), an uncompressed table only.
+#[cfg(not(feature = "fetch"))]
+fn open_gtdb(path: &Path) -> Result<Box<dyn std::io::BufRead>, String> {
+    if path.extension().is_some_and(|e| e == "gz") {
+        return Err("built without feature `fetch`: gunzip the metadata first".to_owned());
+    }
+    let file = std::fs::File::open(path).map_err(|e| format!("{}: {e}", path.display()))?;
+    Ok(Box::new(std::io::BufReader::with_capacity(1 << 20, file)))
 }
 
 fn run_species_groups(args: &Args) -> Result<SpeciesGroups, String> {
