@@ -2,7 +2,7 @@
 //! aligned to it, the gene's annotation and its relevant sites.
 
 use super::super::ab1_filename::{Ab1Gene, Primer, RpoBRegion};
-use super::super::erm41::Erm41Position28;
+use super::super::erm41::{self, Erm41Position28};
 use super::super::pnca::{self, PncaCallKind, is_susceptible_pnca};
 use super::super::rpob::{RRDR_CODONS, RpobCallKind, is_susceptible_rpob};
 use super::super::{
@@ -82,30 +82,38 @@ pub(crate) enum Numbering {
     /// `offset`: bases before the start codon count down from -1, there is no 0. Bases after
     /// the stop codon go on counting up (c.562, ...).
     Pnca { offset: usize },
+    /// The gene starts at index `start` and its first base is 1; bases before it count down
+    /// from -1, there is no 0. No prefix (erm(41): `T28`, `-12A>G`).
+    Offset { start: usize },
 }
 
 impl Numbering {
     pub fn number(self, index: usize) -> isize {
         match self {
             Self::Plain => index as isize + 1,
-            Self::Pnca { offset } => {
-                let from_start = index as isize - (offset as isize + pnca::UPSTREAM_FLANK);
-                if from_start >= 0 {
-                    from_start + 1
-                } else {
-                    from_start
-                }
-            }
+            Self::Pnca { offset } => counted_from(index, offset as isize + pnca::UPSTREAM_FLANK),
+            Self::Offset { start } => counted_from(index, start as isize),
         }
     }
 
     /// The position as written in a variant name: `c.-11` for pncA, `1401` otherwise.
     pub fn name(self, index: usize) -> String {
         let prefix = match self {
-            Self::Plain => "",
+            Self::Plain | Self::Offset { .. } => "",
             Self::Pnca { .. } => "c.",
         };
         format!("{prefix}{}", self.number(index))
+    }
+}
+
+/// Number of reference index `index` when the base at `start` is 1 and the ones before it
+/// count down from -1.
+fn counted_from(index: usize, start: isize) -> isize {
+    let from_start = index as isize - start;
+    if from_start >= 0 {
+        from_start + 1
+    } else {
+        from_start
     }
 }
 
@@ -288,7 +296,8 @@ pub(crate) struct Model {
     /// Where the read differs from [`Self::compare_row`], in alignment order.
     pub differences: Vec<Difference>,
     /// Reference stretch the analysis calls on, where it is narrower than the reference
-    /// (pncA: c.-50..c.561). [`Self::verdict`] judges the read there only;
+    /// (pncA: c.-50..c.561; erm(41): the gene in its amplicon). [`Self::verdict`] judges the
+    /// read there only;
     /// [`Self::outside_note`] lists the rest.
     pub called: Option<(usize, usize)>,
     /// Reference indices of the read's `N` bases.
@@ -518,11 +527,25 @@ fn h37rv(fasta: &str, gene_name: &str) -> Coordinates {
 
 fn coordinates(gene: Ab1Gene, hits: &[SeqIdHit]) -> Coordinates {
     match gene {
-        Ab1Gene::Erm41 => Coordinates::whole_gene(
-            format!("{DESC_ABSCESSUS} ATCC 19977"),
-            "erm(41)",
-            parse_fasta_seq(REF_ERM41_ABSCESSUS),
-        ),
+        // The whole erm41f2/erm41r2 amplicon, so the primers and the read's ends are on it.
+        Ab1Gene::Erm41 => {
+            let (seq, offset) = erm41::ERM41_AMPLICON_ABSCESSUS.clone();
+            let end = offset + parse_fasta_seq(REF_ERM41_ABSCESSUS).len();
+            Coordinates {
+                label: format!("{DESC_ABSCESSUS} ATCC 19977"),
+                gene_name: "erm(41)".to_string(),
+                numbering: Numbering::Offset { start: offset },
+                features: vec![Feature {
+                    name: "erm(41)".to_string(),
+                    start: offset,
+                    end,
+                    kind: FeatureKind::Gene,
+                }],
+                // The stretch `identify_sequence_erm41` calls on: the gene.
+                called: Some((offset, end)),
+                seq,
+            }
+        }
         // The whole pncA-Ber amplicon, so the primers and the read's ends are on it.
         Ab1Gene::PncA => {
             let (seq, offset) = pnca::PNCA_AMPLICON_H37RV.clone();
@@ -693,6 +716,8 @@ fn erm41_sites(model: &Model, hits: &[SeqIdHit]) -> Vec<Site> {
     let Some(top) = hits.first() else {
         return Vec::new();
     };
+    // Calls are placed on the gene, which starts at this index of the PDF's reference.
+    let offset = erm41::ERM41_AMPLICON_ABSCESSUS.1;
     let massiliense = top.description == DESC_MASSILIENSE;
     let (mut status, mut note) = match top.erm41_position_28_opt {
         Some(Erm41Position28::T28) => (Status::Resistant, "T28: inducible macrolide resistance"),
@@ -716,8 +741,8 @@ fn erm41_sites(model: &Model, hits: &[SeqIdHit]) -> Vec<Site> {
         // The anchors of the call carry massiliense variants, so show the aligned base.
         _ if massiliense => {
             let base = model.sample_at(&Site {
-                start: 27,
-                end: 28,
+                start: offset + 27,
+                end: offset + 28,
                 label: String::new(),
                 status,
                 note: String::new(),
@@ -727,8 +752,8 @@ fn erm41_sites(model: &Model, hits: &[SeqIdHit]) -> Vec<Site> {
         _ => "pos. 28".to_string(),
     };
     let mut sites = vec![Site {
-        start: 27,
-        end: 28,
+        start: offset + 27,
+        end: offset + 28,
         label,
         status,
         note: note.to_string(),
@@ -751,8 +776,8 @@ fn erm41_sites(model: &Model, hits: &[SeqIdHit]) -> Vec<Site> {
             or_wild_type(c.call_tag(), status)
         };
         Site {
-            start: c.ref_pos,
-            end: c.ref_pos + 1,
+            start: offset + c.ref_pos,
+            end: offset + c.ref_pos + 1,
             label: format!(
                 "{name} {}",
                 if c.is_lof {
@@ -986,15 +1011,29 @@ fn pnca_catalogue(hits: &[SeqIdHit]) -> Vec<CatalogueSite> {
 }
 
 /// The row other than the sample that the read differs least from. Columns the row doesn't
-/// reach count as differences, so a short row isn't preferred for being short.
+/// reach count as differences, so a short row isn't preferred for being short. With a
+/// [`Model::called`] region only its columns count: the other rows may be the gene alone
+/// (erm(41)), and the flanks the reference adds must not count against them.
 fn closest_row(model: &Model) -> usize {
     let sample = model.labels.len() - 1;
     let read = model.row(sample);
+    // Whether each column is in the called region; an insertion column goes with the base
+    // before it.
+    let called: Vec<bool> = model
+        .matrix
+        .ref_pos
+        .iter()
+        .scan(None, |last, p| {
+            *last = p.or(*last);
+            Some(last.map_or(model.called.is_none(), |p| model.is_called(p)))
+        })
+        .collect();
     (0..sample)
         .min_by_key(|&i| {
             read.iter()
                 .zip(model.row(i))
-                .filter(|&(&s, &o)| s != UNCOVERED && s != o)
+                .zip(&called)
+                .filter(|&((&s, &o), &called)| called && s != UNCOVERED && s != o)
                 .count()
         })
         .unwrap_or(0)
@@ -1284,8 +1323,9 @@ fn sites(gene: Ab1Gene, model: &Model, hits: &[SeqIdHit], reference: &[u8]) -> V
 }
 
 /// Builds the model of one read from its alignment hits (best first), or says why not.
-/// `query` is the read as the analysis got it (Q20-trimmed basecalls): pncA reads are drawn
-/// from it whole, since [`pnca::identify_sequence_pnca`] cuts them to c.-50..c.561 first.
+/// `query` is the read as the analysis got it (Q20-trimmed basecalls): pncA and erm(41) reads
+/// are drawn from it whole, since [`pnca::identify_sequence_pnca`] cuts them to c.-50..c.561
+/// and [`erm41::identify_sequence_erm41`] to the gene first.
 pub(crate) fn build(
     gene: Ab1Gene,
     sample_label: &str,
@@ -1301,7 +1341,9 @@ pub(crate) fn build(
         .filter(|r| !r.is_empty())
         .ok_or("the read matches no reference")?;
     let read = match query {
-        Some(q) if gene == Ab1Gene::PncA && q.len() > aligned.len() => q.to_ascii_uppercase(),
+        Some(q) if matches!(gene, Ab1Gene::PncA | Ab1Gene::Erm41) && q.len() > aligned.len() => {
+            q.to_ascii_uppercase()
+        }
         _ => aligned,
     };
     let coords = coordinates(gene, hits);

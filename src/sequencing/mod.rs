@@ -265,13 +265,18 @@ const REF_AMPLICON_RRL_MTB: &str =
 /// Amplicon-level pncA references (pncA-Ber primers). Only the *M. tuberculosis* complex entries
 /// join the [`pnca`] pool.
 const REF_AMPLICON_PNCA: &str = include_str!("../../res/sequences/references/pncA_Ber.fasta");
+/// Amplicon-level erm(41) references (erm41f2/erm41r2 primers). In no reference pool: only the
+/// *M. abscessus* ATCC 19977 entry is used, as the coordinate reference of the erm(41)
+/// alignment PDFs ([`erm41::ERM41_AMPLICON_ABSCESSUS`]), since the primers bind outside the gene.
+const REF_AMPLICON_ERM41: &str = include_str!("../../res/sequences/references/erm41_f2_r2.fasta");
 /// Species → species group (complex) lookup made by `cosmic-refs` (species-groups step:
 /// NCBI species groups, NCBI genus Mycobacteroides as the chelonae-abscessus complex, NCBI
 /// subgenus Mycolicibacterium (taxid 1866885, label "M. fortuitum complex"), and the curated
 /// kansasii complex; its Corynebacterium and Nocardia rows are unused, see
 /// [`display_description`]), exported here by `cosmic-refs` (`just refs export`). Tab-separated,
 /// columns include `label` and `species`; species use GTDB's genus *Mycobacterium*.
-const REF_SPECIES_GROUPS: &str = include_str!("../../res/sequences/references/tables/species_groups.tsv");
+const REF_SPECIES_GROUPS: &str =
+    include_str!("../../res/sequences/references/tables/species_groups.tsv");
 
 // Genera split from *Mycobacterium* in 2018 (Gupta et al.): NCBI uses them, GTDB (and therefore
 // the amplicon references and `species_groups.tsv`) does not, and NCBI deflines mix both
@@ -2439,7 +2444,10 @@ mod tests {
             assert!(is_m_avium(desc), "{desc}");
             assert!(!is_m_intracellulare(desc), "{desc}");
         }
-        for desc in ["Mycobacterium paraintracellulare", "Mycobacterium colombiense"] {
+        for desc in [
+            "Mycobacterium paraintracellulare",
+            "Mycobacterium colombiense",
+        ] {
             assert!(!is_m_avium(desc), "{desc}");
             assert!(!is_m_intracellulare(desc), "{desc}");
         }

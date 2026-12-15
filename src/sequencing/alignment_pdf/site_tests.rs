@@ -1,15 +1,15 @@
 //! Where each gene's relevant sites land, on reads cut from a reference.
 
 use super::super::ab1_filename::{Ab1Gene, RpoBRegion, primer_from_filename};
-use super::super::erm41::identify_sequence_erm41;
+use super::super::erm41::{self, identify_sequence_erm41};
 use super::super::pnca::identify_sequence_pnca;
 use super::super::rpob::identify_sequence_rpob;
 use super::super::rrl::identify_sequence_rrl_ntm;
 use super::super::rrl_mtb::identify_sequence_rrl_mtb;
 use super::super::rrs_mtb::identify_sequence_rrs_mtb;
 use super::super::{
-    REF_ERM41_ABSCESSUS, REF_RPOB_H37RV, REF_RRL_H37RV, REF_RRS_H37RV, SeqIdHit, parse_fasta_seq,
-    pnca, reverse_complement, rrl,
+    REF_ERM41_ABSCESSUS, REF_ERM41_BOLLETII, REF_RPOB_H37RV, REF_RRL_H37RV, REF_RRS_H37RV,
+    SeqIdHit, parse_fasta_seq, pnca, reverse_complement, rrl,
 };
 use super::model::{self, Model, Site, Status};
 
@@ -55,10 +55,75 @@ fn erm41_flags_position_28() {
         &read(&reference, 0, 400, &[]),
         identify_sequence_erm41,
     );
-    let site = model.sites.iter().find(|s| s.start == 27).unwrap();
+    let offset = erm41::ERM41_AMPLICON_ABSCESSUS.1;
+    let site = model.sites.iter().find(|s| s.start == offset + 27).unwrap();
     assert_eq!(site.status, Status::Resistant);
     assert_eq!(site.label, "T28");
     assert_eq!(model.sample_at(site), "T");
+    assert_eq!(model.numbering.number(offset + 27), 28);
+}
+
+#[test]
+fn erm41_amplicon_reference_holds_the_gene_and_both_primers() {
+    let (amplicon, offset) = &*erm41::ERM41_AMPLICON_ABSCESSUS;
+    assert_eq!((*offset, amplicon.len()), (87, 673));
+    assert!(amplicon.starts_with(b"GACCGGGGCCTTCTTCGTGAT"), "erm41f2");
+    assert!(
+        amplicon.ends_with(&reverse_complement(b"GACTTCCCCGCACCGATTCC")),
+        "erm41r2"
+    );
+}
+
+#[test]
+fn erm41_f2_read_shows_its_primer_and_reads_past_the_gene() {
+    let (amplicon, offset) = erm41::ERM41_AMPLICON_ABSCESSUS.clone();
+    let primer = primer_from_filename("2026500735 erm_erm41f2.ab1").expect("known primer");
+    let seq = read(&amplicon, 40, 650, &[]);
+    let model = model::build(
+        Ab1Gene::Erm41,
+        "sample",
+        &identify_sequence_erm41(&seq),
+        Some(&seq),
+        Some(&primer),
+    )
+    .unwrap();
+    assert_eq!(model.primer_note, None);
+    let site = model.primer.as_ref().expect("erm41f2 binds the amplicon");
+    assert_eq!((site.start, site.end, site.reverse), (0, 21, false));
+    assert_eq!(site.mismatches, 0);
+    assert!(site.in_alignment);
+    // The read runs beyond the gene on both sides.
+    assert_eq!(model.covered, (40, 650));
+    assert_eq!(model.numbering.number(offset), 1);
+    assert_eq!(model.numbering.number(offset - 1), -1);
+    assert_eq!(model.compare_row, 0);
+    let (verdict, status) = model.verdict();
+    assert_eq!(status, Status::WildType, "{verdict}");
+}
+
+/// A *bolletii* read with flanks is judged against the *bolletii* row, which is the gene
+/// alone: the flanks the reference adds don't count against it.
+#[test]
+fn erm41_bolletii_read_with_flanks_is_compared_with_bolletii() {
+    let (amplicon, offset) = erm41::ERM41_AMPLICON_ABSCESSUS.clone();
+    let gene_len = parse_fasta_seq(REF_ERM41_ABSCESSUS).len();
+    let mut seq = amplicon[40..offset].to_vec();
+    seq.extend(parse_fasta_seq(REF_ERM41_BOLLETII).to_ascii_uppercase());
+    seq.extend(&amplicon[offset + gene_len..650]);
+    let model = model::build(
+        Ab1Gene::Erm41,
+        "sample",
+        &identify_sequence_erm41(&seq),
+        Some(&seq),
+        None,
+    )
+    .unwrap();
+    assert!(
+        model.labels[model.compare_row].contains("bolletii"),
+        "{:?}",
+        model.labels
+    );
+    assert_eq!(model.covered, (40, 650));
 }
 
 #[test]
