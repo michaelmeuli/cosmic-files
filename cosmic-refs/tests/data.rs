@@ -14,11 +14,11 @@ fn data_loads() {
     let inputs = inputs();
     assert_eq!(inputs.primers.len(), 115);
     assert_eq!(inputs.amplicons.len(), 59);
-    // 1,812 GTDB r232 representatives, then the two extra genomes.
-    assert_eq!(inputs.genomes.len(), 1814);
-    assert_eq!(inputs.genomes[1812].accession, "GCF_003609715.1");
+    // 1,800 GTDB r232 representatives, then the two extra genomes.
+    assert_eq!(inputs.genomes.len(), 1802);
+    assert_eq!(inputs.genomes[1800].accession, "GCF_003609715.1");
     assert_eq!(
-        inputs.genomes[1813].species,
+        inputs.genomes[1801].species,
         "Mycobacterium abscessus subsp. massiliense"
     );
     assert_eq!(inputs.unavailable.len(), 11);
@@ -54,7 +54,25 @@ fn amplicon_order_matches_golden_coverage() {
     assert_eq!(ours, golden);
 }
 
-/// Every accession of the golden `amplicons.tsv` is one of our genomes.
+/// The genomes of other GTDB families that cosmic-seq's whole-line `grep` took as
+/// Mycobacteriaceae, dropped on 2026-12-15 (`update-gtdb` without `--whole-line`).
+const DROPPED: [&str; 12] = [
+    "GCA_964613585.1",
+    "GCF_900188115.1",
+    "GCA_964526565.1",
+    "GCA_964406375.1",
+    "GCA_964399515.1",
+    "GCF_005938675.2",
+    "GCA_964615535.1",
+    "GCA_025965515.1",
+    "GCA_903970145.1",
+    "GCA_963630875.1",
+    "GCA_964196535.1",
+    "GCA_050262655.1",
+];
+
+/// Every accession of the golden `amplicons.tsv` is one of our genomes, or one of the dropped
+/// genomes of other families.
 #[test]
 fn golden_accessions_are_known_genomes() {
     let table = std::fs::read_to_string(
@@ -70,8 +88,14 @@ fn golden_accessions_are_known_genomes() {
         .iter()
         .map(|g| g.accession.as_str())
         .collect();
+    for accession in DROPPED {
+        assert!(!known.contains(accession), "{accession} is back");
+    }
     for line in lines {
         let accession = line.split('\t').nth(column).unwrap();
-        assert!(known.contains(accession), "{accession}");
+        assert!(
+            known.contains(accession) || DROPPED.contains(&accession),
+            "{accession}"
+        );
     }
 }

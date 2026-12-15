@@ -1,6 +1,6 @@
 tool:    cosmic-refs 0.1.0
-commit:  cc428b9c59510f8e117e9cea8231f81c9df46312 (clean)
-date:    2026-12-15T06:49:26Z
+commit:  c21b65ffc6d75e9e78531347a1e8c4978ba29939 (modified)
+date:    2026-12-15T07:33:19Z
 command: cosmic-refs all
 inputs:
   cosmic-refs/data/primers.tsv
