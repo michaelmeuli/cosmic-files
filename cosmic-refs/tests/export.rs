@@ -33,11 +33,22 @@ impl Drop for TempDir {
     }
 }
 
+/// Paths of the files below `dir`, relative to it, with `/` separators.
 fn files(dir: &Path) -> BTreeSet<String> {
-    std::fs::read_dir(dir)
-        .unwrap()
-        .map(|e| e.unwrap().file_name().to_string_lossy().into_owned())
-        .collect()
+    let mut out = BTreeSet::new();
+    let mut dirs = vec![dir.to_owned()];
+    while let Some(d) = dirs.pop() {
+        for entry in std::fs::read_dir(&d).unwrap() {
+            let path = entry.unwrap().path();
+            if path.is_dir() {
+                dirs.push(path);
+            } else {
+                let rel = path.strip_prefix(dir).unwrap();
+                out.insert(rel.to_string_lossy().replace('\\', "/"));
+            }
+        }
+    }
+    out
 }
 
 fn text(path: &Path) -> String {
@@ -68,7 +79,10 @@ fn golden_export(
 fn golden_export_reproduces_the_bundle() {
     let out = TempDir::new("export");
     let embedded = embedded_references(&crate_dir().join("../src")).unwrap();
-    assert!(embedded.contains("species_groups.tsv") && embedded.contains("primers.tsv"));
+    assert!(
+        embedded.contains(cosmic_refs::bundle::SPECIES_GROUPS_PATH)
+            && embedded.contains(cosmic_refs::bundle::PRIMERS_PATH)
+    );
     let report = golden_export(&out.0, embedded).unwrap();
     assert_eq!(report.removed, 0);
     assert_eq!(files(&out.0), files(&bundle()));

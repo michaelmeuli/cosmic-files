@@ -312,7 +312,7 @@ safeguards against short references are collected in [SHORT_REFERENCES.md](SHORT
 
 16S does not separate the members of a complex, so tied 16S hits are named by their group, as are rrs Mtb, rrl and
 rrl Mtb hits in the reports, from
-`references/species_groups.tsv`. Examples of labels:
+`references/tables/species_groups.tsv`. Examples of labels:
 
 | Group | Label | Defined by |
 |---|---|---|

@@ -4,15 +4,23 @@
 //! - FASTA records: `>ACCESSION|amplicon|n Genus species [length=.. mismatches=f+r copies=..]`,
 //!   ` method=homology` before the `]` for homology records ([`record_id`], [`fasta_header`],
 //!   [`record_accession`], [`gtdb_epithet`]);
-//! - `primers.tsv`: `name`, `sequence`, `direction` (F/R) ([`primers_tsv`], [`parse_primers_tsv`]);
-//!   names are compared [compacted](compact_primer_name);
-//! - `species_groups.tsv`: [`BUNDLE_SPECIES_GROUPS_HEADER`] ([`species_labels`]).
+//! - `tables/primers.tsv` ([`PRIMERS_PATH`]): `name`, `sequence`, `direction` (F/R)
+//!   ([`primers_tsv`], [`parse_primers_tsv`]); names are compared [compacted](compact_primer_name);
+//! - `tables/species_groups.tsv` ([`SPECIES_GROUPS_PATH`]): [`BUNDLE_SPECIES_GROUPS_HEADER`]
+//!   ([`species_labels`]).
+//!
+//! The FASTAs sit at the top of the bundle, the lookup tables in its `tables/` folder.
 
 use std::fmt::Write as _;
 
 use ordermap::OrderMap;
 
 use crate::{Direction, Primer};
+
+/// Path of the species → group table in the bundle.
+pub const SPECIES_GROUPS_PATH: &str = "tables/species_groups.tsv";
+/// Path of the primer table in the bundle.
+pub const PRIMERS_PATH: &str = "tables/primers.tsv";
 
 /// Columns of the bundle's `species_groups.tsv`: the species-groups step's columns without
 /// `ncbi_assemblies`.
