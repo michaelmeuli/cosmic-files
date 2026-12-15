@@ -445,10 +445,13 @@ pub(crate) fn poor_read_reason(seq: Option<&[u8]>, qual: Option<&[u8]>) -> Optio
 ///     (`900003-65kDa_2008-…` → `2008900003`, hsp65; `900009-05…_2011-…` → `2011900009`).
 /// 73: six-digit lab numbers before a run suffix need no dash (`900005k_2008-…` →
 ///     `2008900005`, `900007_12w_hsp65_2010-…` → `2010900007`), only in runs up to 2012.
+/// 74: NCBI rpoB *M. abscessus* / *M. chelonae* references are only the four type strains of
+///     `rpob::ABSCESSUS_CHELONAE_RPOB_PANEL` (drops the partials, e.g. AB548600, JCM 15300
+///     labelled bolletii).
 ///
 /// Changes to the embedded reference data (FASTAs, ntm-db `variants.csv`, the WHO catalogue)
 /// don't need a bump: [`REF_FINGERPRINT`] covers them. Bump for changes to the calls' code.
-pub(crate) const ANALYSIS_VERSION: u32 = 73;
+pub(crate) const ANALYSIS_VERSION: u32 = 74;
 
 /// Hash of the reference data the analysis embeds, computed by `build.rs`
 /// (`reference_fingerprint`). Part of the disk-cache key next to [`ANALYSIS_VERSION`], so a
