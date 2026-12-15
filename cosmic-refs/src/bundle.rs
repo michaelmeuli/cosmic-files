@@ -7,7 +7,7 @@
 //! - `tables/primers.tsv` ([`PRIMERS_PATH`]): `name`, `sequence`, `direction` (F/R)
 //!   ([`primers_tsv`], [`parse_primers_tsv`]); names are compared [compacted](compact_primer_name);
 //! - `tables/species_groups.tsv` ([`SPECIES_GROUPS_PATH`]): [`BUNDLE_SPECIES_GROUPS_HEADER`]
-//!   ([`species_labels`]).
+//!   ([`species_labels`], [`species_ncbi_names`]).
 //!
 //! The FASTAs sit at the top of the bundle, the lookup tables in its `tables/` folder.
 
@@ -161,10 +161,48 @@ pub fn species_labels(text: &str) -> Vec<(&str, &str)> {
         .collect()
 }
 
+/// (`species`, `ncbi_name`) of every row of a `species_groups.tsv` whose `ncbi_name` is set: the
+/// name NCBI now uses for a former species, e.g. ("Mycobacterium chimaera", "Mycobacterium
+/// intracellulare subsp. chimaera"). Columns found by header name (lenient like
+/// [`species_labels`]). Empty if the header has no `species` or `ncbi_name` column.
+#[must_use]
+pub fn species_ncbi_names(text: &str) -> Vec<(&str, &str)> {
+    let mut lines = text.lines();
+    let header: Vec<&str> = lines.next().unwrap_or("").split('\t').collect();
+    let column = |name: &str| header.iter().position(|h| h.trim() == name);
+    let (Some(species), Some(ncbi_name)) = (column("species"), column("ncbi_name")) else {
+        return Vec::new();
+    };
+    lines
+        .filter_map(|line| {
+            let fields: Vec<&str> = line.split('\t').collect();
+            let ncbi_name = fields.get(ncbi_name)?.trim();
+            let species = fields.get(species)?.trim();
+            (!ncbi_name.is_empty()).then_some((species, ncbi_name))
+        })
+        .collect()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
     use crate::tables::parse_primers;
+
+    #[test]
+    fn reads_ncbi_names() {
+        let tsv = "group\tlabel\tspecies\tsource\tgroup_taxid\tspecies_taxid\tncbi_name\n\
+                   MAC\tMAC\tMycobacterium chimaera\tncbi\t120793\t222805\tMycobacterium intracellulare subsp. chimaera\n\
+                   MAC\tMAC\tMycobacterium colombiense\tncbi\t120793\t339268\t\n\
+                   MAC\tMAC\tshort row\n";
+        assert_eq!(
+            species_ncbi_names(tsv),
+            vec![(
+                "Mycobacterium chimaera",
+                "Mycobacterium intracellulare subsp. chimaera"
+            )]
+        );
+        assert!(species_ncbi_names("species\tlabel\nx\ty\n").is_empty());
+    }
 
     #[test]
     fn header_round_trip() {
