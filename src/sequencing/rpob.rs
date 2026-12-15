@@ -756,12 +756,42 @@ pub fn call_rpob_rif(query: &[u8]) -> Vec<RpobSnpCall> {
     calls
 }
 
+/// The NCBI rpoB references of *M. abscessus* and *M. chelonae* in the NTM pool: the complete
+/// cds of the type strains (Adékambi et al. 2003, 2004, 2006). Each names its taxon in a
+/// way [`super::abscessus_subspecies_desc`] reads.
+pub(crate) const ABSCESSUS_CHELONAE_RPOB_PANEL: &[(&str, &str)] = &[
+    ("AY147163.1", "M. chelonae CIP 104535T"),
+    ("AY147164.1", "M. abscessus subsp. abscessus CIP 104536T"),
+    ("AY859692.1", "M. abscessus subsp. bolletii CIP 108541T"),
+    ("AY593981.2", "M. abscessus subsp. massiliense CIP 108297T"),
+];
+
+/// `true` for an NCBI reference of *M. abscessus* (any subspecies, also as "M. bolletii" /
+/// "M. massiliense") or *M. chelonae* (any subspecies) that is not in
+/// [`ABSCESSUS_CHELONAE_RPOB_PANEL`]. Such partial sequences of other strains could outrank
+/// the type strains with a 409 bp window (AB548597, …), and AB548600 is labelled bolletii but
+/// is JCM 15300, the massiliense type deposit. The other species of the chelonae-abscessus
+/// complex (*M. franklinii*, *M. immunogenum*, …) keep their references.
+fn is_off_panel_abscessus_chelonae(source: super::RefSource, accession: &str, desc: &str) -> bool {
+    source == super::RefSource::Ncbi
+        && super::catalogue_species(desc).is_some_and(|species| {
+            species == "Mycobacterium abscessus" || species == "Mycobacterium chelonae"
+        })
+        && !ABSCESSUS_CHELONAE_RPOB_PANEL
+            .iter()
+            .any(|(panel, _)| *panel == accession)
+}
+
 /// NTM region: NCBI type material plus the GTDB 2573f/3337r amplicon references, both
 /// ≥ [`super::MIN_RPOB_REF_LEN`] (drops partial sequences too short to separate species).
+/// The NCBI side's *M. abscessus* and *M. chelonae* are only the four type strains of
+/// [`ABSCESSUS_CHELONAE_RPOB_PANEL`]; GTDB keeps its amplicons as the second opinion.
 static RPOB_REFS_NTM: LazyLock<RefPool> = LazyLock::new(|| {
-    ref_pool(&[REF_MYCO_RPOB], &[REF_AMPLICON_RPOB], |seq| {
+    let mut pool = ref_pool(&[REF_MYCO_RPOB], &[REF_AMPLICON_RPOB], |seq| {
         seq.len() >= super::MIN_RPOB_REF_LEN
-    })
+    });
+    pool.retain(|(source, acc, desc, _)| !is_off_panel_abscessus_chelonae(*source, acc, desc));
+    pool
 });
 
 /// Mtb regions: only the GTDB amplicon references for that region. Most NCBI rpoB entries are
@@ -847,17 +877,55 @@ mod tests {
     /// `[SLEN]` cap of the rpoB query in `build.rs::fetch_myco_sequences` falls below that.
     #[test]
     fn ntm_pool_has_abscessus_subspecies_type_strains() {
-        for (acc, species) in [
-            ("AY859692", "M. bolletii CIP 108541T"),
-            ("AY593981", "M. massiliense CIP 108297"),
-            ("AY147164", "M. abscessus CIP 104536T"),
+        for (acc, species) in ABSCESSUS_CHELONAE_RPOB_PANEL {
+            assert!(
+                RPOB_REFS_NTM
+                    .iter()
+                    .any(|(source, a, _, _)| *source == RefSource::Ncbi && a == acc),
+                "{acc} ({species}) missing from myco_rpob.fasta: check the rpoB SLEN cap in \
+                 build.rs and delete res/sequences/myco_rpob.fasta to re-download"
+            );
+        }
+    }
+
+    /// The NCBI side's *M. abscessus* and *M. chelonae* are exactly the panel, each named as its
+    /// taxon; other species of the complex and the GTDB amplicons stay.
+    #[test]
+    fn ntm_pool_abscessus_chelonae_are_the_panel() {
+        let ncbi: Vec<(&str, &str)> = RPOB_REFS_NTM
+            .iter()
+            .filter(|(source, _, desc, _)| {
+                *source == RefSource::Ncbi
+                    && crate::sequencing::catalogue_species(desc).is_some_and(|s| {
+                        s == "Mycobacterium abscessus" || s == "Mycobacterium chelonae"
+                    })
+            })
+            .map(|(_, acc, desc, _)| (acc.as_str(), desc.as_str()))
+            .collect();
+        let mut accs: Vec<&str> = ncbi.iter().map(|(acc, _)| *acc).collect();
+        accs.sort_unstable();
+        assert_eq!(accs, ["AY147163.1", "AY147164.1", "AY593981.2", "AY859692.1"]);
+
+        let name = |acc: &str| {
+            let (_, desc) = ncbi.iter().find(|(a, _)| *a == acc).unwrap();
+            crate::sequencing::abscessus_subspecies_desc(desc)
+        };
+        assert_eq!(name("AY147163.1"), None, "chelonae is not an abscessus subspecies");
+        assert_eq!(name("AY147164.1"), Some(crate::sequencing::DESC_ABSCESSUS));
+        assert_eq!(name("AY859692.1"), Some(crate::sequencing::DESC_BOLLETII));
+        assert_eq!(name("AY593981.2"), Some(crate::sequencing::DESC_MASSILIENSE));
+
+        for (source, species) in [
+            (RefSource::Ncbi, "Mycobacterium franklinii"),
+            (RefSource::Ncbi, "Mycobacterium salmoniphilum"),
+            (RefSource::Gtdb, "Mycobacterium abscessus subsp. massiliense"),
+            (RefSource::Gtdb, "Mycobacterium chelonae"),
         ] {
             assert!(
                 RPOB_REFS_NTM
                     .iter()
-                    .any(|(source, a, _, _)| *source == RefSource::Ncbi && a.starts_with(acc)),
-                "{acc} ({species}) missing from myco_rpob.fasta: check the rpoB SLEN cap in \
-                 build.rs and delete res/sequences/myco_rpob.fasta to re-download"
+                    .any(|(s, _, desc, _)| *s == source && desc.contains(species)),
+                "{species} ({source:?}) left the NTM pool"
             );
         }
     }
