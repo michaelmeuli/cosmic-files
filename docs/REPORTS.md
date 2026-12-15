@@ -104,19 +104,23 @@ the bound bases shaded on the reference. Arrows point to the primer's 3' end: ri
 primer binding as forward, left for one binding as reverse. The heading gives the site
 (`Primer: TB-11 (forward), binds 145 to 164 (no mismatch)`) or says why there is none: the
 primer isn't in `primers.tsv`, or it doesn't bind the reference shown. The latter is the case
-where the coordinate reference stops at the gene and the primers bind outside it, e.g.
-erm(41) f2/r2. pncA PDFs avoid it by using the whole H37Rv pncA-Ber amplicon (from
-`pncA_Ber.fasta`, `pnca::PNCA_AMPLICON_H37RV`) as the reference, and draw the read as the
-analysis got it (Q20-trimmed basecalls), not the stretch `identify_sequence_pnca` cuts to
-c.-50..c.561 for the calls. The bold verdict line judges only that called region ("Called
-region read (-50 to 561, 611 bp) identical to M. tuberculosis H37Rv: wild type."); a plain line
-under it gives what the read shows outside it, not judged (`Model::called`,
-`Model::outside_note`), since the read ends there are often noisy. The comparison PDF still
-compares the rows over the read's stretch only.
+where the coordinate reference stops at the gene and the primers bind outside it. pncA and
+erm(41) PDFs avoid it by using the whole amplicon as the reference: for pncA the H37Rv
+pncA-Ber amplicon (from `pncA_Ber.fasta`, `pnca::PNCA_AMPLICON_H37RV`), for erm(41) the
+*M. abscessus* ATCC 19977 erm41f2/erm41r2 amplicon (from `erm41_f2_r2.fasta`,
+`erm41::ERM41_AMPLICON_ABSCESSUS`; it also holds erm41f and erm41r; gene numbered from 1,
+bases before it from -1). Both draw the read as the analysis got it (Q20-trimmed basecalls),
+not the stretch the analysis cuts it to for the calls (pncA c.-50..c.561, erm(41) the gene).
+The bold verdict line judges only that called region ("Called region read (-50 to 561,
+611 bp) identical to M. tuberculosis H37Rv: wild type."); a plain line under it gives what the
+read shows outside it, not judged (`Model::called`, `Model::outside_note`), since the read ends
+there are often noisy. The closest row the read is judged against is also picked over the
+called region only, since the erm(41) *bolletii* and *massiliense* rows are the gene alone.
+The comparison PDF still compares the rows over the read's stretch only.
 
 | Gene | Folder | Numbering and rows | Flagged positions |
 |---|---|---|---|
-| erm(41) | resistance | *M. abscessus* ATCC 19977; *bolletii*, *massiliense* | 28, loss-of-function sites |
+| erm(41) | resistance | *M. abscessus* ATCC 19977 erm41f2/erm41r2 amplicon (gene from 1, upstream from -1); *bolletii*, *massiliense* (gene only) | 28, loss-of-function sites |
 | pncA | resistance | H37Rv pncA-Ber amplicon (primer to primer, c. numbering; pncA the only feature) | calls that differ from wild type |
 | Mtb rpoB | resistance | H37Rv | variants, V170F, I491F; RRDR marked |
 | Mtb rrs, Mtb 23S | resistance | H37Rv | protocol positions and variants |

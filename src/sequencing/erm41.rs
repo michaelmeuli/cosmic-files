@@ -405,6 +405,26 @@ fn parse_erm41_lof_snps(csv: &str, refseq: &[u8], primers: &[Range<usize>]) -> E
     map
 }
 
+/// Assembly of the *M. abscessus* ATCC 19977 entry in [`super::REF_AMPLICON_ERM41`].
+const ATCC_19977_ASSEMBLY: &str = "GCF_000069185.1";
+
+/// The ATCC 19977 erm41f2/erm41r2 amplicon (uppercase, primer to primer) and the index at
+/// which [`super::REF_ERM41_ABSCESSUS`] starts in it: the reference of the erm(41) alignment
+/// PDFs, which covers the primers' binding sites and the whole read.
+pub(super) static ERM41_AMPLICON_ABSCESSUS: LazyLock<(Vec<u8>, usize)> = LazyLock::new(|| {
+    let amplicon = super::parse_multi_fasta(super::REF_AMPLICON_ERM41)
+        .into_iter()
+        .find(|(acc, _, _)| acc == ATCC_19977_ASSEMBLY)
+        .map(|(_, _, seq)| seq.to_ascii_uppercase())
+        .expect("erm41_f2_r2.fasta has the ATCC 19977 amplicon");
+    let gene = parse_fasta_seq(super::REF_ERM41_ABSCESSUS).to_ascii_uppercase();
+    let offset = amplicon
+        .windows(gene.len())
+        .position(|w| w == gene.as_slice())
+        .expect("the ATCC 19977 erm41_f2_r2 amplicon contains erm(41)");
+    (amplicon, offset)
+});
+
 /// Loss-of-function sites from the ntm-db *M. abscessus* `variants.csv`, in
 /// [`super::REF_ERM41_ABSCESSUS`] coordinates, parsed once. Only *M. abscessus* has a
 /// catalogue; reads of every subspecies are checked against it (see
