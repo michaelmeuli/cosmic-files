@@ -76,6 +76,8 @@ pub(crate) mod disk_cache;
 #[cfg(feature = "russh")]
 pub mod email_notify;
 pub mod erm41;
+#[cfg(test)]
+mod golden_calls;
 pub mod hsp65;
 pub mod kansasii_align_pdf;
 #[cfg(feature = "russh")]
@@ -2395,6 +2397,48 @@ fn pdf_days_to_ymd(days: u32) -> (u32, u32, u32) {
 
 #[cfg(test)]
 mod tests {
+    /// The reference files this build embeds must match the committed checksums
+    /// (`res/sequences/references.lock`, see build.rs `references_lock`), so a change to the
+    /// reference set (cosmic-refs export, refetch, ntm-db bump, a file restored by a fetch) is
+    /// always reviewed and committed on purpose.
+    #[test]
+    fn references_lock_is_current() {
+        let built = include_str!(concat!(env!("OUT_DIR"), "/references.lock"));
+        let committed = include_str!("../../res/sequences/references.lock").replace('\r', "");
+        if built == committed {
+            return;
+        }
+        let entries = |text: &str| -> std::collections::BTreeMap<String, String> {
+            text.lines()
+                .filter(|l| !l.starts_with('#') && !l.trim().is_empty())
+                .filter_map(|l| {
+                    let path = l.split_whitespace().last()?;
+                    Some((path.to_owned(), l.to_owned()))
+                })
+                .collect()
+        };
+        let (built, committed) = (entries(built), entries(&committed));
+        let mut diff = Vec::new();
+        for (path, line) in &committed {
+            match built.get(path) {
+                None => diff.push(format!("removed  {path}")),
+                Some(now) if now != line => {
+                    diff.push(format!("changed  {path}\n  was  {line}\n  now  {now}"))
+                }
+                Some(_) => {}
+            }
+        }
+        for path in built.keys().filter(|p| !committed.contains_key(*p)) {
+            diff.push(format!("added    {path}"));
+        }
+        panic!(
+            "the reference data differs from res/sequences/references.lock:\n{}\n\
+             Review the change (git diff res/sequences tbprofiler), then run `just references-lock` \
+             and commit the lock with it.",
+            diff.join("\n")
+        );
+    }
+
     #[test]
     fn report_calls_leave_out_wild_type() {
         use super::rrl::RrlPosition2058_2059;

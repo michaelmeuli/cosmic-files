@@ -102,6 +102,37 @@ Things to know:
   file is written. A failed single entry from `sequences.toml` only prints a warning.
 - The build fails if `myco_rrl.fasta` or `myco_rrs.fasta` lacks an ntm-db entry for
   *M. abscessus*, *M. avium* or *M. intracellulare*.
+- **CI never downloads.** With `CI` set (as on GitHub Actions) and without `REFETCH_SEQUENCES`,
+  a fetch step that would download a missing file panics instead (`guard_ncbi_fetch`): there the
+  committed files *are* the reference set, so a missing one means a broken checkout, and a
+  download would build and test against whatever NCBI serves that day.
+
+## 3a. Safeguards against unnoticed reference changes
+
+Three checks, all run by `cargo test`:
+
+| Check | What it compares | Rewrite with |
+|---|---|---|
+| `references_lock_is_current` | SHA-256 and entry count of every embedded reference file against `res/sequences/references.lock` | `just references-lock` |
+| `golden_calls_are_current` | the calls for a fixed set of reads against `src/sequencing/testdata/golden_calls.txt` | `just golden-calls` |
+| `check_rrl_integrity` / `check_rrs_integrity` (in `build.rs`) | that the SNP catalogues' species have a full-length reference | — (fix the references) |
+
+- **The lock** ([`references_lock`](../build.rs)) covers every file the analysis embeds: the
+  pooled `myco_*.fasta`, the gene folders, the `cosmic-refs` bundle (without `primers.tsv` and
+  `MANIFEST.txt`, which the analysis does not read), the ntm-db `variants.csv` files and
+  `tbprofiler/mutations.csv`. Whatever changes a reference — a `cosmic-refs export`, a refetch, an
+  ntm-db submodule bump, a file silently restored by a fetch step — shows up as one readable
+  line in review. Checksums ignore `\r`, so CRLF checkouts match.
+- **The golden snapshot** ([`golden_calls.rs`](../src/sequencing/golden_calls.rs)) is what the
+  lock cannot give: it records the *verdicts*. Reads cut from the committed references, some
+  with a mutation planted at a position the gene module's own tests verify, go through the same
+  path as a scan (`hits_for_read` → `record_from_hits` → `ab1_csv_row`) and their CSV cells are
+  compared with the reviewed snapshot. A reference change that moves a species call or adds or
+  drops a resistance call fails here with the case and column named.
+
+After a reviewed reference change, rewrite both files and commit them with the change. When the
+calls themselves moved, also bump `ANALYSIS_VERSION`, since cached records would otherwise keep
+the old ones (`REF_FINGERPRINT` covers reference-only changes, see [CACHE.md](CACHE.md)).
 
 ## 4. How the GTDB references are built
 

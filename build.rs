@@ -347,6 +347,29 @@ const MYCO_TARGETS: &[(&str, &str)] = &[
     ),
 ];
 
+/// Whether an environment variable is set to anything but empty, `0` or `false`.
+fn env_flag(name: &str) -> bool {
+    println!("cargo:rerun-if-env-changed={name}");
+    env::var(name).is_ok_and(|v| {
+        let v = v.trim();
+        !v.is_empty() && v != "0" && !v.eq_ignore_ascii_case("false")
+    })
+}
+
+/// Stops a CI build (`CI` set, as on GitHub Actions) from fetching reference data from NCBI:
+/// the committed files are the reference set, so one that is missing there means a broken
+/// checkout, and a download would build and test against whatever NCBI serves today. Fetches
+/// stay allowed with `REFETCH_SEQUENCES`, and in local builds.
+fn guard_ncbi_fetch(what: &str) {
+    if env_flag("CI") && !env_flag("REFETCH_SEQUENCES") {
+        panic!(
+            "fetch_myco: {what} would be fetched from NCBI, which CI builds don't do: the \
+             reference files are committed (res/sequences/). Restore the file, or refetch it \
+             locally (`just refetch-sequences`) and commit it with `just references-lock`."
+        );
+    }
+}
+
 fn fetch_myco_sequences(seq_dir: &std::path::Path, api_key: Option<&str>) {
     const BATCH: usize = 200;
 
@@ -358,6 +381,7 @@ fn fetch_myco_sequences(seq_dir: &std::path::Path, api_key: Option<&str>) {
             !path.exists() || path.metadata().map(|m| m.len() == 0).unwrap_or(true);
 
         if needs_download {
+            guard_ncbi_fetch(filename);
             println!("cargo:warning=fetch_myco: downloading {}", filename);
             match ncbi_bulk_download(BASE, EMAIL, api_key, query, path.to_str().unwrap(), BATCH) {
                 Ok(n) => println!(
@@ -413,6 +437,7 @@ fn fetch_sequences_from_toml(seq_dir: &std::path::Path, api_key: Option<&str>) {
             println!("cargo:warning=fetch_myco: {} exists — skip", entry.output);
             continue;
         }
+        guard_ncbi_fetch(&entry.output);
         println!(
             "cargo:warning=fetch_myco: fetching genome gene → {}",
             entry.output
@@ -466,6 +491,7 @@ fn fetch_sequences_from_toml(seq_dir: &std::path::Path, api_key: Option<&str>) {
             );
             continue;
         }
+        guard_ncbi_fetch(&format!("{} for {}", entry.accession, entry.fasta));
         println!(
             "cargo:warning=fetch_myco: appending {} → {}",
             entry.accession, entry.fasta
@@ -893,10 +919,7 @@ fn check_rrs_integrity(seq_dir: &std::path::Path) {
 /// that follow download them again, and the `[[append]]` and ntm-db steps re-add their
 /// entries. Set it for one build only (`just refetch-sequences`), then review the diff.
 fn delete_sequences_for_refetch(seq_dir: &Path) {
-    println!("cargo:rerun-if-env-changed=REFETCH_SEQUENCES");
-    let force =
-        env::var("REFETCH_SEQUENCES").is_ok_and(|v| !v.trim().is_empty() && v.trim() != "0");
-    if !force {
+    if !env_flag("REFETCH_SEQUENCES") {
         return;
     }
     let mut files: Vec<String> = MYCO_TARGETS.iter().map(|(_, f)| (*f).to_string()).collect();
@@ -917,14 +940,12 @@ fn delete_sequences_for_refetch(seq_dir: &Path) {
     }
 }
 
-/// FNV-1a (64-bit) over the reference data the AB1 analysis embeds with `include_str!`:
-/// each file's path relative to the crate root and its contents (`\r` skipped, so CRLF
-/// checkouts hash the same), in sorted path order. Exposed as `REF_FINGERPRINT`; the AB1
-/// disk cache drops records written with another fingerprint. Run after the fetch steps,
-/// which change these files.
-fn reference_fingerprint(root: &Path) -> String {
-    const OFFSET: u64 = 0xcbf2_9ce4_8422_2325;
-    const PRIME: u64 = 0x0000_0100_0000_01b3;
+/// The reference data the AB1 analysis embeds with `include_str!`, as (path relative to the
+/// crate root with `/` separators, path), in sorted order: the top-level `res/sequences/*.fasta`,
+/// the gene folders and the cosmic-refs bundle (without `primers.tsv` and `MANIFEST.txt`), the
+/// ntm-db `variants.csv` files and the WHO catalogue. Run after the fetch steps, which change
+/// these files.
+fn reference_files(root: &Path) -> Vec<(String, PathBuf)> {
     let seq = root.join("res/sequences");
 
     let list = |dir: &Path| -> Vec<PathBuf> {
@@ -980,7 +1001,15 @@ fn reference_fingerprint(root: &Path) -> String {
         })
         .collect();
     named.sort();
+    named
+}
 
+/// FNV-1a (64-bit) over the [`reference_files`]: each file's path and its contents (`\r`
+/// skipped, so CRLF checkouts hash the same). Exposed as `REF_FINGERPRINT`; the AB1 disk cache
+/// drops records written with another fingerprint.
+fn reference_fingerprint(named: &[(String, PathBuf)]) -> String {
+    const OFFSET: u64 = 0xcbf2_9ce4_8422_2325;
+    const PRIME: u64 = 0x0000_0100_0000_01b3;
     let mut hash = OFFSET;
     let mut feed = |bytes: &[u8]| {
         for &b in bytes {
@@ -990,7 +1019,7 @@ fn reference_fingerprint(root: &Path) -> String {
             }
         }
     };
-    for (rel, path) in &named {
+    for (rel, path) in named {
         let contents = fs::read(path)
             .unwrap_or_else(|e| panic!("reference fingerprint: cannot read {rel}: {e}"));
         feed(rel.as_bytes());
@@ -999,6 +1028,65 @@ fn reference_fingerprint(root: &Path) -> String {
         feed(&[0]);
     }
     format!("{hash:016x}")
+}
+
+/// Committed checksums of the [`reference_files`], relative to the crate root. A test compares
+/// it with the one this build computed ([`references_lock`], in `OUT_DIR`), so no change to
+/// the reference set goes unnoticed; `UPDATE_REFERENCES_LOCK` (`just references-lock`) rewrites it.
+const REFERENCES_LOCK: &str = "res/sequences/references.lock";
+
+/// The text of [`REFERENCES_LOCK`]: per reference file its SHA-256 (of the contents without
+/// `\r`, so CRLF checkouts give the same sum), its number of entries (FASTA records, other
+/// files non-empty lines) and its path.
+fn references_lock(named: &[(String, PathBuf)]) -> String {
+    use sha2::{Digest, Sha256};
+    use std::fmt::Write as _;
+
+    let mut out = String::from(
+        "# Checksums of the reference data the AB1 analysis embeds; see build.rs `references_lock`.\n\
+         # A cargo test fails when the files differ from these lines. Review the change\n\
+         # (`git diff res/sequences tbprofiler`), then rewrite this file: `just references-lock`.\n\
+         # sha256 of the file without \\r, entries (FASTA records or non-empty lines), path\n",
+    );
+    for (rel, path) in named {
+        let contents: Vec<u8> = fs::read(path)
+            .unwrap_or_else(|e| panic!("references lock: cannot read {rel}: {e}"))
+            .into_iter()
+            .filter(|&b| b != b'\r')
+            .collect();
+        let text = String::from_utf8_lossy(&contents);
+        let entries = if rel.ends_with(".fasta") {
+            text.lines().filter(|l| l.starts_with('>')).count()
+        } else {
+            text.lines().filter(|l| !l.trim().is_empty()).count()
+        };
+        let sum: String = Sha256::digest(&contents)
+            .iter()
+            .map(|b| format!("{b:02x}"))
+            .collect();
+        let _ = writeln!(out, "{sum}  {entries:>6}  {rel}");
+    }
+    out
+}
+
+/// Writes this build's [`references_lock`] to `OUT_DIR` (for the test that compares it with the
+/// committed one) and, with `UPDATE_REFERENCES_LOCK` set, to [`REFERENCES_LOCK`].
+fn write_references_lock(root: &Path, named: &[(String, PathBuf)]) {
+    let lock = references_lock(named);
+    let out_dir = PathBuf::from(env::var("OUT_DIR").expect("OUT_DIR"));
+    fs::write(out_dir.join("references.lock"), &lock)
+        .unwrap_or_else(|e| panic!("references lock: cannot write to OUT_DIR: {e}"));
+    if env_flag("UPDATE_REFERENCES_LOCK") {
+        let path = root.join(REFERENCES_LOCK);
+        let old = fs::read_to_string(&path)
+            .unwrap_or_default()
+            .replace('\r', "");
+        if old != lock {
+            fs::write(&path, &lock)
+                .unwrap_or_else(|e| panic!("references lock: cannot write {REFERENCES_LOCK}: {e}"));
+            println!("cargo:warning=references lock: rewrote {REFERENCES_LOCK}");
+        }
+    }
 }
 
 /// Runs `git` with `args` and returns its trimmed stdout, or `None` on failure.
@@ -1090,10 +1178,12 @@ fn main() {
 
     // Fingerprint of the embedded reference data, part of the AB1 disk-cache key.
     let root = PathBuf::from(env::var("CARGO_MANIFEST_DIR").unwrap());
+    let reference_files = reference_files(&root);
     println!(
         "cargo:rustc-env=REF_FINGERPRINT={}",
-        reference_fingerprint(&root)
+        reference_fingerprint(&reference_files)
     );
+    write_references_lock(&root, &reference_files);
 
     // Executable name (`[[bin]] name` in Cargo.toml) for `crate::BIN_NAME`.
     println!("cargo:rerun-if-changed=Cargo.toml");

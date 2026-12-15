@@ -1,0 +1,316 @@
+//! Golden snapshot of the calls the pipeline makes for a fixed set of reads.
+//!
+//! The reads are cut from the committed references, some with a mutation planted at a position
+//! the gene module's own tests verify, and are run through the same path as a scan:
+//! [`hits_for_read`](super::batch::hits_for_read) → [`record_from_hits`](super::batch::record_from_hits)
+//! → [`ab1_csv_row`](super::batch::ab1_csv_row), the row of the CSV report. The result is
+//! compared with `testdata/golden_calls.txt`.
+//!
+//! What this catches that `res/sequences/references.lock` cannot: a reference or catalogue
+//! change that alters a *verdict* — a species call that moves to another name, a resistance
+//! call that appears or disappears, an identity that shifts. The lock says the data changed;
+//! this says what the change does to the reports. When a diff here is the intended effect of a
+//! reviewed change, rewrite the snapshot (`just golden-calls`) and commit it with that change —
+//! and bump [`ANALYSIS_VERSION`](super::batch::ANALYSIS_VERSION) if the calls themselves moved,
+//! since cached records would otherwise keep the old ones.
+
+use super::ab1_filename::{Ab1Gene, RpoBRegion};
+use super::batch::{ab1_csv_row, hits_for_read, record_from_hits};
+use super::{parse_fasta_seq, parse_multi_fasta, reverse_complement};
+
+/// Where the snapshot lives, relative to the crate root.
+const SNAPSHOT: &str = "src/sequencing/testdata/golden_calls.txt";
+
+/// A reference record of `pool` (a multi-FASTA) by accession prefix and exact description.
+fn reference(pool: &str, accession: &str, description: &str) -> Vec<u8> {
+    parse_multi_fasta(pool)
+        .into_iter()
+        .find(|(acc, desc, _)| acc.starts_with(accession) && desc == description)
+        .map(|(_, _, seq)| seq.to_ascii_uppercase())
+        .unwrap_or_else(|| {
+            panic!(
+                "no reference {accession} \"{description}\" — a reference the golden snapshot \
+                 reads from is gone, which is itself the finding: check `git diff res/sequences`"
+            )
+        })
+}
+
+/// 1-based inclusive region of a sequence.
+fn region(seq: &[u8], first: usize, last: usize) -> Vec<u8> {
+    seq[first - 1..last].to_vec()
+}
+
+/// `read` (cut from a reference starting at 1-based `offset`) with `(1-based reference position,
+/// base)` substitutions, each checked against the base it replaces.
+fn mutate(read: &[u8], offset: usize, changes: &[(usize, u8, u8)]) -> Vec<u8> {
+    let mut read = read.to_vec();
+    for &(pos, wt, alt) in changes {
+        let i = pos - offset;
+        assert_eq!(
+            read[i], wt,
+            "position {pos} of the reference is {}, not the {} the snapshot plants a mutation \
+             over: the reference moved under these coordinates",
+            read[i] as char, wt as char
+        );
+        read[i] = alt;
+    }
+    read
+}
+
+/// The reads of the snapshot: `(what it is, gene, read)`. Mutations are the ones the gene
+/// modules' own tests verify against the WHO catalogue and H37Rv.
+fn cases() -> Vec<(&'static str, Ab1Gene, Vec<u8>)> {
+    let rpob_h37rv = parse_fasta_seq(super::REF_RPOB_H37RV).to_ascii_uppercase();
+    let rrs_h37rv = parse_fasta_seq(super::REF_RRS_H37RV).to_ascii_uppercase();
+    let rrl_h37rv = parse_fasta_seq(super::REF_RRL_H37RV).to_ascii_uppercase();
+    let (pnca_amplicon, pnca_offset) = &*super::pnca::PNCA_AMPLICON_H37RV;
+
+    // rpoB RRDR reads: codons 400–520 of the CDS, i.e. bases (400-1)*3+1 .. 520*3.
+    let rpob_rrdr = region(&rpob_h37rv, 399 * 3 + 1, 520 * 3);
+    // Codon 450 (Ser, TCG) → TTG (Leu), the S450L of `rpob::tests::s450l_is_resistant`.
+    let rpob_s450l = mutate(
+        &rpob_rrdr,
+        399 * 3 + 1,
+        &[(449 * 3 + 2, b'C', b'T')], // second base of codon 450
+    );
+    // The #289/#261 rrs product, positions 1324–1535.
+    let rrs_mtb = region(&rrs_h37rv, 1324, 1535);
+    // The SP1 F / SP2 R mod rrl product, positions 2199–2926.
+    let rrl_mtb = region(&rrl_h37rv, 2199, 2926);
+    // pncA codon 102 (Ala, GCG) → CCG (Pro): the pncA promoter flank sits before the CDS, and
+    // the gene itself starts at `pnca_offset` in the amplicon.
+    let pnca_codon102 =
+        pnca_offset + usize::try_from(super::pnca::UPSTREAM_FLANK).unwrap() + 101 * 3;
+    let pnca_a102p = mutate(pnca_amplicon, 1, &[(pnca_codon102 + 1, b'G', b'C')]);
+
+    vec![
+        // Species identification.
+        (
+            "hsp65 TB11/TB12, M. kansasii",
+            Ab1Gene::Hsp65,
+            reference(
+                super::REF_AMPLICON_HSP65,
+                "GCF_000157895",
+                "Mycobacterium kansasii",
+            ),
+        ),
+        (
+            "hsp65 TB11/TB12, M. tuberculosis, reverse strand",
+            Ab1Gene::Hsp65,
+            reverse_complement(&reference(
+                super::REF_AMPLICON_HSP65,
+                "GCF_000195955",
+                "Mycobacterium tuberculosis",
+            )),
+        ),
+        (
+            "hsp65 TB11/TB12, M. abscessus",
+            Ab1Gene::Hsp65,
+            reference(
+                super::REF_AMPLICON_HSP65,
+                "GCF_000069185",
+                "Mycobacterium abscessus",
+            ),
+        ),
+        (
+            "16S Mbak283f/264r, M. intracellulare",
+            Ab1Gene::Rrs16S,
+            reference(
+                super::REF_AMPLICON_RRS,
+                "GCF_000277125",
+                "Mycobacterium intracellulare",
+            ),
+        ),
+        (
+            "16S Mbak283f/264r, M. avium",
+            Ab1Gene::Rrs16S,
+            reference(
+                super::REF_AMPLICON_RRS,
+                "GCF_009741445",
+                "Mycobacterium avium",
+            ),
+        ),
+        (
+            "16S 3'-end Bact1098s/1525a, M. marinum",
+            Ab1Gene::Rrs3End,
+            reference(
+                super::REF_AMPLICON_RRS3END,
+                "GCF_003391395",
+                "Mycobacterium marinum",
+            ),
+        ),
+        (
+            "rpoB 2573f/3337r, M. abscessus",
+            Ab1Gene::RpoB(RpoBRegion::Ntm),
+            reference(
+                super::REF_AMPLICON_RPOB,
+                "GCF_000069185",
+                "Mycobacterium abscessus",
+            ),
+        ),
+        // Macrolide resistance.
+        (
+            "erm(41) reference of M. abscessus subsp. abscessus ATCC 19977 (T28)",
+            Ab1Gene::Erm41,
+            parse_fasta_seq(super::REF_ERM41_ABSCESSUS).to_ascii_uppercase(),
+        ),
+        (
+            "erm(41) reference of M. abscessus subsp. massiliense CCUG 48898",
+            Ab1Gene::Erm41,
+            parse_fasta_seq(super::REF_ERM41_MASSILENSE).to_ascii_uppercase(),
+        ),
+        (
+            "rrl MCLR19F/21R, M. abscessus, wild type",
+            Ab1Gene::Rrl,
+            reference(
+                super::REF_AMPLICON_RRL,
+                "GCF_000069185",
+                "Mycobacterium abscessus",
+            ),
+        ),
+        ("rrl MCLR19F/21R, M. abscessus, A2058G", Ab1Gene::Rrl, {
+            // The base right after the left anchor is E. coli 2058 (see `rrl::RRL_ANCHOR_L`).
+            let mut read = reference(
+                super::REF_AMPLICON_RRL,
+                "GCF_000069185",
+                "Mycobacterium abscessus",
+            );
+            let anchor = read
+                .windows(super::RRL_ANCHOR_L.len())
+                .position(|w| w == super::RRL_ANCHOR_L)
+                .expect("the MCLR amplicon of M. abscessus holds the 2058/2059 anchor");
+            let i = anchor + super::RRL_ANCHOR_L.len();
+            assert_eq!(read[i], b'A', "position 2058 of the amplicon");
+            read[i] = b'G';
+            read
+        }),
+        // M. tuberculosis complex resistance.
+        (
+            "rpoB RRDR TR1/TR2b, H37Rv codons 400-520, wild type",
+            Ab1Gene::RpoB(RpoBRegion::MtbRrdr),
+            rpob_rrdr.clone(),
+        ),
+        (
+            "rpoB RRDR TR1/TR2b, H37Rv codons 400-520, S450L",
+            Ab1Gene::RpoB(RpoBRegion::MtbRrdr),
+            rpob_s450l,
+        ),
+        (
+            "rrs #289/#261, H37Rv 1324-1535, wild type",
+            Ab1Gene::RrsMtb,
+            rrs_mtb.clone(),
+        ),
+        (
+            "rrs #289/#261, H37Rv 1324-1535, A1401G",
+            Ab1Gene::RrsMtb,
+            mutate(&rrs_mtb, 1324, &[(1401, b'A', b'G')]),
+        ),
+        (
+            "rrl SP1F/SP2Rmod, H37Rv 2199-2926, wild type",
+            Ab1Gene::RrlMtb,
+            rrl_mtb.clone(),
+        ),
+        (
+            "rrl SP1F/SP2Rmod, H37Rv 2199-2926, G2814T",
+            Ab1Gene::RrlMtb,
+            mutate(&rrl_mtb, 2199, &[(2814, b'G', b'T')]),
+        ),
+        (
+            "pncA-Ber, H37Rv amplicon, wild type",
+            Ab1Gene::PncA,
+            pnca_amplicon.clone(),
+        ),
+        (
+            "pncA-Ber, H37Rv amplicon, p.Ala102Pro",
+            Ab1Gene::PncA,
+            pnca_a102p,
+        ),
+    ]
+}
+
+/// The snapshot text: for each case its name, then the non-empty cells of its CSV row
+/// (`column = value`), in the report's column order.
+fn snapshot() -> String {
+    use rayon::prelude::*;
+    use std::fmt::Write as _;
+
+    // One read against a whole reference pool is a serial scan, so the cases run in parallel;
+    // the output stays in the order of `cases`.
+    let blocks: Vec<String> = cases()
+        .into_par_iter()
+        .map(|(name, gene, read)| {
+            let record = record_from_hits(
+                "golden".to_owned(),
+                Some(gene),
+                format!("{name}.ab1"),
+                std::path::PathBuf::from("golden.ab1"),
+                None,
+                None,
+                hits_for_read(gene, &read),
+            );
+            let mut block = format!("\n[{name}]\n");
+            for (column, value) in super::batch::AB1_CSV_HEADER
+                .iter()
+                .zip(ab1_csv_row(&record))
+            {
+                // The file name and sample id are this test's own, and file_created is unset.
+                if value.is_empty() || matches!(*column, "file_name" | "sample_id" | "file_created")
+                {
+                    continue;
+                }
+                let _ = writeln!(block, "  {column} = {value}");
+            }
+            block
+        })
+        .collect();
+
+    let mut out = String::from(
+        "# Calls the pipeline makes for reads cut from the committed references; see\n\
+         # src/sequencing/golden_calls.rs. Cells of the CSV report's row, empty ones left out.\n\
+         # Rewrite after a reviewed reference or catalogue change: `just golden-calls`.\n",
+    );
+    out.extend(blocks);
+    out
+}
+
+/// The calls for the snapshot's reads must be the ones that were last reviewed. With
+/// `UPDATE_GOLDEN_CALLS` set (`just golden-calls`), the snapshot is rewritten instead.
+#[test]
+fn golden_calls_are_current() {
+    let built = snapshot();
+    let committed = include_str!("testdata/golden_calls.txt").replace('\r', "");
+    if built == committed {
+        return;
+    }
+    if std::env::var("UPDATE_GOLDEN_CALLS").is_ok_and(|v| {
+        let v = v.trim();
+        !v.is_empty() && v != "0" && !v.eq_ignore_ascii_case("false")
+    }) {
+        let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join(SNAPSHOT);
+        std::fs::write(&path, &built).expect("write the golden snapshot");
+        eprintln!("rewrote {SNAPSHOT}");
+        return;
+    }
+
+    // Line-by-line, so the diff names the case and the column that moved.
+    let mut diff = Vec::new();
+    let (mut old, mut new) = (committed.lines(), built.lines());
+    loop {
+        match (old.next(), new.next()) {
+            (None, None) => break,
+            (a, b) if a == b => {}
+            (a, b) => diff.push(format!(
+                "- {}\n+ {}",
+                a.unwrap_or("(end)"),
+                b.unwrap_or("(end)")
+            )),
+        }
+    }
+    panic!(
+        "the calls differ from {SNAPSHOT}:\n{}\n\
+         If a reviewed reference or catalogue change caused this, rewrite the snapshot with \
+         `just golden-calls`, commit it with that change, and bump ANALYSIS_VERSION when the \
+         calls moved.",
+        diff.join("\n")
+    );
+}
