@@ -282,36 +282,52 @@ use cosmic_refs::names::{MYCOBACTERIUM_SYNONYMS, canonical_binomial};
 static SPECIES_GROUPS: std::sync::LazyLock<std::collections::HashMap<String, &'static str>> =
     std::sync::LazyLock::new(|| parse_species_groups(REF_SPECIES_GROUPS));
 
-/// [`canonical_binomial`] forms of NCBI taxon *Mycobacterium avium* (taxid 1764): the species
-/// ("Mycobacterium avium subsp. …" reduces to it) and the former species names of its subspecies
-/// hominissuis, paratuberculosis and silvaticum (`ncbi_name` column of `species_groups.tsv`).
-const M_AVIUM_TAXON: &[&str] = &[
-    "Mycobacterium avium",
-    "Mycobacterium hominissuis",
-    "Mycobacterium paratuberculosis",
-    "Mycobacterium silvaticum",
-];
+/// NCBI species of each former species name of `species_groups.tsv` (its `ncbi_name` column),
+/// both as [`canonical_binomial`]: e.g. "Mycobacterium chimaera" → "Mycobacterium
+/// intracellulare" (now subsp. *chimaera*), "Mycobacterium paratuberculosis" → "Mycobacterium
+/// avium".
+static NCBI_SPECIES: std::sync::LazyLock<std::collections::HashMap<String, String>> =
+    std::sync::LazyLock::new(|| parse_ncbi_species(REF_SPECIES_GROUPS));
 
-/// `true` for a hit description of *M. avium* (NCBI taxid 1764, [`M_AVIUM_TAXON`]), any
-/// subspecies; other members of the *M. avium* complex give `false`.
-pub(crate) fn is_m_avium(description: &str) -> bool {
-    canonical_binomial(description).is_some_and(|b| M_AVIUM_TAXON.contains(&b.as_str()))
+/// `former species → NCBI species` of the species group table
+/// ([`cosmic_refs::bundle::species_ncbi_names`]), both keyed by [`canonical_binomial`]; rows
+/// whose NCBI name is the same species (e.g. a bracketed genus) are left out.
+fn parse_ncbi_species(tsv: &str) -> std::collections::HashMap<String, String> {
+    cosmic_refs::bundle::species_ncbi_names(tsv)
+        .into_iter()
+        .filter_map(|(species, ncbi_name)| {
+            let species = canonical_binomial(species)?;
+            let ncbi = canonical_binomial(ncbi_name)?;
+            (species != ncbi).then_some((species, ncbi))
+        })
+        .collect()
 }
 
-/// [`canonical_binomial`] forms of NCBI taxon *Mycobacterium intracellulare* (taxid 1767): the
-/// species ("Mycobacterium intracellulare subsp. …" reduces to it) and the former species names
-/// of its subspecies chimaera and yongonense (`ncbi_name` column of `species_groups.tsv`).
-/// *M. paraintracellulare* is a species of its own and not listed.
-const M_INTRACELLULARE_TAXON: &[&str] = &[
-    "Mycobacterium intracellulare",
-    "Mycobacterium chimaera",
-    "Mycobacterium yongonense",
-];
+/// The NCBI species of a hit description, as [`canonical_binomial`]: subspecies reduce to their
+/// species ("Mycobacterium avium subsp. hominissuis" → "Mycobacterium avium"), and so do their
+/// former species names ("Mycobacterium hominissuis"), via [`NCBI_SPECIES`].
+fn ncbi_species(description: &str) -> Option<String> {
+    let binomial = canonical_binomial(description)?;
+    Some(NCBI_SPECIES.get(&binomial).cloned().unwrap_or(binomial))
+}
 
-/// `true` for a hit description of *M. intracellulare* (NCBI taxid 1767,
-/// [`M_INTRACELLULARE_TAXON`]), any subspecies.
+/// NCBI taxon *Mycobacterium avium* (taxid 1764), as [`ncbi_species`] names it.
+const M_AVIUM: &str = "Mycobacterium avium";
+/// NCBI taxon *Mycobacterium intracellulare* (taxid 1767), as [`ncbi_species`] names it.
+const M_INTRACELLULARE: &str = "Mycobacterium intracellulare";
+
+/// `true` for a hit description of *M. avium* (NCBI taxid 1764, [`ncbi_species`]), any
+/// subspecies or former species name of one (hominissuis, paratuberculosis, silvaticum); other
+/// members of the *M. avium* complex give `false`.
+pub(crate) fn is_m_avium(description: &str) -> bool {
+    ncbi_species(description).as_deref() == Some(M_AVIUM)
+}
+
+/// `true` for a hit description of *M. intracellulare* (NCBI taxid 1767, [`ncbi_species`]), any
+/// subspecies or former species name of one (chimaera, yongonense). *M. paraintracellulare* is a
+/// species of its own and gives `false`.
 pub(crate) fn is_m_intracellulare(description: &str) -> bool {
-    canonical_binomial(description).is_some_and(|b| M_INTRACELLULARE_TAXON.contains(&b.as_str()))
+    ncbi_species(description).as_deref() == Some(M_INTRACELLULARE)
 }
 
 /// `true` for a hit description of *M. intracellulare* subsp. *chimaera*, by its current name
@@ -339,17 +355,17 @@ pub const DESC_SUBSP_INTRACELLULARE: &str = "Mycobacterium intracellulare subsp.
 
 /// Species whose resistance catalogue applies to a hit description: its [`canonical_binomial`],
 /// with the former species names of subspecies mapped to their species: "Mycobacterium
-/// massiliense" / "Mycobacterium bolletii" to *M. abscessus*, [`M_INTRACELLULARE_TAXON`] (e.g.
-/// "Mycobacterium chimaera") to *M. intracellulare*, [`M_AVIUM_TAXON`] (e.g. "Mycobacterium
-/// paratuberculosis") to *M. avium*.
+/// massiliense" / "Mycobacterium bolletii" to *M. abscessus*, those of *M. intracellulare* (e.g.
+/// "Mycobacterium chimaera") and *M. avium* (e.g. "Mycobacterium paratuberculosis") to their
+/// species ([`is_m_intracellulare`], [`is_m_avium`]). Other former species names stay as they are.
 fn catalogue_species(description: &str) -> Option<String> {
     let binomial = canonical_binomial(description)?;
     Some(match binomial.as_str() {
         "Mycobacterium massiliense" | "Mycobacterium bolletii" => {
             "Mycobacterium abscessus".to_string()
         }
-        b if M_INTRACELLULARE_TAXON.contains(&b) => "Mycobacterium intracellulare".to_string(),
-        b if M_AVIUM_TAXON.contains(&b) => "Mycobacterium avium".to_string(),
+        _ if is_m_intracellulare(description) => M_INTRACELLULARE.to_string(),
+        _ if is_m_avium(description) => M_AVIUM.to_string(),
         _ => binomial,
     })
 }
@@ -2397,6 +2413,38 @@ fn pdf_days_to_ymd(days: u32) -> (u32, u32, u32) {
 
 #[cfg(test)]
 mod tests {
+    /// The *M. avium* / *M. intracellulare* taxa come from the `ncbi_name` column of the bundle's
+    /// `species_groups.tsv`; a later export without it would make the subspecies' former species
+    /// names fall out of [`super::is_m_avium`] / [`super::is_m_intracellulare`].
+    #[test]
+    fn ncbi_taxa_from_species_groups() {
+        use super::{is_m_avium, is_m_intracellulare};
+        for desc in [
+            "Mycobacterium intracellulare",
+            "Mycobacterium intracellulare ATCC 13950",
+            "Mycobacterium chimaera",
+            "Mycobacterium yongonense",
+            "Mycobacterium intracellulare subsp. yongonense",
+        ] {
+            assert!(is_m_intracellulare(desc), "{desc}");
+            assert!(!is_m_avium(desc), "{desc}");
+        }
+        for desc in [
+            "Mycobacterium avium",
+            "Mycobacterium avium subsp. hominissuis",
+            "Mycobacterium hominissuis",
+            "Mycobacterium paratuberculosis",
+            "Mycobacterium silvaticum",
+        ] {
+            assert!(is_m_avium(desc), "{desc}");
+            assert!(!is_m_intracellulare(desc), "{desc}");
+        }
+        for desc in ["Mycobacterium paraintracellulare", "Mycobacterium colombiense"] {
+            assert!(!is_m_avium(desc), "{desc}");
+            assert!(!is_m_intracellulare(desc), "{desc}");
+        }
+    }
+
     /// The reference files this build embeds must match the committed checksums
     /// (`res/sequences/references.lock`, see build.rs `references_lock`), so a change to the
     /// reference set (cosmic-refs export, refetch, ntm-db bump, a file restored by a fetch) is

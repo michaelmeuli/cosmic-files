@@ -330,7 +330,8 @@ Rules:
   as one species whatever subspecies the defline names, other species by genus and epithet, so
   "Mycolicibacterium fortuitum" and "Mycobacterium fortuitum subsp. acetamidolyticum" are one).
   Other complexes keep their label even for a single species.
-- If all tied hits are *M. avium* (NCBI taxid 1764, any subspecies: `M_AVIUM_TAXON`), the call is
+- If all tied hits are *M. avium* (NCBI taxid 1764, any subspecies, also under its former
+  species name from the `ncbi_name` column of `species_groups.tsv`: `is_m_avium`), the call is
   "Mycobacterium avium", not the MAC label. The same applies to every other gene except the 16S
   3′ end and rpoB, so hsp65 subspecies hits also read "Mycobacterium avium".
 - rpoB (`batch::mac_rpob_call`): if all tied hits are in the *M. avium* complex (NCBI taxid
