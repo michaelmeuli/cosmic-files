@@ -602,7 +602,11 @@ fn m_avium_call(hits: &[&SeqIdHit]) -> Option<String> {
 fn mac_rpob_call(hits: &[&SeqIdHit]) -> Option<String> {
     let mac = species_group("Mycobacterium avium")?;
     let ties = tied_hits(hits);
-    if ties.is_empty() || !ties.iter().all(|hit| species_group(&hit.description) == Some(mac)) {
+    if ties.is_empty()
+        || !ties
+            .iter()
+            .all(|hit| species_group(&hit.description) == Some(mac))
+    {
         return None;
     }
     Some(match ties.as_slice() {

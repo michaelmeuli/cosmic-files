@@ -904,21 +904,34 @@ mod tests {
             .collect();
         let mut accs: Vec<&str> = ncbi.iter().map(|(acc, _)| *acc).collect();
         accs.sort_unstable();
-        assert_eq!(accs, ["AY147163.1", "AY147164.1", "AY593981.2", "AY859692.1"]);
+        assert_eq!(
+            accs,
+            ["AY147163.1", "AY147164.1", "AY593981.2", "AY859692.1"]
+        );
 
         let name = |acc: &str| {
             let (_, desc) = ncbi.iter().find(|(a, _)| *a == acc).unwrap();
             crate::sequencing::abscessus_subspecies_desc(desc)
         };
-        assert_eq!(name("AY147163.1"), None, "chelonae is not an abscessus subspecies");
+        assert_eq!(
+            name("AY147163.1"),
+            None,
+            "chelonae is not an abscessus subspecies"
+        );
         assert_eq!(name("AY147164.1"), Some(crate::sequencing::DESC_ABSCESSUS));
         assert_eq!(name("AY859692.1"), Some(crate::sequencing::DESC_BOLLETII));
-        assert_eq!(name("AY593981.2"), Some(crate::sequencing::DESC_MASSILIENSE));
+        assert_eq!(
+            name("AY593981.2"),
+            Some(crate::sequencing::DESC_MASSILIENSE)
+        );
 
         for (source, species) in [
             (RefSource::Ncbi, "Mycobacterium franklinii"),
             (RefSource::Ncbi, "Mycobacterium salmoniphilum"),
-            (RefSource::Gtdb, "Mycobacterium abscessus subsp. massiliense"),
+            (
+                RefSource::Gtdb,
+                "Mycobacterium abscessus subsp. massiliense",
+            ),
             (RefSource::Gtdb, "Mycobacterium chelonae"),
         ] {
             assert!(
