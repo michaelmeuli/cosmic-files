@@ -1819,6 +1819,7 @@ name = "cosmic-refs"
 version = "0.1.0"
 dependencies = [
  "dirs 7.0.0",
+ "flate2",
  "memchr",
  "ordermap",
  "rayon",

@@ -9,11 +9,12 @@ publish = false
 
 [features]
 default = []
-# Command-line tool (`cosmic-refs <check|species-groups|amplicons|export|all>`).
+# Command-line tool (`cosmic-refs <check|update-gtdb|species-groups|amplicons|export|all>`).
 cli = ["dep:dirs"]
-# NCBI Datasets v2 client: genome downloads and taxonomy (network, zip). Off by default so
-# that the app can depend on the library without pulling in a network stack.
-fetch = ["dep:ureq", "dep:zip"]
+# NCBI Datasets v2 client: genome downloads and taxonomy (network, zip), and the GTDB metadata
+# download (gzip). Off by default so that the app can depend on the library without pulling in
+# a network stack.
+fetch = ["dep:ureq", "dep:zip", "dep:flate2"]
 
 [dependencies]
 ordermap = "1.2.2"
@@ -28,6 +29,8 @@ thiserror = "2"
 ureq = { version = "2.12", optional = true }
 # Genome downloads arrive as NCBI Datasets zips.
 zip = { version = "9", default-features = false, features = ["deflate-flate2"], optional = true }
+# GTDB metadata (`bac120_metadata_r<N>.tsv.gz`, `update-gtdb`); zip uses it as well.
+flate2 = { version = "1.1", optional = true }
 # Default cache location of the CLI (`per_genome.jsonl`).
 dirs = { version = "7", optional = true }
 
