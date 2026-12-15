@@ -1,7 +1,7 @@
 tool:    cosmic-refs 0.1.0
-commit:  8f01905754e20aa769bae2cbd248a1acd352d8c4 (clean)
-date:    2026-12-14T20:25:16Z
-command: cosmic-refs export
+commit:  cc428b9c59510f8e117e9cea8231f81c9df46312 (clean)
+date:    2026-12-15T06:49:26Z
+command: cosmic-refs all
 inputs:
   cosmic-refs/data/primers.tsv
   cosmic-refs/data/amplicons.tsv
