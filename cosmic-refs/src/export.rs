@@ -2,9 +2,9 @@
 //! `scripts/05_export_cosmic_files.py` plus cosmic-files `scripts/sync_cosmic_seq.py`, both replaced):
 //!
 //! - `<amplicon>.fasta`: the reference amplicons (copied);
-//! - `species_groups.tsv`: the species → group lookup of the species-groups step, without its
+//! - `tables/species_groups.tsv`: the species → group lookup of the species-groups step, without its
 //!   `ncbi_assemblies` column (NCBI's counts change all the time; the app doesn't use them);
-//! - `primers.tsv`: `name`, `sequence`, `direction` of every primer of `data/primers.tsv`, in its
+//! - `tables/primers.tsv`: `name`, `sequence`, `direction` of every primer of `data/primers.tsv`, in its
 //!   order; direction F / R = orientation on the reference FASTAs (F = forward primer of its pair,
 //!   at the start of the reference; not necessarily the strand of the gene). cosmic-files marks
 //!   the sequencing primer of a read with it, matching names compacted to `[a-z0-9]`;
@@ -20,7 +20,10 @@ use std::path::{Path, PathBuf};
 
 use ordermap::OrderMap;
 
-use crate::bundle::{BUNDLE_SPECIES_GROUPS_HEADER, compact_primer_name, primers_tsv};
+use crate::bundle::{
+    BUNDLE_SPECIES_GROUPS_HEADER, PRIMERS_PATH, SPECIES_GROUPS_PATH, compact_primer_name,
+    primers_tsv,
+};
 use crate::fasta::read_records;
 use crate::insilico::{MAX_MISMATCHES, encode, find_sites, mismatches};
 use crate::iupac::revcomp;
@@ -34,8 +37,8 @@ const ASSEMBLIES_COLUMN: usize = 6;
 const SPECIES_COLUMN: usize = 2;
 /// Primer lengths outside this range give a warning.
 pub const PRIMER_LENGTH: (usize, usize) = (12, 40);
-/// Files of the bundle besides the FASTAs.
-pub const EXTRA_FILES: [&str; 3] = ["species_groups.tsv", "primers.tsv", "MANIFEST.txt"];
+/// Files of the bundle besides the FASTAs, as paths relative to it.
+pub const EXTRA_FILES: [&str; 3] = [SPECIES_GROUPS_PATH, PRIMERS_PATH, "MANIFEST.txt"];
 /// Primers cosmic-files looks up by the names in AB1 file names (compared compacted);
 /// `ermpromfor` / `ermpromrev` are the erm(41) promoter pair (`erm41prom_for_rev`), whose
 /// file-name tag `ermprom` + `for`/`rev` is their name.
@@ -358,7 +361,8 @@ pub fn primer_hits(primer: &Primer, fastas: &[(String, Vec<(String, String)>)]) 
     lines
 }
 
-/// File names under `res/sequences/references/` that the Rust sources below `src_dir` embed with
+/// Paths relative to `res/sequences/references/` (e.g. `hsp65_TB11_TB12.fasta`,
+/// `tables/primers.tsv`) of the files that the Rust sources below `src_dir` embed with
 /// `include_str!`.
 ///
 /// # Errors
@@ -509,8 +513,8 @@ pub fn export(inputs: &Inputs, export: &Export) -> Result<Report> {
 
     let mut report = Report::default();
     let mut files: Vec<(String, String)> = texts.iter().map(|(n, t)| (n.clone(), lf(t))).collect();
-    files.push(("species_groups.tsv".to_owned(), species_groups));
-    files.push(("primers.tsv".to_owned(), primers_tsv(&inputs.primers)));
+    files.push((SPECIES_GROUPS_PATH.to_owned(), species_groups));
+    files.push((PRIMERS_PATH.to_owned(), primers_tsv(&inputs.primers)));
     write_files(export, &files, &fasta_names, &mut report)?;
 
     report.checks = bundle_checks(inputs, &texts);
@@ -521,7 +525,7 @@ pub fn export(inputs: &Inputs, export: &Export) -> Result<Report> {
         crate::tsv::write_atomic(&export.out.join("MANIFEST.txt"), export.manifest.render())?;
     }
     report.files.push(format!(
-        "{} FASTA ({n_records} records), species_groups.tsv ({n_species} species), primers.tsv ({} primers); \
+        "{} FASTA ({n_records} records), {SPECIES_GROUPS_PATH} ({n_species} species), {PRIMERS_PATH} ({} primers); \
          {} added, {} changed, {} removed, {} unchanged{}",
         texts.len(),
         inputs.primers.len(),
@@ -612,7 +616,8 @@ fn bundle_checks(inputs: &Inputs, texts: &[(String, String)]) -> Vec<String> {
     checks
 }
 
-/// Writes `files` into the bundle where they differ, and removes FASTAs not in `keep`.
+/// Writes `files` (paths relative to the bundle) into the bundle where they differ, and removes
+/// top-level FASTAs not in `keep`.
 fn write_files(
     export: &Export,
     files: &[(String, String)],
@@ -653,6 +658,12 @@ fn write_files(
             });
         }
         if !export.dry_run {
+            if let Some(parent) = target.parent() {
+                std::fs::create_dir_all(parent).map_err(|source| Error::Io {
+                    path: parent.to_owned(),
+                    source,
+                })?;
+            }
             crate::tsv::write_atomic(&target, text)?;
         }
     }
@@ -912,14 +923,14 @@ G\tL\tMycobacterium b\tcurated\t\t\t
             dir.join("sub/a.rs"),
             "const A: &str = include_str!(\"../../res/sequences/references/hsp65.fasta\");\n\
              const B: &str = include_str!(\n    \"../../res/sequences/myco_rrs.fasta\");\n\
-             const C: &str = include_str!( \"../res/sequences/references/primers.tsv\" );",
+             const C: &str = include_str!( \"../res/sequences/references/tables/primers.tsv\" );",
         )
         .unwrap();
         let names = embedded_references(&dir).unwrap();
         std::fs::remove_dir_all(&dir).unwrap();
         assert_eq!(
             names.into_iter().collect::<Vec<_>>(),
-            ["hsp65.fasta", "primers.tsv"]
+            ["hsp65.fasta", "tables/primers.tsv"]
         );
     }
 }

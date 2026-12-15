@@ -57,7 +57,7 @@
 //!    it with);
 //! 5. writes the species → group table `species_groups.tsv` (NCBI species groups plus curated
 //!    complexes), used to name 16S calls by their complex ([`species_group`]);
-//! 6. bundles both, with `primers.tsv`, into `res/sequences/references/` (`just refs export`).
+//! 6. bundles both, with `primers.tsv`, into `res/sequences/references/` (the tables in its `tables/`) (`just refs export`).
 //!
 //! `myco_erm41.fasta` is generated at build time but unused; erm41 identification uses
 //! per-subspecies references (`erm41_abscessus_ATCC_19977.fasta`,
@@ -271,7 +271,7 @@ const REF_AMPLICON_PNCA: &str = include_str!("../../res/sequences/references/pnc
 /// kansasii complex; its Corynebacterium and Nocardia rows are unused, see
 /// [`display_description`]), exported here by `cosmic-refs` (`just refs export`). Tab-separated,
 /// columns include `label` and `species`; species use GTDB's genus *Mycobacterium*.
-const REF_SPECIES_GROUPS: &str = include_str!("../../res/sequences/references/species_groups.tsv");
+const REF_SPECIES_GROUPS: &str = include_str!("../../res/sequences/references/tables/species_groups.tsv");
 
 // Genera split from *Mycobacterium* in 2018 (Gupta et al.): NCBI uses them, GTDB (and therefore
 // the amplicon references and `species_groups.tsv`) does not, and NCBI deflines mix both

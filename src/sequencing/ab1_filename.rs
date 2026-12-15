@@ -327,7 +327,7 @@ pub fn primer_from_filename(name: &str) -> Option<Primer> {
 
 /// The lab's primer table (`name`, `sequence` 5'→3', `direction` F/R), exported with the
 /// reference amplicons by `cosmic-refs` from `cosmic-refs/data/primers.tsv`.
-const PRIMERS_TSV: &str = include_str!("../../res/sequences/references/primers.tsv");
+const PRIMERS_TSV: &str = include_str!("../../res/sequences/references/tables/primers.tsv");
 
 /// A row of [`PRIMERS_TSV`]: the sequence (uppercase) and the direction.
 type PrimerEntry = (Vec<u8>, Option<PrimerDirection>);
