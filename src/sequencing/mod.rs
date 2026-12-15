@@ -43,7 +43,7 @@
 //!
 //! `cosmic-refs`
 //! 1. uses the GTDB release 232 rows of family `f__Mycobacteriaceae` with
-//!    `gtdb_representative == t` (one genome per GTDB species, 1,812 in total, 850 of them
+//!    `gtdb_representative == t` (one genome per GTDB species, 1,800 in total, 850 of them
 //!    *Mycobacterium*; `data/mycobacteriaceae_representatives.tsv`) plus two extra genomes;
 //! 2. downloads these genomes from NCBI Datasets;
 //! 3. runs every primer pair of the lab's Sanger assays in silico on every genome (≤ 3 mismatches

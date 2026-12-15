@@ -173,8 +173,12 @@ Order of work:
 2. `PRIMERS.md`: frozen copy in `cosmic-refs/data/`. Not regenerated, and step 05's comparison with it is dropped.
 3. Branch `full-length` of cosmic-seq: out of scope.
 4. References stay compiled in (`include_str!`). No "update references" action in the app.
-5. GTDB release stays r232. An `update-gtdb` subcommand (download `bac120_metadata_r<N>.tsv.gz`, filter
-   `f__Mycobacteriaceae` representatives) is optional and comes later.
+5. GTDB release stays r232. The `update-gtdb` subcommand (download `bac120_metadata_r<N>.tsv.gz`, filter
+   `f__Mycobacteriaceae` representatives) exists since 2026-12-15 (module `gtdb.rs`). It filters on `gtdb_taxonomy`;
+   cosmic-seq's whole-line `grep` also took 12 genomes of other GTDB families, which `--whole-line` reproduces
+   (r232: identical table). **User decision (2026-12-15):** the 12 are dropped (table rewritten without
+   `--whole-line`, 1,800 genomes) and the references rebuilt; the golden outputs in `tests/golden/` stay as the
+   cosmic-seq run made them.
 
 ## Checklist
 

@@ -110,7 +110,7 @@ It replaced the Python pipeline cosmic-seq and reproduces its last run byte for 
 outputs in `cosmic-refs/tests/golden/`). It:
 
 1. takes one representative genome per GTDB species of the family Mycobacteriaceae (release
-   r232; 1,812 genomes, 850 of them *Mycobacterium*), plus the genomes of `extra_genomes.tsv`
+   r232; 1,800 genomes, 850 of them *Mycobacterium*), plus the genomes of `extra_genomes.tsv`
    (the *M. abscessus* subsp. *bolletii* and *massiliense* type strains), and downloads them
    from NCBI Datasets;
 2. runs the lab's primer pairs on each genome in silico (up to 3 mismatches per primer, IUPAC
@@ -176,6 +176,7 @@ don't count, so an export that changes only them re-analyses nothing.
 | Command | What it does | Writes |
 |---|---|---|
 | `check` | Reads and checks every input of `cosmic-refs/data/`, and prints counts | nothing |
+| `update-gtdb` | Downloads `bac120_metadata_r<N>.tsv.gz` of a GTDB release (kept in `WORK/gtdb/`), keeps the species representatives whose `gtdb_taxonomy` is in `f__Mycobacteriaceae`, and prints what changes (added, removed, renamed genomes). Not part of `all` | `cosmic-refs/data/mycobacteriaceae_representatives.tsv` |
 | `species-groups` | Species → complex table from the NCBI taxonomy and the curated `species_groups.tsv` | `WORK/species_groups/species_groups.tsv`, `groups.tsv`, NCBI answers in `raw/` |
 | `amplicons` | Downloads the genomes and runs the in-silico PCR | `WORK/references/fasta/*.fasta`, `amplicons.tsv`, `coverage.tsv`, `missing_genomes.tsv` |
 | `export` | Copies the results into the bundle the app embeds, with all checks | `res/sequences/references/` |
@@ -187,6 +188,9 @@ don't count, so an export that changes only them re-analyses nothing.
 |---|---|---|
 | `--data DIR` | all | Inputs (default `cosmic-refs/data/`). |
 | `--work DIR` | all | Intermediate outputs (default `cosmic-refs/work/`). |
+| `--release N` | `update-gtdb` | GTDB release, e.g. `232`. Needed unless `--metadata` is given. |
+| `--metadata FILE` | `update-gtdb` | Read this `bac120_metadata_r<N>.tsv` or `.tsv.gz` instead of downloading it. |
+| `--whole-line` | `update-gtdb` | Take every row that names `f__Mycobacteriaceae` in any column, as cosmic-seq step 01 did with `grep`. That also takes genomes of other GTDB families whose NCBI or Greengenes taxonomy names the family: for r232, 12 genomes (e.g. *Inquilinus*, an alphaproteobacterium), which were in the references until 2026-12-15. Only for reproducing the cosmic-seq table. |
 | `--from-raw DIR` | `species-groups` | Read saved NCBI answers (e.g. `WORK/species_groups/raw/`) instead of asking NCBI; no network. |
 | `--family-taxid N` | `species-groups` | Family searched for groups (default 1762, Mycobacteriaceae). |
 | `--accession ACC[,ACC]` | `amplicons` | Only these genomes (repeatable). For tests: the output then covers only them, so don't export it. Not allowed with `all`. |
@@ -201,7 +205,7 @@ don't count, so an export that changes only them re-analyses nothing.
 | `--fasta DIR` | `export` | Amplicon FASTAs (default `WORK/references/fasta/`). |
 | `--species-groups FILE` | `export` | Species groups (default `WORK/species_groups/species_groups.tsv`). |
 | `--out DIR` | `export` | Target folder (default `res/sequences/references/`). |
-| `--dry-run` | `export` | Run every check and report what would change, without writing. |
+| `--dry-run` | `update-gtdb`, `export` | Run every check and report what would change, without writing. |
 
 Behaviour worth knowing:
 

@@ -219,7 +219,6 @@ GCF_002155265.1	Corynebacterium	Corynebacterium pseudotuberculosis
 GCF_001426085.1	Rhodococcoides	Rhodococcoides sp001426085
 GCF_001667665.1	Mycobacterium	Mycobacterium sp001667665
 GCF_042671975.1	Rhodococcus_F	Rhodococcus_F sp042671975
-GCA_964613585.1	CAZTHL01	CAZTHL01 sp964613585
 GCF_021738965.1	Gordonia	Gordonia zhenghanii
 GCF_000980815.1	Corynebacterium	Corynebacterium camporealense
 GCF_039729195.1	Mycobacterium	Mycobacterium hippocampi_A
@@ -507,7 +506,6 @@ GCF_002149015.1	Gordonia	Gordonia lacunae
 GCF_030503595.1	Corynebacterium	Corynebacterium sp025144245
 GCA_046330895.1	Mycobacterium	Mycobacterium sp046330895
 GCF_002086455.1	Mycobacterium	Mycobacterium algericum
-GCF_900188115.1	Haloechinothrix	Haloechinothrix alba
 GCF_000296405.1	Corynebacterium	Corynebacterium otitidis
 GCF_900232865.1	Corynebacterium	Corynebacterium dentalis
 GCF_016342275.1	Corynebacterium	Corynebacterium marambiense
@@ -688,8 +686,6 @@ GCA_963749375.1	Mycobacterium	Mycobacterium sp963749375
 GCA_963794785.1	Mycobacterium	Mycobacterium sp963794785
 GCF_030408415.1	Corynebacterium	Corynebacterium appendicis
 GCF_016741815.1	Nocardia	Nocardia acididurans
-GCA_964526565.1	CAZGMC01	CAZGMC01 sp964526565
-GCA_964406375.1	CAYORM01	CAYORM01 sp964406375
 GCF_042802055.1	Rhodococcus_F	Rhodococcus_F sp042802055
 GCA_963777275.1	Mycobacterium	Mycobacterium sp963777275
 GCF_902705885.1	Mycobacterium	Mycobacterium vanbaalenii_A
@@ -759,11 +755,9 @@ GCF_030767025.1	Nocardia	Nocardia sp030767025
 GCF_016313185.1	Mycobacterium	Mycobacterium baixiangningiae
 GCF_021568315.1	Corynebacterium	Corynebacterium uropygiale
 GCF_002102155.1	Mycobacterium	Mycobacterium europaeum
-GCA_964399515.1	CAYNRD01	CAYNRD01 sp964399515
 GCA_963834955.1	Mycobacterium	Mycobacterium sp963834955
 GCF_050205545.1	Mycobacterium	Mycobacterium celeriflavum_A
 GCA_001665235.1	Mycobacterium	Mycobacterium sp001665235
-GCF_005938675.2	Inquilinus	Inquilinus sp005938675
 GCF_040656415.1	Rhodococcus_F	Rhodococcus_F sp040656415
 GCF_026008515.1	Lolliginicoccus	Lolliginicoccus levis
 GCF_014854695.1	Rhodococcus	Rhodococcus sp001017865
@@ -849,7 +843,6 @@ GCF_047600565.1	Gordonia	Gordonia sp047600565
 GCA_963809515.1	Mycobacterium	Mycobacterium sp963809515
 GCF_030232265.1	Corynebacterium	Corynebacterium sp030232265
 GCA_963849055.1	Mycobacterium	Mycobacterium sp963849055
-GCA_964615535.1	CAZTNV01	CAZTNV01 sp964615535
 GCF_001673635.1	Mycobacterium	Mycobacterium asiaticum_C
 GCF_022345965.1	Corynebacterium	Corynebacterium sp022345965
 GCA_963836555.1	Mycobacterium	Mycobacterium sp963836555
@@ -1340,7 +1333,6 @@ GCF_027886475.1	Corynebacterium	Corynebacterium sp027886475
 GCF_003693265.1	Corynebacterium	Corynebacterium gottingense
 GCF_001667775.1	Mycobacterium	Mycobacterium sp001667775
 GCA_050262635.1	Mycobacterium	Mycobacterium sp050262635
-GCA_025965515.1	RYN-182	RYN-182 sp025965515
 GCF_016462545.1	Mycobacterium	Mycobacterium sp016462545
 GCA_030531005.1	Corynebacterium	Corynebacterium sp030531005
 GCA_964483865.1	Mycobacterium	Mycobacterium sp964483865
@@ -1459,7 +1451,6 @@ GCF_032656385.1	Nocardia	Nocardia canadensis
 GCF_946221105.1	Corynebacterium	Corynebacterium sp946221105
 GCA_946222625.1	Corynebacterium	Corynebacterium sp946222625
 GCA_029780675.1	Mycobacterium	Mycobacterium sp029780675
-GCA_903970145.1	CAJCHO01	CAJCHO01 sp903970145
 GCF_002086125.1	Mycobacterium	Mycobacterium arosiense
 GCA_963796035.1	Mycobacterium	Mycobacterium sp963796035
 GCF_000308535.1	Nocardia	Nocardia cerradoensis
@@ -1677,7 +1668,6 @@ GCF_007096635.1	Mycobacterium	Mycobacterium sp007096635
 GCF_022347235.1	Corynebacterium	Corynebacterium tuberculostearicum_F
 GCA_963703795.1	Mycobacterium	Mycobacterium sp963703795
 GCA_964562545.1	Mycobacterium	Mycobacterium sp964562545
-GCA_963630875.1	Colicola	Colicola sp963630875
 GCF_029623955.1	Mycobacterium	Mycobacterium sp029623955
 GCF_000482385.1	Nocardia	Nocardia sp000482385
 GCF_013348805.1	Prescottella	Prescottella sp003350365
@@ -1694,7 +1684,6 @@ GCF_000550785.1	Corynebacterium	Corynebacterium casei
 GCF_002086485.1	Mycobacterium	Mycobacterium aquaticum
 GCA_963753995.1	Mycobacterium	Mycobacterium sp963753995
 GCA_963832935.1	Mycobacterium	Mycobacterium sp963832935
-GCA_964196535.1	JABDMD01	JABDMD01 sp964196535
 GCA_963711445.1	Mycobacterium	Mycobacterium sp963711445
 GCA_963699655.1	Mycobacterium	Mycobacterium sp963699655
 GCF_025273675.1	Gordonia	Gordonia pseudamarae
@@ -1793,7 +1782,6 @@ GCF_022370635.2	Mycobacterium	Mycobacterium crocinum
 GCA_964344085.1	Mycobacterium	Mycobacterium sp964344085
 GCF_003315035.1	Nocardia	Nocardia puris
 GCF_042672265.1	Nocardia	Nocardia sp042672265
-GCA_050262655.1	DASXVX01	DASXVX01 sp050262655
 GCF_041287115.1	Mycobacterium	Mycobacterium sp041287115
 GCA_963758115.1	Mycobacterium	Mycobacterium sp963758115
 GCF_025822885.1	Mycobacterium	Mycobacterium shimoidei
