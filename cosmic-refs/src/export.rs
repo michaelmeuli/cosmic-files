@@ -8,6 +8,8 @@
 //!   order; direction F / R = orientation on the reference FASTAs (F = forward primer of its pair,
 //!   at the start of the reference; not necessarily the strand of the gene). cosmic-files marks
 //!   the sequencing primer of a read with it, matching names compacted to `[a-z0-9]`;
+//! - `tables/amplicons.tsv`: `name`, `forward`, `reverse` of every primer pair of
+//!   `data/amplicons.tsv`, in its order; cosmic-files marks both primers of a read's amplicon;
 //! - `MANIFEST.txt`: tool version, git commit, date and inputs.
 //!
 //! FASTA files the source no longer has are removed, so the bundle mirrors it, but the export
@@ -21,8 +23,8 @@ use std::path::{Path, PathBuf};
 use ordermap::OrderMap;
 
 use crate::bundle::{
-    BUNDLE_SPECIES_GROUPS_HEADER, PRIMERS_PATH, SPECIES_GROUPS_PATH, compact_primer_name,
-    primers_tsv,
+    AMPLICONS_PATH, BUNDLE_SPECIES_GROUPS_HEADER, PRIMERS_PATH, SPECIES_GROUPS_PATH, amplicons_tsv,
+    compact_primer_name, primers_tsv,
 };
 use crate::fasta::read_records;
 use crate::insilico::{MAX_MISMATCHES, encode, find_sites, mismatches};
@@ -38,7 +40,12 @@ const SPECIES_COLUMN: usize = 2;
 /// Primer lengths outside this range give a warning.
 pub const PRIMER_LENGTH: (usize, usize) = (12, 40);
 /// Files of the bundle besides the FASTAs, as paths relative to it.
-pub const EXTRA_FILES: [&str; 3] = [SPECIES_GROUPS_PATH, PRIMERS_PATH, "MANIFEST.txt"];
+pub const EXTRA_FILES: [&str; 4] = [
+    SPECIES_GROUPS_PATH,
+    PRIMERS_PATH,
+    AMPLICONS_PATH,
+    "MANIFEST.txt",
+];
 /// Primers cosmic-files looks up by the names in AB1 file names (compared compacted);
 /// `ermpromfor` / `ermpromrev` are the erm(41) promoter pair (`erm41prom_for_rev`), whose
 /// file-name tag `ermprom` + `for`/`rev` is their name.
@@ -515,6 +522,7 @@ pub fn export(inputs: &Inputs, export: &Export) -> Result<Report> {
     let mut files: Vec<(String, String)> = texts.iter().map(|(n, t)| (n.clone(), lf(t))).collect();
     files.push((SPECIES_GROUPS_PATH.to_owned(), species_groups));
     files.push((PRIMERS_PATH.to_owned(), primers_tsv(&inputs.primers)));
+    files.push((AMPLICONS_PATH.to_owned(), amplicons_tsv(&inputs.amplicons)));
     write_files(export, &files, &fasta_names, &mut report)?;
 
     report.checks = bundle_checks(inputs, &texts);
@@ -525,10 +533,11 @@ pub fn export(inputs: &Inputs, export: &Export) -> Result<Report> {
         crate::tsv::write_atomic(&export.out.join("MANIFEST.txt"), export.manifest.render())?;
     }
     report.files.push(format!(
-        "{} FASTA ({n_records} records), {SPECIES_GROUPS_PATH} ({n_species} species), {PRIMERS_PATH} ({} primers); \
+        "{} FASTA ({n_records} records), {SPECIES_GROUPS_PATH} ({n_species} species), {PRIMERS_PATH} ({} primers), {AMPLICONS_PATH} ({} amplicons); \
          {} added, {} changed, {} removed, {} unchanged{}",
         texts.len(),
         inputs.primers.len(),
+        inputs.amplicons.len(),
         report.added,
         report.changed,
         report.removed,

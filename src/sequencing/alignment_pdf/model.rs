@@ -1,17 +1,19 @@
 //! What one read's alignment PDF shows: the gene's coordinate reference, the sequences
 //! aligned to it, the gene's annotation and its relevant sites.
 
-use super::super::ab1_filename::{Ab1Gene, Primer, RpoBRegion};
+use cosmic_refs::bundle::compact_primer_name;
+
+use super::super::ab1_filename::{Ab1Gene, Primer, RpoBRegion, amplicon_primers};
 use super::super::erm41::{self, Erm41Position28};
 use super::super::pnca::{self, PncaCallKind, is_susceptible_pnca};
 use super::super::rpob::{RRDR_CODONS, RpobCallKind, is_susceptible_rpob};
 use super::super::{
     DESC_ABSCESSUS, DESC_BOLLETII, DESC_MASSILIENSE, MIN_SEQ_ID_IDENTITY, REF_ERM41_ABSCESSUS,
     REF_ERM41_BOLLETII, REF_ERM41_MASSILENSE, REF_RPOB_H37RV, REF_RRL_H37RV, REF_RRS_H37RV,
-    RRS3END_ANCHOR_L, RRS3END_ANCHOR_R, RRS403_ANCHOR_L, RRS403_ANCHOR_R, RefPool, Scoring,
-    SeqIdHit, best_snp_hit, canonical_binomial, ecoli_prefix, find_base_between_anchors_tolerant,
-    is_m_intracellulare, iupac_bases, parse_fasta_seq, reverse_complement, rrl, rrs, rrs3end,
-    species_group,
+    RRS3END_ANCHOR_L, RRS3END_ANCHOR_R, RRS403_ANCHOR_L, RRS403_ANCHOR_R, RefPool, RefSource,
+    Scoring, SeqIdHit, best_snp_hit, canonical_binomial, ecoli_prefix,
+    find_base_between_anchors_tolerant, is_m_intracellulare, iupac_bases, parse_fasta_seq,
+    reverse_complement, rrl, rrs, rrs3end, species_group,
 };
 use super::msa::{Matrix, Placed, UNCOVERED};
 
@@ -179,9 +181,121 @@ pub(crate) struct PrimerSite {
     pub in_alignment: bool,
 }
 
+/// The PCR product the read was sequenced from, on the coordinate reference: both its primers'
+/// binding sites. The alignment window always spans it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct AmpliconSite {
+    /// Stem of the amplicon's FASTA in the reference bundle, e.g. `hsp65_TB11_TB12`.
+    pub name: String,
+    pub forward: PrimerSite,
+    pub reverse: PrimerSite,
+}
+
+impl AmpliconSite {
+    /// Reference stretch from the first primer base to the last.
+    pub fn span(&self) -> (usize, usize) {
+        (
+            self.forward.start.min(self.reverse.start),
+            self.forward.end.max(self.reverse.end),
+        )
+    }
+}
+
 /// Most bases between the read and its primer site for the alignment to be widened to the
 /// site. Reads start some 20-60 bases after their primer.
 const PRIMER_SLACK: usize = 150;
+/// Longest product [`locate_amplicon`] accepts.
+const MAX_AMPLICON_LEN: usize = 2000;
+/// Read bases outside an amplicon that still count as inside it (low-quality ends that run on
+/// past the product's end).
+const AMPLICON_SLACK: usize = 20;
+
+/// The amplicons (FASTA stems of the reference bundle) reads of `gene` can come from: those of
+/// the gene's `REF_AMPLICON_*` references, plus the other erm(41) pairs. [`locate_amplicon`]
+/// gives a tie to the later one, so the routine pair comes last (TB-12w, not the fallback
+/// TB-12).
+pub(crate) fn amplicon_names(gene: Ab1Gene) -> &'static [&'static str] {
+    match gene {
+        Ab1Gene::Erm41 => &["erm41_f2_r2", "erm41_f_r", "erm41prom_for_rev"],
+        Ab1Gene::Hsp65 => &["hsp65_TB11_TB12", "hsp65_TB11_TB12w"],
+        Ab1Gene::RpoB(RpoBRegion::Ntm) => &["rpoB_2573f_3337r"],
+        Ab1Gene::RpoB(RpoBRegion::MtbRrdr) => &["rpoB_TR1_TR2b"],
+        Ab1Gene::RpoB(RpoBRegion::Mtb5Prime) => &["rpoB_Tb176f_Tb176r"],
+        Ab1Gene::RpoB(RpoBRegion::MtbXpert) => {
+            &["rpoB_Xpert_F1_R", "rpoB_Xpert_F2_R", "rpoB_Xpert_F2_R2"]
+        }
+        Ab1Gene::Rrs16S => &[
+            "16S_Mbak283f_Mbak264r",
+            "16S_Mbak283f_Mbak259r",
+            "16S_IMMF_IMMR2",
+        ],
+        Ab1Gene::Rrs3End => &["16S_Bact1098s_Bact1525a"],
+        Ab1Gene::RrsMtb => &["rrs_289_261"],
+        Ab1Gene::Rrl => &["23S_MCLR19F_MCLR21R"],
+        Ab1Gene::RrlMtb => &["23S_SP1F_SP2Rmod"],
+        Ab1Gene::PncA => &["pncA_Ber"],
+    }
+}
+
+/// The site of `primer` on `reference` nearest `near`, if it has a sequence and binds.
+fn primer_site(reference: &[u8], primer: &Primer, near: (usize, usize)) -> Option<PrimerSite> {
+    let (start, end, reverse, mismatches) = locate_primer(reference, primer.sequence()?, near)?;
+    Some(PrimerSite {
+        name: primer.name.clone(),
+        start,
+        end,
+        reverse,
+        mismatches,
+        in_alignment: true,
+    })
+}
+
+/// The amplicon of `gene` the read (reference stretch `read`) comes from, with both primers
+/// bound to `reference` on opposite strands, facing each other, at most [`MAX_AMPLICON_LEN`]
+/// apart and overlapping the read. Preferred: an amplicon of the sequencing primer, then
+/// the read lying inside it, then the shortest.
+pub(crate) fn locate_amplicon(
+    reference: &[u8],
+    gene: Ab1Gene,
+    read: (usize, usize),
+    sequencing: Option<&Primer>,
+) -> Option<AmpliconSite> {
+    amplicon_names(gene)
+        .iter()
+        .filter_map(|name| amplicon_primers(name))
+        .filter_map(|pair| {
+            let forward = primer_site(reference, &pair.forward, read)?;
+            let reverse = primer_site(reference, &pair.reverse, read)?;
+            // Facing each other: the forward primer reads towards the reverse one.
+            let facing = if forward.reverse {
+                reverse.end <= forward.start && !reverse.reverse
+            } else {
+                forward.end <= reverse.start && reverse.reverse
+            };
+            let site = AmpliconSite {
+                name: pair.name.to_string(),
+                forward,
+                reverse,
+            };
+            let (lo, hi) = site.span();
+            (facing && hi - lo <= MAX_AMPLICON_LEN && lo < read.1 && read.0 < hi).then_some(site)
+        })
+        .max_by_key(|site| {
+            let (lo, hi) = site.span();
+            let own = sequencing.is_some_and(|p| {
+                let name = compact_primer_name(&p.name);
+                [&site.forward.name, &site.reverse.name]
+                    .iter()
+                    .any(|n| compact_primer_name(n) == name)
+            });
+            let outside = lo.saturating_sub(read.0) + read.1.saturating_sub(hi);
+            (
+                own,
+                std::cmp::Reverse(outside.saturating_sub(AMPLICON_SLACK)),
+                std::cmp::Reverse(hi - lo),
+            )
+        })
+}
 
 /// Bases between the stretch `start..end` and `near`; 0 if they overlap.
 fn gap(start: usize, end: usize, near: (usize, usize)) -> usize {
@@ -243,6 +357,9 @@ struct Coordinates {
     features: Vec<Feature>,
     /// See [`Model::called`].
     called: Option<(usize, usize)>,
+    /// Index of [`Self::seq`] the rrl/rrs catalogue calls' positions count from: where the
+    /// gene starts when the reference was extended upstream ([`with_amplicon_overhang`]).
+    calls_offset: usize,
 }
 
 impl Coordinates {
@@ -261,6 +378,7 @@ impl Coordinates {
             numbering: Numbering::Plain,
             features,
             called: None,
+            calls_offset: 0,
         }
     }
 }
@@ -312,6 +430,9 @@ pub(crate) struct Model {
     pub primer: Option<PrimerSite>,
     /// Why there is no [`Self::primer`] although the file name names a primer.
     pub primer_note: Option<String>,
+    /// The PCR product the read comes from, if both its primers bind the coordinate
+    /// reference. The alignment window spans it.
+    pub amplicon: Option<AmpliconSite>,
 }
 
 impl Model {
@@ -325,6 +446,24 @@ impl Model {
             .column_of(hi - 1)
             .map_or(self.matrix.len(), |c| c + 1);
         from..to
+    }
+
+    /// Every primer site to draw: the amplicon's primers, then the sequencing primer unless it
+    /// is one of them.
+    pub fn primer_sites(&self) -> Vec<&PrimerSite> {
+        let mut sites: Vec<&PrimerSite> = self
+            .amplicon
+            .iter()
+            .flat_map(|a| [&a.forward, &a.reverse])
+            .collect();
+        if let Some(p) = &self.primer
+            && !sites
+                .iter()
+                .any(|s| (s.start, s.end, s.reverse) == (p.start, p.end, p.reverse))
+        {
+            sites.push(p);
+        }
+        sites
     }
 
     /// Row `i` of [`Self::labels`].
@@ -538,8 +677,10 @@ fn catalogue_reference(
     gene_name: &str,
 ) -> Option<Coordinates> {
     let hit = best_snp_hit(hits, has_calls)?;
-    let seq = pool_sequence(pool, &hit.accession)?;
-    Some(Coordinates::whole_gene(
+    let gene = pool_sequence(pool, &hit.accession)?.to_ascii_uppercase();
+    let gene_len = gene.len();
+    let (seq, left) = with_amplicon_overhang(gene, &species_of(hit), hits, pool);
+    let mut coords = Coordinates::whole_gene(
         format!("{} {}", hit.description, hit.accession),
         &tr!(
             "alnpdf-gene-of",
@@ -547,7 +688,100 @@ fn catalogue_reference(
             species = hit.description.as_str()
         ),
         seq,
-    ))
+    );
+    if coords.seq.len() > gene_len {
+        coords.features[0].start = left;
+        coords.features[0].end = left + gene_len;
+        coords.calls_offset = left;
+        if left > 0 {
+            coords.numbering = Numbering::Offset { start: left };
+        }
+    }
+    Some(coords)
+}
+
+/// Length of the exact anchors [`amplicon_overhang`] places an amplicon's ends with.
+const OVERHANG_ANCHOR: usize = 25;
+/// Most bases an amplicon may add at either end of a gene.
+const MAX_OVERHANG: usize = 300;
+
+/// The stretches of `amplicon` that run past the start and past the end of `gene`, placed by
+/// the first and last [`OVERHANG_ANCHOR`]-mers of the amplicon found once in the gene, either
+/// strand of the amplicon. Empty stretches when the gene covers the amplicon or no anchor fits.
+pub(super) fn amplicon_overhang(gene: &[u8], amplicon: &[u8]) -> (Vec<u8>, Vec<u8>) {
+    let k = OVERHANG_ANCHOR;
+    let once = |kmer: &[u8]| {
+        let mut found = gene.windows(k).enumerate().filter(|(_, w)| *w == kmer);
+        match (found.next(), found.next()) {
+            (Some((g, _)), None) => Some(g),
+            _ => None,
+        }
+    };
+    for amplicon in [amplicon.to_ascii_uppercase(), reverse_complement(amplicon)] {
+        if amplicon.len() < k || gene.len() < k {
+            break;
+        }
+        let first =
+            (0..=amplicon.len() - k).find_map(|i| once(&amplicon[i..i + k]).map(|g| (i, g)));
+        let last = (k..=amplicon.len())
+            .rev()
+            .find_map(|j| once(&amplicon[j - k..j]).map(|g| (j, g + k)));
+        let (Some((i, g)), Some((j, g_end))) = (first, last) else {
+            continue;
+        };
+        let left = if i > g { &amplicon[..i - g] } else { &[][..] };
+        let after = gene.len() - g_end;
+        let right = if amplicon.len() - j > after {
+            &amplicon[j + after..]
+        } else {
+            &[][..]
+        };
+        return (
+            left[left.len().saturating_sub(MAX_OVERHANG)..].to_vec(),
+            right[..right.len().min(MAX_OVERHANG)].to_vec(),
+        );
+    }
+    (Vec::new(), Vec::new())
+}
+
+/// `gene` with the overhangs ([`amplicon_overhang`]) of the GTDB amplicons of `species` in
+/// `pool` added, so the primers of a full-length reference cut short (some ntm-db genes)
+/// bind it; the longest overhang at each end wins, from the read's own GTDB hits first.
+/// `(sequence, bases added before the gene)`.
+pub(super) fn with_amplicon_overhang(
+    gene: Vec<u8>,
+    species: &str,
+    hits: &[SeqIdHit],
+    pool: &RefPool,
+) -> (Vec<u8>, usize) {
+    let hit_accessions: Vec<&str> = hits
+        .iter()
+        .filter(|h| h.source == RefSource::Gtdb && species_of(h) == species)
+        .map(|h| h.accession.as_str())
+        .collect();
+    let amplicons = pool.iter().filter(|(source, _, desc, _)| {
+        *source == RefSource::Gtdb
+            && canonical_binomial(desc).unwrap_or_else(|| desc.clone()) == species
+    });
+    // The read's own genomes, else every genome of the species.
+    let (own, other): (Vec<_>, Vec<_>) =
+        amplicons.partition(|(_, acc, _, _)| hit_accessions.contains(&acc.as_str()));
+    let candidates = if own.is_empty() { other } else { own };
+    let (mut left, mut right) = (Vec::new(), Vec::new());
+    for (_, _, _, amplicon) in candidates {
+        let (l, r) = amplicon_overhang(&gene, amplicon);
+        if l.len() > left.len() {
+            left = l;
+        }
+        if r.len() > right.len() {
+            right = r;
+        }
+    }
+    let start = left.len();
+    let mut seq = left;
+    seq.extend_from_slice(&gene);
+    seq.extend_from_slice(&right);
+    (seq, start)
 }
 
 fn h37rv(fasta: &str, gene_name: &str) -> Coordinates {
@@ -576,6 +810,7 @@ fn coordinates(gene: Ab1Gene, hits: &[SeqIdHit]) -> Coordinates {
                 }],
                 // The stretch `identify_sequence_erm41` calls on: the gene.
                 called: Some((offset, end)),
+                calls_offset: offset,
                 seq,
             }
         }
@@ -594,6 +829,7 @@ fn coordinates(gene: Ab1Gene, hits: &[SeqIdHit]) -> Coordinates {
                 }],
                 // The stretch `identify_sequence_pnca` calls on: c.-50..c.561.
                 called: Some((offset, offset + pnca::PNCA_H37RV.len())),
+                calls_offset: offset,
                 seq,
             }
         }
@@ -874,7 +1110,8 @@ fn aminoglycoside_sites(model: &Model, reference: &[u8]) -> Vec<Site> {
     uncatalogued_sites(model, &positions, reference)
 }
 
-fn rrl_sites(model: &Model, hits: &[SeqIdHit], reference: &[u8]) -> Vec<Site> {
+/// `offset`: [`Coordinates::calls_offset`].
+fn rrl_sites(model: &Model, hits: &[SeqIdHit], reference: &[u8], offset: usize) -> Vec<Site> {
     let Some(hit) = best_snp_hit(hits, |h| !h.rrl_snp_calls.is_empty()) else {
         let positions = [2058, 2059].map(|e| (e, e + RRL_H37RV_MINUS_ECOLI));
         return uncatalogued_sites(model, &positions, reference);
@@ -892,8 +1129,8 @@ fn rrl_sites(model: &Model, hits: &[SeqIdHit], reference: &[u8]) -> Vec<Site> {
                 );
             let status = base_status(c.query_base, c.wt_base, c.resistance_alt().is_some(), false);
             Site {
-                start: c.ref_pos,
-                end: c.ref_pos + 1,
+                start: offset + c.ref_pos,
+                end: offset + c.ref_pos + 1,
                 label: catalogue_label(&name, c.query_base, status, false),
                 status,
                 note: or_wild_type(c.call_tag(), status),
@@ -902,7 +1139,8 @@ fn rrl_sites(model: &Model, hits: &[SeqIdHit], reference: &[u8]) -> Vec<Site> {
         .collect()
 }
 
-fn rrs_sites(calls: &[rrs::RrsSnpCall]) -> Vec<Site> {
+/// `offset`: [`Coordinates::calls_offset`].
+fn rrs_sites(calls: &[rrs::RrsSnpCall], offset: usize) -> Vec<Site> {
     calls
         .iter()
         .map(|c| {
@@ -921,8 +1159,8 @@ fn rrs_sites(calls: &[rrs::RrsSnpCall]) -> Vec<Site> {
                 c.deleted,
             );
             Site {
-                start: c.ref_pos,
-                end: c.ref_pos + 1,
+                start: offset + c.ref_pos,
+                end: offset + c.ref_pos + 1,
                 label: catalogue_label(&name, c.query_base, status, c.deleted),
                 status,
                 note: or_wild_type(c.call_tag(), status),
@@ -1261,7 +1499,14 @@ fn rpob_sites(hits: &[SeqIdHit]) -> Vec<Site> {
         .collect()
 }
 
-fn sites(gene: Ab1Gene, model: &Model, hits: &[SeqIdHit], reference: &[u8]) -> Vec<Site> {
+/// `offset`: [`Coordinates::calls_offset`].
+fn sites(
+    gene: Ab1Gene,
+    model: &Model,
+    hits: &[SeqIdHit],
+    reference: &[u8],
+    offset: usize,
+) -> Vec<Site> {
     let Some(top) = hits.first() else {
         return Vec::new();
     };
@@ -1270,10 +1515,10 @@ fn sites(gene: Ab1Gene, model: &Model, hits: &[SeqIdHit], reference: &[u8]) -> V
         Ab1Gene::PncA => pnca_sites(hits),
         Ab1Gene::RpoB(RpoBRegion::Ntm) | Ab1Gene::Hsp65 => Vec::new(),
         Ab1Gene::RpoB(_) => rpob_sites(hits),
-        Ab1Gene::Rrl => rrl_sites(model, hits, reference),
+        Ab1Gene::Rrl => rrl_sites(model, hits, reference, offset),
         Ab1Gene::Rrs16S => {
             let mut sites = match best_snp_hit(hits, |h| !h.rrs_snp_calls.is_empty()) {
-                Some(hit) => rrs_sites(&hit.rrs_snp_calls),
+                Some(hit) => rrs_sites(&hit.rrs_snp_calls, offset),
                 None => aminoglycoside_sites(model, reference),
             };
             if is_m_intracellulare(&top.description)
@@ -1300,7 +1545,7 @@ fn sites(gene: Ab1Gene, model: &Model, hits: &[SeqIdHit], reference: &[u8]) -> V
         }
         Ab1Gene::Rrs3End => {
             let mut sites = match best_snp_hit(hits, |h| !h.rrs_snp_calls_3end.is_empty()) {
-                Some(hit) => rrs_sites(&hit.rrs_snp_calls_3end),
+                Some(hit) => rrs_sites(&hit.rrs_snp_calls_3end, offset),
                 None => aminoglycoside_sites(model, reference),
             };
             if let Some((pos, base)) = anchor_site(model, RRS3END_ANCHOR_L, RRS3END_ANCHOR_R) {
@@ -1373,9 +1618,12 @@ fn sites(gene: Ab1Gene, model: &Model, hits: &[SeqIdHit], reference: &[u8]) -> V
 }
 
 /// Builds the model of one read from its alignment hits (best first), or says why not.
-/// `query` is the read as the analysis got it (Q20-trimmed basecalls): pncA and erm(41) reads
-/// are drawn from it whole, since [`pnca::identify_sequence_pnca`] cuts them to c.-50..c.561
-/// and [`erm41::identify_sequence_erm41`] to the gene first.
+/// `query` is the read as the analysis got it (Q20-trimmed basecalls): every read is drawn from
+/// it whole, since the hits' alignments end where their reference does (short amplicon
+/// references, [`pnca::identify_sequence_pnca`]'s cut to c.-50..c.561,
+/// [`erm41::identify_sequence_erm41`]'s to the gene) or where the ends were trimmed. The
+/// alignment window spans the read, the amplicon it comes from ([`locate_amplicon`]) and
+/// its sequencing primer.
 pub(crate) fn build(
     gene: Ab1Gene,
     sample_label: &str,
@@ -1391,9 +1639,7 @@ pub(crate) fn build(
         .filter(|r| !r.is_empty())
         .ok_or_else(|| tr!("alnpdf-no-match"))?;
     let read = match query {
-        Some(q) if matches!(gene, Ab1Gene::PncA | Ab1Gene::Erm41) && q.len() > aligned.len() => {
-            q.to_ascii_uppercase()
-        }
+        Some(q) if q.len() > aligned.len() => q.to_ascii_uppercase(),
         _ => aligned,
     };
     let coords = coordinates(gene, hits);
@@ -1413,6 +1659,7 @@ pub(crate) fn build(
     placed.push(&sample);
 
     let read_stretch = (sample.start, sample.end);
+    let amplicon = locate_amplicon(&coords.seq, gene, read_stretch, primer);
     let (primer, primer_note) = match primer.map(|p| (p, p.sequence())) {
         None => (None, None),
         Some((_, None)) => (None, Some(tr!("alnpdf-primer-no-sequence"))),
@@ -1431,16 +1678,23 @@ pub(crate) fn build(
                     end,
                     reverse,
                     mismatches,
-                    in_alignment: gap(start, end, read_stretch) <= PRIMER_SLACK,
+                    in_alignment: gap(start, end, read_stretch) <= PRIMER_SLACK
+                        || amplicon.as_ref().is_some_and(|a| {
+                            let (lo, hi) = a.span();
+                            lo <= start && end <= hi
+                        }),
                 }),
                 None,
             ),
         },
     };
-    let (lo, hi) = match &primer {
-        Some(p) if p.in_alignment => (sample.start.min(p.start), sample.end.max(p.end)),
-        _ => read_stretch,
-    };
+    let (mut lo, mut hi) = read_stretch;
+    if let Some(p) = primer.as_ref().filter(|p| p.in_alignment) {
+        (lo, hi) = (lo.min(p.start), hi.max(p.end));
+    }
+    if let Some((from, to)) = amplicon.as_ref().map(AmpliconSite::span) {
+        (lo, hi) = (lo.min(from), hi.max(to));
+    }
     let matrix = Matrix::build(&coords.seq, lo, hi, &placed);
 
     let mut labels = vec![coords.label.clone()];
@@ -1479,8 +1733,9 @@ pub(crate) fn build(
         catalogue: Vec::new(),
         primer,
         primer_note,
+        amplicon,
     };
-    model.sites = sites(gene, &model, hits, &coords.seq);
+    model.sites = sites(gene, &model, hits, &coords.seq, coords.calls_offset);
     model.compare_row = closest_row(&model);
     let (differences, unread) = read_differences(
         &model.matrix,

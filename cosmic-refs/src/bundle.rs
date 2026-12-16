@@ -6,6 +6,9 @@
 //!   [`record_accession`], [`gtdb_epithet`]);
 //! - `tables/primers.tsv` ([`PRIMERS_PATH`]): `name`, `sequence`, `direction` (F/R)
 //!   ([`primers_tsv`], [`parse_primers_tsv`]); names are compared [compacted](compact_primer_name);
+//! - `tables/amplicons.tsv` ([`AMPLICONS_PATH`]): `name`, `forward`, `reverse` of every
+//!   primer pair ([`amplicons_tsv`], [`parse_amplicons_tsv`]); `name` is the FASTA's stem and
+//!   the `amplicon` of its record ids;
 //! - `tables/species_groups.tsv` ([`SPECIES_GROUPS_PATH`]): [`BUNDLE_SPECIES_GROUPS_HEADER`]
 //!   ([`species_labels`], [`species_ncbi_names`]).
 //!
@@ -15,12 +18,14 @@ use std::fmt::Write as _;
 
 use ordermap::OrderMap;
 
-use crate::{Direction, Primer};
+use crate::{Amplicon, Direction, Primer};
 
 /// Path of the species → group table in the bundle.
 pub const SPECIES_GROUPS_PATH: &str = "tables/species_groups.tsv";
 /// Path of the primer table in the bundle.
 pub const PRIMERS_PATH: &str = "tables/primers.tsv";
+/// Path of the primer-pair table in the bundle.
+pub const AMPLICONS_PATH: &str = "tables/amplicons.tsv";
 
 /// Columns of the bundle's `species_groups.tsv`: the species-groups step's columns without
 /// `ncbi_assemblies`.
@@ -35,6 +40,8 @@ pub const BUNDLE_SPECIES_GROUPS_HEADER: [&str; 7] = [
 ];
 /// Columns of the bundle's `primers.tsv`.
 pub const PRIMERS_HEADER: [&str; 3] = ["name", "sequence", "direction"];
+/// Columns of the bundle's `amplicons.tsv`.
+pub const AMPLICONS_HEADER: [&str; 3] = ["name", "forward", "reverse"];
 
 /// Record id of a reference amplicon: `ACCESSION|amplicon|n` (`n` counts the distinct sequences
 /// of the genome, from 1).
@@ -136,6 +143,49 @@ pub fn parse_primers_tsv(text: &str) -> Vec<BundlePrimer<'_>> {
                 sequence,
                 direction,
             })
+        })
+        .collect()
+}
+
+/// The bundle's `amplicons.tsv`: name and primer names of every amplicon of `amplicons`, in
+/// its order.
+#[must_use]
+pub fn amplicons_tsv(amplicons: &OrderMap<String, Amplicon>) -> String {
+    let mut out = AMPLICONS_HEADER.join("\t");
+    out.push('\n');
+    for a in amplicons.values() {
+        let _ = writeln!(out, "{}\t{}\t{}", a.name, a.forward, a.reverse);
+    }
+    out
+}
+
+/// A row of the bundle's `amplicons.tsv`.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct BundleAmplicon<'a> {
+    /// Stem of the amplicon's FASTA, e.g. `hsp65_TB11_TB12`.
+    pub name: &'a str,
+    /// Name of the forward primer, as in `primers.tsv`.
+    pub forward: &'a str,
+    /// Name of the reverse primer, as in `primers.tsv`.
+    pub reverse: &'a str,
+}
+
+/// Reads the bundle's `amplicons.tsv` (lenient: the header line is skipped, fields are trimmed,
+/// rows with an empty field are left out).
+#[must_use]
+pub fn parse_amplicons_tsv(text: &str) -> Vec<BundleAmplicon<'_>> {
+    text.lines()
+        .skip(1)
+        .filter_map(|line| {
+            let mut fields = line.trim_end_matches('\r').split('\t').map(str::trim);
+            let (name, forward, reverse) = (fields.next()?, fields.next()?, fields.next()?);
+            (!name.is_empty() && !forward.is_empty() && !reverse.is_empty()).then_some(
+                BundleAmplicon {
+                    name,
+                    forward,
+                    reverse,
+                },
+            )
         })
         .collect()
 }
@@ -262,6 +312,40 @@ TB-11\tt\ts\tforward\tACCAACGATGGTGTGTCCAT\tr\tp\tf
                 direction: None
             }]
         );
+    }
+
+    #[test]
+    fn amplicons_round_trip() {
+        let primers = parse_primers(
+            "p",
+            "primer\ttarget\tscope\tdirection\tsequence\trole\tprotocol\tsource_file
+TB-11\tt\ts\tforward\tACCAACGATGGTGTGTCCAT\tr\tp\tf
+TB-12\tt\ts\treverse\tCTTGTCGAACCGCATACCCT\tr\tp\tf
+",
+        )
+        .unwrap();
+        let amplicons = crate::tables::parse_amplicons(
+            "a",
+            "amplicon\ttarget\tscope\tforward\treverse\tdocumented_bp\tuse\tsequenced_with\tprotocol\tfallback
+hsp65_TB11_TB12\thsp65\tNTM\tTB-11\tTB-12\t439\troutine\tTB-11\t1\t
+",
+            &primers,
+        )
+        .unwrap();
+        let text = amplicons_tsv(&amplicons);
+        assert_eq!(
+            text,
+            "name\tforward\treverse\nhsp65_TB11_TB12\tTB-11\tTB-12\n"
+        );
+        assert_eq!(
+            parse_amplicons_tsv(&text),
+            [BundleAmplicon {
+                name: "hsp65_TB11_TB12",
+                forward: "TB-11",
+                reverse: "TB-12"
+            }]
+        );
+        assert!(parse_amplicons_tsv("name\tforward\treverse\nx\t\ty\nshort\n").is_empty());
     }
 
     #[test]

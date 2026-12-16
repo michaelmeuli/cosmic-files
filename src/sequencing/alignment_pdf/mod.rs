@@ -415,8 +415,27 @@ fn write_pair(folder: &Path, stem: &str, contents: [&[u8]; 2]) -> std::io::Resul
 const MAX_COPIES: u32 = 999;
 
 /// `Primer: …` line of the heading: the primer the file name names and, with the model, where
-/// it binds.
+/// it binds, then the amplicon the read comes from.
 fn primer_line(file_name: &str, model: Option<&model::Model>) -> String {
+    let mut line = sequencing_primer_text(file_name, model);
+    if let Some(model) = model
+        && let Some(amplicon) = &model.amplicon
+    {
+        let (lo, hi) = amplicon.span();
+        line.push_str("; ");
+        line.push_str(&tr!(
+            "alnpdf-amplicon",
+            amplicon = amplicon.name.as_str(),
+            from = model.numbering.number(lo).to_string(),
+            to = model.numbering.number(hi - 1).to_string(),
+            length = (hi - lo).to_string()
+        ));
+    }
+    line
+}
+
+/// The primer the file name names and, with the model, where it binds.
+fn sequencing_primer_text(file_name: &str, model: Option<&model::Model>) -> String {
     let Some(primer) = super::ab1_filename::primer_from_filename(file_name) else {
         return tr!("alnpdf-primer-unnamed");
     };

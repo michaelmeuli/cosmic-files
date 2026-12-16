@@ -25,9 +25,9 @@ const FEATURE_ROW_H: f32 = 3.8;
 const FEATURE_BAR_H: f32 = 2.2;
 /// Shading of a base that differs from the coordinate reference.
 const DIFF_RGB: Colour = (0.98, 0.68, 0.68);
-/// The sequencing primer's arrow.
+/// The primers' arrows.
 const PRIMER_RGB: Colour = (0.25, 0.70, 0.70);
-/// Shading of the reference bases the sequencing primer binds.
+/// Shading of the reference bases the primers bind.
 const PRIMER_TINT: Colour = (0.80, 0.93, 0.93);
 
 /// The text above the alignment.
@@ -400,9 +400,12 @@ fn draw_gene_map(pdf: &mut Pdf, model: &Model) {
         &pdf.sans,
     );
     pdf.y = bar_y + 7.0;
-    if let Some(primer) = &model.primer {
-        draw_map_primer(pdf, primer, x_of(primer.start), x_of(primer.end));
-    }
+    let primers: Vec<(&PrimerSite, f32, f32)> = model
+        .primer_sites()
+        .into_iter()
+        .map(|p| (p, x_of(p.start), x_of(p.end)))
+        .collect();
+    draw_map_primers(pdf, &primers);
 
     let step = [50, 100, 200, 500, 1000]
         .into_iter()
@@ -437,7 +440,7 @@ fn draw_gene_map(pdf: &mut Pdf, model: &Model) {
         pdf.text(&name, 6.0, x + 4.0, pdf.y, &pdf.sans);
         x += 8.0 + sans_width(&name, 6.0);
     }
-    if let Some(primer) = &model.primer {
+    if let Some(primer) = model.primer_sites().first() {
         gene_arrow(
             pdf,
             x,
@@ -447,7 +450,10 @@ fn draw_gene_map(pdf: &mut Pdf, model: &Model) {
             PRIMER_RGB,
             primer.reverse,
         );
-        let text = pdf_text(&tr!("alnpdf-primer-legend"));
+        let text = pdf_text(&match &model.amplicon {
+            Some(a) => tr!("alnpdf-primer-legend-amplicon", amplicon = a.name.as_str()),
+            None => tr!("alnpdf-primer-legend"),
+        });
         pdf.text(&text, 6.0, x + 4.0, pdf.y, &pdf.sans);
         x += 8.0 + sans_width(&text, 6.0);
     }
@@ -464,24 +470,45 @@ fn draw_gene_map(pdf: &mut Pdf, model: &Model) {
     pdf.y += 6.0;
 }
 
-/// The primer's site as an arrow in a row of its own under the read bar, between `x0` and
-/// `x1` (at least visible), with its name beside it. Moves the cursor below it.
-fn draw_map_primer(pdf: &mut Pdf, primer: &PrimerSite, x0: f32, x1: f32) {
+/// The primers' sites as arrows under the read bar, each between its `x0` and `x1` (at least
+/// visible) with its name beside it, sharing a row where they and their names don't overlap.
+/// Moves the cursor below them.
+fn draw_map_primers(pdf: &mut Pdf, primers: &[(&PrimerSite, f32, f32)]) {
     const H: f32 = 1.4;
-    let w = (x1 - x0).max(2.5);
-    let x0 = ((x0 + x1 - w) / 2.0).max(MARGIN);
-    let top = pdf.y + 0.4;
-    gene_arrow(pdf, x0, x0 + w, top, H, PRIMER_RGB, primer.reverse);
-    let label = pdf_text(&tr!("alnpdf-primer-name", name = primer.name.as_str()));
-    let label_w = sans_width(&label, FLAG_PT);
-    // Right of the arrow, or left of it near the page edge.
-    let label_x = if x0 + w + 1.0 + label_w < PAGE_W - MARGIN {
-        x0 + w + 1.0
-    } else {
-        x0 - 1.0 - label_w
-    };
-    pdf.text(&label, FLAG_PT, label_x, top - 0.3, &pdf.sans);
-    pdf.y += 3.6;
+    const ROW: f32 = 3.6;
+    // Right end of what each row holds so far.
+    let mut rows: Vec<f32> = Vec::new();
+    let mut placed = Vec::new();
+    for &(primer, x0, x1) in primers {
+        let w = (x1 - x0).max(2.5);
+        let x0 = ((x0 + x1 - w) / 2.0).max(MARGIN);
+        let label = pdf_text(&tr!("alnpdf-primer-name", name = primer.name.as_str()));
+        let label_w = sans_width(&label, FLAG_PT);
+        // Right of the arrow, or left of it near the page edge.
+        let label_x = if x0 + w + 1.0 + label_w < PAGE_W - MARGIN {
+            x0 + w + 1.0
+        } else {
+            x0 - 1.0 - label_w
+        };
+        let (left, right) = (x0.min(label_x), (x0 + w).max(label_x + label_w));
+        let row = match rows.iter().position(|&end| left > end + 1.0) {
+            Some(r) => {
+                rows[r] = right;
+                r
+            }
+            None => {
+                rows.push(right);
+                rows.len() - 1
+            }
+        };
+        placed.push((primer, x0, w, label, label_x, row));
+    }
+    for (primer, x0, w, label, label_x, row) in placed {
+        let top = pdf.y + 0.4 + row as f32 * ROW;
+        gene_arrow(pdf, x0, x0 + w, top, H, PRIMER_RGB, primer.reverse);
+        pdf.text(&label, FLAG_PT, label_x, top - 0.3, &pdf.sans);
+    }
+    pdf.y += rows.len() as f32 * ROW;
 }
 
 /// A stretch from `x0` to `x1` as an arrow: a shaft `h` mm high with its top at `y_top`, and
@@ -562,19 +589,20 @@ fn draw_blocks(pdf: &mut Pdf, model: &Model, traces: Option<&[BaseTrace]>) {
                     .any(|c| model.matrix.ref_pos[c].is_some_and(|p| (f.start..f.end).contains(&p)))
             })
             .collect();
-        // The sequencing primer's columns in this block.
-        let primer = model
-            .primer
-            .as_ref()
+        // The primers' columns in this block, one annotation row each.
+        let primers: Vec<(&PrimerSite, usize, usize)> = model
+            .primer_sites()
+            .into_iter()
             .filter(|p| p.in_alignment)
-            .and_then(|p| {
+            .filter_map(|p| {
                 let mut columns = (first..end).filter(|&c| {
                     model.matrix.ref_pos[c].is_some_and(|pos| (p.start..p.end).contains(&pos))
                 });
                 let from = columns.next()?;
                 Some((p, from, columns.next_back().unwrap_or(from)))
-            });
-        let features_h = (features.len() + usize::from(primer.is_some())) as f32 * FEATURE_ROW_H;
+            })
+            .collect();
+        let features_h = (features.len() + primers.len()) as f32 * FEATURE_ROW_H;
         pdf.need(3.0 + flags_h + features_h + rows as f32 * ROW_H + trace_h + 2.0);
 
         // Ruler in gene coordinates.
@@ -635,7 +663,7 @@ fn draw_blocks(pdf: &mut Pdf, model: &Model, traces: Option<&[BaseTrace]>) {
             );
             pdf.y += FEATURE_ROW_H;
         }
-        if let Some((p, from, to)) = primer {
+        for &(p, from, to) in &primers {
             draw_block_primer(pdf, model, p, (first, from, to));
         }
 
@@ -663,8 +691,11 @@ fn draw_blocks(pdf: &mut Pdf, model: &Model, traces: Option<&[BaseTrace]>) {
                 }
                 let x = column_x(c - first);
                 if r == 0
-                    && let Some((p, ..)) = primer
-                    && model.matrix.ref_pos[c].is_some_and(|pos| (p.start..p.end).contains(&pos))
+                    && model.matrix.ref_pos[c].is_some_and(|pos| {
+                        primers
+                            .iter()
+                            .any(|(p, ..)| (p.start..p.end).contains(&pos))
+                    })
                 {
                     pdf.rect(x, y, CELL_W, ROW_H - 0.3, PRIMER_TINT);
                 }
