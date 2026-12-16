@@ -45,6 +45,9 @@ use std::path::Path;
 
 use cosmic_refs::names::{canonical_binomial, canonical_genus};
 
+use crate::fl_in;
+use crate::localize::Lang;
+
 use super::ab1_filename::{Ab1Gene, Ab1Origin, RpoBRegion, ab1_origin};
 use super::batch::{
     NO_SPECIES_MATCH, NO_SPECIES_SPAN, SampleSusceptibilityRecord, within_report_age,
@@ -207,20 +210,20 @@ fn call_name(call: &[Taxon]) -> String {
 }
 
 /// How specific a call is.
-fn call_level(call: &[Taxon]) -> &'static str {
+fn call_level(call: &[Taxon]) -> Level {
     match call {
-        [t] if t.subspecies.is_some() => "subspecies",
-        [t] if t.species.is_some() => "species",
-        [_] => "genus",
+        [t] if t.subspecies.is_some() => Level::Subspecies,
+        [t] if t.species.is_some() => Level::Species,
+        [_] => Level::Genus,
         _ => {
             let groups: BTreeSet<Option<&str>> = call.iter().map(Taxon::group).collect();
             let genera: BTreeSet<&str> = call.iter().map(|t| t.genus.as_str()).collect();
             if groups.len() == 1 && groups.first().is_some_and(Option::is_some) {
-                "complex"
+                Level::Complex
             } else if genera.len() == 1 {
-                "genus"
+                Level::Genus
             } else {
-                "several genera"
+                Level::SeveralGenera
             }
         }
     }
@@ -405,15 +408,22 @@ enum UnitKind {
     Direct,
 }
 
+impl UnitKind {
+    fn label(self, lang: Lang) -> String {
+        match self {
+            Self::Culture => fl_in!(lang, "summary-unit-culture"),
+            Self::Direct => fl_in!(lang, "summary-unit-direct"),
+        }
+    }
+}
+
 struct Unit {
-    label: String,
     kind: UnitKind,
     genes: Vec<(Ab1Gene, GeneResult)>,
 }
 
 /// A unit's identification.
 struct UnitResult {
-    label: String,
     kind: UnitKind,
     /// `None` without any call or when its genes are discordant.
     call: Option<Call>,
@@ -424,27 +434,33 @@ struct UnitResult {
 }
 
 impl UnitResult {
-    fn describe(&self) -> String {
+    fn describe(&self, lang: Lang) -> String {
         let genes: Vec<&str> = self.genes.iter().map(|g| g.label()).collect();
         let call = match (&self.call, self.discordant) {
-            (_, true) => "discordant".to_string(),
+            (_, true) => fl_in!(lang, "summary-unit-discordant"),
             (Some(call), false) => call_name(call),
-            (None, false) => "no call".to_string(),
+            (None, false) => fl_in!(lang, "summary-unit-no-call"),
         };
-        format!("{} ({}): {call}", self.label, genes.join(", "))
+        fl_in!(
+            lang,
+            "summary-unit",
+            unit = self.kind.label(lang),
+            genes = genes.join(", "),
+            call = call
+        )
     }
 }
 
-fn resolve_unit(unit: &Unit) -> UnitResult {
+fn resolve_unit(unit: &Unit, lang: Lang) -> UnitResult {
     let refined = unit
         .genes
         .iter()
         .any(|(g, r)| is_refining(*g) && matches!(r, GeneResult::Call(_)));
     let mut genes: Vec<&(Ab1Gene, GeneResult)> = unit.genes.iter().collect();
     genes.sort_by_key(|(g, _)| (*g != Ab1Gene::Rrs16S, gene_index(*g)));
+    let label = unit.kind.label(lang);
 
     let mut result = UnitResult {
-        label: unit.label.clone(),
         kind: unit.kind,
         call: None,
         discordant: false,
@@ -458,17 +474,24 @@ fn resolve_unit(unit: &Unit) -> UnitResult {
         let call = match gene_result {
             GeneResult::Discordant(reads) => {
                 result.discordant = true;
-                let cause = if unit.kind == UnitKind::Culture {
-                    " - mixed culture, several cultures or contamination?"
+                let reads = reads.join("; ");
+                result.flags.push(if unit.kind == UnitKind::Culture {
+                    fl_in!(
+                        lang,
+                        "summary-flag-culture-reads-disagree",
+                        unit = label.as_str(),
+                        gene = gene.label(),
+                        reads = reads
+                    )
                 } else {
-                    ""
-                };
-                result.flags.push(format!(
-                    "{}: {} reads disagree ({}){cause}",
-                    unit.label,
-                    gene.label(),
-                    reads.join("; ")
-                ));
+                    fl_in!(
+                        lang,
+                        "summary-flag-reads-disagree",
+                        unit = label.as_str(),
+                        gene = gene.label(),
+                        reads = reads
+                    )
+                });
                 continue;
             }
             GeneResult::Call(call) => call,
@@ -486,21 +509,28 @@ fn resolve_unit(unit: &Unit) -> UnitResult {
         let mut m = meet(a, &call, false);
         if m.is_empty() {
             let by_species = meet(a, &call, true);
-            let disagreement = format!(
-                "{}: {} ({}) and {} ({}) disagree",
-                unit.label,
-                from.join(" + "),
-                call_name(a),
-                gene.label(),
-                call_name(&call)
-            );
+            let (genes, first, other) = (from.join(" + "), call_name(a), call_name(&call));
             if by_species.is_empty() {
                 result.discordant = true;
-                result.flags.push(disagreement);
+                result.flags.push(fl_in!(
+                    lang,
+                    "summary-flag-genes-disagree",
+                    unit = label.as_str(),
+                    genes = genes,
+                    call = first,
+                    gene = gene.label(),
+                    other = other
+                ));
                 continue;
             }
-            result.flags.push(format!(
-                "{disagreement} on the subspecies; reported at species level"
+            result.flags.push(fl_in!(
+                lang,
+                "summary-flag-subspecies-disagree",
+                unit = label.as_str(),
+                genes = genes,
+                call = first,
+                gene = gene.label(),
+                other = other
             ));
             m = by_species;
         }
@@ -510,10 +540,11 @@ fn resolve_unit(unit: &Unit) -> UnitResult {
     if let (Some((call, _)), Some(call_16s)) = (&acc, call_16s)
         && meet(call, call_16s, false).is_empty()
     {
-        result.notes.push(format!(
-            "{}: 16S alone named {}; the refining gene names the species within its group",
-            unit.label,
-            call_name(call_16s)
+        result.notes.push(fl_in!(
+            lang,
+            "summary-note-16s-alone",
+            unit = label.as_str(),
+            call = call_name(call_16s)
         ));
     }
     if !result.discordant {
@@ -535,6 +566,7 @@ pub enum SampleStatus {
 }
 
 impl SampleStatus {
+    /// The CSV value, English whatever the app language.
     pub fn as_str(self) -> &'static str {
         match self {
             Self::Identified => "identified",
@@ -542,20 +574,65 @@ impl SampleStatus {
             Self::NoCall => "no call",
         }
     }
+
+    /// The PDF text in `lang`.
+    pub fn label(self, lang: Lang) -> String {
+        match self {
+            Self::Identified => fl_in!(lang, "summary-status-identified"),
+            Self::Discordant => fl_in!(lang, "summary-status-discordant"),
+            Self::NoCall => fl_in!(lang, "summary-status-no-call"),
+        }
+    }
 }
 
-/// The combined result of every read of one sample.
+/// How specific an identification is.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Level {
+    Subspecies,
+    Species,
+    /// Several species of one species group.
+    Complex,
+    /// A genus, or several species of one genus.
+    Genus,
+    SeveralGenera,
+}
+
+impl Level {
+    /// The CSV value, English whatever the app language.
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Subspecies => "subspecies",
+            Self::Species => "species",
+            Self::Complex => "complex",
+            Self::Genus => "genus",
+            Self::SeveralGenera => "several genera",
+        }
+    }
+
+    /// The PDF text in `lang`.
+    pub fn label(self, lang: Lang) -> String {
+        match self {
+            Self::Subspecies => fl_in!(lang, "summary-level-subspecies"),
+            Self::Species => fl_in!(lang, "summary-level-species"),
+            Self::Complex => fl_in!(lang, "summary-level-complex"),
+            Self::Genus => fl_in!(lang, "summary-level-genus"),
+            Self::SeveralGenera => fl_in!(lang, "summary-level-several-genera"),
+        }
+    }
+}
+
+/// The combined result of every read of one sample. Its texts (units, flags, next steps, notes)
+/// are in the language it was built in ([`summarize_samples`]).
 #[derive(Clone, Debug)]
 pub struct SampleSummary {
     pub sample_id: String,
     pub status: SampleStatus,
     /// Only for [`SampleStatus::Identified`].
     pub identification: Option<String>,
-    /// "subspecies", "species", "complex", "genus" or "several genera".
-    pub level: Option<&'static str>,
-    /// One line per culture unit: label, genes and call.
+    pub level: Option<Level>,
+    /// The culture unit: genes and call.
     pub cultures: Vec<String>,
-    /// One line per direct-detection unit.
+    /// The direct-detection unit.
     pub direct: Vec<String>,
     /// What needs a look before reporting.
     pub flags: Vec<String>,
@@ -569,9 +646,11 @@ pub struct SampleSummary {
     pub files: Vec<String>,
 }
 
-/// Summaries of every sample in `records`, highest sample ID first (as the report).
+/// Summaries of every sample in `records`, highest sample ID first (as the report), with their
+/// texts in `lang`.
 pub fn summarize_samples<'a>(
     records: impl IntoIterator<Item = &'a SampleSusceptibilityRecord>,
+    lang: Lang,
 ) -> Vec<SampleSummary> {
     let mut by_sample: BTreeMap<&str, Vec<&SampleSusceptibilityRecord>> = BTreeMap::new();
     for record in records {
@@ -583,15 +662,16 @@ pub fn summarize_samples<'a>(
     by_sample
         .into_iter()
         .rev()
-        .map(|(sample_id, records)| summarize_sample(sample_id, &records))
+        .map(|(sample_id, records)| summarize_sample(sample_id, &records, lang))
         .collect()
 }
 
 /// Summaries of the samples the report lists ([`SampleSusceptibilityRecord::is_listed`], within
-/// `report_max_age_days`), each from all of its records.
+/// `report_max_age_days`), each from all of its records, with their texts in `lang`.
 pub fn summaries_for_report(
     records: &[SampleSusceptibilityRecord],
     report_max_age_days: u32,
+    lang: Lang,
 ) -> Vec<SampleSummary> {
     let now = std::time::SystemTime::now();
     let listed: HashSet<&str> = records
@@ -603,10 +683,15 @@ pub fn summaries_for_report(
         records
             .iter()
             .filter(|r| listed.contains(r.sample_id.as_str())),
+        lang,
     )
 }
 
-fn summarize_sample(sample_id: &str, records: &[&SampleSusceptibilityRecord]) -> SampleSummary {
+fn summarize_sample(
+    sample_id: &str,
+    records: &[&SampleSusceptibilityRecord],
+    lang: Lang,
+) -> SampleSummary {
     let mut summary = SampleSummary {
         sample_id: sample_id.to_string(),
         status: SampleStatus::NoCall,
@@ -658,17 +743,17 @@ fn summarize_sample(sample_id: &str, records: &[&SampleSusceptibilityRecord]) ->
     {
         for (record, call) in &culture_reads {
             if call.iter().all(|t| !t.is_mycobacterial()) {
-                summary.flags.push(format!(
-                    "{}: {} is not mycobacterial, possibly a contaminant",
-                    record.file_name,
-                    call_name(call)
+                summary.flags.push(fl_in!(
+                    lang,
+                    "summary-flag-not-mycobacterial",
+                    file = record.file_name.as_str(),
+                    call = call_name(call)
                 ));
             }
         }
     }
 
-    let unit = |label: &str, kind, genes: &ByGene| Unit {
-        label: label.to_string(),
+    let unit = |kind, genes: &ByGene| Unit {
         kind,
         genes: genes
             .iter()
@@ -676,15 +761,14 @@ fn summarize_sample(sample_id: &str, records: &[&SampleSusceptibilityRecord]) ->
             .collect(),
     };
     let culture =
-        (!culture.is_empty()).then(|| resolve_unit(&unit("culture", UnitKind::Culture, &culture)));
-    let direct =
-        (!direct.is_empty()).then(|| resolve_unit(&unit("direct", UnitKind::Direct, &direct)));
+        (!culture.is_empty()).then(|| resolve_unit(&unit(UnitKind::Culture, &culture), lang));
+    let direct = (!direct.is_empty()).then(|| resolve_unit(&unit(UnitKind::Direct, &direct), lang));
     for r in culture.iter().chain(&direct) {
         summary.flags.extend(r.flags.iter().cloned());
         summary.notes.extend(r.notes.iter().cloned());
         match r.kind {
-            UnitKind::Culture => summary.cultures.push(r.describe()),
-            UnitKind::Direct => summary.direct.push(r.describe()),
+            UnitKind::Culture => summary.cultures.push(r.describe(lang)),
+            UnitKind::Direct => summary.direct.push(r.describe(lang)),
         }
     }
 
@@ -695,9 +779,7 @@ fn summarize_sample(sample_id: &str, records: &[&SampleSusceptibilityRecord]) ->
         culture.as_ref()
     } else {
         if direct.as_ref().is_some_and(|r| r.call.is_some()) {
-            summary
-                .notes
-                .push("direct detection only: no culture read with a call".to_string());
+            summary.notes.push(fl_in!(lang, "summary-note-direct-only"));
         }
         direct.as_ref()
     };
@@ -719,10 +801,11 @@ fn summarize_sample(sample_id: &str, records: &[&SampleSusceptibilityRecord]) ->
         && let Some(direct_call) = &direct.call
         && meet(culture_call, direct_call, true).is_empty()
     {
-        summary.flags.push(format!(
-            "direct detection ({}) differs from the culture ({})",
-            call_name(direct_call),
-            call_name(culture_call)
+        summary.flags.push(fl_in!(
+            lang,
+            "summary-flag-direct-differs",
+            direct = call_name(direct_call),
+            culture = call_name(culture_call)
         ));
     }
 
@@ -731,17 +814,17 @@ fn summarize_sample(sample_id: &str, records: &[&SampleSusceptibilityRecord]) ->
             .iter()
             .any(|t| t.species.as_deref() == Some(GENUS_CONTROL_SPECIES))
     {
-        summary.flags.push(format!(
-            "{} is the Genus+ control strain of the LightCycler run: rule out a control \
-             contamination",
-            call_name(call)
+        summary.flags.push(fl_in!(
+            lang,
+            "summary-flag-control-strain",
+            call = call_name(call)
         ));
     }
 
     if summary.status == SampleStatus::Identified
         && let Some(call) = &primary.call
     {
-        summary.pending = pending_steps(&summary, call, &genes_called);
+        summary.pending = pending_steps(&summary, call, &genes_called, lang);
     }
     summary
 }
@@ -751,39 +834,39 @@ fn pending_steps(
     summary: &SampleSummary,
     call: &[Taxon],
     called: &HashSet<Ab1Gene>,
+    lang: Lang,
 ) -> Vec<String> {
-    let group = |species: &str| species_group(species);
     let in_group = |species: &str| {
-        group(species).is_some_and(|label| call.iter().all(|t| t.group() == Some(label)))
+        species_group(species).is_some_and(|label| call.iter().all(|t| t.group() == Some(label)))
     };
     let has = |gene| called.contains(&gene);
-    let is_complex_level = summary.level == Some("complex");
+    let is_complex_level = summary.level == Some(Level::Complex);
     let mut steps = Vec::new();
     if in_group("Mycobacterium abscessus") {
         if !has(Ab1Gene::RpoB(RpoBRegion::Ntm)) {
-            steps.push("rpoB sequencing".to_string());
+            steps.push(fl_in!(lang, "summary-step-rpob"));
         }
         let abscessus = call
             .iter()
             .all(|t| t.species.as_deref() == Some("Mycobacterium abscessus"));
         if (is_complex_level || abscessus) && !has(Ab1Gene::Erm41) {
-            steps.push("erm(41) sequencing (with rpoB)".to_string());
+            steps.push(fl_in!(lang, "summary-step-erm41"));
         }
     }
     if in_group("Mycobacterium fortuitum")
         && is_complex_level
         && !has(Ab1Gene::RpoB(RpoBRegion::Ntm))
     {
-        steps.push("rpoB sequencing".to_string());
+        steps.push(fl_in!(lang, "summary-step-rpob"));
     }
     if in_group("Mycobacterium kansasii") && !has(Ab1Gene::Hsp65) {
-        steps.push("hsp65 sequencing + photochromogenicity".to_string());
+        steps.push(fl_in!(lang, "summary-step-hsp65"));
     }
     if in_group("Mycobacterium marinum") && !has(Ab1Gene::Rrs3End) {
-        steps.push("16S 3' end sequencing + photochromogenicity".to_string());
+        steps.push(fl_in!(lang, "summary-step-rrs3end"));
     }
     if in_group("Mycobacterium tuberculosis") && is_complex_level && !has(Ab1Gene::PncA) {
-        steps.push("differentiation (GenoType MTBC)".to_string());
+        steps.push(fl_in!(lang, "summary-step-mtbc"));
     }
     steps
 }
@@ -804,7 +887,8 @@ const CSV_HEADER: [&str; 12] = [
     "files",
 ];
 
-/// Writes one row per sample ([`summaries_for_report`]) to `path`.
+/// Writes one row per sample to `path`. The status and level columns are always English; the
+/// other texts are in the language the summaries were built in (English for the report CSV).
 pub fn write_sample_summary_csv(
     summaries: &[SampleSummary],
     path: &Path,
@@ -816,7 +900,7 @@ pub fn write_sample_summary_csv(
             s.sample_id.as_str(),
             s.status.as_str(),
             s.identification.as_deref().unwrap_or(""),
-            s.level.unwrap_or(""),
+            s.level.map_or("", Level::as_str),
             &s.cultures.join(" | "),
             &s.direct.join(" | "),
             &s.flags.join(" | "),
@@ -844,48 +928,62 @@ const LINE_H: f32 = 3.5;
 const TABLE_W: f32 = 277.0;
 const COL_X: [f32; 5] = [0.0, 22.0, 42.0, 102.0, 182.0];
 const COL_CHARS: [usize; 5] = [14, 13, 41, 55, 66];
-const COL_HEADERS: [&str; 5] = [
-    "Sample",
-    "Status",
-    "Identification",
-    "Cultures / direct detection",
-    "Flags / next steps",
-];
 /// The "Status" column, the first one drawn red in a flagged row.
 const FIRST_HIGHLIGHT_COL: usize = 1;
 
-/// The cells of a sample's PDF row.
-fn pdf_cells(s: &SampleSummary) -> [String; 5] {
+/// Column titles in `lang`, in the order of [`COL_X`].
+fn col_headers(lang: Lang) -> [String; 5] {
+    [
+        fl_in!(lang, "summary-col-sample"),
+        fl_in!(lang, "summary-col-status"),
+        fl_in!(lang, "summary-col-identification"),
+        fl_in!(lang, "summary-col-units"),
+        fl_in!(lang, "summary-col-flags"),
+    ]
+}
+
+/// The cells of a sample's PDF row in `lang` (the summary's own texts are already in it).
+fn pdf_cells(s: &SampleSummary, lang: Lang) -> [String; 5] {
     let identification = match (&s.identification, s.level) {
-        (Some(id), Some(level)) => format!("{id} ({level})"),
+        (Some(id), Some(level)) => format!("{id} ({})", level.label(lang)),
         (Some(id), None) => id.clone(),
         (None, _) => String::new(),
     };
     let mut units: Vec<String> = s.cultures.clone();
-    units.extend(s.direct.iter().map(|d| format!("direct {d}")));
+    units.extend(s.direct.iter().cloned());
     if s.reads_without_call > 0 {
-        units.push(format!(
-            "{} of {} reads without call",
-            s.reads_without_call, s.reads
+        units.push(fl_in!(
+            lang,
+            "summary-reads-without-call",
+            without = s.reads_without_call,
+            reads = s.reads
         ));
     }
     let mut flags: Vec<String> = s.flags.iter().map(|f| format!("(!) {f}")).collect();
-    flags.extend(s.pending.iter().map(|p| format!("next: {p}")));
+    flags.extend(
+        s.pending
+            .iter()
+            .map(|p| fl_in!(lang, "summary-next-step", step = p.as_str())),
+    );
     flags.extend(s.notes.iter().cloned());
     [
         s.sample_id.clone(),
-        s.status.as_str().to_string(),
+        s.status.label(lang),
         identification,
         units.join(" / "),
         flags.join(" / "),
     ]
 }
 
-/// A landscape A4 PDF with one row per sample, flagged rows in red.
-pub fn build_sample_summary_pdf(summaries: &[SampleSummary], title: &str) -> Vec<u8> {
+/// A landscape A4 PDF with one row per sample, flagged rows in red, with its own texts in
+/// `lang` (build `summaries` in the same language).
+pub fn build_sample_summary_pdf(summaries: &[SampleSummary], lang: Lang) -> Vec<u8> {
     use printpdf::{BuiltinFont, Color, Greyscale, Line, Mm, PdfDocument, Point, Rgb};
 
-    let (doc, page1, layer1) = PdfDocument::new(title, Mm(PAGE_W), Mm(PAGE_H), "Layer 1");
+    let title = fl_in!(lang, "summary-title");
+    let headers = col_headers(lang);
+    let headers: [&str; 5] = std::array::from_fn(|i| headers[i].as_str());
+    let (doc, page1, layer1) = PdfDocument::new(&title, Mm(PAGE_W), Mm(PAGE_H), "Layer 1");
     let font = doc.add_builtin_font(BuiltinFont::Helvetica).unwrap();
     let font_bold = doc.add_builtin_font(BuiltinFont::HelveticaBold).unwrap();
     let mut layer = doc.get_page(page1).get_layer(layer1);
@@ -927,17 +1025,19 @@ pub fn build_sample_summary_pdf(summaries: &[SampleSummary], title: &str) -> Vec
     };
     let header = |layer: &printpdf::PdfLayerReference, y: f32| {
         hline(layer, y + 4.0);
-        write_row(layer, &font_bold, 7.5, y, &COL_HEADERS, None);
+        write_row(layer, &font_bold, 7.5, y, &headers, None);
         hline(layer, y + 4.0 - ROW_H);
     };
 
     let title_y = PAGE_H - MARGIN_T - 2.0;
     layer.use_text(
-        format!(
-            "{title}  -  {}  ({} samples)",
-            super::pdf_current_date(),
-            summaries.len()
-        ),
+        super::alignment_pdf::canvas::pdf_text(&fl_in!(
+            lang,
+            "summary-heading",
+            title = title.as_str(),
+            date = super::pdf_current_date(),
+            count = summaries.len()
+        )),
         10.0,
         Mm(MARGIN_L),
         Mm(title_y),
@@ -949,7 +1049,7 @@ pub fn build_sample_summary_pdf(summaries: &[SampleSummary], title: &str) -> Vec
     let page_first_row_y = PAGE_H - MARGIN_T - ROW_H * 2.5;
 
     for s in summaries {
-        let texts = pdf_cells(s);
+        let texts = pdf_cells(s, lang);
         let columns: Vec<Vec<String>> = texts
             .iter()
             .zip(COL_CHARS)
@@ -990,19 +1090,24 @@ pub fn build_sample_summary_pdf(summaries: &[SampleSummary], title: &str) -> Vec
     doc.save_to_bytes().unwrap_or_default()
 }
 
-/// Writes the summary CSV and PDF of the samples the report lists ([`summaries_for_report`]) to
-/// `csv_path` and `pdf_path`, and returns the PDF for the email.
+/// Writes the summary of the samples the report lists ([`summaries_for_report`]): the CSV in
+/// English to `csv_path`, the PDF in the app language to `pdf_path`. Returns the PDF for the
+/// email.
 pub fn write_sample_summary_files(
     records: &[SampleSusceptibilityRecord],
     report_max_age_days: u32,
     csv_path: &Path,
     pdf_path: &Path,
 ) -> Vec<u8> {
-    let summaries = summaries_for_report(records, report_max_age_days);
-    if let Err(e) = write_sample_summary_csv(&summaries, csv_path) {
+    let english = summaries_for_report(records, report_max_age_days, Lang::english());
+    if let Err(e) = write_sample_summary_csv(&english, csv_path) {
         log::warn!("sample summary CSV write failed: {e}");
     }
-    let pdf = build_sample_summary_pdf(&summaries, "AB1 Sample Identification");
+    let lang = Lang::app();
+    let pdf = build_sample_summary_pdf(
+        &summaries_for_report(records, report_max_age_days, lang),
+        lang,
+    );
     if let Err(e) = super::batch::write_file_atomic(pdf_path, &pdf) {
         log::warn!("sample summary PDF write failed: {e}");
     }
@@ -1039,7 +1144,7 @@ mod tests {
     }
 
     fn one(records: &[SampleSusceptibilityRecord]) -> SampleSummary {
-        let mut s = summarize_samples(records);
+        let mut s = summarize_samples(records, Lang::english());
         assert_eq!(s.len(), 1);
         s.remove(0)
     }
@@ -1092,7 +1197,7 @@ mod tests {
             rec("2026500761 65KDa_Tb-11.ab1", "Mycobacterium kansasii"),
         ]);
         assert_eq!(s.identification.as_deref(), Some("Mycobacterium kansasii"));
-        assert_eq!(s.level, Some("species"));
+        assert_eq!(s.level, Some(Level::Species));
     }
 
     #[test]
@@ -1244,13 +1349,35 @@ mod tests {
     }
 
     #[test]
+    fn texts_follow_the_language() {
+        let records = [
+            rec("2026340211 TB LC2_Mbak14.ab1", "M. kansasii complex"),
+            rec("2026340211 TB LC1_Mbak14.ab1", "Mycobacterium avium"),
+            rec("2026340211 MTB_Mbak14.ab1", "Corynebacterium sp."),
+        ];
+        let de = Lang::for_test("de");
+        let s = summarize_samples(&records, de).remove(0);
+        let cells = pdf_cells(&s, de);
+        assert_eq!(cells[1], "widersprüchlich");
+        assert!(
+            cells[3].starts_with("Kultur (16S): widersprüchlich"),
+            "{cells:?}"
+        );
+        assert!(cells[4].contains("Mischkultur"), "{cells:?}");
+        // The CSV values stay English.
+        assert_eq!(s.status.as_str(), "discordant");
+        let en = summarize_samples(&records, Lang::english()).remove(0);
+        assert!(en.flags[0].contains("mixed culture"), "{:?}", en.flags);
+    }
+
+    #[test]
     fn pdf_and_csv_are_written() {
         let records = [
             rec("2026340211 TB LC2_Mbak14.ab1", "M. kansasii complex"),
             rec("2026340211 TB LC1_Mbak14.ab1", "Mycobacterium avium"),
         ];
-        let summaries = summarize_samples(&records);
-        let pdf = build_sample_summary_pdf(&summaries, "test");
+        let summaries = summarize_samples(&records, Lang::english());
+        let pdf = build_sample_summary_pdf(&summaries, Lang::english());
         assert!(pdf.starts_with(b"%PDF"));
         let dir = tempfile::tempdir().unwrap();
         let path = dir.path().join("s.csv");

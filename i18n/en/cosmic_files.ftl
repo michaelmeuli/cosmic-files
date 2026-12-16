@@ -727,3 +727,44 @@ report-col-species-gtdb = Species (GTDB)
 report-col-susceptible = Susceptible
 report-col-calls = Calls
 report-no-new-files = No new file has a known gene with a hit >= {$identity} % identity.
+
+## Sample summary (src/sequencing/sample_summary.rs): the PDF; the CSV stays English
+summary-title = AB1 Sample Identification
+summary-heading = {$title}  -  {$date}  ({ $count ->
+    [one] {$count} sample
+   *[other] {$count} samples
+})
+summary-col-sample = Sample
+summary-col-status = Status
+summary-col-identification = Identification
+summary-col-units = Cultures / direct detection
+summary-col-flags = Flags / next steps
+summary-status-identified = identified
+summary-status-discordant = discordant
+summary-status-no-call = no call
+summary-level-subspecies = subspecies
+summary-level-species = species
+summary-level-complex = complex
+summary-level-genus = genus
+summary-level-several-genera = several genera
+summary-unit-culture = culture
+summary-unit-direct = direct detection
+summary-unit = {$unit} ({$genes}): {$call}
+summary-unit-discordant = discordant
+summary-unit-no-call = no call
+summary-reads-without-call = {$without} of {$reads} reads without a call
+summary-next-step = next: {$step}
+summary-flag-reads-disagree = {$unit}: {$gene} reads disagree ({$reads})
+summary-flag-culture-reads-disagree = {$unit}: {$gene} reads disagree ({$reads}) - mixed culture, several cultures or contamination?
+summary-flag-genes-disagree = {$unit}: {$genes} ({$call}) and {$gene} ({$other}) disagree
+summary-flag-subspecies-disagree = {$unit}: {$genes} ({$call}) and {$gene} ({$other}) disagree on the subspecies; reported at species level
+summary-note-16s-alone = {$unit}: 16S alone named {$call}; the refining gene names the species within its group
+summary-flag-not-mycobacterial = {$file}: {$call} is not mycobacterial, possibly a contaminant
+summary-note-direct-only = direct detection only: no culture read with a call
+summary-flag-direct-differs = direct detection ({$direct}) differs from the culture ({$culture})
+summary-flag-control-strain = {$call} is the Genus+ control strain of the LightCycler run: rule out a contamination with the control
+summary-step-rpob = rpoB sequencing
+summary-step-erm41 = erm(41) sequencing (with rpoB)
+summary-step-hsp65 = hsp65 sequencing + photochromogenicity
+summary-step-rrs3end = 16S 3' end sequencing + photochromogenicity
+summary-step-mtbc = differentiation (GenoType MTBC)

@@ -248,6 +248,7 @@ photochromogenicity, 16S 3′ end + photochromogenicity, or GenoType MTBC.
 `identification`, `level` (subspecies, species, complex, genus), `cultures` and
 `direct_detection` (genes and call of each unit), `flags`, `pending`, `notes`, `reads`,
 `reads_without_call` (poor reads and reads without a species call), `files`. The PDF shows the
-same in one row per sample, flagged rows in red. Both are rewritten after every scan; the PDF goes
+same in one row per sample, flagged rows in red. The PDF is in the app language (English or German,
+`summary-*` texts in `i18n/`); the CSV stays English, like the main CSV. Both are rewritten after every scan; the PDF goes
 along in the email after new Microsynth files (section 5), right after the main PDF of its
 directory.
