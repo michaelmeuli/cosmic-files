@@ -12,3 +12,4 @@ sort-largest-to-smallest = Von gross nach klein
 alnpdf-outside-called = Ausserhalb der ausgewerteten Region (gelesen {$ranges}, nicht beurteilt): {$shows}
 alnpdf-outside-read = (ausserhalb des Reads)
 alnpdf-outside-stretch = Ausserhalb des gelesenen Abschnitts ({$count}): {$sites}
+summary-flag-control-strain = {$call} ist der Genus+-Kontrollstamm des LightCycler-Laufs: Kontamination mit der Kontrolle ausschliessen

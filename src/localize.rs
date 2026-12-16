@@ -207,7 +207,7 @@ mod tests {
                 .into_iter()
                 .map(|(id, _)| id)
                 .filter(|id| {
-                    ["seq-", "call-", "report-"]
+                    ["seq-", "call-", "report-", "summary-"]
                         .iter()
                         .any(|p| id.starts_with(p))
                 })

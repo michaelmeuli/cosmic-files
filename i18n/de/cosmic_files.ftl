@@ -755,3 +755,44 @@ report-col-species-gtdb = Spezies (GTDB)
 report-col-susceptible = Empfindlich
 report-col-calls = Befunde
 report-no-new-files = Keine neue Datei hat ein bekanntes Gen mit einem Treffer >= {$identity} % Identität.
+
+## Zusammenfassung pro Probe (src/sequencing/sample_summary.rs): das PDF; die CSV bleibt englisch
+summary-title = AB1 Identifizierung pro Probe
+summary-heading = {$title}  -  {$date}  ({ $count ->
+    [one] {$count} Probe
+   *[other] {$count} Proben
+})
+summary-col-sample = Probe
+summary-col-status = Status
+summary-col-identification = Identifizierung
+summary-col-units = Kultur / Direktnachweis
+summary-col-flags = Hinweise / nächste Schritte
+summary-status-identified = identifiziert
+summary-status-discordant = widersprüchlich
+summary-status-no-call = kein Resultat
+summary-level-subspecies = Subspezies
+summary-level-species = Spezies
+summary-level-complex = Komplex
+summary-level-genus = Gattung
+summary-level-several-genera = mehrere Gattungen
+summary-unit-culture = Kultur
+summary-unit-direct = Direktnachweis
+summary-unit = {$unit} ({$genes}): {$call}
+summary-unit-discordant = widersprüchlich
+summary-unit-no-call = kein Resultat
+summary-reads-without-call = {$without} von {$reads} Reads ohne Resultat
+summary-next-step = nächster Schritt: {$step}
+summary-flag-reads-disagree = {$unit}: Die {$gene}-Reads widersprechen sich ({$reads})
+summary-flag-culture-reads-disagree = {$unit}: Die {$gene}-Reads widersprechen sich ({$reads}) - Mischkultur, mehrere Kulturen oder Kontamination?
+summary-flag-genes-disagree = {$unit}: {$genes} ({$call}) und {$gene} ({$other}) widersprechen sich
+summary-flag-subspecies-disagree = {$unit}: {$genes} ({$call}) und {$gene} ({$other}) ergeben verschiedene Subspezies; Bericht auf Speziesebene
+summary-note-16s-alone = {$unit}: 16S allein ergab {$call}; das Differenzierungsgen bestimmt die Spezies innerhalb der Gruppe
+summary-flag-not-mycobacterial = {$file}: {$call} ist kein Mykobakterium, möglicherweise eine Kontamination
+summary-note-direct-only = nur Direktnachweis: kein Kultur-Read mit Resultat
+summary-flag-direct-differs = Direktnachweis ({$direct}) weicht von der Kultur ab ({$culture})
+summary-flag-control-strain = {$call} ist der Genus+-Kontrollstamm des LightCycler-Laufs: Kontamination mit der Kontrolle ausschließen
+summary-step-rpob = rpoB-Sequenzierung
+summary-step-erm41 = erm(41)-Sequenzierung (mit rpoB)
+summary-step-hsp65 = hsp65-Sequenzierung + Photochromogenität
+summary-step-rrs3end = Sequenzierung 16S 3'-Ende + Photochromogenität
+summary-step-mtbc = Differenzierung (GenoType MTBC)
