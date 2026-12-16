@@ -289,7 +289,7 @@ pub(crate) struct Model {
     /// reference for resistance genes, the sample where the reference only numbers.
     pub baseline: usize,
     /// The line under the alignment when [`Self::sites`] is empty.
-    pub no_sites_note: &'static str,
+    pub no_sites_note: String,
     /// Row of [`Self::labels`] the read is judged against: the closest one other than the
     /// sample.
     pub compare_row: usize,
@@ -356,11 +356,11 @@ impl Model {
 
     /// `"-50 to 561, 611 bp"`.
     fn stretch(&self, lo: usize, hi: usize) -> String {
-        format!(
-            "{} to {}, {} bp",
-            self.numbering.number(lo),
-            self.numbering.number(hi - 1),
-            hi - lo
+        tr!(
+            "alnpdf-stretch",
+            from = self.numbering.number(lo).to_string(),
+            to = self.numbering.number(hi - 1).to_string(),
+            length = (hi - lo).to_string()
         )
     }
 
@@ -372,19 +372,19 @@ impl Model {
             (lo, hi) = (lo.max(from), hi.min(to));
             if lo >= hi {
                 return (
-                    format!(
-                        "The read doesn't reach the called region ({}).",
-                        self.stretch(from, to)
+                    tr!(
+                        "alnpdf-verdict-not-reached",
+                        stretch = self.stretch(from, to)
                     ),
                     Status::NotRead,
                 );
             }
-            "Called region read"
+            tr!("alnpdf-subject-called")
         } else {
-            "Whole read"
+            tr!("alnpdf-subject-whole")
         };
         let stretch = self.stretch(lo, hi);
-        let other = &self.labels[self.compare_row];
+        let other = self.labels[self.compare_row].as_str();
         let wild_type = self.compare_row == 0 && self.baseline == 0;
         let differences: Vec<&Difference> = self
             .differences
@@ -393,13 +393,27 @@ impl Model {
             .collect();
         let unread = unread_text(self.unread.iter().filter(|&&p| self.is_called(p)).count());
         if differences.is_empty() {
-            let text = if unread.is_empty() {
-                format!(
-                    "{read_name} ({stretch}) identical to {other}{}.",
-                    if wild_type { ": wild type" } else { "" }
+            let text = if !unread.is_empty() {
+                tr!(
+                    "alnpdf-verdict-no-difference",
+                    other = other,
+                    stretch = stretch,
+                    unread = unread
+                )
+            } else if wild_type {
+                tr!(
+                    "alnpdf-verdict-identical-wt",
+                    subject = read_name,
+                    stretch = stretch,
+                    other = other
                 )
             } else {
-                format!("No difference from {other} in the read ({stretch}), but{unread}")
+                tr!(
+                    "alnpdf-verdict-identical",
+                    subject = read_name,
+                    stretch = stretch,
+                    other = other
+                )
             };
             return (text, Status::WildType);
         }
@@ -411,15 +425,17 @@ impl Model {
         let read_name = if self.called.is_some() {
             read_name
         } else {
-            "Read"
+            tr!("alnpdf-subject-read")
         };
-        (
-            format!(
-                "{read_name} ({stretch}) differs from {other} at {}.{unread}",
-                listed(&differences)
-            ),
-            status,
-        )
+        let mut text = tr!(
+            "alnpdf-verdict-differs",
+            subject = read_name,
+            stretch = stretch,
+            other = other,
+            differences = listed(&differences)
+        );
+        push_sentence(&mut text, &unread);
+        (text, status)
     }
 
     /// For a read that runs past [`Self::called`]: what it shows there, which the verdict
@@ -431,17 +447,17 @@ impl Model {
             .into_iter()
             .filter(|(a, b)| a < b)
             .map(|(a, b)| {
-                format!(
-                    "{} to {}",
-                    self.numbering.number(a),
-                    self.numbering.number(b - 1)
+                tr!(
+                    "alnpdf-range",
+                    from = self.numbering.number(a).to_string(),
+                    to = self.numbering.number(b - 1).to_string()
                 )
             })
             .collect();
         if parts.is_empty() {
             return None;
         }
-        let other = &self.labels[self.compare_row];
+        let other = self.labels[self.compare_row].as_str();
         let differences: Vec<&Difference> = self
             .differences
             .iter()
@@ -449,23 +465,38 @@ impl Model {
             .collect();
         let unread = unread_text(self.unread.iter().filter(|&&p| !self.is_called(p)).count());
         let shows = if differences.is_empty() {
-            format!("identical to {other}.")
+            tr!("alnpdf-outside-identical", other = other)
         } else {
-            format!("differs from {other} at {}.", listed(&differences))
+            tr!(
+                "alnpdf-outside-differs",
+                other = other,
+                differences = listed(&differences)
+            )
         };
-        Some(format!(
-            "Outside the called region (read {}, not judged): {shows}{unread}",
-            parts.join(" and ")
-        ))
+        let mut text = tr!(
+            "alnpdf-outside-called",
+            ranges = parts.join(&format!(" {} ", tr!("alnpdf-and"))),
+            shows = shows
+        );
+        push_sentence(&mut text, &unread);
+        Some(text)
     }
 }
 
-/// `" 2 bases unread (N)."`, or empty.
+/// `"2 bases unread (N)."`, or empty.
 fn unread_text(n: usize) -> String {
-    match n {
-        0 => String::new(),
-        1 => " 1 base unread (N).".to_string(),
-        n => format!(" {n} bases unread (N)."),
+    if n == 0 {
+        String::new()
+    } else {
+        tr!("alnpdf-unread", count = n)
+    }
+}
+
+/// `sentence` after `text`, with a space between them; nothing if it is empty.
+fn push_sentence(text: &mut String, sentence: &str) {
+    if !sentence.is_empty() {
+        text.push(' ');
+        text.push_str(sentence);
     }
 }
 
@@ -473,18 +504,16 @@ fn unread_text(n: usize) -> String {
 fn listed(differences: &[&Difference]) -> String {
     const MAX_LISTED: usize = 12;
     let n = differences.len();
-    let mut texts: Vec<&str> = differences
+    let mut texts: Vec<String> = differences
         .iter()
         .take(MAX_LISTED)
-        .map(|d| d.text.as_str())
+        .map(|d| d.text.clone())
         .collect();
-    let more = (n > MAX_LISTED).then(|| format!("and {} more", n - MAX_LISTED));
-    texts.extend(more.as_deref());
-    format!(
-        "{n} position{}: {}",
-        if n == 1 { "" } else { "s" },
-        texts.join(", ")
-    )
+    if n > MAX_LISTED {
+        let more: usize = n - MAX_LISTED;
+        texts.push(tr!("alnpdf-and-more", count = more));
+    }
+    tr!("alnpdf-positions", count = n, list = texts.join(", "))
 }
 
 fn ungapped(seq: &[u8]) -> Vec<u8> {
@@ -512,7 +541,11 @@ fn catalogue_reference(
     let seq = pool_sequence(pool, &hit.accession)?;
     Some(Coordinates::whole_gene(
         format!("{} {}", hit.description, hit.accession),
-        &format!("{gene_name} of {}", hit.description),
+        &tr!(
+            "alnpdf-gene-of",
+            gene = gene_name,
+            species = hit.description.as_str()
+        ),
         seq,
     ))
 }
@@ -520,7 +553,7 @@ fn catalogue_reference(
 fn h37rv(fasta: &str, gene_name: &str) -> Coordinates {
     Coordinates::whole_gene(
         "M. tuberculosis H37Rv",
-        &format!("{gene_name} (H37Rv numbering)"),
+        &tr!("alnpdf-h37rv-numbering", gene = gene_name),
         parse_fasta_seq(fasta),
     )
 }
@@ -551,7 +584,7 @@ fn coordinates(gene: Ab1Gene, hits: &[SeqIdHit]) -> Coordinates {
             let (seq, offset) = pnca::PNCA_AMPLICON_H37RV.clone();
             Coordinates {
                 label: "M. tuberculosis H37Rv".to_string(),
-                gene_name: "pncA (H37Rv, c. numbering)".to_string(),
+                gene_name: tr!("alnpdf-pnca-numbering"),
                 numbering: Numbering::Pnca { offset },
                 features: vec![Feature {
                     name: "pncA".to_string(),
@@ -567,7 +600,11 @@ fn coordinates(gene: Ab1Gene, hits: &[SeqIdHit]) -> Coordinates {
         Ab1Gene::RpoB(_) => {
             let mut c = h37rv(REF_RPOB_H37RV, "rpoB");
             c.features.push(Feature {
-                name: format!("RRDR codons {}-{}", RRDR_CODONS.start(), RRDR_CODONS.end()),
+                name: tr!(
+                    "alnpdf-rrdr-codons",
+                    from = RRDR_CODONS.start().to_string(),
+                    to = RRDR_CODONS.end().to_string()
+                ),
                 start: (RRDR_CODONS.start() - 1) * 3,
                 end: RRDR_CODONS.end() * 3,
                 kind: FeatureKind::Region,
@@ -706,8 +743,8 @@ fn catalogue_label(site: &str, query: Option<u8>, status: Status, deleted: bool)
 
 fn or_wild_type(tag: String, status: Status) -> String {
     match status {
-        Status::WildType => "wild type".to_string(),
-        Status::NotRead => "not read".to_string(),
+        Status::WildType => tr!("alnpdf-wild-type"),
+        Status::NotRead => tr!("alnpdf-not-read"),
         _ => tag,
     }
 }
@@ -719,17 +756,20 @@ fn erm41_sites(model: &Model, hits: &[SeqIdHit]) -> Vec<Site> {
     // Calls are placed on the gene, which starts at this index of the PDF's reference.
     let offset = erm41::ERM41_AMPLICON_ABSCESSUS.1;
     let massiliense = top.description == DESC_MASSILIENSE;
+    let susceptible = |base: &str| tr!("alnpdf-erm41-susceptible", base = base);
     let (mut status, mut note) = match top.erm41_position_28_opt {
-        Some(Erm41Position28::T28) => (Status::Resistant, "T28: inducible macrolide resistance"),
-        Some(Erm41Position28::C28) => (Status::WildType, "C28: susceptible"),
-        Some(Erm41Position28::G28) => (Status::WildType, "G28: susceptible"),
-        Some(Erm41Position28::A28) => (Status::WildType, "A28: susceptible"),
-        Some(Erm41Position28::MixedT28) => (Status::Variant, "mixed base including T"),
-        Some(Erm41Position28::Undetermined) | None => (Status::NotRead, "position 28 not read"),
+        Some(Erm41Position28::T28) => (Status::Resistant, tr!("alnpdf-erm41-t28")),
+        Some(Erm41Position28::C28) => (Status::WildType, susceptible("C")),
+        Some(Erm41Position28::G28) => (Status::WildType, susceptible("G")),
+        Some(Erm41Position28::A28) => (Status::WildType, susceptible("A")),
+        Some(Erm41Position28::MixedT28) => (Status::Variant, tr!("alnpdf-erm41-mixed-t28")),
+        Some(Erm41Position28::Undetermined) | None => {
+            (Status::NotRead, tr!("alnpdf-erm41-28-not-read"))
+        }
     };
     if massiliense {
         status = Status::Marker;
-        note = "subsp. massiliense: erm(41) non-functional, susceptible";
+        note = tr!("alnpdf-erm41-massiliense");
     }
     let label = match top.erm41_position_28_opt {
         Some(
@@ -749,15 +789,16 @@ fn erm41_sites(model: &Model, hits: &[SeqIdHit]) -> Vec<Site> {
             });
             format!("{base}28")
         }
-        _ => "pos. 28".to_string(),
+        _ => tr!("alnpdf-erm41-pos-28"),
     };
     let mut sites = vec![Site {
         start: offset + 27,
         end: offset + 28,
         label,
         status,
-        note: note.to_string(),
+        note,
     }];
+    let loss_of_function = tr!("alnpdf-loss-of-function");
     sites.extend(top.erm41_snp_calls.iter().map(|c| {
         let name = c
             .lof_alts
@@ -778,18 +819,15 @@ fn erm41_sites(model: &Model, hits: &[SeqIdHit]) -> Vec<Site> {
         Site {
             start: offset + c.ref_pos,
             end: offset + c.ref_pos + 1,
-            label: format!(
-                "{name} {}",
-                if c.is_lof {
-                    "(loss of function)"
-                } else if status == Status::WildType {
-                    "wt"
-                } else {
-                    "?"
-                }
-            ),
+            label: if c.is_lof {
+                format!("{name} ({loss_of_function})")
+            } else if status == Status::WildType {
+                format!("{name} wt")
+            } else {
+                format!("{name} ?")
+            },
             status,
-            note: format!("{name} (loss of function): {note}"),
+            note: format!("{name} ({loss_of_function}): {note}"),
         }
     }));
     sites
@@ -811,7 +849,7 @@ fn uncatalogued_sites(
                 end: index + 1,
                 label: String::new(),
                 status: Status::NotRead,
-                note: "no resistance catalogue for this species".to_string(),
+                note: tr!("alnpdf-no-catalogue"),
             };
             let read = model.sample_at(&site);
             if !read.is_empty() {
@@ -1124,7 +1162,11 @@ fn read_differences(
                 name(pos),
                 o as char,
                 s as char,
-                if mixed { " (mixed)" } else { "" }
+                if mixed {
+                    format!(" ({})", tr!("alnpdf-mixed"))
+                } else {
+                    String::new()
+                }
             ),
             kind: if mixed {
                 DifferenceKind::Mixed
@@ -1238,16 +1280,20 @@ fn sites(gene: Ab1Gene, model: &Model, hits: &[SeqIdHit], reference: &[u8]) -> V
                 && let Some((pos, base)) = anchor_site(model, RRS403_ANCHOR_L, RRS403_ANCHOR_R)
             {
                 let meaning = match base {
-                    b'T' => "T: subsp. chimaera",
-                    b'C' => "C: subsp. intracellulare",
-                    _ => "neither C nor T",
+                    b'T' => tr!("alnpdf-sig403-t"),
+                    b'C' => tr!("alnpdf-sig403-c"),
+                    _ => tr!("alnpdf-sig403-other"),
                 };
                 sites.push(Site {
                     start: pos,
                     end: pos + 1,
-                    label: format!("Signature 403: {}", base as char),
+                    label: tr!(
+                        "alnpdf-signature",
+                        position = "403",
+                        base = (base as char).to_string()
+                    ),
                     status: Status::Marker,
-                    note: format!("M. intracellulare position 403, {meaning}"),
+                    note: tr!("alnpdf-sig403-note", meaning = meaning),
                 });
             }
             sites
@@ -1259,16 +1305,20 @@ fn sites(gene: Ab1Gene, model: &Model, hits: &[SeqIdHit], reference: &[u8]) -> V
             };
             if let Some((pos, base)) = anchor_site(model, RRS3END_ANCHOR_L, RRS3END_ANCHOR_R) {
                 let meaning = match base {
-                    b'A' => "A: M. marinum (and other species)",
-                    b'G' => "G: M. ulcerans, if the read is one of the marinum/ulcerans pair",
-                    _ => "neither A nor G",
+                    b'A' => tr!("alnpdf-sig1248-a"),
+                    b'G' => tr!("alnpdf-sig1248-g"),
+                    _ => tr!("alnpdf-sig1248-other"),
                 };
                 sites.push(Site {
                     start: pos,
                     end: pos + 1,
-                    label: format!("Signature 1248: {}", base as char),
+                    label: tr!(
+                        "alnpdf-signature",
+                        position = "1248",
+                        base = (base as char).to_string()
+                    ),
                     status: Status::Marker,
-                    note: format!("E. coli position 1248, {meaning}"),
+                    note: tr!("alnpdf-sig1248-note", meaning = meaning),
                 });
             }
             sites
@@ -1339,7 +1389,7 @@ pub(crate) fn build(
         .map(|h| ungapped(&h.aligned_query))
         .max_by_key(Vec::len)
         .filter(|r| !r.is_empty())
-        .ok_or("the read matches no reference")?;
+        .ok_or_else(|| tr!("alnpdf-no-match"))?;
     let read = match query {
         Some(q) if matches!(gene, Ab1Gene::PncA | Ab1Gene::Erm41) && q.len() > aligned.len() => {
             q.to_ascii_uppercase()
@@ -1353,7 +1403,7 @@ pub(crate) fn build(
         Scoring::STANDARD
     };
     let sample = Placed::align(&read, &coords.seq, scoring)
-        .ok_or_else(|| format!("the read doesn't align to {}", coords.label))?;
+        .ok_or_else(|| tr!("alnpdf-no-align", reference = coords.label.as_str()))?;
 
     let others: Vec<(String, Placed)> = other_rows(gene, hits)
         .into_iter()
@@ -1365,13 +1415,13 @@ pub(crate) fn build(
     let read_stretch = (sample.start, sample.end);
     let (primer, primer_note) = match primer.map(|p| (p, p.sequence())) {
         None => (None, None),
-        Some((_, None)) => (None, Some("no sequence in primers.tsv".to_string())),
+        Some((_, None)) => (None, Some(tr!("alnpdf-primer-no-sequence"))),
         Some((p, Some(seq))) => match locate_primer(&coords.seq, seq, read_stretch) {
             None => (
                 None,
-                Some(format!(
-                    "does not bind {} (the reference shown)",
-                    coords.label
+                Some(tr!(
+                    "alnpdf-primer-no-bind",
+                    reference = coords.label.as_str()
                 )),
             ),
             Some((start, end, reverse, mismatches)) => (
@@ -1417,13 +1467,9 @@ pub(crate) fn build(
             _ => 0,
         },
         no_sites_note: match gene {
-            Ab1Gene::PncA => {
-                "No change at any pncA catalogue site in the stretch read (all sites listed below)."
-            }
-            Ab1Gene::RpoB(RpoBRegion::Ntm) | Ab1Gene::Hsp65 => {
-                "No resistance or signature positions are defined for this amplicon."
-            }
-            _ => "No change found at the catalogue positions in the stretch read.",
+            Ab1Gene::PncA => tr!("alnpdf-no-sites-pnca"),
+            Ab1Gene::RpoB(RpoBRegion::Ntm) | Ab1Gene::Hsp65 => tr!("alnpdf-no-sites-defined"),
+            _ => tr!("alnpdf-no-sites"),
         },
         compare_row: 0,
         differences: Vec::new(),

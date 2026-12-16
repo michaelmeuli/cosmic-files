@@ -177,16 +177,19 @@ pub(crate) fn truncate(s: &str, max: usize) -> String {
     }
 }
 
-/// `s` with the characters the built-in PDF fonts can't show replaced.
-pub(crate) fn ascii_text(s: &str) -> String {
+/// `s` with the characters the built-in PDF fonts can't show replaced. The fonts use
+/// WinAnsiEncoding, so ASCII and the Latin-1 letters (German umlauts, `ß`, `é`, ...) stay;
+/// Unicode isolation marks, which Fluent puts around placeables, are dropped.
+pub(crate) fn pdf_text(s: &str) -> String {
     s.chars()
-        .map(|c| match c {
-            '\u{2013}' | '\u{2014}' | '\u{2212}' => '-',
-            '\u{2018}' | '\u{2019}' | '\u{2032}' => '\'',
-            '\u{201c}' | '\u{201d}' => '"',
-            '\u{2192}' => '>',
-            c if c.is_ascii() => c,
-            _ => '?',
+        .filter_map(|c| match c {
+            '\u{2068}' | '\u{2069}' => None,
+            '\u{2013}' | '\u{2014}' | '\u{2212}' => Some('-'),
+            '\u{2018}' | '\u{2019}' | '\u{2032}' => Some('\''),
+            '\u{201c}' | '\u{201d}' => Some('"'),
+            '\u{2192}' => Some('>'),
+            c if c.is_ascii() || ('\u{a0}'..='\u{ff}').contains(&c) => Some(c),
+            _ => Some('?'),
         })
         .collect()
 }

@@ -239,3 +239,36 @@ fn export_real_files() {
     }
     assert!(summary.failures().is_empty());
 }
+
+/// Every `alnpdf-*` text has a German entry, and the German file parses: `fl!` checks the
+/// English file only. A loader of its own, so the other tests keep the English texts.
+#[test]
+fn every_alignment_pdf_text_has_a_german_translation() {
+    use i18n_embed::LanguageLoader as _;
+    use i18n_embed::unic_langid::LanguageIdentifier;
+
+    let de: LanguageIdentifier = "de".parse().unwrap();
+    let loader =
+        i18n_embed::fluent::FluentLanguageLoader::new("cosmic_files", "en".parse().unwrap());
+    loader
+        .load_languages(&crate::localize::Localizations, std::slice::from_ref(&de))
+        .unwrap();
+    let ids: Vec<&str> = include_str!("../../../i18n/en/cosmic_files.ftl")
+        .lines()
+        .filter_map(|line| line.split_once(" = ").map(|(id, _)| id.trim()))
+        .filter(|id| id.starts_with("alnpdf-"))
+        .collect();
+    assert!(ids.len() > 50, "{ids:?}");
+    let missing = std::sync::Mutex::new(None);
+    loader.with_bundles_mut(|bundle| {
+        if bundle.locales.first() == Some(&de) {
+            let ids: Vec<String> = ids
+                .iter()
+                .filter(|id| !bundle.has_message(id))
+                .map(|id| (*id).to_string())
+                .collect();
+            *missing.lock().unwrap() = Some(ids);
+        }
+    });
+    assert_eq!(missing.into_inner().unwrap(), Some(Vec::new()));
+}

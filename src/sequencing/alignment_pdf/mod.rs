@@ -6,6 +6,24 @@
 //! Existing files are never overwritten: the automatic export after each scan skips a read
 //! whose PDFs exist already ([`Existing::Skip`]), an export the user asks for adds a numbered
 //! copy ([`Existing::NewCopy`]).
+//!
+//! The text in the PDFs and in the [`Summary`] is localized (`alnpdf-*` in `i18n/`, English
+//! and German); the file names stay English, since [`exported_stem`] recognises them.
+
+/// [`crate::fl!`] without the Unicode isolation marks Fluent puts around placeables: the PDF
+/// fonts can't show them, and they would get in the way of comparing texts.
+macro_rules! tr {
+    ($($args:tt)*) => {
+        $crate::sequencing::alignment_pdf::without_isolation(&$crate::fl!($($args)*))
+    };
+}
+
+/// `s` without U+2068 (first strong isolate) and U+2069 (pop directional isolate).
+pub(crate) fn without_isolation(s: &str) -> String {
+    s.chars()
+        .filter(|c| !matches!(c, '\u{2068}' | '\u{2069}'))
+        .collect()
+}
 
 pub(crate) mod canvas;
 mod draw;
@@ -126,12 +144,20 @@ impl Summary {
                         .and_then(|f| f.parent())
                         .map(|p| p.display().to_string())
                         .unwrap_or_default();
-                    format!("{name}: saved in {folder}")
+                    tr!("alnpdf-saved-in", name = name.as_str(), folder = folder)
                 }
-                Outcome::NoFolder => format!("{name}: no folder configured"),
-                Outcome::Exists => format!("{name}: already exists"),
-                Outcome::Skipped(why) => format!("{name}: skipped, {why}"),
-                Outcome::Failed(e) => format!("{name}: failed, {e}"),
+                Outcome::NoFolder => tr!("alnpdf-no-folder", name = name.as_str()),
+                Outcome::Exists => tr!("alnpdf-exists", name = name.as_str()),
+                Outcome::Skipped(why) => {
+                    tr!(
+                        "alnpdf-skipped",
+                        name = name.as_str(),
+                        reason = why.as_str()
+                    )
+                }
+                Outcome::Failed(e) => {
+                    tr!("alnpdf-failed", name = name.as_str(), reason = e.as_str())
+                }
             })
             .collect()
     }
@@ -257,7 +283,7 @@ fn export_file(
         .unwrap_or_default();
     // The gene decides the folder, so a read nothing is configured for isn't analysed.
     let Some(gene) = super::ab1_filename::parse_ab1_filename(&name).1 else {
-        return Outcome::Skipped("the file name names no known gene".to_string());
+        return Outcome::Skipped(tr!("alnpdf-no-known-gene"));
     };
     let setting = dirs.for_gene(gene);
     let folder = if !setting.is_empty() {
@@ -279,11 +305,11 @@ fn export_file(
         Some(record) => ReadAnalysis::from_record(record),
         None => match batch::ab1_record(path, &caches.preview, &caches.scans) {
             Some(record) => ReadAnalysis::from_record(&record),
-            None => return Outcome::Failed("cannot read the file".to_string()),
+            None => return Outcome::Failed(tr!("alnpdf-cannot-read")),
         },
     };
     if let Some(reason) = &analysis.poor_read {
-        return Outcome::Skipped(format!("poor read ({reason})"));
+        return Outcome::Skipped(tr!("alnpdf-poor-read", reason = reason.as_str()));
     }
     // Records keep only these hits; checked anyway, so no caller can draw a weaker read.
     if !analysis
@@ -291,9 +317,9 @@ fn export_file(
         .iter()
         .any(|h| h.identity >= super::MIN_SEQ_ID_IDENTITY)
     {
-        return Outcome::Skipped(format!(
-            "no alignment with at least {:.0}% identity",
-            super::MIN_SEQ_ID_IDENTITY
+        return Outcome::Skipped(tr!(
+            "alnpdf-no-alignment",
+            identity = format!("{:.0}", super::MIN_SEQ_ID_IDENTITY)
         ));
     }
     let primer = super::ab1_filename::primer_from_filename(&name);
@@ -319,7 +345,7 @@ fn export_file(
         draw::alignment_pdf(&heading, &model, traces.as_deref()),
         draw::comparison_pdf(&heading, &model),
     ) else {
-        return Outcome::Failed("cannot create the PDF".to_string());
+        return Outcome::Failed(tr!("alnpdf-cannot-create"));
     };
     match write_pair(&folder, &stem, [&alignment, &comparison]) {
         Ok(paths) => Outcome::Written(paths.to_vec()),
@@ -377,9 +403,11 @@ fn write_pair(folder: &Path, stem: &str, contents: [&[u8]; 2]) -> std::io::Resul
         }
         return Ok(pair);
     }
-    Err(std::io::Error::other(format!(
-        "more than {MAX_COPIES} exports of {stem} in {}",
-        folder.display()
+    Err(std::io::Error::other(tr!(
+        "alnpdf-too-many-copies",
+        max = MAX_COPIES.to_string(),
+        stem = stem,
+        folder = folder.display().to_string()
     )))
 }
 
@@ -390,28 +418,30 @@ const MAX_COPIES: u32 = 999;
 /// it binds.
 fn primer_line(file_name: &str, model: Option<&model::Model>) -> String {
     let Some(primer) = super::ab1_filename::primer_from_filename(file_name) else {
-        return "Primer: not named in the file name".to_string();
+        return tr!("alnpdf-primer-unnamed");
     };
-    let mut line = format!("Primer: {primer}");
+    let mut line = tr!("alnpdf-primer", primer = primer.to_string());
     match model {
         Some(model::Model {
             primer: Some(site),
             numbering,
             ..
         }) => {
-            line.push_str(&format!(
-                ", binds {} to {} ({}{})",
-                numbering.number(site.start),
-                numbering.number(site.end - 1),
-                match site.mismatches {
-                    0 => "no mismatch".to_string(),
-                    1 => "1 mismatch".to_string(),
-                    n => format!("{n} mismatches"),
-                },
-                if site.reverse { ", reverse strand" } else { "" },
+            let mut detail = tr!("alnpdf-mismatches", count = site.mismatches);
+            if site.reverse {
+                detail.push_str(", ");
+                detail.push_str(&tr!("alnpdf-reverse-strand"));
+            }
+            line.push_str(", ");
+            line.push_str(&tr!(
+                "alnpdf-primer-binds",
+                from = numbering.number(site.start).to_string(),
+                to = numbering.number(site.end - 1).to_string(),
+                detail = detail
             ));
             if !site.in_alignment {
-                line.push_str(", far from the read: shown on the gene map only");
+                line.push_str(", ");
+                line.push_str(&tr!("alnpdf-primer-far"));
             }
         }
         Some(model::Model {
@@ -429,31 +459,38 @@ fn primer_line(file_name: &str, model: Option<&model::Model>) -> String {
 fn heading(gene: Ab1Gene, analysis: &ReadAnalysis, model: Option<&model::Model>) -> draw::Heading {
     let name = |s: &Option<String>| s.clone().unwrap_or_else(|| "-".to_string());
     let mut lines = vec![
-        format!("File: {}", analysis.file_name),
+        tr!("alnpdf-file", file = analysis.file_name.as_str()),
         primer_line(&analysis.file_name, model),
         format!(
-            "Species (NCBI): {}     Species (GTDB): {}",
-            name(&analysis.species),
-            name(&analysis.species_gtdb)
+            "{}     {}",
+            tr!("alnpdf-species-ncbi", species = name(&analysis.species)),
+            tr!(
+                "alnpdf-species-gtdb",
+                species = name(&analysis.species_gtdb)
+            )
         ),
     ];
     let verdict = match analysis.is_susceptible {
-        Some(true) => Some("susceptible"),
-        Some(false) => Some("RESISTANT"),
+        Some(true) => Some(tr!("alnpdf-susceptible")),
+        Some(false) => Some(tr!("alnpdf-resistant")),
         None => None,
     };
     let calls = analysis.calls.to_string();
     if verdict.is_some() || !calls.is_empty() {
-        lines.push(format!(
-            "Result: {}{}{calls}",
-            verdict.unwrap_or("no susceptibility verdict"),
-            if calls.is_empty() { "" } else { "     Calls: " },
-        ));
+        let mut line = tr!(
+            "alnpdf-result",
+            verdict = verdict.unwrap_or_else(|| tr!("alnpdf-no-verdict"))
+        );
+        if !calls.is_empty() {
+            line.push_str("     ");
+            line.push_str(&tr!("alnpdf-calls", calls = calls));
+        }
+        lines.push(line);
     }
     lines.extend(analysis.calls.warnings());
-    lines.push(format!(
-        "Created by cosmic-files on {}",
-        jiff::Zoned::now().strftime("%d.%m.%Y")
+    lines.push(tr!(
+        "alnpdf-created",
+        date = jiff::Zoned::now().strftime("%d.%m.%Y").to_string()
     ));
     draw::Heading {
         title: format!("{}  {}", analysis.sample_id, gene.label()),

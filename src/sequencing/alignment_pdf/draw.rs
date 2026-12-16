@@ -1,6 +1,6 @@
 //! The two PDFs of one read: the alignment and the pairwise comparison.
 
-use super::canvas::{Colour, MARGIN, PAGE_W, PT_MM, Pdf, ascii_text, truncate};
+use super::canvas::{Colour, MARGIN, PAGE_W, PT_MM, Pdf, pdf_text, truncate};
 use super::model::{Feature, FeatureKind, Model, PrimerSite, Site, Status};
 use super::msa::{UNCOVERED, differences};
 use super::trace::{BaseTrace, TRACE_BASES};
@@ -55,19 +55,19 @@ fn feature_colour(kind: FeatureKind) -> Colour {
     }
 }
 
-fn status_word(status: Status) -> &'static str {
+fn status_word(status: Status) -> String {
     match status {
-        Status::Resistant => "resistance",
-        Status::Variant => "variant / check",
-        Status::WildType => "wild type",
-        Status::NotRead => "not read",
-        Status::Marker => "species marker",
+        Status::Resistant => tr!("alnpdf-status-resistance"),
+        Status::Variant => tr!("alnpdf-status-variant"),
+        Status::WildType => tr!("alnpdf-wild-type"),
+        Status::NotRead => tr!("alnpdf-not-read"),
+        Status::Marker => tr!("alnpdf-status-marker"),
     }
 }
 
 /// Approximate width of Helvetica text, mm.
 fn sans_width(s: &str, size: f32) -> f32 {
-    s.len() as f32 * size * 0.52 * PT_MM
+    s.chars().count() as f32 * size * 0.52 * PT_MM
 }
 
 /// Left edge of column `k` of a block, with a space after every tenth column.
@@ -81,7 +81,7 @@ pub(crate) fn alignment_pdf(
     model: &Model,
     traces: Option<&[BaseTrace]>,
 ) -> Option<Vec<u8>> {
-    let mut pdf = Pdf::new(&ascii_text(&heading.title))?;
+    let mut pdf = Pdf::new(&pdf_text(&heading.title))?;
     draw_heading(&mut pdf, heading);
     draw_gene_map(&mut pdf, model);
     draw_region_table(&mut pdf, model);
@@ -93,7 +93,7 @@ pub(crate) fn alignment_pdf(
 
 fn draw_heading(pdf: &mut Pdf, heading: &Heading) {
     pdf.text(
-        &ascii_text(&heading.title),
+        &pdf_text(&heading.title),
         12.0,
         MARGIN,
         pdf.y,
@@ -102,7 +102,7 @@ fn draw_heading(pdf: &mut Pdf, heading: &Heading) {
     pdf.y += 6.5;
     for line in &heading.lines {
         // Long call lists wrap.
-        for part in wrapped(&ascii_text(line), 190) {
+        for part in wrapped(&pdf_text(line), 190) {
             pdf.need(3.8);
             pdf.text(part, 8.0, MARGIN, pdf.y, &pdf.sans);
             pdf.y += 3.8;
@@ -111,15 +111,14 @@ fn draw_heading(pdf: &mut Pdf, heading: &Heading) {
     pdf.y += 3.0;
 }
 
-/// `text` (ASCII) cut into lines of at most `width` characters, at spaces where possible.
+/// `text` cut into lines of at most `width` characters, at spaces where possible.
 fn wrapped(text: &str, width: usize) -> Vec<&str> {
     let mut lines = Vec::new();
     let mut rest = text;
     while !rest.is_empty() {
-        let cut = if rest.len() <= width {
-            rest.len()
-        } else {
-            rest[..width].rfind(' ').map_or(width, |i| i + 1)
+        let cut = match rest.char_indices().nth(width) {
+            None => rest.len(),
+            Some((end, _)) => rest[..end].rfind(' ').map_or(end, |i| i + 1),
         };
         lines.push(&rest[..cut]);
         rest = &rest[cut..];
@@ -138,7 +137,7 @@ fn verdict_fill(status: Status) -> Colour {
 /// The bold line on whether the whole read matches its closest reference, on a coloured box.
 fn draw_read_verdict(pdf: &mut Pdf, model: &Model) {
     let (text, status) = model.verdict();
-    for line in wrapped(&ascii_text(&text), 170) {
+    for line in wrapped(&pdf_text(&text), 170) {
         pdf.need(4.2);
         let w = sans_width(line.trim_end(), 8.0) * 1.08 + 2.0;
         pdf.rect(MARGIN - 1.0, pdf.y - 0.6, w, 4.0, verdict_fill(status));
@@ -146,7 +145,7 @@ fn draw_read_verdict(pdf: &mut Pdf, model: &Model) {
         pdf.y += 4.2;
     }
     if let Some(note) = model.outside_note() {
-        for line in wrapped(&ascii_text(&note), 170) {
+        for line in wrapped(&pdf_text(&note), 170) {
             pdf.need(4.2);
             pdf.text(line, 8.0, MARGIN, pdf.y, &pdf.sans);
             pdf.y += 4.2;
@@ -161,18 +160,18 @@ fn draw_region_table(pdf: &mut Pdf, model: &Model) {
     }
     const COLUMNS: [f32; 6] = [0.0, 58.0, 88.0, 140.0, 165.0, 185.0];
     let headers = [
-        "Feature",
-        "Positions",
-        "Read covers",
-        "Differences",
-        "Unread (N)",
-        "Result",
+        tr!("alnpdf-col-feature"),
+        tr!("alnpdf-col-positions"),
+        tr!("alnpdf-col-read-covers"),
+        tr!("alnpdf-col-differences"),
+        tr!("alnpdf-col-unread"),
+        tr!("alnpdf-col-result"),
     ];
     pdf.need(13.0 + 3.8 * model.regions.len() as f32);
     pdf.text(
-        &ascii_text(&format!(
-            "Regions read, differences from {}",
-            model.labels[model.compare_row]
+        &pdf_text(&tr!(
+            "alnpdf-regions-title",
+            reference = model.labels[model.compare_row].as_str()
         )),
         8.0,
         MARGIN,
@@ -181,23 +180,23 @@ fn draw_region_table(pdf: &mut Pdf, model: &Model) {
     );
     pdf.y += 4.2;
     for (x, h) in COLUMNS.iter().zip(headers) {
-        pdf.text(h, 7.0, MARGIN + x, pdf.y, &pdf.sans_bold);
+        pdf.text(&pdf_text(&h), 7.0, MARGIN + x, pdf.y, &pdf.sans_bold);
     }
     pdf.y += 4.0;
     let range = |from: usize, to: usize| {
-        format!(
-            "{} to {}",
-            model.numbering.number(from),
-            model.numbering.number(to - 1)
+        tr!(
+            "alnpdf-range",
+            from = model.numbering.number(from).to_string(),
+            to = model.numbering.number(to - 1).to_string()
         )
     };
     for region in &model.regions {
         let covers = match region.read {
-            None => "not read".to_string(),
+            None => tr!("alnpdf-not-read"),
             Some((from, to)) if from == region.start && to == region.end => {
-                format!("{} (complete)", range(from, to))
+                tr!("alnpdf-complete", range = range(from, to))
             }
-            Some((from, to)) => format!("{} (partly read)", range(from, to)),
+            Some((from, to)) => tr!("alnpdf-partly-read", range = range(from, to)),
         };
         let (_, fill) = status_colour(region.status);
         let fill = if region.status == Status::WildType {
@@ -207,15 +206,15 @@ fn draw_region_table(pdf: &mut Pdf, model: &Model) {
         };
         pdf.rect(MARGIN + COLUMNS[5] - 0.8, pdf.y - 0.4, 25.0, 3.4, fill);
         let values = [
-            truncate(&ascii_text(&region.name), 40),
+            truncate(&pdf_text(&region.name), 40),
             range(region.start, region.end),
             covers,
             region.differences.to_string(),
             region.unread.to_string(),
-            status_word(region.status).to_string(),
+            status_word(region.status),
         ];
         for (x, v) in COLUMNS.iter().zip(&values) {
-            pdf.text(v, 7.0, MARGIN + x, pdf.y, &pdf.sans);
+            pdf.text(&pdf_text(v), 7.0, MARGIN + x, pdf.y, &pdf.sans);
         }
         pdf.y += 3.8;
     }
@@ -237,31 +236,22 @@ fn draw_catalogue_grid(pdf: &mut Pdf, model: &Model) {
     // On a page of its own: the grid is a list to look things up in, apart from the alignment.
     pdf.new_page();
     pdf.text(
-        &format!(
-            "Catalogue sites graded Assoc w R or Assoc w R - Interim: {} of {} in the stretch \
-             read, {}",
-            read.len(),
-            model.catalogue.len(),
-            match changed {
-                0 => "all wild type".to_string(),
-                n => format!("{n} not wild type"),
-            }
-        ),
+        &pdf_text(&tr!(
+            "alnpdf-catalogue-title",
+            read = read.len().to_string(),
+            total = model.catalogue.len().to_string(),
+            changed = tr!("alnpdf-not-wild-type", count = changed)
+        )),
         9.0,
         MARGIN,
         pdf.y,
         &pdf.sans_bold,
     );
     pdf.y += 4.5;
-    let source = format!(
-        "Sites: WHO catalogue of mutations in the M. tuberculosis complex, 2nd edition (2023), \
-         as distributed in tbdb (github.com/jodyphelan/tbdb, mutations.csv at {}) by Jody \
-         Phelan, author of TBProfiler (github.com/jodyphelan/TBProfiler), which the institute's \
-         immense pipeline (gitlab.uzh.ch/appliedmicrobiologyresearch/immense) uses. Listed: \
-         every site with an allele graded 'Assoc w R' or 'Assoc w R - Interim', the grades that \
-         give a resistant verdict (all WHO rows). Changes at other sites are in the site table.",
-        crate::sequencing::pnca::CATALOGUE_TBDB_COMMIT
-    );
+    let source = pdf_text(&tr!(
+        "alnpdf-catalogue-source",
+        commit = crate::sequencing::pnca::CATALOGUE_TBDB_COMMIT
+    ));
     for part in wrapped(&source, 190) {
         pdf.need(3.8);
         pdf.text(part, 7.0, MARGIN, pdf.y, &pdf.sans);
@@ -274,37 +264,37 @@ fn draw_catalogue_grid(pdf: &mut Pdf, model: &Model) {
         for (k, site) in line.iter().enumerate() {
             let x = MARGIN + k as f32 * cell_w;
             let word = match site.status {
-                Status::Resistant => "R",
-                Status::Variant => "variant",
-                Status::WildType => "wt",
-                Status::NotRead => "?",
-                Status::Marker => "marker",
+                Status::Resistant => "R".to_string(),
+                Status::Variant => tr!("alnpdf-grid-variant"),
+                Status::WildType => "wt".to_string(),
+                Status::NotRead => "?".to_string(),
+                Status::Marker => tr!("alnpdf-grid-marker"),
             };
             let fill = if site.status == Status::WildType {
                 verdict_fill(site.status)
             } else {
                 status_colour(site.status).1
             };
-            pdf.text(&ascii_text(&site.label), 7.0, x, pdf.y, &pdf.sans);
+            pdf.text(&pdf_text(&site.label), 7.0, x, pdf.y, &pdf.sans);
             pdf.text(
-                &truncate(&ascii_text(&site.read), 9),
+                &truncate(&pdf_text(&site.read), 9),
                 7.0,
                 x + 19.0,
                 pdf.y,
                 &pdf.sans,
             );
             pdf.rect(x + 33.0, pdf.y - 0.4, 11.0, 3.2, fill);
-            pdf.text(word, 7.0, x + 33.6, pdf.y, &pdf.sans);
+            pdf.text(&pdf_text(&word), 7.0, x + 33.6, pdf.y, &pdf.sans);
         }
         pdf.y += LINE_H;
     }
     if !not_read.is_empty() {
-        let labels: Vec<String> = not_read.iter().map(|s| ascii_text(&s.label)).collect();
-        let text = format!(
-            "Outside the stretch read ({}): {}",
-            labels.len(),
-            labels.join(", ")
-        );
+        let labels: Vec<String> = not_read.iter().map(|s| pdf_text(&s.label)).collect();
+        let text = pdf_text(&tr!(
+            "alnpdf-outside-stretch",
+            count = labels.len(),
+            sites = labels.join(", ")
+        ));
         pdf.y += 2.0;
         for part in wrapped(&text, 190) {
             pdf.need(3.8);
@@ -324,14 +314,14 @@ fn draw_gene_map(pdf: &mut Pdf, model: &Model) {
     let (lo, hi) = model.covered;
     let number = |pos: usize| model.numbering.number(pos);
     pdf.text(
-        &ascii_text(&format!(
-            "Location in the gene: {}, {} bp. Read covers {} to {} ({} bp, {:.1}% identity).",
-            model.gene_name,
-            model.ref_len,
-            number(lo),
-            number(hi - 1),
-            hi - lo,
-            model.identity
+        &pdf_text(&tr!(
+            "alnpdf-location",
+            gene = model.gene_name.as_str(),
+            length = model.ref_len.to_string(),
+            from = number(lo).to_string(),
+            to = number(hi - 1).to_string(),
+            covered = (hi - lo).to_string(),
+            identity = format!("{:.1}", model.identity)
         )),
         8.0,
         MARGIN,
@@ -357,7 +347,7 @@ fn draw_gene_map(pdf: &mut Pdf, model: &Model) {
     for site in order {
         let (outline, fill) = status_colour(site.status);
         let x = x_of(site.start);
-        let label = ascii_text(&site.label);
+        let label = pdf_text(&site.label);
         let w = sans_width(&label, FLAG_PT) + 1.2;
         let left = x.min(PAGE_W - MARGIN - w);
         let free = (0..LEVELS).find(|&l| {
@@ -402,7 +392,13 @@ fn draw_gene_map(pdf: &mut Pdf, model: &Model) {
     } else {
         x - 6.0
     };
-    pdf.text("read", FLAG_PT, label_x, bar_y + 4.3, &pdf.sans);
+    pdf.text(
+        &pdf_text(&tr!("alnpdf-read-label")),
+        FLAG_PT,
+        label_x,
+        bar_y + 4.3,
+        &pdf.sans,
+    );
     pdf.y = bar_y + 7.0;
     if let Some(primer) = &model.primer {
         draw_map_primer(pdf, primer, x_of(primer.start), x_of(primer.end));
@@ -424,7 +420,7 @@ fn draw_gene_map(pdf: &mut Pdf, model: &Model) {
     // Legend of the annotation colours.
     let mut x = MARGIN;
     for f in &model.features {
-        let name = ascii_text(&f.name);
+        let name = pdf_text(&f.name);
         if f.kind == FeatureKind::Gene {
             gene_arrow(
                 pdf,
@@ -451,14 +447,14 @@ fn draw_gene_map(pdf: &mut Pdf, model: &Model) {
             PRIMER_RGB,
             primer.reverse,
         );
-        let text = "sequencing primer (binding site shaded on the reference)";
-        pdf.text(text, 6.0, x + 4.0, pdf.y, &pdf.sans);
-        x += 8.0 + sans_width(text, 6.0);
+        let text = pdf_text(&tr!("alnpdf-primer-legend"));
+        pdf.text(&text, 6.0, x + 4.0, pdf.y, &pdf.sans);
+        x += 8.0 + sans_width(&text, 6.0);
     }
     pdf.text(
-        &ascii_text(&format!(
-            "Shaded bases differ from {}.",
-            model.labels[model.baseline]
+        &pdf_text(&tr!(
+            "alnpdf-shaded",
+            reference = model.labels[model.baseline].as_str()
         )),
         6.0,
         x + 4.0,
@@ -476,7 +472,7 @@ fn draw_map_primer(pdf: &mut Pdf, primer: &PrimerSite, x0: f32, x1: f32) {
     let x0 = ((x0 + x1 - w) / 2.0).max(MARGIN);
     let top = pdf.y + 0.4;
     gene_arrow(pdf, x0, x0 + w, top, H, PRIMER_RGB, primer.reverse);
-    let label = ascii_text(&format!("primer {}", primer.name));
+    let label = pdf_text(&tr!("alnpdf-primer-name", name = primer.name.as_str()));
     let label_w = sans_width(&label, FLAG_PT);
     // Right of the arrow, or left of it near the page edge.
     let label_x = if x0 + w + 1.0 + label_w < PAGE_W - MARGIN {
@@ -542,7 +538,7 @@ fn draw_blocks(pdf: &mut Pdf, model: &Model, traces: Option<&[BaseTrace]>) {
             .iter()
             .filter_map(|s| {
                 let columns = site_columns(model, s, first, end)?;
-                let w = sans_width(&ascii_text(&s.label), FLAG_PT) + 1.2;
+                let w = sans_width(&pdf_text(&s.label), FLAG_PT) + 1.2;
                 let left = column_x(columns.0 - first).min(PAGE_W - MARGIN - w);
                 let level = match levels.iter().position(|&right| left > right + 0.6) {
                     Some(l) => {
@@ -631,7 +627,7 @@ fn draw_blocks(pdf: &mut Pdf, model: &Model, traces: Option<&[BaseTrace]>) {
                 pdf.rect(x, shaft_top, w, FEATURE_BAR_H, feature_colour(f.kind));
             }
             pdf.text(
-                &ascii_text(&f.name),
+                &pdf_text(&f.name),
                 5.5,
                 x + 0.8,
                 shaft_top + 0.15,
@@ -654,7 +650,7 @@ fn draw_blocks(pdf: &mut Pdf, model: &Model, traces: Option<&[BaseTrace]>) {
                 &pdf.sans
             };
             pdf.text(
-                &truncate(&ascii_text(&model.labels[r]), LABEL_CHARS),
+                &truncate(&pdf_text(&model.labels[r]), LABEL_CHARS),
                 LABEL_PT,
                 MARGIN,
                 y + 0.5,
@@ -697,7 +693,13 @@ fn draw_blocks(pdf: &mut Pdf, model: &Model, traces: Option<&[BaseTrace]>) {
         pdf.y += rows as f32 * ROW_H;
 
         if traces.is_some() {
-            pdf.text("Trace data", LABEL_PT, MARGIN, pdf.y + 3.0, &pdf.sans);
+            pdf.text(
+                &pdf_text(&tr!("alnpdf-trace-data")),
+                LABEL_PT,
+                MARGIN,
+                pdf.y + 3.0,
+                &pdf.sans,
+            );
             for (c, trace) in trace_of.iter().enumerate().take(end).skip(first) {
                 if let Some(trace) = trace {
                     draw_trace(pdf, trace, column_x(c - first), pdf.y + 0.4);
@@ -713,7 +715,7 @@ fn draw_blocks(pdf: &mut Pdf, model: &Model, traces: Option<&[BaseTrace]>) {
             let x = column_x(from - first);
             let w = column_x(to - first) + CELL_W - x;
             let top = flags_top + level as f32 * FLAG_H;
-            let label = ascii_text(&site.label);
+            let label = pdf_text(&site.label);
             let label_w = sans_width(&label, FLAG_PT) + 1.2;
             pdf.rect(left, top, label_w, FLAG_H - 0.4, fill);
             pdf.text(&label, FLAG_PT, left + 0.6, top + 0.35, &pdf.sans_bold);
@@ -763,7 +765,7 @@ fn draw_block_primer(
         0.0
     };
     pdf.text(
-        &ascii_text(&format!("primer {}", primer.name)),
+        &pdf_text(&tr!("alnpdf-primer-name", name = primer.name.as_str())),
         5.5,
         x + head + 0.8,
         shaft_top + 0.15,
@@ -798,16 +800,35 @@ fn draw_trace(pdf: &Pdf, trace: &BaseTrace, x: f32, y: f32) {
 fn draw_site_table(pdf: &mut Pdf, model: &Model) {
     if model.sites.is_empty() {
         pdf.need(5.0);
-        pdf.text(model.no_sites_note, 7.5, MARGIN, pdf.y, &pdf.sans);
+        pdf.text(
+            &pdf_text(&model.no_sites_note),
+            7.5,
+            MARGIN,
+            pdf.y,
+            &pdf.sans,
+        );
         return;
     }
     const COLUMNS: [f32; 6] = [0.0, 58.0, 78.0, 96.0, 114.0, 140.0];
-    const HEADERS: [&str; 6] = ["Site", "Position", "Reference", "Read", "Result", "Detail"];
+    let headers = [
+        pdf_text(&tr!("alnpdf-col-site")),
+        pdf_text(&tr!("alnpdf-col-position")),
+        pdf_text(&tr!("alnpdf-col-reference")),
+        pdf_text(&tr!("alnpdf-col-read")),
+        pdf_text(&tr!("alnpdf-col-result")),
+        pdf_text(&tr!("alnpdf-col-detail")),
+    ];
     pdf.need(14.0);
-    pdf.text("Relevant positions", 9.0, MARGIN, pdf.y, &pdf.sans_bold);
+    pdf.text(
+        &pdf_text(&tr!("alnpdf-relevant-positions")),
+        9.0,
+        MARGIN,
+        pdf.y,
+        &pdf.sans_bold,
+    );
     pdf.y += 5.0;
     let header = |pdf: &mut Pdf| {
-        for (x, h) in COLUMNS.iter().zip(HEADERS) {
+        for (x, h) in COLUMNS.iter().zip(&headers) {
             pdf.text(h, 7.0, MARGIN + x, pdf.y, &pdf.sans_bold);
         }
         pdf.y += 4.0;
@@ -835,22 +856,22 @@ fn draw_site_table(pdf: &mut Pdf, model: &Model) {
         let read = model.sample_at(site);
         let read = if read.is_empty() { "-".into() } else { read };
         let reference = if reference.is_empty() {
-            "(outside read)".into()
+            tr!("alnpdf-outside-read")
         } else {
             reference
         };
         let (_, fill) = status_colour(site.status);
         pdf.rect(MARGIN + COLUMNS[4] - 0.8, pdf.y - 0.4, 25.0, 3.4, fill);
         let values = [
-            truncate(&ascii_text(&site.label), 40),
+            truncate(&pdf_text(&site.label), 40),
             position,
             truncate(&reference, 14),
             truncate(&read, 12),
-            status_word(site.status).to_string(),
-            truncate(&ascii_text(&site.note), 100),
+            status_word(site.status),
+            truncate(&pdf_text(&site.note), 100),
         ];
         for (x, v) in COLUMNS.iter().zip(&values) {
-            pdf.text(v, 7.0, MARGIN + x, pdf.y, &pdf.sans);
+            pdf.text(&pdf_text(v), 7.0, MARGIN + x, pdf.y, &pdf.sans);
         }
         pdf.y += 3.8;
     }
@@ -858,7 +879,7 @@ fn draw_site_table(pdf: &mut Pdf, model: &Model) {
 
 /// Matrix of all rows against each other: upper triangle differences, lower % identity.
 pub(crate) fn comparison_pdf(heading: &Heading, model: &Model) -> Option<Vec<u8>> {
-    let mut pdf = Pdf::new(&ascii_text(&heading.title))?;
+    let mut pdf = Pdf::new(&pdf_text(&heading.title))?;
     draw_heading(&mut pdf, heading);
     let n = model.labels.len();
     // Over the read's stretch, also when the alignment was widened to the primer.
@@ -911,7 +932,7 @@ pub(crate) fn comparison_pdf(heading: &Heading, model: &Model) -> Option<Vec<u8>
             &pdf.sans
         };
         pdf.text(
-            &truncate(&ascii_text(&model.labels[i]), 56),
+            &truncate(&pdf_text(&model.labels[i]), 56),
             7.0,
             MARGIN,
             pdf.y + 1.0,
@@ -944,8 +965,7 @@ pub(crate) fn comparison_pdf(heading: &Heading, model: &Model) -> Option<Vec<u8>
     }
     pdf.y += 3.0;
     pdf.text(
-        "Upper right: number of differences. Lower left: % identity. Compared over the stretch \
-         both sequences cover; a gap counts as a difference.",
+        &pdf_text(&tr!("alnpdf-comparison-legend")),
         7.0,
         MARGIN,
         pdf.y,
