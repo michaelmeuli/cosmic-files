@@ -94,3 +94,60 @@ pub fn localize() {
         eprintln!("Error while loading language for COSMIC Files {error}");
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use i18n_embed::LanguageLoader as _;
+    use i18n_embed::unic_langid::LanguageIdentifier;
+
+    const DE: &str = include_str!("../i18n/de/cosmic_files.ftl");
+    const DE_CH: &str = include_str!("../i18n/de-CH/cosmic_files.ftl");
+
+    /// `id = value` lines of a Fluent file (no multi-line entries, which the checked
+    /// entries don't use; a `ß` on any other line fails the test).
+    fn entries(ftl: &str) -> Vec<(&str, &str)> {
+        ftl.lines()
+            .filter(|line| !line.starts_with('#'))
+            .filter_map(|line| {
+                let entry = line.split_once(" = ");
+                assert!(
+                    entry.is_some() || !line.contains('ß'),
+                    "ß outside a one-line entry: {line}"
+                );
+                entry.map(|(id, value)| (id.trim(), value))
+            })
+            .collect()
+    }
+
+    /// de-CH holds exactly the de entries with a `ß`, each the de text with `ß` → `ss`, so a
+    /// new or changed German text with `ß` fails here until de-CH follows it.
+    #[test]
+    fn de_ch_overrides_every_sharp_s() {
+        let de = entries(DE);
+        let de_ch = entries(DE_CH);
+        let expected: Vec<(&str, String)> = de
+            .iter()
+            .filter(|(_, value)| value.contains('ß'))
+            .map(|(id, value)| (*id, value.replace('ß', "ss")))
+            .collect();
+        let actual: Vec<(&str, String)> = de_ch
+            .iter()
+            .map(|(id, value)| (*id, (*value).to_string()))
+            .collect();
+        assert_eq!(actual, expected);
+    }
+
+    /// The de-CH file parses and is layered over de: its entries win, the rest falls back.
+    #[test]
+    fn de_ch_falls_back_to_de() {
+        let de_ch: LanguageIdentifier = "de-CH".parse().unwrap();
+        let de: LanguageIdentifier = "de".parse().unwrap();
+        let loader =
+            i18n_embed::fluent::FluentLanguageLoader::new("cosmic_files", "en".parse().unwrap());
+        loader
+            .load_languages(&super::Localizations, &[de_ch, de])
+            .unwrap();
+        assert_eq!(loader.get("size"), "Grösse");
+        assert_eq!(loader.get("quit"), "Beenden");
+    }
+}
