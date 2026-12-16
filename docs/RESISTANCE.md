@@ -11,7 +11,7 @@ susceptible verdict.
 ## 1. Two kinds of call
 
 - **Anchor calls** find a fixed left and right flanking sequence (`*_ANCHOR_L` / `*_ANCHOR_R` in
-  [mod.rs](../src/sequencing/mod.rs)) in the read and read the base or bases between them. If
+  [lib.rs](../tb-sequencing/src/lib.rs)) in the read and read the base or bases between them. If
   the read as given has no match, its reverse complement is tried. One mismatch in a flank means
   no call.
 - **Catalogue calls** read every catalogued position through the alignment (`base_at_ref_pos`).
@@ -25,14 +25,14 @@ rrl Mtb, rpoB, pncA) align the read to an H37Rv reference and use its numbering.
 
 | Gene | Module | Catalogue | What is called | Possible verdicts |
 |---|---|---|---|---|
-| erm(41) | [erm41.rs](../src/sequencing/erm41.rs) | ntm-db *M. abscessus* `variants.csv` | Position 28 (anchor) and loss-of-function SNPs | susceptible, resistant (inducible), none |
-| rrl, NTM | [rrl.rs](../src/sequencing/rrl.rs) | ntm-db `variants.csv` (*abscessus*, *avium*, *intracellulare*) | *E. coli* 2058/2059 (anchor) and catalogue SNPs | susceptible, resistant, none |
-| rrl, Mtb | [rrl_mtb.rs](../src/sequencing/rrl_mtb.rs) | WHO catalogue and protocol 32.43604 | Linezolid positions on H37Rv rrl | resistant, none |
-| rrs (16S 5′) | [rrs.rs](../src/sequencing/rrs.rs) | ntm-db `variants.csv` | Aminoglycoside SNPs, e.g. `n.1401A>G` | resistant, none |
-| 16S 3′ end | [rrs3end.rs](../src/sequencing/rrs3end.rs) | ntm-db `variants.csv` | Same SNPs; plus position 1248 (anchor), which is a species marker | resistant, none |
-| rrs, Mtb | [rrs_mtb.rs](../src/sequencing/rrs_mtb.rs) | WHO catalogue | H37Rv rrs 1401, 1402, 1403, 1483, 1484 | resistant, none |
-| pncA | [pnca.rs](../src/sequencing/pnca.rs) | WHO catalogue (`tbprofiler/mutations.csv`) | Every listed site, plus indels | susceptible, resistant, none |
-| rpoB, Mtb regions | [rpob.rs](../src/sequencing/rpob.rs) | WHO catalogue | RRDR codons 426–452, V170F, I491F, RRDR indels | susceptible, resistant, none |
+| erm(41) | [erm41.rs](../tb-sequencing/src/erm41.rs) | ntm-db *M. abscessus* `variants.csv` | Position 28 (anchor) and loss-of-function SNPs | susceptible, resistant (inducible), none |
+| rrl, NTM | [rrl.rs](../tb-sequencing/src/rrl.rs) | ntm-db `variants.csv` (*abscessus*, *avium*, *intracellulare*) | *E. coli* 2058/2059 (anchor) and catalogue SNPs | susceptible, resistant, none |
+| rrl, Mtb | [rrl_mtb.rs](../tb-sequencing/src/rrl_mtb.rs) | WHO catalogue and protocol 32.43604 | Linezolid positions on H37Rv rrl | resistant, none |
+| rrs (16S 5′) | [rrs.rs](../tb-sequencing/src/rrs.rs) | ntm-db `variants.csv` | Aminoglycoside SNPs, e.g. `n.1401A>G` | resistant, none |
+| 16S 3′ end | [rrs3end.rs](../tb-sequencing/src/rrs3end.rs) | ntm-db `variants.csv` | Same SNPs; plus position 1248 (anchor), which is a species marker | resistant, none |
+| rrs, Mtb | [rrs_mtb.rs](../tb-sequencing/src/rrs_mtb.rs) | WHO catalogue | H37Rv rrs 1401, 1402, 1403, 1483, 1484 | resistant, none |
+| pncA | [pnca.rs](../tb-sequencing/src/pnca.rs) | WHO catalogue (`tbprofiler/mutations.csv`) | Every listed site, plus indels | susceptible, resistant, none |
+| rpoB, Mtb regions | [rpob.rs](../tb-sequencing/src/rpob.rs) | WHO catalogue | RRDR codons 426–452, V170F, I491F, RRDR indels | susceptible, resistant, none |
 | hsp65, rpoB NTM | — | — | nothing | none |
 
 "WHO catalogue" is `tbprofiler/mutations.csv`, an unchanged copy of TBProfiler's
@@ -216,7 +216,7 @@ preview, in the CSV (`*_species_validated`) and in the "Calls" column.
 
 ### Confidence ranks
 
-`confidence_rank` ([tb_data.rs](../src/sequencing/tb_data.rs)) turns a WHO label into a number;
+`confidence_rank` ([tb_data.rs](../tb-sequencing/src/tb_data.rs)) turns a WHO label into a number;
 lower is stronger. pncA and rpoB treat rank < 2 as resistance.
 
 | Rank | Label |
@@ -230,7 +230,7 @@ lower is stronger. pncA and rpoB treat rank < 2 as resistance.
 
 ## 3. The combined verdict
 
-`susceptibility_from_hits` ([batch.rs](../src/sequencing/batch.rs)) computes all per-gene calls
+`susceptibility_from_hits` ([batch.rs](../tb-sequencing/src/batch.rs)) computes all per-gene calls
 from the hits and then takes **the first gene whose verdict is not none**, in this order:
 
 ```mermaid

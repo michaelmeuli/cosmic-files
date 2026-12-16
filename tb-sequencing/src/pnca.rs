@@ -1256,7 +1256,7 @@ pub fn identify_sequence_pnca(query: &[u8]) -> Vec<SeqIdHit> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::sequencing::iupac_pair;
+    use crate::iupac_pair;
 
     #[test]
     fn test_translate_codon() {

@@ -19,7 +19,7 @@ use super::batch::{ab1_csv_row, hits_for_read, record_from_hits};
 use super::{parse_fasta_seq, parse_multi_fasta, reverse_complement};
 
 /// Where the snapshot lives, relative to the crate root.
-const SNAPSHOT: &str = "src/sequencing/testdata/golden_calls.txt";
+const SNAPSHOT: &str = "src/testdata/golden_calls.txt";
 
 /// A reference record of `pool` (a multi-FASTA) by accession prefix and exact description.
 fn reference(pool: &str, accession: &str, description: &str) -> Vec<u8> {
@@ -266,7 +266,7 @@ fn snapshot() -> String {
 
     let mut out = String::from(
         "# Calls the pipeline makes for reads cut from the committed references; see\n\
-         # src/sequencing/golden_calls.rs. Cells of the CSV report's row, empty ones left out.\n\
+         # tb-sequencing/src/golden_calls.rs. Cells of the CSV report's row, empty ones left out.\n\
          # Rewrite after a reviewed reference or catalogue change: `just golden-calls`.\n",
     );
     out.extend(blocks);

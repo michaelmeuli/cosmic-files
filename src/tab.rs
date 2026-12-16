@@ -5579,7 +5579,7 @@ impl Tab {
                 }
                 let cache_file =
                     crate::sequencing::batch::preview_cache_file(&self.tb_config.ab1_cache_path);
-                let scan_cache_files = crate::sequencing::batch::scan_cache_files(&self.tb_config);
+                let scan_cache_files = crate::sequencing::scan_cache_files(&self.tb_config);
                 subscriptions.push(Subscription::run_with(
                     Wrapper {
                         path,

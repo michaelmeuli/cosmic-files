@@ -467,7 +467,7 @@ fn to_i64(v: u64) -> i64 {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::sequencing::SusceptibilityCalls;
+    use crate::SusceptibilityCalls;
 
     fn record(name: &str) -> SampleSusceptibilityRecord {
         SampleSusceptibilityRecord {

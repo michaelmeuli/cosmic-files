@@ -36,7 +36,7 @@ NCBI hosts many linked databases. The ones relevant to sequences:
 | **Taxonomy** | Names, ranks and the tree used to label records | indirectly, through `[Organism]` and `type_material`; `cosmic-refs` reads it for the species groups |
 | **Gene**, **Protein** | Gene summaries and protein sequences | no |
 
-`build.rs` uses the E-utilities web interface: `esearch` finds records and `efetch` downloads them.
+`tb-sequencing/build.rs` uses the E-utilities web interface: `esearch` finds records and `efetch` downloads them.
 It addresses the Nucleotide database as `db=nucleotide` or `db=nuccore`; both mean the same
 database.
 
@@ -96,7 +96,7 @@ necessarily from the type strain, and GTDB has species without a validly publish
 
 ### Step 1: bulk queries
 
-[build.rs](../build.rs), `fetch_myco_sequences`:
+[tb-sequencing/build.rs](../tb-sequencing/build.rs), `fetch_myco_sequences`:
 
 | File | Gene term | Length (bp) | Type material only |
 |---|---|---|---|
@@ -166,7 +166,7 @@ All three steps together. The git history records when a file changed.
 - **No download date or query is stored** with the files. The git history shows when a file
   changed.
 - `NCBI_API_KEY` must be set. It raises the request limit from 3 to 10 per second.
-- The contact e-mail sent to NCBI is fixed in `build.rs`.
+- The contact e-mail sent to NCBI is fixed in `tb-sequencing/build.rs`.
 
 ## 6. Checking or refreshing the references
 
@@ -175,7 +175,7 @@ All three steps together. The git history records when a file changed.
    `sequences.toml` `[[genome]]` outputs.
 2. Read the `fetch_myco` / `refetch` warnings.
 3. Compare the number of `>` lines with the committed file (`git diff --stat res/sequences/`).
-4. Run `cargo test -- sequencing`.
+4. Run `cargo test -p tb-sequencing`.
 5. Commit the new file. The changed `REF_FINGERPRINT` makes the app re-analyse cached files; no
    `ANALYSIS_VERSION` bump is needed.
 

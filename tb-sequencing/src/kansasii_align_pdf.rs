@@ -503,8 +503,8 @@ fn draw_section(pdf: &mut Pdf, rec: &SampleSusceptibilityRecord, aln: &ReadAlign
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::sequencing::SusceptibilityCalls;
-    use crate::sequencing::batch::{ANALYSIS_VERSION, SampleSusceptibilityRecord};
+    use crate::SusceptibilityCalls;
+    use crate::batch::{ANALYSIS_VERSION, SampleSusceptibilityRecord};
 
     fn hit(desc: &str, source: RefSource, ident: f32, q: &[u8], r: &[u8]) -> SeqIdHit {
         SeqIdHit {

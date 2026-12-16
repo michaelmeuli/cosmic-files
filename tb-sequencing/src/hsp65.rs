@@ -88,7 +88,7 @@ pub fn identify_sequence_hsp65(query: &[u8]) -> Vec<SeqIdHit> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::sequencing::RefSource;
+    use crate::RefSource;
 
     /// The pool holds both amplicon files, each species/sequence once.
     #[test]
@@ -119,7 +119,7 @@ mod tests {
     /// one of the same species (*M. kansasii* rrl/rrs are inside RefSeq NR_121961/NR_121712).
     #[test]
     fn ncbi_fastas_have_kansasii_complex_full_length_genes() {
-        use crate::sequencing::{REF_MYCO_RRL, REF_MYCO_RRS, parse_multi_fasta};
+        use crate::{REF_MYCO_RRL, REF_MYCO_RRS, parse_multi_fasta};
         // (species, hsp65 contig, rrl/rrs contig)
         let species = [
             ("kansasii", "NC_022663.1:", "NC_022663.1:"),
@@ -256,7 +256,7 @@ mod tests {
         let start = TELENTI_R.len() + 12;
         assert_eq!(trim_hsp65_primers(&read), read[start..].to_vec());
         // The same for the single-pair trimming of erm(41) and pncA.
-        let trimmed = crate::sequencing::trim_start_end(&read, TELENTI_F, TELENTI_R);
+        let trimmed = crate::trim_start_end(&read, TELENTI_F, TELENTI_R);
         assert_eq!(trimmed, &read[start..]);
     }
 

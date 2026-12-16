@@ -2918,9 +2918,7 @@ impl App {
         &mut self,
         records: &[crate::sequencing::SampleSusceptibilityRecord],
     ) -> Task<Message> {
-        if crate::sequencing::alignment_pdf::AlignmentDirs::from_config(&self.config.tb_config)
-            .is_empty()
-        {
+        if crate::sequencing::alignment_dirs(&self.config.tb_config).is_empty() {
             return Task::none();
         }
         let now = std::time::SystemTime::now();
@@ -2953,11 +2951,9 @@ impl App {
         records: Vec<crate::sequencing::SampleSusceptibilityRecord>,
         requested: bool,
     ) -> Task<Message> {
-        use crate::sequencing::alignment_pdf::{
-            AlignmentDirs, Caches, Existing, Fallback, Summary, export,
-        };
-        let dirs = AlignmentDirs::from_config(&self.config.tb_config);
-        let caches = Caches::from_config(&self.config.tb_config);
+        use crate::sequencing::alignment_pdf::{Existing, Fallback, Summary, export};
+        let dirs = crate::sequencing::alignment_dirs(&self.config.tb_config);
+        let caches = crate::sequencing::alignment_caches(&self.config.tb_config);
         let (fallback, existing) = if requested {
             (Fallback::BesideFile, Existing::NewCopy)
         } else {
@@ -7752,8 +7748,7 @@ impl Application for App {
                 return Task::batch(tasks);
             }
             Message::PreloadAb1Cache => {
-                let cache_files =
-                    crate::sequencing::batch::scan_cache_files(&self.config.tb_config);
+                let cache_files = crate::sequencing::scan_cache_files(&self.config.tb_config);
                 if cache_files.is_empty() {
                     return Task::none();
                 }

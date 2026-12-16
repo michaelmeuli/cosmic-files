@@ -25,6 +25,8 @@ jobs:
       - run: cargo test --verbose --no-default-features
       - run: cargo test --verbose
       - run: cargo test --verbose --all-features
+      # The AB1 analysis crate (a path dependency: the commands above test only the app).
+      - run: cargo test -p tb-sequencing --verbose
 
   cosmic-refs:
     # The reference generator is run by hand on Windows: its offline tests and lints run there.

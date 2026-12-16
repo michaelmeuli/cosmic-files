@@ -250,7 +250,7 @@ fn draw_catalogue_grid(pdf: &mut Pdf, model: &Model) {
     pdf.y += 4.5;
     let source = pdf_text(&tr!(
         "alnpdf-catalogue-source",
-        commit = crate::sequencing::pnca::CATALOGUE_TBDB_COMMIT
+        commit = crate::pnca::CATALOGUE_TBDB_COMMIT
     ));
     for part in wrapped(&source, 190) {
         pdf.need(3.8);

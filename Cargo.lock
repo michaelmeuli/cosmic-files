@@ -1719,6 +1719,7 @@ dependencies = [
  "slotmap",
  "ssh2-config",
  "tar",
+ "tb-sequencing",
  "tempfile",
  "test-log",
  "thiserror 2.0.21",
@@ -1727,7 +1728,6 @@ dependencies = [
  "toml 0.8.23",
  "tracing",
  "tracing-subscriber",
- "ureq",
  "url",
  "uzers",
  "walkdir",
@@ -9291,6 +9291,36 @@ dependencies = [
  "thiserror 2.0.21",
  "windows 0.62.2",
  "windows-version",
+]
+
+[[package]]
+name = "tb-sequencing"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "bio",
+ "cosmic-refs",
+ "csv",
+ "dirs 7.0.0",
+ "i18n-embed",
+ "i18n-embed-fl",
+ "jiff 0.2.39",
+ "log",
+ "num_cpus",
+ "open",
+ "printpdf",
+ "rayon",
+ "regex",
+ "rusqlite",
+ "rust-embed",
+ "serde",
+ "serde_json",
+ "sha2 0.11.1",
+ "tempfile",
+ "toml 0.8.23",
+ "ureq",
+ "url",
+ "walkdir",
 ]
 
 [[package]]

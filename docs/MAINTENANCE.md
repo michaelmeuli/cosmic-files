@@ -5,7 +5,7 @@ Steps for the changes that come up most often. Each list names what is easy to f
 ## Always: cached results and tests
 
 Cached results are not recomputed just because the code changed. **Raise `ANALYSIS_VERSION`**
-([batch.rs](../src/sequencing/batch.rs)) whenever an edit changes hits, species or calls, and add
+([batch.rs](../tb-sequencing/src/batch.rs)) whenever an edit changes hits, species or calls, and add
 a line for the new version to the history in its doc comment. That covers changes to:
 
 - quality or alignment thresholds, anchors, primers;
@@ -15,7 +15,7 @@ a line for the new version to the history in its doc comment. That covers change
 - the file name parser, when only `sample_id` changes. A changed gene label invalidates a record
   by itself.
 
-Changes to the embedded reference data alone need no bump: `build.rs` hashes it into
+Changes to the embedded reference data alone need no bump: `tb-sequencing/build.rs` hashes it into
 `REF_FINGERPRINT` (all of `res/sequences/*.fasta`, the `erm41`, `hsp65`, `pnca`, `references`,
 `rpob`, `rrl`, `rrs` folders, the ntm-db `variants.csv` files and `tbprofiler/mutations.csv`),
 and the disk cache drops records written with another fingerprint. Still add a history line to
@@ -26,7 +26,8 @@ The first scan after the change re-aligns every file; expect it to take minutes.
 Run the tests:
 
 ```bash
-cargo test -p cosmic-files -- sequencing
+cargo test -p tb-sequencing                 # the analysis
+cargo test -p cosmic-files -- sequencing    # the app side (preview, Microsynth, email)
 ```
 
 The tests are inline in each module. They cover alignment, trimming, anchor calls, resistance
@@ -64,7 +65,7 @@ species groups are edited in `cosmic-refs/data/`.
 
 1. Make sure the file is in `references/` (`just refs export` writes it; a new primer pair goes
    into `cosmic-refs/data/amplicons.tsv` first, see [REFERENCES.md](REFERENCES.md#4-how-the-gtdb-references-are-built)).
-2. Add it to the gene's `REF_AMPLICON_*` constant in [mod.rs](../src/sequencing/mod.rs).
+2. Add it to the gene's `REF_AMPLICON_*` constant in [lib.rs](../tb-sequencing/src/lib.rs).
 3. Update the tables in [REFERENCES.md](REFERENCES.md#2-which-target-uses-which-references) and
    [SEQUENCING_CONSTANTS.md](SEQUENCING_CONSTANTS.md#6-embedded-reference-data).
 4. Raise `ANALYSIS_VERSION`.
@@ -80,7 +81,7 @@ species groups are edited in `cosmic-refs/data/`.
 ## Add a gene or assay
 
 1. `Ab1Gene` variant and its `label()` in `ab1_filename.rs`, plus the file name rule.
-2. A module `src/sequencing/<gene>.rs` with `identify_sequence_<gene>`, its reference pool
+2. A module `tb-sequencing/src/<gene>.rs` with `identify_sequence_<gene>`, its reference pool
    (`ref_pool`) and any calls. Keep NCBI and GTDB apart.
 3. The `REF_*` constants in `mod.rs`.
 4. The arm in `batch::align_ab1`, and the `species_call` rule if the naming differs.
@@ -116,7 +117,7 @@ by pnca.rs, rpob.rs, rrs_mtb.rs and rrl_mtb.rs. Never edit it by hand.
    notation may need parser work in the gene module: check that each new row is picked up.
 3. Set `TBDB_COMMIT` in `examples/tbgetconfidencetypes.rs` and run
    `cargo run --example tbgetconfidencetypes`. Every confidence value it prints must be ranked in
-   `confidence_rank` ([tb_data.rs](../src/sequencing/tb_data.rs)).
+   `confidence_rank` ([tb_data.rs](../tb-sequencing/src/tb_data.rs)).
 4. Regenerate `tbprofiler/filtered_mutations.csv`: `cargo run --example tbassocwr`.
 5. Run the sequencing tests (some rpob.rs tests read the catalogue directly).
 6. Raise `ANALYSIS_VERSION` if any call can change. If none can (e.g. only comments changed, or
@@ -136,7 +137,7 @@ by pnca.rs, rpob.rs, rrs_mtb.rs and rrl_mtb.rs. Never edit it by hand.
 ## Change the cache layout
 
 1. A change to the SQLite table layout needs a higher `SCHEMA_VERSION`
-   ([disk_cache.rs](../src/sequencing/disk_cache.rs)); a database with another version is
+   ([disk_cache.rs](../tb-sequencing/src/disk_cache.rs)); a database with another version is
    recreated.
 2. A change to the stored record (`SampleSusceptibilityRecord`, `SeqIdHit`) needs serde defaults
    for old rows, or a higher `ANALYSIS_VERSION`.

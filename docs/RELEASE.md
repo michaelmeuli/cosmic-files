@@ -11,7 +11,7 @@ commands are for PowerShell.
 
 ## 1. Set `NCBI_API_KEY` permanently
 
-[`build.rs`](../build.rs) stops without this variable. It uses it to download a reference file
+[`tb-sequencing/build.rs`](../tb-sequencing/build.rs) stops without this variable. It uses it to download a reference file
 from NCBI when one is missing; the files are committed, so normally nothing is downloaded. It is needed only to **build** the program, not to run the released `.exe`.
 
 **Get a key:** sign in at [NCBI](https://account.ncbi.nlm.nih.gov/settings/) and create one under
@@ -124,7 +124,7 @@ Run the commands in the repository root.
 
 The NCBI references (`res/sequences/myco_*.fasta`) and the GTDB amplicon references
 (`res/sequences/references/`) are committed, so a release uses the versions of the tagged commit
-and nothing is downloaded. The build still needs `NCBI_API_KEY`, because `build.rs` checks for it
+and nothing is downloaded. The build still needs `NCBI_API_KEY`, because `tb-sequencing/build.rs` checks for it
 first. See [REFERENCES.md](REFERENCES.md).
 
 ### Version numbers

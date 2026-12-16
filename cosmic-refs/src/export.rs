@@ -368,6 +368,10 @@ pub fn primer_hits(primer: &Primer, fastas: &[(String, Vec<(String, String)>)]) 
     lines
 }
 
+/// Source folders, relative to the repository root, whose Rust files embed bundle files: the AB1
+/// analysis crate (the `REF_*` constants) and the app.
+pub const EMBEDDING_SOURCES: [&str; 2] = ["tb-sequencing/src", "src"];
+
 /// Paths relative to `res/sequences/references/` (e.g. `hsp65_TB11_TB12.fasta`,
 /// `tables/primers.tsv`) of the files that the Rust sources below `src_dir` embed with
 /// `include_str!`.

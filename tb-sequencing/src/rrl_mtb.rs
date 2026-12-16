@@ -675,7 +675,7 @@ pub fn identify_sequence_rrl_mtb(query: &[u8]) -> Vec<SeqIdHit> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::sequencing::batch::susceptibility_from_hits;
+    use crate::batch::susceptibility_from_hits;
 
     /// The 728 bp SP1 F / SP2 R mod product of H37Rv (positions 2199–2926).
     const START: usize = 2198;
