@@ -137,6 +137,24 @@ mod tests {
         assert_eq!(actual, expected);
     }
 
+    /// Every `seq-*` text of the sequence analysis pane has a German entry: `fl!` checks the
+    /// English file only.
+    #[test]
+    fn every_sequence_pane_text_has_a_german_translation() {
+        let ids = |ftl| -> Vec<&str> {
+            entries(ftl)
+                .into_iter()
+                .map(|(id, _)| id)
+                .filter(|id| id.starts_with("seq-"))
+                .collect()
+        };
+        let en = ids(include_str!("../i18n/en/cosmic_files.ftl"));
+        let de = ids(DE);
+        assert!(en.len() > 50, "{en:?}");
+        let missing: Vec<&str> = en.iter().copied().filter(|id| !de.contains(id)).collect();
+        assert_eq!(missing, Vec::<&str>::new());
+    }
+
     /// The de-CH file parses and is layered over de: its entries win, the rest falls back.
     #[test]
     fn de_ch_falls_back_to_de() {
