@@ -17,7 +17,6 @@ use crate::sequencing::batch::{
 use crate::sequencing::erm41::{Erm41SusceptibilityCalls, is_susceptible_erm41_by_lof_snps};
 use crate::sequencing::rrl::{RrlPosition2058_2059, RrlSusceptibilityCalls};
 use crate::sequencing::rrl_mtb::rrl_mtb_statement;
-use crate::sequencing::rrs::RrsPosition403;
 use crate::sequencing::rrs_mtb::rrs_mtb_statement;
 use crate::sequencing::rrs3end::Rrs3EndPosition1248;
 use crate::sequencing::{
@@ -119,9 +118,9 @@ type Details<'a> = widget::Column<'a, Message, cosmic::Theme>;
 /// worker thread) or not available for this read.
 fn chromatogram_placeholder(metadata: &ItemMetadata, gene: &str) -> String {
     if metadata.ab1_read_loaded() {
-        format!("{gene} chromatogram view is not available.")
+        fl!("seq-chromatogram-unavailable", gene = gene)
     } else {
-        "Loading chromatogram…".to_string()
+        fl!("seq-loading-chromatogram")
     }
 }
 
@@ -139,7 +138,7 @@ fn push_species_calls<'a>(
         let label = source.label();
         details = details.push(widget::text::heading(match species_for(source) {
             Some(species) => format!("{gene} ({label}): {species}"),
-            None => format!("{gene} ({label}): No species identified from {gene} hits."),
+            None => fl!("seq-no-species", gene = gene, source = label),
         }));
     }
     details
@@ -160,9 +159,10 @@ fn push_source_section<'a>(
         return details;
     };
     details = details.push(widget::text::heading(""));
-    details = details.push(widget::text::heading(format!(
-        "Species identification ({gene}, {} database):",
-        source.label()
+    details = details.push(widget::text::heading(fl!(
+        "seq-species-identification",
+        gene = gene,
+        source = source.label()
     )));
     details = details.push(widget::text::body(identity_line(best)));
     push_hit_links(details, &hits)
@@ -172,16 +172,20 @@ fn push_source_section<'a>(
 /// Identity is matches / covered bases, so a short alignment can reach 100 %: the length
 /// shows how much of the read the figure rests on.
 fn identity_and_span(hit: &SeqIdHit) -> String {
-    format!("{:.1}%, {} bp", hit.identity, hit.ref_span())
+    fl!(
+        "seq-identity-span",
+        identity = format!("{:.1}", hit.identity),
+        length = hit.ref_span().to_string()
+    )
 }
 
 /// "Sequence identity to <species>: 99.0% over 790 bp" for a section's best hit.
 fn identity_line(hit: &SeqIdHit) -> String {
-    format!(
-        "Sequence identity to {}: {:.1}% over {} bp",
-        display_description(&hit.description),
-        hit.identity,
-        hit.ref_span()
+    fl!(
+        "seq-identity-line",
+        species = display_description(&hit.description).to_string(),
+        identity = format!("{:.1}", hit.identity),
+        length = hit.ref_span().to_string()
     )
 }
 
@@ -219,39 +223,38 @@ pub fn ab1_susceptibility(
 fn erm41_verdict_text(
     calls: &Erm41SusceptibilityCalls,
     is_massiliense: bool,
-) -> Option<(&'static str, Option<&'static str>)> {
+) -> Option<(String, Option<String>)> {
     Some(match calls.is_susceptible? {
         true => {
             let reason = if is_massiliense {
-                Some("M. abscessus subsp. massiliense: erm(41) is non-functional.")
+                Some(fl!("seq-erm41-massiliense"))
             } else if is_susceptible_erm41_by_lof_snps(&calls.lof_snp_calls) == Some(true) {
-                Some("erm(41) carries a loss-of-function mutation.")
+                Some(fl!("seq-erm41-lof"))
             } else {
                 None
             };
-            ("Predicted to be susceptible to macrolides.", reason)
+            (fl!("seq-macrolide-susceptible"), reason)
         }
-        false => ("Predicted inducible macrolide resistance.", None),
+        false => (fl!("seq-macrolide-inducible"), None),
     })
 }
 
 /// Verdict sentence of the rrl preview, from the combined rrl call (positions 2058/2059 and
 /// the catalogue SNPs), worded by what positions 2058/2059 show. `None`: no verdict.
-fn rrl_verdict_text(calls: &RrlSusceptibilityCalls) -> Option<&'static str> {
+fn rrl_verdict_text(calls: &RrlSusceptibilityCalls) -> Option<String> {
     Some(match (calls.is_susceptible?, calls.position_2058_2059) {
-        (true, _) => "E. coli positions A2058 and A2059 are wt (macrolide susceptible).",
+        (true, _) => fl!("seq-rrl-wt"),
         (false, Some(RrlPosition2058_2059::ResistanceConferringMutation)) => {
-            "Mutation in E. coli A2058 and/or A2059. Predicted macrolide resistance."
+            fl!("seq-rrl-mutation")
         }
         (false, Some(RrlPosition2058_2059::SusceptibleWildtype)) => {
-            "A2058 and A2059 are wt, but a catalogued resistance mutation was found. \
-             Predicted macrolide resistance."
+            fl!("seq-rrl-wt-catalogued")
         }
         (false, Some(RrlPosition2058_2059::MixedMutation)) => {
-            "Mixed basecall in E. coli A2058 and/or A2059. Predicted macrolide resistance."
+            fl!("seq-rrl-mixed")
         }
         (false, Some(RrlPosition2058_2059::Undetermined) | None) => {
-            "Catalogued resistance mutation found. Predicted macrolide resistance."
+            fl!("seq-rrl-catalogued")
         }
     })
 }
@@ -278,7 +281,7 @@ fn no_call_reason(
     all_loaded: bool,
     default: &str,
 ) -> String {
-    let poor = poor_read.map(|reason| format!("Poor read: {reason}."));
+    let poor = poor_read.map(|reason| fl!("seq-poor-read", reason = reason));
     let too_short = trimmed_length.is_some_and(|n| n < MIN_REPORT_READ_LEN);
     let matches = best_identity.is_some_and(|i| i >= MIN_SEQ_ID_IDENTITY);
     if (too_short || matches)
@@ -287,11 +290,16 @@ fn no_call_reason(
         return poor.clone();
     }
     let alignment = match best_identity {
-        Some(identity) if identity < MIN_SEQ_ID_IDENTITY => format!(
-            "Best alignment: {identity:.1}% identity, below the {MIN_SEQ_ID_IDENTITY:.0}% minimum."
+        Some(identity) if identity < MIN_SEQ_ID_IDENTITY => fl!(
+            "seq-best-alignment-below",
+            identity = format!("{identity:.1}"),
+            minimum = format!("{MIN_SEQ_ID_IDENTITY:.0}")
         ),
         None if !all_loaded => {
-            format!("No alignment with ≥{MIN_SEQ_ID_IDENTITY:.0}% identity.")
+            fl!(
+                "seq-no-alignment-min",
+                minimum = format!("{MIN_SEQ_ID_IDENTITY:.0}")
+            )
         }
         _ => default.to_string(),
     };
@@ -313,9 +321,9 @@ impl Item {
     }
 
     /// Text for a preview whose read could not be called ([`no_call_reason`]).
-    fn no_alignment_text(&self, hits: &[SeqIdHit], default: &'static str) -> String {
+    fn no_alignment_text(&self, hits: &[SeqIdHit], default: &str) -> String {
         if hits.is_empty() && !self.metadata.ab1_analysed() {
-            return "Aligning…".to_string();
+            return fl!("seq-aligning");
         }
         no_call_reason(
             hits.iter().map(|h| h.identity).reduce(f32::max),
@@ -340,9 +348,12 @@ impl Item {
         match self.metadata.ab1_more_hits() {
             MoreHits::NotLoaded => {
                 let label = if self.metadata.poor_read().is_some() {
-                    "Show alignments anyway".to_string()
+                    fl!("seq-show-anyway")
                 } else {
-                    format!("Show alignments below {MIN_SEQ_ID_IDENTITY:.0}% identity")
+                    fl!(
+                        "seq-show-below",
+                        minimum = format!("{MIN_SEQ_ID_IDENTITY:.0}")
+                    )
                 };
                 details.push(widget::text::body("")).push(
                     widget::button::link(label)
@@ -352,7 +363,7 @@ impl Item {
             }
             MoreHits::Loading => details
                 .push(widget::text::body(""))
-                .push(widget::text::body("Aligning…")),
+                .push(widget::text::body(fl!("seq-aligning"))),
             MoreHits::Loaded => {
                 let hits = self.seq_id_hits_cached();
                 if self.read_is_callable(&hits) {
@@ -364,9 +375,9 @@ impl Item {
                         continue;
                     }
                     details = details.push(widget::text::heading(""));
-                    details = details.push(widget::text::heading(format!(
-                        "Alignments ({} database):",
-                        source.label()
+                    details = details.push(widget::text::heading(fl!(
+                        "seq-alignments-source",
+                        source = source.label()
                     )));
                     details = push_hit_links(details, &hits);
                 }
@@ -643,9 +654,18 @@ impl Item {
             && self.metadata.is_tbprofiler_result_as_sample()
         {
             for (label, opt_path) in [
-                ("Open .results.csv", self.metadata.csv_path()),
-                ("Open .results.json", self.metadata.json_path()),
-                ("Open .results.docx", self.metadata.docx_path()),
+                (
+                    fl!("seq-open-file", file = ".results.csv"),
+                    self.metadata.csv_path(),
+                ),
+                (
+                    fl!("seq-open-file", file = ".results.json"),
+                    self.metadata.json_path(),
+                ),
+                (
+                    fl!("seq-open-file", file = ".results.docx"),
+                    self.metadata.docx_path(),
+                ),
             ] {
                 if let Some(p) = opt_path {
                     column = column.push(
@@ -675,9 +695,18 @@ impl Item {
                 && self.metadata.is_tbprofiler_result_as_sample()
             {
                 for (label, opt_path) in [
-                    ("Download .results.csv", self.metadata.csv_path()),
-                    ("Download .results.json", self.metadata.json_path()),
-                    ("Download .results.docx", self.metadata.docx_path()),
+                    (
+                        fl!("seq-download-file", file = ".results.csv"),
+                        self.metadata.csv_path(),
+                    ),
+                    (
+                        fl!("seq-download-file", file = ".results.json"),
+                        self.metadata.json_path(),
+                    ),
+                    (
+                        fl!("seq-download-file", file = ".results.docx"),
+                        self.metadata.docx_path(),
+                    ),
                 ] {
                     if let Some(p) = opt_path {
                         column = column.push(
@@ -714,45 +743,43 @@ impl Item {
 
         if !self.read_is_callable(&hits) {
             details = details.push(widget::text::body(
-                self.no_alignment_text(&hits, "Could not align sequence to references."),
+                self.no_alignment_text(&hits, &fl!("seq-no-align-references")),
             ));
             if let Some(sequence_length) = self.metadata.sequence_length() {
-                details = details.push(widget::text::body(format!(
-                    "Sequence length: {}",
-                    sequence_length
+                details = details.push(widget::text::body(fl!(
+                    "seq-sequence-length",
+                    length = sequence_length.to_string()
                 )));
             }
             if let Some(sequence_length_trimmed) = self.metadata.sequence_length_trimmed() {
-                details = details.push(widget::text::body(format!(
-                    "Trimmed sequence length: {}",
-                    sequence_length_trimmed
+                details = details.push(widget::text::body(fl!(
+                    "seq-trimmed-length",
+                    length = sequence_length_trimmed.to_string()
                 )));
             }
             if let Some(avg_qual) = self.metadata.sequence_avg_quality_trimmed() {
-                details = details.push(widget::text::body(format!(
-                    "Average quality score: {:.1}",
-                    avg_qual
+                details = details.push(widget::text::body(fl!(
+                    "seq-average-quality",
+                    quality = format!("{:.1}", avg_qual)
                 )));
             }
         } else {
             let best = &hits[0];
             details = details.push(widget::text::body(identity_line(best)));
             if let Some(sequence_length_trimmed) = self.metadata.sequence_length_trimmed() {
-                details = details.push(widget::text::body(format!(
-                    "Trimmed sequence length: {}",
-                    sequence_length_trimmed
+                details = details.push(widget::text::body(fl!(
+                    "seq-trimmed-length",
+                    length = sequence_length_trimmed.to_string()
                 )));
             }
             if let Some(avg_qual) = self.metadata.sequence_avg_quality_trimmed() {
-                details = details.push(widget::text::body(format!(
-                    "Average quality score: {:.1}",
-                    avg_qual
+                details = details.push(widget::text::body(fl!(
+                    "seq-average-quality",
+                    quality = format!("{:.1}", avg_qual)
                 )));
             }
             details = details.push(widget::text::heading(""));
-            details = details.push(widget::text::heading(
-                "Percent identity to erm(41) references of abscessus subspecies:",
-            ));
+            details = details.push(widget::text::heading(fl!("seq-erm41-identity-heading")));
             for hit in hits.iter().take(MAX_HITS_PER_SOURCE) {
                 details = details.push(
                     widget::button::link(format!(
@@ -778,13 +805,13 @@ impl Item {
                     .map(|s| s.call_tag())
                     .filter(|t| !t.is_empty())
                     .collect();
-                details = details.push(widget::text::body("erm(41) loss-of-function SNPs:"));
+                details = details.push(widget::text::body(fl!("seq-erm41-lof-snps")));
                 if snp_tags.is_empty() {
-                    details = details.push(widget::text::body("No erm(41) SNPs found."));
+                    details = details.push(widget::text::body(fl!("seq-erm41-no-snps")));
                 } else {
-                    details = details.push(widget::text::body(format!(
-                        "(Using commit: {} of ntm-db repository)",
-                        env!("NTM_DB_COMMIT")
+                    details = details.push(widget::text::body(fl!(
+                        "seq-ntm-db-commit",
+                        commit = env!("NTM_DB_COMMIT")
                     )));
                     for tag in snp_tags {
                         details = details.push(widget::text::body(tag));
@@ -800,11 +827,9 @@ impl Item {
             {
                 let view_state = chrom.erm41_view_state_opt.unwrap();
                 details = details.push(widget::text::body(""));
-                details = details.push(widget::text::body(
-                    "Shown are bases 19-39, with position 28 in bold.",
-                ));
+                details = details.push(widget::text::body(fl!("seq-erm41-window")));
                 if view_state.is_reverse {
-                    details = details.push(widget::text::body("reverse complement"));
+                    details = details.push(widget::text::body(fl!("seq-reverse-complement")));
                 }
                 details = details.push(widget::text::body(""));
                 let canvas = widget::Canvas::new(ChromatogramProgram {
@@ -866,37 +891,37 @@ impl Item {
 
         if !self.read_is_callable(&hits) {
             details = details.push(widget::text::body(
-                self.no_alignment_text(&hits, "Could not align sequence to references."),
+                self.no_alignment_text(&hits, &fl!("seq-no-align-references")),
             ));
             if let Some(sequence_length) = self.metadata.sequence_length() {
-                details = details.push(widget::text::body(format!(
-                    "Sequence length: {}",
-                    sequence_length
+                details = details.push(widget::text::body(fl!(
+                    "seq-sequence-length",
+                    length = sequence_length.to_string()
                 )));
             }
             if let Some(sequence_length_trimmed) = self.metadata.sequence_length_trimmed() {
-                details = details.push(widget::text::body(format!(
-                    "Trimmed sequence length: {}",
-                    sequence_length_trimmed
+                details = details.push(widget::text::body(fl!(
+                    "seq-trimmed-length",
+                    length = sequence_length_trimmed.to_string()
                 )));
             }
             if let Some(avg_qual) = self.metadata.sequence_avg_quality_trimmed() {
-                details = details.push(widget::text::body(format!(
-                    "Average quality score: {:.1}",
-                    avg_qual
+                details = details.push(widget::text::body(fl!(
+                    "seq-average-quality",
+                    quality = format!("{:.1}", avg_qual)
                 )));
             }
         } else {
             if let Some(sequence_length_trimmed) = self.metadata.sequence_length_trimmed() {
-                details = details.push(widget::text::body(format!(
-                    "Trimmed sequence length: {}",
-                    sequence_length_trimmed
+                details = details.push(widget::text::body(fl!(
+                    "seq-trimmed-length",
+                    length = sequence_length_trimmed.to_string()
                 )));
             }
             if let Some(avg_qual) = self.metadata.sequence_avg_quality_trimmed() {
-                details = details.push(widget::text::body(format!(
-                    "Average quality score: {:.1}",
-                    avg_qual
+                details = details.push(widget::text::body(fl!(
+                    "seq-average-quality",
+                    quality = format!("{:.1}", avg_qual)
                 )));
             }
 
@@ -928,37 +953,37 @@ impl Item {
         details = details.push(widget::text::heading(region.protocol()));
         if !self.read_is_callable(&hits) {
             details = details.push(widget::text::body(
-                self.no_alignment_text(&hits, "Could not align sequence to references."),
+                self.no_alignment_text(&hits, &fl!("seq-no-align-references")),
             ));
             if let Some(sequence_length) = self.metadata.sequence_length() {
-                details = details.push(widget::text::body(format!(
-                    "Sequence length: {}",
-                    sequence_length
+                details = details.push(widget::text::body(fl!(
+                    "seq-sequence-length",
+                    length = sequence_length.to_string()
                 )));
             }
             if let Some(sequence_length_trimmed) = self.metadata.sequence_length_trimmed() {
-                details = details.push(widget::text::body(format!(
-                    "Trimmed sequence length: {}",
-                    sequence_length_trimmed
+                details = details.push(widget::text::body(fl!(
+                    "seq-trimmed-length",
+                    length = sequence_length_trimmed.to_string()
                 )));
             }
             if let Some(avg_qual) = self.metadata.sequence_avg_quality_trimmed() {
-                details = details.push(widget::text::body(format!(
-                    "Average quality score: {:.1}",
-                    avg_qual
+                details = details.push(widget::text::body(fl!(
+                    "seq-average-quality",
+                    quality = format!("{:.1}", avg_qual)
                 )));
             }
         } else {
             if let Some(sequence_length_trimmed) = self.metadata.sequence_length_trimmed() {
-                details = details.push(widget::text::body(format!(
-                    "Trimmed sequence length: {}",
-                    sequence_length_trimmed
+                details = details.push(widget::text::body(fl!(
+                    "seq-trimmed-length",
+                    length = sequence_length_trimmed.to_string()
                 )));
             }
             if let Some(avg_qual) = self.metadata.sequence_avg_quality_trimmed() {
-                details = details.push(widget::text::body(format!(
-                    "Average quality score: {:.1}",
-                    avg_qual
+                details = details.push(widget::text::body(fl!(
+                    "seq-average-quality",
+                    quality = format!("{:.1}", avg_qual)
                 )));
             }
 
@@ -980,9 +1005,7 @@ impl Item {
 
             if self.is_chelonae(items) {
                 details = details.push(widget::text::body(""));
-                details = details.push(widget::text::heading(
-                    "16S and rpoB: Mycobacteroides chelonae",
-                ));
+                details = details.push(widget::text::heading(fl!("seq-chelonae")));
             }
 
             for source in RefSource::ALL {
@@ -1007,12 +1030,10 @@ impl Item {
     ) -> widget::Column<'a, Message, cosmic::Theme> {
         let rpob = &self.metadata.susceptibility_calls().rpob;
         details = details.push(widget::text::body(""));
-        details = details.push(widget::text::heading("Rifampicin resistance calls"));
-        details = details.push(widget::text::body("(rpoB, WHO mutation catalogue):"));
+        details = details.push(widget::text::heading(fl!("seq-rif-heading")));
+        details = details.push(widget::text::body(fl!("seq-rif-source")));
         if rpob.snp_calls.is_empty() {
-            details = details.push(widget::text::body(
-                "Read does not align to the M. tuberculosis rpoB gene.",
-            ));
+            details = details.push(widget::text::body(fl!("seq-rif-not-mtb-rpob")));
             return details;
         }
         let called: Vec<_> = rpob
@@ -1021,7 +1042,7 @@ impl Item {
             .filter(|c| !c.call_tag().is_empty())
             .collect();
         if called.is_empty() {
-            details = details.push(widget::text::body("No mutation at a catalogued site."));
+            details = details.push(widget::text::body(fl!("seq-no-catalogued-mutation")));
         }
         for call in called {
             details = details.push(widget::text::body(format!(
@@ -1035,10 +1056,7 @@ impl Item {
             crate::sequencing::rpob::rpob_statement(&rpob.snp_calls),
         ));
         if !rpob.species_validated {
-            details = details.push(widget::text::body(
-                "Warning: best species hit is not M. tuberculosis; the WHO catalogue is validated \
-                 only for the M. tuberculosis complex.",
-            ));
+            details = details.push(widget::text::body(fl!("seq-rif-species-warning")));
         }
         details
     }
@@ -1058,17 +1076,12 @@ impl Item {
         details = details.push(widget::text::body(""));
         // The base only: the species line above names the subspecies, and only when the top
         // hits are M. intracellulare (`batch::m_intracellulare_call`).
-        let base = call.map_or("undetermined", RrsPosition403::base_label);
-        details = details.push(widget::text::heading(format!(
-            "16S position 403 = {base} (T: subsp. chimaera, C: subsp. intracellulare)"
-        )));
+        let base = call.map_or_else(|| fl!("seq-undetermined"), |c| c.base_label().to_string());
+        details = details.push(widget::text::heading(fl!("seq-position-403", base = base)));
         if let Some((chrom, view_state)) = chrom {
-            details = details.push(widget::text::body(
-                "Shown are 10 bases on each side of position 403 (Soetaert et al. 2016; H37Rv rrs \
-                 455), which is in bold.",
-            ));
+            details = details.push(widget::text::body(fl!("seq-position-403-window")));
             if view_state.is_reverse {
-                details = details.push(widget::text::body("reverse complement"));
+                details = details.push(widget::text::body(fl!("seq-reverse-complement")));
             }
             details = details.push(widget::text::body(""));
             let canvas = widget::Canvas::new(ChromatogramProgram {
@@ -1088,7 +1101,7 @@ impl Item {
         } else {
             details = details.push(widget::text::body(chromatogram_placeholder(
                 &self.metadata,
-                "16S position 403",
+                &fl!("seq-label-position-403"),
             )));
         }
         details
@@ -1116,37 +1129,37 @@ impl Item {
 
         if !self.read_is_callable(&hits) {
             details = details.push(widget::text::body(
-                self.no_alignment_text(&hits, "Could not align sequence to references."),
+                self.no_alignment_text(&hits, &fl!("seq-no-align-references")),
             ));
             if let Some(sequence_length) = self.metadata.sequence_length() {
-                details = details.push(widget::text::body(format!(
-                    "Sequence length: {}",
-                    sequence_length
+                details = details.push(widget::text::body(fl!(
+                    "seq-sequence-length",
+                    length = sequence_length.to_string()
                 )));
             }
             if let Some(sequence_length_trimmed) = self.metadata.sequence_length_trimmed() {
-                details = details.push(widget::text::body(format!(
-                    "Trimmed sequence length: {}",
-                    sequence_length_trimmed
+                details = details.push(widget::text::body(fl!(
+                    "seq-trimmed-length",
+                    length = sequence_length_trimmed.to_string()
                 )));
             }
             if let Some(avg_qual) = self.metadata.sequence_avg_quality_trimmed() {
-                details = details.push(widget::text::body(format!(
-                    "Average quality score: {:.1}",
-                    avg_qual
+                details = details.push(widget::text::body(fl!(
+                    "seq-average-quality",
+                    quality = format!("{:.1}", avg_qual)
                 )));
             }
         } else {
             if let Some(sequence_length_trimmed) = self.metadata.sequence_length_trimmed() {
-                details = details.push(widget::text::body(format!(
-                    "Trimmed sequence length: {}",
-                    sequence_length_trimmed
+                details = details.push(widget::text::body(fl!(
+                    "seq-trimmed-length",
+                    length = sequence_length_trimmed.to_string()
                 )));
             }
             if let Some(avg_qual) = self.metadata.sequence_avg_quality_trimmed() {
-                details = details.push(widget::text::body(format!(
-                    "Average quality score: {:.1}",
-                    avg_qual
+                details = details.push(widget::text::body(fl!(
+                    "seq-average-quality",
+                    quality = format!("{:.1}", avg_qual)
                 )));
             }
 
@@ -1166,17 +1179,12 @@ impl Item {
                     .filter(|tag| !tag.is_empty())
                     .collect();
                 if covered.is_empty() {
-                    details = details.push(widget::text::body(
-                        "Amikacin positions (rrs) are not covered by this read; resistance not \
-                         assessed.",
-                    ));
+                    details = details.push(widget::text::body(fl!("seq-amikacin-not-covered")));
                 } else {
-                    details = details.push(widget::text::body(
-                        "16S rRNA amikacin resistance SNPs (rrs):",
-                    ));
-                    details = details.push(widget::text::body(format!(
-                        "(Using commit: {} of ntm-db repository)",
-                        env!("NTM_DB_COMMIT")
+                    details = details.push(widget::text::body(fl!("seq-amikacin-snps")));
+                    details = details.push(widget::text::body(fl!(
+                        "seq-ntm-db-commit",
+                        commit = env!("NTM_DB_COMMIT")
                     )));
                     for tag in covered {
                         details = details.push(widget::text::body(tag));
@@ -1213,37 +1221,37 @@ impl Item {
 
         if !self.read_is_callable(&hits) {
             details = details.push(widget::text::body(
-                self.no_alignment_text(&hits, "Could not align sequence to references."),
+                self.no_alignment_text(&hits, &fl!("seq-no-align-references")),
             ));
             if let Some(sequence_length) = self.metadata.sequence_length() {
-                details = details.push(widget::text::body(format!(
-                    "Sequence length: {}",
-                    sequence_length
+                details = details.push(widget::text::body(fl!(
+                    "seq-sequence-length",
+                    length = sequence_length.to_string()
                 )));
             }
             if let Some(sequence_length_trimmed) = self.metadata.sequence_length_trimmed() {
-                details = details.push(widget::text::body(format!(
-                    "Trimmed sequence length: {}",
-                    sequence_length_trimmed
+                details = details.push(widget::text::body(fl!(
+                    "seq-trimmed-length",
+                    length = sequence_length_trimmed.to_string()
                 )));
             }
             if let Some(avg_qual) = self.metadata.sequence_avg_quality_trimmed() {
-                details = details.push(widget::text::body(format!(
-                    "Average quality score: {:.1}",
-                    avg_qual
+                details = details.push(widget::text::body(fl!(
+                    "seq-average-quality",
+                    quality = format!("{:.1}", avg_qual)
                 )));
             }
         } else {
             if let Some(sequence_length_trimmed) = self.metadata.sequence_length_trimmed() {
-                details = details.push(widget::text::body(format!(
-                    "Trimmed sequence length: {}",
-                    sequence_length_trimmed
+                details = details.push(widget::text::body(fl!(
+                    "seq-trimmed-length",
+                    length = sequence_length_trimmed.to_string()
                 )));
             }
             if let Some(avg_qual) = self.metadata.sequence_avg_quality_trimmed() {
-                details = details.push(widget::text::body(format!(
-                    "Average quality score: {:.1}",
-                    avg_qual
+                details = details.push(widget::text::body(fl!(
+                    "seq-average-quality",
+                    quality = format!("{:.1}", avg_qual)
                 )));
             }
 
@@ -1253,15 +1261,17 @@ impl Item {
 
             if self.is_marinum(items) {
                 details = details.push(widget::text::body(""));
-                details = details.push(widget::text::heading(
-                    "16S and 16S 3'-End: Mycobacterium marinum",
-                ));
+                details = details.push(widget::text::heading(fl!(
+                    "seq-16s-3end-species",
+                    species = "Mycobacterium marinum"
+                )));
             }
             if self.is_ulcerans(items) {
                 details = details.push(widget::text::body(""));
-                details = details.push(widget::text::heading(
-                    "16S and 16S 3'-End: Mycobacterium ulcerans",
-                ));
+                details = details.push(widget::text::heading(fl!(
+                    "seq-16s-3end-species",
+                    species = "Mycobacterium ulcerans"
+                )));
             }
 
             if let Some(snp_hit) = best_snp_hit {
@@ -1274,16 +1284,12 @@ impl Item {
                     .filter(|tag| !tag.is_empty())
                     .collect();
                 if covered.is_empty() {
-                    details = details.push(widget::text::body(
-                        "Amikacin positions (rrs) are not covered by this read; resistance not                          assessed.",
-                    ));
+                    details = details.push(widget::text::body(fl!("seq-amikacin-not-covered")));
                 } else {
-                    details = details.push(widget::text::body(
-                        "16S rRNA amikacin resistance SNPs (rrs):",
-                    ));
-                    details = details.push(widget::text::body(format!(
-                        "(Using commit: {} of ntm-db repository)",
-                        env!("NTM_DB_COMMIT")
+                    details = details.push(widget::text::body(fl!("seq-amikacin-snps")));
+                    details = details.push(widget::text::body(fl!(
+                        "seq-ntm-db-commit",
+                        commit = env!("NTM_DB_COMMIT")
                     )));
                     for tag in covered {
                         details = details.push(widget::text::body(tag));
@@ -1297,11 +1303,9 @@ impl Item {
             {
                 let view_state = chrom.rrs3end_view_state_opt.unwrap();
                 details = details.push(widget::text::body(""));
-                details = details.push(widget::text::body(
-                    "Shown are 10 bases on each side of E. coli position 1248, which is in bold.",
-                ));
+                details = details.push(widget::text::body(fl!("seq-position-1248-window")));
                 if view_state.is_reverse {
-                    details = details.push(widget::text::body("reverse complement"));
+                    details = details.push(widget::text::body(fl!("seq-reverse-complement")));
                 }
                 details = details.push(widget::text::body(""));
                 let canvas = widget::Canvas::new(ChromatogramProgram {
@@ -1323,7 +1327,7 @@ impl Item {
                 details = details.push(widget::text::body(""));
                 details = details.push(widget::text::body(chromatogram_placeholder(
                     &self.metadata,
-                    "16S 3-End",
+                    &fl!("seq-label-16s-3end"),
                 )));
                 details = details.push(widget::text::body(""));
             }
@@ -1335,18 +1339,19 @@ impl Item {
             // The base only: many species share A1248, so a species is named above, and only
             // when the sample's 16S read supports it (`is_marinum` / `is_ulcerans`).
             let base_1248 = match self.metadata.rrs3endposition_call() {
-                Rrs3EndPosition1248::A1248 => "A",
-                Rrs3EndPosition1248::G1248 => "G",
-                Rrs3EndPosition1248::C1248 => "C",
-                Rrs3EndPosition1248::T1248 => "T",
-                Rrs3EndPosition1248::Undetermined => "undetermined",
+                Rrs3EndPosition1248::A1248 => "A".to_string(),
+                Rrs3EndPosition1248::G1248 => "G".to_string(),
+                Rrs3EndPosition1248::C1248 => "C".to_string(),
+                Rrs3EndPosition1248::T1248 => "T".to_string(),
+                Rrs3EndPosition1248::Undetermined => fl!("seq-undetermined"),
             };
-            details = details.push(widget::text::heading(format!(
-                "16S 3'-End position 1248 = {base_1248}"
+            details = details.push(widget::text::heading(fl!(
+                "seq-position-1248",
+                base = base_1248
             )));
 
             for source in RefSource::ALL {
-                details = push_source_section(details, &hits, source, "16S 3'-End only");
+                details = push_source_section(details, &hits, source, &fl!("seq-16s-3end-only"));
             }
         }
 
@@ -1374,45 +1379,40 @@ impl Item {
 
         if !self.read_is_callable(&hits) {
             details = details.push(widget::text::body(
-                self.no_alignment_text(&hits, "Could not align sequence to references."),
+                self.no_alignment_text(&hits, &fl!("seq-no-align-references")),
             ));
             if let Some(sequence_length) = self.metadata.sequence_length() {
-                details = details.push(widget::text::body(format!(
-                    "Sequence length: {}",
-                    sequence_length
+                details = details.push(widget::text::body(fl!(
+                    "seq-sequence-length",
+                    length = sequence_length.to_string()
                 )));
             }
         }
         if let Some(sequence_length_trimmed) = self.metadata.sequence_length_trimmed() {
-            details = details.push(widget::text::body(format!(
-                "Trimmed sequence length: {}",
-                sequence_length_trimmed
+            details = details.push(widget::text::body(fl!(
+                "seq-trimmed-length",
+                length = sequence_length_trimmed.to_string()
             )));
         }
         if let Some(avg_qual) = self.metadata.sequence_avg_quality_trimmed() {
-            details = details.push(widget::text::body(format!(
-                "Average quality score: {:.1}",
-                avg_qual
+            details = details.push(widget::text::body(fl!(
+                "seq-average-quality",
+                quality = format!("{:.1}", avg_qual)
             )));
         }
         if self.read_is_callable(&hits) {
             let rrs = &self.metadata.susceptibility_calls().rrs_mtb;
             details = details.push(widget::text::body(""));
-            details = details.push(widget::text::heading("Aminoglycoside resistance calls"));
-            details = details.push(widget::text::body("(rrs, WHO mutation catalogue):"));
+            details = details.push(widget::text::heading(fl!("seq-aminoglycoside-heading")));
+            details = details.push(widget::text::body(fl!("seq-rrs-source")));
             for call in &rrs.snp_calls {
                 details = details.push(widget::text::body(format!("    {}", call.call_tag())));
             }
             details = push_mixed_warning(details, rrs.warning());
             details = details.push(widget::text::heading(rrs_mtb_statement(&rrs.snp_calls)));
-            details = details.push(widget::text::body(
-                "Streptomycin positions are not covered by this assay.",
-            ));
+            details = details.push(widget::text::body(fl!("seq-streptomycin-not-covered")));
             if !rrs.snp_calls.is_empty() && !rrs.species_validated {
-                details = details.push(widget::text::body(
-                    "Warning: best species hit is not M. tuberculosis complex; the WHO catalogue \
-                     is validated only for that complex.",
-                ));
+                details = details.push(widget::text::body(fl!("seq-rrs-species-warning")));
             }
             for source in RefSource::ALL {
                 details = push_source_section(details, &hits, source, "rrs");
@@ -1443,47 +1443,40 @@ impl Item {
 
         if !self.read_is_callable(&hits) {
             details = details.push(widget::text::body(
-                self.no_alignment_text(&hits, "Could not align sequence to references."),
+                self.no_alignment_text(&hits, &fl!("seq-no-align-references")),
             ));
             if let Some(sequence_length) = self.metadata.sequence_length() {
-                details = details.push(widget::text::body(format!(
-                    "Sequence length: {}",
-                    sequence_length
+                details = details.push(widget::text::body(fl!(
+                    "seq-sequence-length",
+                    length = sequence_length.to_string()
                 )));
             }
         }
         if let Some(sequence_length_trimmed) = self.metadata.sequence_length_trimmed() {
-            details = details.push(widget::text::body(format!(
-                "Trimmed sequence length: {}",
-                sequence_length_trimmed
+            details = details.push(widget::text::body(fl!(
+                "seq-trimmed-length",
+                length = sequence_length_trimmed.to_string()
             )));
         }
         if let Some(avg_qual) = self.metadata.sequence_avg_quality_trimmed() {
-            details = details.push(widget::text::body(format!(
-                "Average quality score: {:.1}",
-                avg_qual
+            details = details.push(widget::text::body(fl!(
+                "seq-average-quality",
+                quality = format!("{:.1}", avg_qual)
             )));
         }
         if self.read_is_callable(&hits) {
             let rrl = &self.metadata.susceptibility_calls().rrl_mtb;
             details = details.push(widget::text::body(""));
-            details = details.push(widget::text::heading("Linezolid resistance calls"));
-            details = details.push(widget::text::body(
-                "(rrl, WHO mutation catalogue and protocol 32.43604):",
-            ));
+            details = details.push(widget::text::heading(fl!("seq-linezolid-heading")));
+            details = details.push(widget::text::body(fl!("seq-rrl-mtb-source")));
             for call in &rrl.snp_calls {
                 details = details.push(widget::text::body(format!("    {}", call.call_tag())));
             }
             details = push_mixed_warning(details, rrl.warning());
             details = details.push(widget::text::heading(rrl_mtb_statement(&rrl.snp_calls)));
-            details = details.push(widget::text::body(
-                "rplC (linezolid, protocol 32.43617) is not assessed here.",
-            ));
+            details = details.push(widget::text::body(fl!("seq-rplc-not-assessed")));
             if !rrl.snp_calls.is_empty() && !rrl.species_validated {
-                details = details.push(widget::text::body(
-                    "Warning: best species hit is not M. tuberculosis complex; the catalogue and \
-                     protocol apply only to that complex.",
-                ));
+                details = details.push(widget::text::body(fl!("seq-rrl-mtb-species-warning")));
             }
             for source in RefSource::ALL {
                 details = push_source_section(details, &hits, source, "rrl");
@@ -1517,37 +1510,37 @@ impl Item {
 
         if !self.read_is_callable(&hits) {
             details = details.push(widget::text::body(
-                self.no_alignment_text(&hits, "Could not align sequence to references."),
+                self.no_alignment_text(&hits, &fl!("seq-no-align-references")),
             ));
             if let Some(sequence_length) = self.metadata.sequence_length() {
-                details = details.push(widget::text::body(format!(
-                    "Sequence length: {}",
-                    sequence_length
+                details = details.push(widget::text::body(fl!(
+                    "seq-sequence-length",
+                    length = sequence_length.to_string()
                 )));
             }
             if let Some(sequence_length_trimmed) = self.metadata.sequence_length_trimmed() {
-                details = details.push(widget::text::body(format!(
-                    "Trimmed sequence length: {}",
-                    sequence_length_trimmed
+                details = details.push(widget::text::body(fl!(
+                    "seq-trimmed-length",
+                    length = sequence_length_trimmed.to_string()
                 )));
             }
             if let Some(avg_qual) = self.metadata.sequence_avg_quality_trimmed() {
-                details = details.push(widget::text::body(format!(
-                    "Average quality score: {:.1}",
-                    avg_qual
+                details = details.push(widget::text::body(fl!(
+                    "seq-average-quality",
+                    quality = format!("{:.1}", avg_qual)
                 )));
             }
         } else {
             if let Some(sequence_length_trimmed) = self.metadata.sequence_length_trimmed() {
-                details = details.push(widget::text::body(format!(
-                    "Trimmed sequence length: {}",
-                    sequence_length_trimmed
+                details = details.push(widget::text::body(fl!(
+                    "seq-trimmed-length",
+                    length = sequence_length_trimmed.to_string()
                 )));
             }
             if let Some(avg_qual) = self.metadata.sequence_avg_quality_trimmed() {
-                details = details.push(widget::text::body(format!(
-                    "Average quality score: {:.1}",
-                    avg_qual
+                details = details.push(widget::text::body(fl!(
+                    "seq-average-quality",
+                    quality = format!("{:.1}", avg_qual)
                 )));
             }
 
@@ -1557,12 +1550,10 @@ impl Item {
 
             details = details.push(widget::text::body(""));
             if let Some(snp_hit) = best_snp_hit {
-                details = details.push(widget::text::body(
-                    "23S rRNA macrolide resistance SNPs (rrl):",
-                ));
-                details = details.push(widget::text::body(format!(
-                    "(Using commit: {} of ntm-db repository)",
-                    env!("NTM_DB_COMMIT")
+                details = details.push(widget::text::body(fl!("seq-macrolide-snps")));
+                details = details.push(widget::text::body(fl!(
+                    "seq-ntm-db-commit",
+                    commit = env!("NTM_DB_COMMIT")
                 )));
                 for tag in snp_hit
                     .rrl_snp_calls
@@ -1580,11 +1571,9 @@ impl Item {
             {
                 let view_state = chrom.rrl_ntm_view_state_opt.unwrap();
                 details = details.push(widget::text::body(""));
-                details = details.push(widget::text::body(
-                    "Shown in bold are bases coresponding to E. coli positions 2058/2059",
-                ));
+                details = details.push(widget::text::body(fl!("seq-rrl-window")));
                 if view_state.is_reverse {
-                    details = details.push(widget::text::body("reverse complement"));
+                    details = details.push(widget::text::body(fl!("seq-reverse-complement")));
                 }
                 details = details.push(widget::text::body(""));
                 let canvas = widget::Canvas::new(ChromatogramProgram {
@@ -1650,45 +1639,48 @@ impl Item {
 
         if !self.read_is_callable(&hits) {
             details = details.push(widget::text::body(
-                self.no_alignment_text(&hits, "Could not align sequence to the pncA reference."),
+                self.no_alignment_text(&hits, &fl!("seq-no-align-pnca")),
             ));
             if let Some(sequence_length) = self.metadata.sequence_length() {
-                details = details.push(widget::text::body(format!(
-                    "Sequence length: {}",
-                    sequence_length
+                details = details.push(widget::text::body(fl!(
+                    "seq-sequence-length",
+                    length = sequence_length.to_string()
                 )));
             }
             if let Some(sequence_length_trimmed) = self.metadata.sequence_length_trimmed() {
-                details = details.push(widget::text::body(format!(
-                    "Trimmed sequence length: {}",
-                    sequence_length_trimmed
+                details = details.push(widget::text::body(fl!(
+                    "seq-trimmed-length",
+                    length = sequence_length_trimmed.to_string()
                 )));
             }
             if let Some(avg_qual) = self.metadata.sequence_avg_quality_trimmed() {
-                details = details.push(widget::text::body(format!(
-                    "Average quality score: {:.1}",
-                    avg_qual
+                details = details.push(widget::text::body(fl!(
+                    "seq-average-quality",
+                    quality = format!("{:.1}", avg_qual)
                 )));
             }
         } else {
             let best = &hits[0];
             details = details.push(widget::text::body(identity_line(best)));
             if let Some(sequence_length_trimmed) = self.metadata.sequence_length_trimmed() {
-                details = details.push(widget::text::body(format!(
-                    "Trimmed sequence length: {}",
-                    sequence_length_trimmed
+                details = details.push(widget::text::body(fl!(
+                    "seq-trimmed-length",
+                    length = sequence_length_trimmed.to_string()
                 )));
             }
             if let Some(avg_qual) = self.metadata.sequence_avg_quality_trimmed() {
-                details = details.push(widget::text::body(format!(
-                    "Average quality score: {:.1}",
-                    avg_qual
+                details = details.push(widget::text::body(fl!(
+                    "seq-average-quality",
+                    quality = format!("{:.1}", avg_qual)
                 )));
             }
             details = details.push(
-                widget::button::link(format!("View alignment ({})", identity_and_span(best)))
-                    .on_press(Message::OpenSeqAlignment(Box::new(best.clone())))
-                    .padding(0),
+                widget::button::link(fl!(
+                    "seq-view-alignment",
+                    identity = identity_and_span(best)
+                ))
+                .on_press(Message::OpenSeqAlignment(Box::new(best.clone())))
+                .padding(0),
             );
 
             let pnca = &self.metadata.susceptibility_calls().pnca;
@@ -1698,18 +1690,27 @@ impl Item {
                 .filter(|c| !c.call_tag().is_empty())
                 .collect();
             details = details.push(widget::text::body(""));
-            details = details.push(widget::text::heading("Pyrazinamide resistance calls"));
-            details = details.push(widget::text::body("(pncA, WHO mutation catalogue):"));
+            details = details.push(widget::text::heading(fl!("seq-pza-heading")));
+            details = details.push(widget::text::body(fl!("seq-pnca-source")));
             let (sites_read, sites_listed) = pnca.catalogue_sites_read();
             details = details.push(widget::text::body(format!(
-                "    Catalogue sites read: {sites_read} of {sites_listed}"
+                "    {}",
+                fl!(
+                    "seq-catalogue-sites-read",
+                    read = sites_read.to_string(),
+                    listed = sites_listed.to_string()
+                )
             )));
             if sites_read == 0 && called.is_empty() {
-                details = details.push(widget::text::body("    No catalogued sites covered."));
+                details = details.push(widget::text::body(format!(
+                    "    {}",
+                    fl!("seq-no-catalogued-sites")
+                )));
             } else if called.is_empty() {
-                details = details.push(widget::text::body(
-                    "    All sites read are wild type; no other change found.",
-                ));
+                details = details.push(widget::text::body(format!(
+                    "    {}",
+                    fl!("seq-all-wild-type")
+                )));
             } else {
                 for snp in &called {
                     details = details.push(widget::text::body(format!(
@@ -1722,12 +1723,10 @@ impl Item {
             details = push_mixed_warning(details, pnca.warning());
             match pnca.is_susceptible {
                 Some(true) => {
-                    details =
-                        details.push(widget::text::heading("Predicted pyrazinamide susceptible."))
+                    details = details.push(widget::text::heading(fl!("seq-pza-susceptible")))
                 }
                 Some(false) => {
-                    details =
-                        details.push(widget::text::heading("Predicted pyrazinamide resistance."))
+                    details = details.push(widget::text::heading(fl!("seq-pza-resistant")))
                 }
                 None => {}
             }
@@ -2035,8 +2034,15 @@ mod tests {
 
     #[test]
     fn no_call_reason_names_what_is_wrong() {
+        // Without Fluent's isolation marks around the arguments.
         let reason = |identity, len, poor, loaded| {
-            no_call_reason(identity, Some(len), poor, loaded, "default")
+            crate::sequencing::alignment_pdf::without_isolation(&no_call_reason(
+                identity,
+                Some(len),
+                poor,
+                loaded,
+                "default",
+            ))
         };
         let short = "45 bp after quality trimming (minimum 100)";
         assert_eq!(
@@ -2173,7 +2179,10 @@ mod tests {
         let resistant = erm41_calls(Erm41Position28::T28, false);
         assert_eq!(
             erm41_verdict_text(&resistant, false),
-            Some(("Predicted inducible macrolide resistance.", None))
+            Some((
+                "Predicted inducible macrolide resistance.".to_string(),
+                None
+            ))
         );
 
         let lof = erm41_calls(Erm41Position28::T28, true);
