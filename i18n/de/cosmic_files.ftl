@@ -512,7 +512,7 @@ alnpdf-calls = Befunde: {$calls}
 alnpdf-susceptible = empfindlich
 alnpdf-resistant = RESISTENT
 alnpdf-no-verdict = keine Aussage zur Empfindlichkeit
-alnpdf-created = Erstellt mit cosmic-files am {$date}
+alnpdf-created = Erstellt mit tb-explorer am {$date}
 # Genkarte und Referenznamen
 alnpdf-location = Lage im Gen: {$gene}, {$length} bp. Der Read deckt {$from} bis {$to} ab ({$covered} bp, {$identity} % Identität).
 alnpdf-read-label = Read
