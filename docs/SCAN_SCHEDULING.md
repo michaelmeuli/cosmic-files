@@ -201,7 +201,7 @@ also produces:
 
 Sending happens in `App::flush_reports`, once no scan of either directory is running and no sync
 that will scan is in progress. Only if there were new files, email (if SMTP is configured) then
-gets the two PDFs above plus both main PDFs, and ntfy (if `ntfy_topic` is set) the new-files
+gets the two PDFs above plus both main PDFs and both sample summaries, and ntfy (if `ntfy_topic` is set) the new-files
 report as one text message; a round without new files sends nothing. Details:
 [NOTIFICATIONS.md](NOTIFICATIONS.md).
 

@@ -7719,11 +7719,11 @@ impl Application for App {
                 } else {
                     log::info!("PDF report → {}", pdf_path.display());
                 }
-                crate::sequencing::sample_summary::write_sample_summary_files(
+                let summary_pdf = crate::sequencing::sample_summary::write_sample_summary_files(
                     &records,
                     self.config.tb_config.report_max_age_days,
                     &out_path.with_file_name("ab1_sample_summary.csv"),
-                    &pdf_path.with_file_name("ab1_sample_summary.pdf"),
+                    &pdf_path.with_file_name(crate::sequencing::report_outbox::SUMMARY_NAME),
                 );
 
                 // New files still unsent from an earlier scan go out now, before this scan's
@@ -7733,8 +7733,10 @@ impl Application for App {
                     self.send_reports(self.report_outbox.clone());
                     self.report_outbox.new_files = None;
                 }
-                self.report_outbox.main =
-                    Some(crate::sequencing::report_outbox::ScanReport { pdf: pdf_bytes });
+                self.report_outbox.main = Some(crate::sequencing::report_outbox::ScanReport {
+                    pdf: pdf_bytes,
+                    summary_pdf,
+                });
                 let mut tasks = vec![
                     self.refresh_ab1_items(),
                     self.export_missing_alignments(&records),
@@ -7892,15 +7894,17 @@ impl Application for App {
                 } else {
                     log::info!("PDF report → {}", pdf_path_2.display());
                 }
-                crate::sequencing::sample_summary::write_sample_summary_files(
+                let summary_pdf = crate::sequencing::sample_summary::write_sample_summary_files(
                     &records,
                     self.config.tb_config.report_max_age_days_2,
                     &out_path.with_file_name("ab1_sample_summary_2.csv"),
-                    &pdf_path_2.with_file_name("ab1_sample_summary_2.pdf"),
+                    &pdf_path_2.with_file_name(crate::sequencing::report_outbox::SUMMARY_NAME_2),
                 );
 
-                self.report_outbox.second =
-                    Some(crate::sequencing::report_outbox::ScanReport { pdf: pdf_bytes });
+                self.report_outbox.second = Some(crate::sequencing::report_outbox::ScanReport {
+                    pdf: pdf_bytes,
+                    summary_pdf,
+                });
                 let mut tasks = vec![self.refresh_ab1_items()];
                 if rescan {
                     tasks.push(self.update(Message::ScanAb1Directory2));
