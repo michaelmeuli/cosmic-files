@@ -136,6 +136,50 @@ pub fn parse_ab1_filename(name: &str) -> (String, Option<Ab1Gene>) {
     (sample_id, gene_from_marker(&marker))
 }
 
+/// What a read was amplified from, as the marker part of its file name tells.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
+pub enum Ab1Origin {
+    /// A culture of the sample: `LC<n>` (`LC1`, `TB LC2`), from the LightCycler differentiation
+    /// of cultures (handbook 32.43522). The number is not used: it doesn't reliably tell
+    /// cultures apart.
+    Culture,
+    /// Direct detection from the clinical material, without culture: `MTB`, `MTB1`, `Mtb E12`
+    /// (handbook 32.43325). Only 16S reads carry it; elsewhere "Mtb" names an *M. tuberculosis*
+    /// region.
+    Direct,
+    /// No tag: the reads of the refining genes (rpoB, erm(41), hsp65, 16S 3' end, …) and
+    /// untagged 16S reads.
+    Untagged,
+}
+
+/// The origin of a read ([`Ab1Origin`]) and whether it is a repeat of an earlier read of the
+/// same extract (`rep`, `rep1`, `wdh`), from its file name.
+pub fn ab1_origin(name: &str) -> (Ab1Origin, bool) {
+    let stem = Path::new(name)
+        .file_stem()
+        .and_then(|s| s.to_str())
+        .unwrap_or(name);
+    let lab = find_lab_number(stem);
+    let marker = marker_part(stem, lab.map(|(_, span)| span));
+    let toks = tokens(&marker);
+    // `prefix` alone or followed by digits only (`lc`, `lc12`, `rep1`).
+    let tagged = |prefix: &str| {
+        toks.iter().any(|t| {
+            t.strip_prefix(prefix)
+                .is_some_and(|rest| rest.bytes().all(|c| c.is_ascii_digit()))
+        })
+    };
+    let repeat = tagged("rep") || tagged("wdh");
+    let origin = if tagged("lc") {
+        Ab1Origin::Culture
+    } else if gene_from_marker(&marker) == Some(Ab1Gene::Rrs16S) && tagged("mtb") {
+        Ab1Origin::Direct
+    } else {
+        Ab1Origin::Untagged
+    };
+    (origin, repeat)
+}
+
 /// `true` if `b[start..start + len]` is a run of ASCII digits not embedded in a longer digit run.
 fn is_isolated_digits(b: &[u8], start: usize, len: usize) -> bool {
     start + len <= b.len()
@@ -654,6 +698,31 @@ mod tests {
         let (got_id, got_gene) = parse_ab1_filename(name);
         assert_eq!(got_id, id, "sample id of {name:?}");
         assert_eq!(got_gene, gene, "gene of {name:?}");
+    }
+
+    #[test]
+    fn origins() {
+        use Ab1Origin::*;
+        let cases = [
+            ("2026341284 LC1_Mbak14.ab1", Culture, false),
+            ("2026340211 TB LC2_Mbak14.ab1", Culture, false),
+            ("2026341080 Tb LC12_Mbak14.ab1", Culture, false),
+            ("2026341284 MTB_Mbak14.ab1", Direct, false),
+            ("2026341305 MTB_Mbak14_rep1.ab1", Direct, true),
+            ("2026341305 MTB2_Mbak14.ab1", Direct, false),
+            ("2026341305 Mtb E12_Mbak14.ab1", Direct, false),
+            ("2026341305 LC3_Mbak14 wdh.ab1", Culture, true),
+            ("2026341305 A10_Mbak14.ab1", Untagged, false),
+            ("2026500751 rpoB_rpoB-2573f.ab1", Untagged, false),
+            ("2026500751 erm fw_erm41f2.ab1", Untagged, false),
+            // "Mtb" in a non-16S name is a region, not direct detection.
+            ("2026500751 rpoB Mtb_TR8.ab1", Untagged, false),
+            // A lab number with "lc"-like letters elsewhere is not a culture.
+            ("2026500751 clr_mclr_21r.ab1", Untagged, false),
+        ];
+        for (name, origin, repeat) in cases {
+            assert_eq!(ab1_origin(name), (origin, repeat), "{name}");
+        }
     }
 
     #[test]

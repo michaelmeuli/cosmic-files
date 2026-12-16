@@ -91,6 +91,7 @@ pub mod rrl_mtb;
 pub mod rrs;
 pub mod rrs3end;
 pub mod rrs_mtb;
+pub mod sample_summary;
 pub mod serde_helpers;
 pub mod tb_data;
 
@@ -458,6 +459,34 @@ pub(crate) fn species_group(description: &str) -> Option<&'static str> {
     SPECIES_GROUPS
         .get(&canonical_binomial(description)?)
         .copied()
+}
+
+/// Every label of the species group table, longest first (so a label that contains another,
+/// or a "/", is matched whole).
+pub(crate) fn species_group_labels() -> Vec<&'static str> {
+    let mut labels: Vec<&'static str> = SPECIES_GROUPS.values().copied().collect();
+    labels.sort_unstable_by(|a, b| b.len().cmp(&a.len()).then(a.cmp(b)));
+    labels.dedup();
+    labels
+}
+
+/// The species of the group `label`, as [`ncbi_species_name`] names them, sorted; empty if
+/// `label` is no label of the table.
+pub(crate) fn species_group_members(label: &str) -> Vec<String> {
+    let mut members: Vec<String> = SPECIES_GROUPS
+        .iter()
+        .filter(|(_, l)| **l == label)
+        .filter_map(|(species, _)| ncbi_species(species))
+        .collect();
+    members.sort_unstable();
+    members.dedup();
+    members
+}
+
+/// [`ncbi_species`], for the sample summary: the NCBI species of a name, subspecies and former
+/// species names of subspecies reduced to it.
+pub(crate) fn ncbi_species_name(description: &str) -> Option<String> {
+    ncbi_species(description)
 }
 /// pncA CDS + 50bp upstream promoter flank for each M. tuberculosis complex member with a
 /// distinct reference sequence, fetched from NCBI at build time (see `pnca` module docs).
@@ -2388,7 +2417,7 @@ fn pdf_hline(layer: &printpdf::PdfLayerReference, y: f32) {
 
 /// Splits `s` into lines of at most `max_chars` characters (`max_chars` > 0), breaking at
 /// whitespace; a longer word is split across lines. No text is dropped. Empty for blank `s`.
-fn pdf_wrap(s: &str, max_chars: usize) -> Vec<String> {
+pub(crate) fn pdf_wrap(s: &str, max_chars: usize) -> Vec<String> {
     let mut lines = Vec::new();
     let mut line = String::new();
     let mut line_len = 0;
@@ -2423,7 +2452,7 @@ fn pdf_wrap(s: &str, max_chars: usize) -> Vec<String> {
 }
 
 /// Today's date as `YYYY-MM-DD`, for the report header.
-fn pdf_current_date() -> String {
+pub(crate) fn pdf_current_date() -> String {
     let secs = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
         .unwrap_or_default()

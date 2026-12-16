@@ -1,0 +1,1260 @@
+//! One identification per sample: the reads of a lab number (several genes, cultures, direct
+//! detection, repeats) combined as the lab's algorithm for positive cultures does it
+//! (Arbeitshandbuch Mykobakteriologie, `ahb_32-50103-15_algorithmus-positive-Kultur`).
+//!
+//! # Units
+//!
+//! The file name tells where a read was amplified from ([`ab1_origin`]):
+//!
+//! - `LC<n>`: a culture of the sample (LightCycler differentiation of cultures, 32.43522);
+//! - `MTB`, `MTB<n>`: direct detection from the clinical material (32.43325);
+//! - no tag: the refining genes (rpoB, erm(41), hsp65, 16S 3' end, the *M. tuberculosis*
+//!   genes) and untagged 16S reads.
+//!
+//! The number after `LC` doesn't reliably tell cultures apart, so it is not used: every culture
+//! read, untagged 16S read and refining read of a sample forms one culture unit, and the direct
+//! detection reads form a second unit.
+//!
+//! # Calls
+//!
+//! A species call ([`SampleSusceptibilityRecord::species`], else the GTDB one) is read as a set
+//! of candidate taxa ([`Taxon`]): a group label ("M. kansasii complex") stands for every species
+//! of the group, a tie ("Mycobacterium gastri/kansasii") for each tied species, "Genus sp." for
+//! the genus. Reads are combined by intersecting their sets:
+//!
+//! 1. the reads of one gene in one unit (forward/reverse, repeats, several cultures): if they
+//!    share no taxon, the gene is discordant (a mixed culture, several cultures or
+//!    contamination);
+//! 2. the genes of one unit: 16S names the group, and as in the algorithm the refining gene names
+//!    the species within it (rpoB for the *M. chelonae/abscessus* and *M. fortuitum* complexes,
+//!    hsp65 for the *M. kansasii* complex, 16S 3' end for *M. marinum/ulcerans*), so a species
+//!    call of 16S is widened to its group when a refining read is there. erm(41) names the
+//!    *M. abscessus* subspecies by its alignment only (the deletion of *massiliense*; position 28
+//!    is a susceptibility call). Two genes that agree on the species but not on the subspecies
+//!    (erm(41) vs rpoB) give the species, flagged: "M. abscessus-Komplex (Diskrepanz zw.
+//!    erm(41)- und rpoB-Resultat)". Genes that share no taxon make the unit discordant;
+//! 3. the culture unit identifies the sample. Direct detection is compared with it and only
+//!    flagged when it differs; it identifies the sample only without any culture read.
+//!
+//! A discordant sample gets flags and no identification, never a chosen winner: the decision
+//! stays with the person who signs the report. A non-mycobacterial culture read next to
+//! mycobacterial ones is flagged as a possible contaminant.
+
+use std::collections::{BTreeMap, BTreeSet, HashSet};
+use std::path::Path;
+
+use cosmic_refs::names::{canonical_binomial, canonical_genus};
+
+use super::ab1_filename::{Ab1Gene, Ab1Origin, RpoBRegion, ab1_origin};
+use super::batch::{
+    NO_SPECIES_MATCH, NO_SPECIES_SPAN, SampleSusceptibilityRecord, within_report_age,
+};
+use super::{
+    abscessus_subspecies_desc, ncbi_species_name, species_group, species_group_labels,
+    species_group_members,
+};
+
+/// The Genus+ control strain of the LightCycler differentiation of cultures (32.43522); a
+/// patient sample identified as it is flagged.
+const GENUS_CONTROL_SPECIES: &str = "Mycobacterium celatum";
+
+/// One candidate taxon of a call: a genus, a species of it or a subspecies of that.
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+struct Taxon {
+    /// Genus as GTDB writes it ([`canonical_genus`]: *Mycobacterium* for NCBI's split genera).
+    genus: String,
+    /// NCBI species ([`ncbi_species_name`]), e.g. "Mycobacterium intracellulare".
+    species: Option<String>,
+    /// Subspecies epithet, e.g. "chimaera", "massiliense".
+    subspecies: Option<String>,
+}
+
+impl Taxon {
+    fn genus(genus: &str) -> Self {
+        Self {
+            genus: genus.to_string(),
+            species: None,
+            subspecies: None,
+        }
+    }
+
+    /// The taxon both `self` and `other` allow, or `None`. With `ignore_subspecies`, differing
+    /// subspecies give the species instead of `None`.
+    fn meet(&self, other: &Self, ignore_subspecies: bool) -> Option<Self> {
+        if self.genus != other.genus {
+            return None;
+        }
+        let species = match (&self.species, &other.species) {
+            (Some(a), Some(b)) if a != b => return None,
+            (a, b) => a.clone().or_else(|| b.clone()),
+        };
+        let subspecies = match (&self.subspecies, &other.subspecies) {
+            (Some(a), Some(b)) if a != b => {
+                if ignore_subspecies {
+                    None
+                } else {
+                    return None;
+                }
+            }
+            (a, b) => a.clone().or_else(|| b.clone()),
+        };
+        Some(Self {
+            genus: self.genus.clone(),
+            species,
+            subspecies,
+        })
+    }
+
+    fn name(&self) -> String {
+        match (&self.species, &self.subspecies) {
+            (None, _) => format!("{} sp.", self.genus),
+            (Some(species), None) => species.clone(),
+            (Some(species), Some(subspecies)) => format!("{species} subsp. {subspecies}"),
+        }
+    }
+
+    /// Label of the species group (e.g. "M. kansasii complex") of the species, if any.
+    fn group(&self) -> Option<&'static str> {
+        self.species.as_deref().and_then(species_group)
+    }
+
+    fn is_mycobacterial(&self) -> bool {
+        self.genus == "Mycobacterium"
+    }
+}
+
+/// A call: the candidate taxa, sorted and without duplicates; never empty.
+type Call = Vec<Taxon>;
+
+fn normalized(mut call: Call) -> Call {
+    call.sort();
+    call.dedup();
+    call
+}
+
+/// Every taxon both calls allow ([`Taxon::meet`]); empty if they share none.
+fn meet(a: &[Taxon], b: &[Taxon], ignore_subspecies: bool) -> Call {
+    normalized(
+        a.iter()
+            .flat_map(|x| b.iter().filter_map(move |y| x.meet(y, ignore_subspecies)))
+            .collect(),
+    )
+}
+
+/// `call` with every species of a species group replaced by the whole group: what 16S tells
+/// when a refining gene names the species within the group.
+fn widened(call: &[Taxon]) -> Call {
+    normalized(
+        call.iter()
+            .flat_map(|t| match t.group().filter(|l| l.starts_with("M. ")) {
+                Some(label) => group_taxa(label),
+                None => vec![t.clone()],
+            })
+            .collect(),
+    )
+}
+
+/// `call` with the species of the *M. tuberculosis* complex replaced by the complex: most genes
+/// don't separate its members (GenoType MTBC does).
+fn mtbc_widened(call: &[Taxon]) -> Call {
+    let Some(mtbc) = species_group("Mycobacterium tuberculosis") else {
+        return call.to_vec();
+    };
+    normalized(
+        call.iter()
+            .flat_map(|t| {
+                if t.group() == Some(mtbc) {
+                    group_taxa(mtbc)
+                } else {
+                    vec![t.clone()]
+                }
+            })
+            .collect(),
+    )
+}
+
+/// The call as text: one taxon by name, the species of one group by the group label, species of
+/// one genus joined by epithet ("Mycobacterium canariasense/goodii"), else the names joined by
+/// "/".
+fn call_name(call: &[Taxon]) -> String {
+    if let [single] = call {
+        return single.name();
+    }
+    let groups: BTreeSet<Option<&str>> = call.iter().map(Taxon::group).collect();
+    if let [Some(label)] = groups.into_iter().collect::<Vec<_>>()[..]
+        && call
+            .iter()
+            .all(|t| t.species.is_some() && t.subspecies.is_none())
+        && normalized(group_taxa(label)) == call
+    {
+        return label.to_string();
+    }
+    let genera: BTreeSet<&str> = call.iter().map(|t| t.genus.as_str()).collect();
+    if genera.len() == 1 && call.iter().all(|t| t.species.is_some()) {
+        let genus = genera.into_iter().next().unwrap_or_default();
+        let epithets: Vec<String> = call
+            .iter()
+            .map(|t| {
+                let name = t.name();
+                name.strip_prefix(&format!("{genus} "))
+                    .unwrap_or(&name)
+                    .to_string()
+            })
+            .collect();
+        return format!("{genus} {}", epithets.join("/"));
+    }
+    call.iter().map(Taxon::name).collect::<Vec<_>>().join("/")
+}
+
+/// How specific a call is.
+fn call_level(call: &[Taxon]) -> &'static str {
+    match call {
+        [t] if t.subspecies.is_some() => "subspecies",
+        [t] if t.species.is_some() => "species",
+        [_] => "genus",
+        _ => {
+            let groups: BTreeSet<Option<&str>> = call.iter().map(Taxon::group).collect();
+            let genera: BTreeSet<&str> = call.iter().map(|t| t.genus.as_str()).collect();
+            if groups.len() == 1 && groups.first().is_some_and(Option::is_some) {
+                "complex"
+            } else if genera.len() == 1 {
+                "genus"
+            } else {
+                "several genera"
+            }
+        }
+    }
+}
+
+/// The taxa of a species group label: its species for a *Mycobacterium* group ("M. …"), the
+/// genus for a genus group ("Corynebacterium", "Nocardia").
+fn group_taxa(label: &str) -> Call {
+    if !label.starts_with("M. ") {
+        return vec![Taxon::genus(label)];
+    }
+    let members = species_group_members(label);
+    if members.is_empty() {
+        return vec![Taxon::genus("Mycobacterium")];
+    }
+    members
+        .into_iter()
+        .map(|species| Taxon {
+            genus: "Mycobacterium".to_string(),
+            species: Some(species),
+            subspecies: None,
+        })
+        .collect()
+}
+
+/// One named taxon of a call: "Genus sp.", a species or a subspecies, in any of the spellings
+/// the records use ("M. abscessus subsp. massiliense", "Mycolicibacterium porcinum",
+/// "Mycobacterium chimaera").
+fn name_taxon(name: &str) -> Option<Taxon> {
+    let name = match name.trim().strip_prefix("M. ") {
+        Some(rest) => format!("Mycobacterium {rest}"),
+        None => name.trim().to_string(),
+    };
+    let first = name.split_whitespace().next()?;
+    let genus = canonical_genus(first.trim_matches(['[', ']'])).to_string();
+    if name.ends_with(" sp.") || name.split_whitespace().count() < 2 {
+        return Some(Taxon::genus(&genus));
+    }
+    let binomial = canonical_binomial(&name)?;
+    let abscessus_named = name.contains("subsp.")
+        || matches!(
+            binomial.as_str(),
+            "Mycobacterium massiliense" | "Mycobacterium bolletii"
+        );
+    if abscessus_named && let Some(desc) = abscessus_subspecies_desc(&name) {
+        return Some(Taxon {
+            genus: "Mycobacterium".to_string(),
+            species: Some("Mycobacterium abscessus".to_string()),
+            subspecies: desc.rsplit(' ').next().map(str::to_string),
+        });
+    }
+    let species = ncbi_species_name(&name).unwrap_or_else(|| binomial.clone());
+    let subspecies = match name.split_once("subsp. ") {
+        Some((_, rest)) => rest.split_whitespace().next().map(str::to_string),
+        // A former species name of a subspecies ("Mycobacterium chimaera").
+        None if species != binomial => binomial.rsplit(' ').next().map(str::to_string),
+        None => None,
+    };
+    Some(Taxon {
+        genus: species
+            .split_whitespace()
+            .next()
+            .map_or(genus, str::to_string),
+        species: Some(species),
+        subspecies,
+    })
+}
+
+/// The candidate taxa of a record's species call, or `None` when it names nothing (no call, a
+/// best hit below 96 %, no long alignment, a 16S 3'-end read that is not diagnostic).
+fn parse_call(call: &str) -> Option<Call> {
+    let call = call.trim();
+    if call.is_empty()
+        || call == NO_SPECIES_MATCH
+        || call == NO_SPECIES_SPAN
+        || call.starts_with("not diagnostic")
+    {
+        return None;
+    }
+    let labels = species_group_labels();
+    let mut taxa = Vec::new();
+    let mut genus: Option<String> = None;
+    let mut rest = call;
+    while !rest.is_empty() {
+        // Labels may contain "/" ("M. chelonae/abscessus complex"), so they are matched whole.
+        if let Some(label) = labels.iter().find(|label| {
+            rest.strip_prefix(**label)
+                .is_some_and(|after| after.is_empty() || after.starts_with('/'))
+        }) {
+            taxa.extend(group_taxa(label));
+            rest = rest[label.len()..].trim_start_matches('/');
+            continue;
+        }
+        let (part, next) = rest.split_once('/').unwrap_or((rest, ""));
+        rest = next;
+        let part = part.trim();
+        let taxon = if part.contains(' ') {
+            name_taxon(part)?
+        } else {
+            // An epithet joined to the previous name: "Mycobacterium gastri/kansasii".
+            name_taxon(&format!("{} {part}", genus.as_deref()?))?
+        };
+        genus = Some(taxon.genus.clone());
+        taxa.push(taxon);
+    }
+    (!taxa.is_empty()).then(|| normalized(taxa))
+}
+
+/// Genes that name the species within the group 16S gives, as the algorithm uses them.
+fn is_refining(gene: Ab1Gene) -> bool {
+    matches!(
+        gene,
+        Ab1Gene::RpoB(RpoBRegion::Ntm) | Ab1Gene::Hsp65 | Ab1Gene::Erm41 | Ab1Gene::Rrs3End
+    )
+}
+
+fn gene_of(record: &SampleSusceptibilityRecord) -> Option<Ab1Gene> {
+    let label = record.gene.as_deref()?;
+    Ab1Gene::ALL.into_iter().find(|g| g.label() == label)
+}
+
+fn gene_index(gene: Ab1Gene) -> usize {
+    Ab1Gene::ALL
+        .iter()
+        .position(|&g| g == gene)
+        .unwrap_or(usize::MAX)
+}
+
+/// The call of one read: none for a poor read; the NCBI call, else the GTDB one (the Mtb rpoB
+/// regions have only GTDB references); *M. tuberculosis* complex species widened to the complex
+/// except for pncA, which tells *M. bovis* apart.
+fn read_call(record: &SampleSusceptibilityRecord, gene: Ab1Gene) -> Option<Call> {
+    if record.poor_read.is_some() {
+        return None;
+    }
+    let call = record
+        .species
+        .as_deref()
+        .and_then(parse_call)
+        .or_else(|| record.species_gtdb.as_deref().and_then(parse_call))?;
+    Some(if gene == Ab1Gene::PncA {
+        call
+    } else {
+        mtbc_widened(&call)
+    })
+}
+
+/// The reads of one gene in one unit, combined.
+#[derive(Clone, Debug)]
+enum GeneResult {
+    Call(Call),
+    /// The reads share no taxon: each read's file name and call.
+    Discordant(Vec<String>),
+}
+
+fn combine_reads(reads: &[(&SampleSusceptibilityRecord, Call)]) -> GeneResult {
+    let mut acc: Option<Call> = None;
+    for (_, call) in reads {
+        acc = Some(match acc {
+            None => call.clone(),
+            Some(a) => {
+                let m = meet(&a, call, false);
+                if m.is_empty() {
+                    return GeneResult::Discordant(
+                        reads
+                            .iter()
+                            .map(|(r, c)| format!("{}: {}", r.file_name, call_name(c)))
+                            .collect(),
+                    );
+                }
+                m
+            }
+        });
+    }
+    acc.map_or_else(|| GeneResult::Discordant(Vec::new()), GeneResult::Call)
+}
+
+/// Whether a unit is a culture (or untagged reads, treated alike) or direct detection.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum UnitKind {
+    Culture,
+    Direct,
+}
+
+struct Unit {
+    label: String,
+    kind: UnitKind,
+    genes: Vec<(Ab1Gene, GeneResult)>,
+}
+
+/// A unit's identification.
+struct UnitResult {
+    label: String,
+    kind: UnitKind,
+    /// `None` without any call or when its genes are discordant.
+    call: Option<Call>,
+    discordant: bool,
+    genes: Vec<Ab1Gene>,
+    flags: Vec<String>,
+    notes: Vec<String>,
+}
+
+impl UnitResult {
+    fn describe(&self) -> String {
+        let genes: Vec<&str> = self.genes.iter().map(|g| g.label()).collect();
+        let call = match (&self.call, self.discordant) {
+            (_, true) => "discordant".to_string(),
+            (Some(call), false) => call_name(call),
+            (None, false) => "no call".to_string(),
+        };
+        format!("{} ({}): {call}", self.label, genes.join(", "))
+    }
+}
+
+fn resolve_unit(unit: &Unit) -> UnitResult {
+    let refined = unit
+        .genes
+        .iter()
+        .any(|(g, r)| is_refining(*g) && matches!(r, GeneResult::Call(_)));
+    let mut genes: Vec<&(Ab1Gene, GeneResult)> = unit.genes.iter().collect();
+    genes.sort_by_key(|(g, _)| (*g != Ab1Gene::Rrs16S, gene_index(*g)));
+
+    let mut result = UnitResult {
+        label: unit.label.clone(),
+        kind: unit.kind,
+        call: None,
+        discordant: false,
+        genes: genes.iter().map(|(g, _)| *g).collect(),
+        flags: Vec::new(),
+        notes: Vec::new(),
+    };
+    let mut acc: Option<(Call, Vec<&str>)> = None;
+    let mut call_16s: Option<&Call> = None;
+    for (gene, gene_result) in genes {
+        let call = match gene_result {
+            GeneResult::Discordant(reads) => {
+                result.discordant = true;
+                let cause = if unit.kind == UnitKind::Culture {
+                    " - mixed culture, several cultures or contamination?"
+                } else {
+                    ""
+                };
+                result.flags.push(format!(
+                    "{}: {} reads disagree ({}){cause}",
+                    unit.label,
+                    gene.label(),
+                    reads.join("; ")
+                ));
+                continue;
+            }
+            GeneResult::Call(call) => call,
+        };
+        let call = if *gene == Ab1Gene::Rrs16S && refined {
+            call_16s = Some(call);
+            widened(call)
+        } else {
+            call.clone()
+        };
+        let Some((a, from)) = &mut acc else {
+            acc = Some((call, vec![gene.label()]));
+            continue;
+        };
+        let mut m = meet(a, &call, false);
+        if m.is_empty() {
+            let by_species = meet(a, &call, true);
+            let disagreement = format!(
+                "{}: {} ({}) and {} ({}) disagree",
+                unit.label,
+                from.join(" + "),
+                call_name(a),
+                gene.label(),
+                call_name(&call)
+            );
+            if by_species.is_empty() {
+                result.discordant = true;
+                result.flags.push(disagreement);
+                continue;
+            }
+            result.flags.push(format!(
+                "{disagreement} on the subspecies; reported at species level"
+            ));
+            m = by_species;
+        }
+        *a = m;
+        from.push(gene.label());
+    }
+    if let (Some((call, _)), Some(call_16s)) = (&acc, call_16s)
+        && meet(call, call_16s, false).is_empty()
+    {
+        result.notes.push(format!(
+            "{}: 16S alone named {}; the refining gene names the species within its group",
+            unit.label,
+            call_name(call_16s)
+        ));
+    }
+    if !result.discordant {
+        result.call = acc.map(|(call, _)| call);
+    }
+    result
+}
+
+/// Identification status of a sample.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum SampleStatus {
+    /// One identification: the culture reads agree (or there is only direct detection).
+    Identified,
+    /// Reads contradict each other: a mixed culture, several cultures, contamination or a
+    /// failed read. Never resolved by the app.
+    Discordant,
+    /// No read gives a call.
+    NoCall,
+}
+
+impl SampleStatus {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Identified => "identified",
+            Self::Discordant => "discordant",
+            Self::NoCall => "no call",
+        }
+    }
+}
+
+/// The combined result of every read of one sample.
+#[derive(Clone, Debug)]
+pub struct SampleSummary {
+    pub sample_id: String,
+    pub status: SampleStatus,
+    /// Only for [`SampleStatus::Identified`].
+    pub identification: Option<String>,
+    /// "subspecies", "species", "complex", "genus" or "several genera".
+    pub level: Option<&'static str>,
+    /// One line per culture unit: label, genes and call.
+    pub cultures: Vec<String>,
+    /// One line per direct-detection unit.
+    pub direct: Vec<String>,
+    /// What needs a look before reporting.
+    pub flags: Vec<String>,
+    /// Next steps of the algorithm that have no read yet.
+    pub pending: Vec<String>,
+    pub notes: Vec<String>,
+    /// Reads of a known gene.
+    pub reads: usize,
+    /// Of those, poor reads and reads without a species call.
+    pub reads_without_call: usize,
+    pub files: Vec<String>,
+}
+
+/// Summaries of every sample in `records`, highest sample ID first (as the report).
+pub fn summarize_samples<'a>(
+    records: impl IntoIterator<Item = &'a SampleSusceptibilityRecord>,
+) -> Vec<SampleSummary> {
+    let mut by_sample: BTreeMap<&str, Vec<&SampleSusceptibilityRecord>> = BTreeMap::new();
+    for record in records {
+        by_sample
+            .entry(record.sample_id.as_str())
+            .or_default()
+            .push(record);
+    }
+    by_sample
+        .into_iter()
+        .rev()
+        .map(|(sample_id, records)| summarize_sample(sample_id, &records))
+        .collect()
+}
+
+/// Summaries of the samples the report lists ([`SampleSusceptibilityRecord::is_listed`], within
+/// `report_max_age_days`), each from all of its records.
+pub fn summaries_for_report(
+    records: &[SampleSusceptibilityRecord],
+    report_max_age_days: u32,
+) -> Vec<SampleSummary> {
+    let now = std::time::SystemTime::now();
+    let listed: HashSet<&str> = records
+        .iter()
+        .filter(|r| r.is_listed() && within_report_age(r.file_created, report_max_age_days, now))
+        .map(|r| r.sample_id.as_str())
+        .collect();
+    summarize_samples(
+        records
+            .iter()
+            .filter(|r| listed.contains(r.sample_id.as_str())),
+    )
+}
+
+fn summarize_sample(sample_id: &str, records: &[&SampleSusceptibilityRecord]) -> SampleSummary {
+    let mut summary = SampleSummary {
+        sample_id: sample_id.to_string(),
+        status: SampleStatus::NoCall,
+        identification: None,
+        level: None,
+        cultures: Vec::new(),
+        direct: Vec::new(),
+        flags: Vec::new(),
+        pending: Vec::new(),
+        notes: Vec::new(),
+        reads: 0,
+        reads_without_call: 0,
+        files: Vec::new(),
+    };
+
+    // Reads with a call, by unit and gene: the culture unit holds the culture reads, untagged
+    // 16S reads and the refining genes; the direct unit the direct-detection reads.
+    type ByGene<'r> = BTreeMap<usize, Vec<(&'r SampleSusceptibilityRecord, Call)>>;
+    let mut culture: ByGene = BTreeMap::new();
+    let mut direct: ByGene = BTreeMap::new();
+    let mut genes_called: HashSet<Ab1Gene> = HashSet::new();
+    for &record in records {
+        let Some(gene) = gene_of(record) else {
+            continue;
+        };
+        summary.reads += 1;
+        summary.files.push(record.file_name.clone());
+        let Some(call) = read_call(record, gene) else {
+            summary.reads_without_call += 1;
+            continue;
+        };
+        genes_called.insert(gene);
+        let unit = match ab1_origin(&record.file_name).0 {
+            Ab1Origin::Direct => &mut direct,
+            Ab1Origin::Culture | Ab1Origin::Untagged => &mut culture,
+        };
+        unit.entry(gene_index(gene))
+            .or_default()
+            .push((record, call));
+    }
+    summary.files.sort();
+
+    // A non-mycobacterial culture read next to mycobacterial ones.
+    let culture_reads: Vec<&(&SampleSusceptibilityRecord, Call)> =
+        culture.values().flatten().collect();
+    if culture_reads
+        .iter()
+        .any(|(_, c)| c.iter().all(Taxon::is_mycobacterial))
+    {
+        for (record, call) in &culture_reads {
+            if call.iter().all(|t| !t.is_mycobacterial()) {
+                summary.flags.push(format!(
+                    "{}: {} is not mycobacterial, possibly a contaminant",
+                    record.file_name,
+                    call_name(call)
+                ));
+            }
+        }
+    }
+
+    let unit = |label: &str, kind, genes: &ByGene| Unit {
+        label: label.to_string(),
+        kind,
+        genes: genes
+            .iter()
+            .map(|(&i, reads)| (Ab1Gene::ALL[i], combine_reads(reads)))
+            .collect(),
+    };
+    let culture =
+        (!culture.is_empty()).then(|| resolve_unit(&unit("culture", UnitKind::Culture, &culture)));
+    let direct =
+        (!direct.is_empty()).then(|| resolve_unit(&unit("direct", UnitKind::Direct, &direct)));
+    for r in culture.iter().chain(&direct) {
+        summary.flags.extend(r.flags.iter().cloned());
+        summary.notes.extend(r.notes.iter().cloned());
+        match r.kind {
+            UnitKind::Culture => summary.cultures.push(r.describe()),
+            UnitKind::Direct => summary.direct.push(r.describe()),
+        }
+    }
+
+    let from_culture = culture
+        .as_ref()
+        .is_some_and(|r| r.call.is_some() || r.discordant);
+    let primary = if from_culture {
+        culture.as_ref()
+    } else {
+        if direct.as_ref().is_some_and(|r| r.call.is_some()) {
+            summary
+                .notes
+                .push("direct detection only: no culture read with a call".to_string());
+        }
+        direct.as_ref()
+    };
+    let Some(primary) = primary else {
+        return summary;
+    };
+    if primary.discordant {
+        summary.status = SampleStatus::Discordant;
+    } else if let Some(call) = &primary.call {
+        summary.status = SampleStatus::Identified;
+        summary.identification = Some(call_name(call));
+        summary.level = Some(call_level(call));
+    }
+
+    // Direct detection against the culture.
+    if from_culture
+        && let (Some(culture_call), Some(direct)) =
+            (culture.as_ref().and_then(|r| r.call.as_ref()), &direct)
+        && let Some(direct_call) = &direct.call
+        && meet(culture_call, direct_call, true).is_empty()
+    {
+        summary.flags.push(format!(
+            "direct detection ({}) differs from the culture ({})",
+            call_name(direct_call),
+            call_name(culture_call)
+        ));
+    }
+
+    if let Some(call) = &primary.call
+        && call
+            .iter()
+            .any(|t| t.species.as_deref() == Some(GENUS_CONTROL_SPECIES))
+    {
+        summary.flags.push(format!(
+            "{} is the Genus+ control strain of the LightCycler run: rule out a control \
+             contamination",
+            call_name(call)
+        ));
+    }
+
+    if summary.status == SampleStatus::Identified
+        && let Some(call) = &primary.call
+    {
+        summary.pending = pending_steps(&summary, call, &genes_called);
+    }
+    summary
+}
+
+/// The algorithm's next step for an identification that lacks its refining read.
+fn pending_steps(
+    summary: &SampleSummary,
+    call: &[Taxon],
+    called: &HashSet<Ab1Gene>,
+) -> Vec<String> {
+    let group = |species: &str| species_group(species);
+    let in_group = |species: &str| {
+        group(species).is_some_and(|label| call.iter().all(|t| t.group() == Some(label)))
+    };
+    let has = |gene| called.contains(&gene);
+    let is_complex_level = summary.level == Some("complex");
+    let mut steps = Vec::new();
+    if in_group("Mycobacterium abscessus") {
+        if !has(Ab1Gene::RpoB(RpoBRegion::Ntm)) {
+            steps.push("rpoB sequencing".to_string());
+        }
+        let abscessus = call
+            .iter()
+            .all(|t| t.species.as_deref() == Some("Mycobacterium abscessus"));
+        if (is_complex_level || abscessus) && !has(Ab1Gene::Erm41) {
+            steps.push("erm(41) sequencing (with rpoB)".to_string());
+        }
+    }
+    if in_group("Mycobacterium fortuitum")
+        && is_complex_level
+        && !has(Ab1Gene::RpoB(RpoBRegion::Ntm))
+    {
+        steps.push("rpoB sequencing".to_string());
+    }
+    if in_group("Mycobacterium kansasii") && !has(Ab1Gene::Hsp65) {
+        steps.push("hsp65 sequencing + photochromogenicity".to_string());
+    }
+    if in_group("Mycobacterium marinum") && !has(Ab1Gene::Rrs3End) {
+        steps.push("16S 3' end sequencing + photochromogenicity".to_string());
+    }
+    if in_group("Mycobacterium tuberculosis") && is_complex_level && !has(Ab1Gene::PncA) {
+        steps.push("differentiation (GenoType MTBC)".to_string());
+    }
+    steps
+}
+
+/// The columns of [`write_sample_summary_csv`].
+const CSV_HEADER: [&str; 12] = [
+    "sample_id",
+    "status",
+    "identification",
+    "level",
+    "cultures",
+    "direct_detection",
+    "flags",
+    "pending",
+    "notes",
+    "reads",
+    "reads_without_call",
+    "files",
+];
+
+/// Writes one row per sample ([`summaries_for_report`]) to `path`.
+pub fn write_sample_summary_csv(
+    summaries: &[SampleSummary],
+    path: &Path,
+) -> Result<(), Box<dyn std::error::Error>> {
+    let mut wtr = csv::Writer::from_writer(Vec::new());
+    wtr.write_record(CSV_HEADER)?;
+    for s in summaries {
+        wtr.write_record([
+            s.sample_id.as_str(),
+            s.status.as_str(),
+            s.identification.as_deref().unwrap_or(""),
+            s.level.unwrap_or(""),
+            &s.cultures.join(" | "),
+            &s.direct.join(" | "),
+            &s.flags.join(" | "),
+            &s.pending.join(" | "),
+            &s.notes.join(" | "),
+            &s.reads.to_string(),
+            &s.reads_without_call.to_string(),
+            &s.files.join(" | "),
+        ])?;
+    }
+    let bytes = wtr.into_inner()?;
+    super::batch::write_file_atomic(path, &bytes)?;
+    Ok(())
+}
+
+// ── PDF ──────────────────────────────────────────────────────────────────────
+
+const PAGE_W: f32 = 297.0;
+const PAGE_H: f32 = 210.0;
+const MARGIN_L: f32 = 10.0;
+const MARGIN_B: f32 = 12.0;
+const MARGIN_T: f32 = 8.0;
+const ROW_H: f32 = 5.5;
+const LINE_H: f32 = 3.5;
+const TABLE_W: f32 = 277.0;
+const COL_X: [f32; 5] = [0.0, 22.0, 42.0, 102.0, 182.0];
+const COL_CHARS: [usize; 5] = [14, 13, 41, 55, 66];
+const COL_HEADERS: [&str; 5] = [
+    "Sample",
+    "Status",
+    "Identification",
+    "Cultures / direct detection",
+    "Flags / next steps",
+];
+/// The "Status" column, the first one drawn red in a flagged row.
+const FIRST_HIGHLIGHT_COL: usize = 1;
+
+/// The cells of a sample's PDF row.
+fn pdf_cells(s: &SampleSummary) -> [String; 5] {
+    let identification = match (&s.identification, s.level) {
+        (Some(id), Some(level)) => format!("{id} ({level})"),
+        (Some(id), None) => id.clone(),
+        (None, _) => String::new(),
+    };
+    let mut units: Vec<String> = s.cultures.clone();
+    units.extend(s.direct.iter().map(|d| format!("direct {d}")));
+    if s.reads_without_call > 0 {
+        units.push(format!(
+            "{} of {} reads without call",
+            s.reads_without_call, s.reads
+        ));
+    }
+    let mut flags: Vec<String> = s.flags.iter().map(|f| format!("(!) {f}")).collect();
+    flags.extend(s.pending.iter().map(|p| format!("next: {p}")));
+    flags.extend(s.notes.iter().cloned());
+    [
+        s.sample_id.clone(),
+        s.status.as_str().to_string(),
+        identification,
+        units.join(" / "),
+        flags.join(" / "),
+    ]
+}
+
+/// A landscape A4 PDF with one row per sample, flagged rows in red.
+pub fn build_sample_summary_pdf(summaries: &[SampleSummary], title: &str) -> Vec<u8> {
+    use printpdf::{BuiltinFont, Color, Greyscale, Line, Mm, PdfDocument, Point, Rgb};
+
+    let (doc, page1, layer1) = PdfDocument::new(title, Mm(PAGE_W), Mm(PAGE_H), "Layer 1");
+    let font = doc.add_builtin_font(BuiltinFont::Helvetica).unwrap();
+    let font_bold = doc.add_builtin_font(BuiltinFont::HelveticaBold).unwrap();
+    let mut layer = doc.get_page(page1).get_layer(layer1);
+    let mut layer_n = 2usize;
+
+    let hline = |layer: &printpdf::PdfLayerReference, y: f32| {
+        layer.set_outline_color(Color::Greyscale(Greyscale::new(0.5, None)));
+        layer.set_outline_thickness(0.3_f32);
+        layer.add_line(Line::from_iter(vec![
+            (Point::new(Mm(MARGIN_L), Mm(y)), false),
+            (Point::new(Mm(MARGIN_L + TABLE_W), Mm(y)), false),
+        ]));
+    };
+    let write_row = |layer: &printpdf::PdfLayerReference,
+                     font: &printpdf::IndirectFontRef,
+                     size: f32,
+                     y: f32,
+                     cells: &[&str],
+                     highlight: Option<&printpdf::IndirectFontRef>| {
+        for (i, text) in cells.iter().enumerate() {
+            let font = match highlight {
+                Some(bold) if i >= FIRST_HIGHLIGHT_COL => {
+                    layer.set_fill_color(Color::Rgb(Rgb::new(0.8, 0.0, 0.0, None)));
+                    bold
+                }
+                _ => font,
+            };
+            layer.use_text(
+                super::alignment_pdf::canvas::pdf_text(text),
+                size,
+                Mm(MARGIN_L + COL_X[i]),
+                Mm(y),
+                font,
+            );
+        }
+        if highlight.is_some() {
+            layer.set_fill_color(Color::Greyscale(Greyscale::new(0.0, None)));
+        }
+    };
+    let header = |layer: &printpdf::PdfLayerReference, y: f32| {
+        hline(layer, y + 4.0);
+        write_row(layer, &font_bold, 7.5, y, &COL_HEADERS, None);
+        hline(layer, y + 4.0 - ROW_H);
+    };
+
+    let title_y = PAGE_H - MARGIN_T - 2.0;
+    layer.use_text(
+        format!(
+            "{title}  -  {}  ({} samples)",
+            super::pdf_current_date(),
+            summaries.len()
+        ),
+        10.0,
+        Mm(MARGIN_L),
+        Mm(title_y),
+        &font_bold,
+    );
+    let mut y = title_y - ROW_H * 1.5;
+    header(&layer, y);
+    y -= ROW_H;
+    let page_first_row_y = PAGE_H - MARGIN_T - ROW_H * 2.5;
+
+    for s in summaries {
+        let texts = pdf_cells(s);
+        let columns: Vec<Vec<String>> = texts
+            .iter()
+            .zip(COL_CHARS)
+            .map(|(t, chars)| super::pdf_wrap(t, chars))
+            .collect();
+        let line_count = columns.iter().map(Vec::len).max().unwrap_or(0).max(1);
+        let extra_h = (line_count - 1) as f32 * LINE_H;
+        let keep_together = page_first_row_y - extra_h >= MARGIN_B;
+        let highlight =
+            (s.status != SampleStatus::Identified || !s.flags.is_empty()).then_some(&font_bold);
+        for i in 0..line_count {
+            let needed_h = if i == 0 && keep_together {
+                extra_h
+            } else {
+                0.0
+            };
+            if y - needed_h < MARGIN_B {
+                let (page, new_layer) =
+                    doc.add_page(Mm(PAGE_W), Mm(PAGE_H), format!("Layer {layer_n}"));
+                layer_n += 1;
+                layer = doc.get_page(page).get_layer(new_layer);
+                y = PAGE_H - MARGIN_T - ROW_H * 1.5;
+                header(&layer, y);
+                y -= ROW_H;
+            }
+            let cells: Vec<&str> = columns
+                .iter()
+                .map(|lines| lines.get(i).map_or("", String::as_str))
+                .collect();
+            write_row(&layer, &font, 7.0, y, &cells, highlight);
+            if i + 1 < line_count {
+                y -= LINE_H;
+            }
+        }
+        y -= ROW_H;
+        hline(&layer, y + 4.0);
+    }
+    doc.save_to_bytes().unwrap_or_default()
+}
+
+/// Writes the summary CSV and PDF next to the report CSV `report_csv`
+/// (`ab1_susceptibility_report<suffix>.csv` → `ab1_sample_summary<suffix>.csv/.pdf`).
+pub fn write_sample_summary_files(
+    records: &[SampleSusceptibilityRecord],
+    report_max_age_days: u32,
+    csv_path: &Path,
+    pdf_path: &Path,
+) {
+    let summaries = summaries_for_report(records, report_max_age_days);
+    if let Err(e) = write_sample_summary_csv(&summaries, csv_path) {
+        log::warn!("sample summary CSV write failed: {e}");
+    }
+    let pdf = build_sample_summary_pdf(&summaries, "AB1 Sample Identification");
+    if let Err(e) = super::batch::write_file_atomic(pdf_path, &pdf) {
+        log::warn!("sample summary PDF write failed: {e}");
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::path::PathBuf;
+
+    use super::*;
+    use crate::sequencing::SusceptibilityCalls;
+    use crate::sequencing::ab1_filename::parse_ab1_filename;
+    use crate::sequencing::batch::ANALYSIS_VERSION;
+
+    fn rec(file_name: &str, species: &str) -> SampleSusceptibilityRecord {
+        let (sample_id, gene) = parse_ab1_filename(file_name);
+        SampleSusceptibilityRecord {
+            sample_id,
+            gene: gene.map(|g| g.label().to_string()),
+            file_name: file_name.to_string(),
+            file_path: PathBuf::from(file_name),
+            file_created: None,
+            susceptibility_calls: SusceptibilityCalls::default(),
+            species: (!species.is_empty()).then(|| species.to_string()),
+            identity: Some(99.0),
+            species_gtdb: None,
+            identity_gtdb: None,
+            is_susceptible: None,
+            seq_id_hits: Vec::new(),
+            analysis_version: ANALYSIS_VERSION,
+            poor_read: None,
+        }
+    }
+
+    fn one(records: &[SampleSusceptibilityRecord]) -> SampleSummary {
+        let mut s = summarize_samples(records);
+        assert_eq!(s.len(), 1);
+        s.remove(0)
+    }
+
+    #[test]
+    fn parses_calls() {
+        let c = parse_call("Mycobacterium gastri/kansasii").unwrap();
+        assert_eq!(c.len(), 2);
+        assert_eq!(call_name(&c), "Mycobacterium gastri/kansasii");
+        let c = parse_call("M. chelonae/abscessus complex").unwrap();
+        assert!(c.len() > 2, "{c:?}");
+        assert_eq!(call_name(&c), "M. chelonae/abscessus complex");
+        let c = parse_call("M. abscessus subsp. massiliense").unwrap();
+        assert_eq!(c[0].subspecies.as_deref(), Some("massiliense"));
+        let c = parse_call("Mycolicibacterium porcinum").unwrap();
+        assert_eq!(call_name(&c), "Mycobacterium porcinum");
+        let c = parse_call("Mycobacterium intracellulare subsp. chimaera").unwrap();
+        assert_eq!(
+            c[0].species.as_deref(),
+            Some("Mycobacterium intracellulare")
+        );
+        assert_eq!(
+            call_name(&c),
+            "Mycobacterium intracellulare subsp. chimaera"
+        );
+        assert_eq!(
+            call_name(&parse_call("Corynebacterium sp.").unwrap()),
+            "Corynebacterium sp."
+        );
+        assert!(parse_call(NO_SPECIES_MATCH).is_none());
+        assert!(parse_call("not diagnostic (top: M. marinum)").is_none());
+    }
+
+    #[test]
+    fn refining_gene_names_the_species_in_the_16s_group() {
+        // 2026340627: 16S fortuitum complex + rpoB porcinum.
+        let s = one(&[
+            rec("2026340627 TB LC1_Mbak14.ab1", "M. fortuitum complex"),
+            rec(
+                "2026340627 rpoB_rpoB-2573f.ab1",
+                "Mycolicibacterium porcinum",
+            ),
+        ]);
+        assert_eq!(s.status, SampleStatus::Identified, "{s:?}");
+        assert_eq!(s.identification.as_deref(), Some("Mycobacterium porcinum"));
+        assert!(s.flags.is_empty(), "{s:?}");
+        // 2026500761: 16S kansasii complex + hsp65 kansasii.
+        let s = one(&[
+            rec("2026500761 LC2_Mbak14.ab1", "M. kansasii complex"),
+            rec("2026500761 65KDa_Tb-11.ab1", "Mycobacterium kansasii"),
+        ]);
+        assert_eq!(s.identification.as_deref(), Some("Mycobacterium kansasii"));
+        assert_eq!(s.level, Some("species"));
+    }
+
+    #[test]
+    fn erm41_and_rpob_subspecies_discrepancy() {
+        // 2026500765: erm(41) massiliense (alignment), rpoB abscessus.
+        let s = one(&[
+            rec("2026500765 LC5_Mbak14.ab1", "M. chelonae/abscessus complex"),
+            rec(
+                "2026500765 erm_erm41f2.ab1",
+                "M. abscessus subsp. massiliense",
+            ),
+            rec(
+                "2026500765 erm_erm41r2.ab1",
+                "M. abscessus subsp. massiliense",
+            ),
+            rec(
+                "2026500765 rpoB_rpoB-2573f.ab1",
+                "M. abscessus subsp. abscessus",
+            ),
+        ]);
+        assert_eq!(s.status, SampleStatus::Identified, "{s:?}");
+        assert_eq!(s.identification.as_deref(), Some("Mycobacterium abscessus"));
+        assert!(s.flags.iter().any(|f| f.contains("subspecies")), "{s:?}");
+        // 2026500751: all agree.
+        let s = one(&[
+            rec("2026500751 LC2_Mbak14.ab1", "M. chelonae/abscessus complex"),
+            rec(
+                "2026500751 erm fw_erm41f2.ab1",
+                "M. abscessus subsp. abscessus",
+            ),
+            rec(
+                "2026500751 rpoB_rpoB-2573f.ab1",
+                "M. abscessus subsp. abscessus",
+            ),
+        ]);
+        assert_eq!(
+            s.identification.as_deref(),
+            Some("Mycobacterium abscessus subsp. abscessus")
+        );
+        assert!(s.flags.is_empty() && s.pending.is_empty(), "{s:?}");
+    }
+
+    #[test]
+    fn culture_reads_that_disagree_are_discordant() {
+        // 2026340211: LC1 M. avium, LC2 kansasii complex.
+        let s = one(&[
+            rec("2026340211 TB LC2_Mbak14.ab1", "M. kansasii complex"),
+            rec("2026340211 TB LC1_Mbak14.ab1", "Mycobacterium avium"),
+        ]);
+        assert_eq!(s.status, SampleStatus::Discordant, "{s:?}");
+        assert!(s.identification.is_none());
+        assert!(s.flags.iter().any(|f| f.contains("mixed culture")), "{s:?}");
+        // Cultures that agree, one more specific than the other.
+        let s = one(&[
+            rec("2026341441 LC5_Mbak14.ab1", "Mycobacterium avium"),
+            rec("2026341441 LC1_Mbak14.ab1", "M. avium complex (MAC)"),
+        ]);
+        assert_eq!(s.identification.as_deref(), Some("Mycobacterium avium"));
+    }
+
+    #[test]
+    fn direct_detection_is_only_flagged() {
+        // 2026341284: LC1 chimaera, MTB Corynebacterium.
+        let s = one(&[
+            rec("2026341284 MTB_Mbak14.ab1", "Corynebacterium sp."),
+            rec(
+                "2026341284 LC1_Mbak14.ab1",
+                "Mycobacterium intracellulare subsp. chimaera",
+            ),
+        ]);
+        assert_eq!(s.status, SampleStatus::Identified, "{s:?}");
+        assert_eq!(
+            s.identification.as_deref(),
+            Some("Mycobacterium intracellulare subsp. chimaera")
+        );
+        assert!(
+            s.flags.iter().any(|f| f.contains("direct detection")),
+            "{s:?}"
+        );
+        // Direct detection alone identifies, with a note.
+        let s = one(&[
+            rec("2026341305 MTB_Mbak14.ab1", "Corynebacterium sp."),
+            rec("2026341305 MTB_Mbak14_rep1.ab1", "Corynebacterium sp."),
+        ]);
+        assert_eq!(s.identification.as_deref(), Some("Corynebacterium sp."));
+        assert!(s.notes.iter().any(|n| n.contains("direct detection only")));
+    }
+
+    #[test]
+    fn same_gene_reads_that_disagree_are_discordant() {
+        let s = one(&[
+            rec("2026000001 LC1_Mbak14.ab1", "Mycobacterium avium"),
+            rec("2026000001 LC1_Mbak14_rep1.ab1", "M. kansasii complex"),
+        ]);
+        assert_eq!(s.status, SampleStatus::Discordant, "{s:?}");
+        assert!(s.identification.is_none());
+    }
+
+    #[test]
+    fn rpob_that_contradicts_16s_is_discordant() {
+        let s = one(&[
+            rec("2026000002 LC1_Mbak14.ab1", "M. avium complex (MAC)"),
+            rec(
+                "2026000002 rpoB_rpoB-2573f.ab1",
+                "M. abscessus subsp. abscessus",
+            ),
+        ]);
+        assert_eq!(s.status, SampleStatus::Discordant, "{s:?}");
+        assert!(
+            s.flags
+                .iter()
+                .any(|f| f.contains("16S") && f.contains("rpoB")),
+            "{s:?}"
+        );
+    }
+
+    #[test]
+    fn pending_steps_follow_the_algorithm() {
+        let s = one(&[rec(
+            "2026000003 LC1_Mbak14.ab1",
+            "M. chelonae/abscessus complex",
+        )]);
+        assert!(s.pending.iter().any(|p| p.starts_with("rpoB")), "{s:?}");
+        assert!(s.pending.iter().any(|p| p.starts_with("erm(41)")), "{s:?}");
+        let s = one(&[rec("2026000004 LC1_Mbak14.ab1", "M. kansasii complex")]);
+        assert!(s.pending.iter().any(|p| p.starts_with("hsp65")), "{s:?}");
+        let s = one(&[rec(
+            "2026000005 LC1_Mbak14.ab1",
+            "M. marinum/ulcerans group",
+        )]);
+        assert!(s.pending.iter().any(|p| p.contains("3' end")), "{s:?}");
+    }
+
+    #[test]
+    fn poor_and_uncalled_reads_are_counted() {
+        let mut poor = rec("2026341163 LC3_Mbak14.ab1", "");
+        poor.poor_read = Some(crate::sequencing::PoorRead::LowQuality { mean: 12.0 });
+        let s = one(&[
+            poor,
+            rec("2026341163 LC5_Mbak14.ab1", "Mycobacterium canariasense"),
+            rec("2026341163 LC4_Mbak14.ab1", "Mycobacterium canariasense"),
+        ]);
+        assert_eq!(s.reads, 3);
+        assert_eq!(s.reads_without_call, 1);
+        assert_eq!(
+            s.identification.as_deref(),
+            Some("Mycobacterium canariasense")
+        );
+    }
+
+    #[test]
+    fn pdf_and_csv_are_written() {
+        let records = [
+            rec("2026340211 TB LC2_Mbak14.ab1", "M. kansasii complex"),
+            rec("2026340211 TB LC1_Mbak14.ab1", "Mycobacterium avium"),
+        ];
+        let summaries = summarize_samples(&records);
+        let pdf = build_sample_summary_pdf(&summaries, "test");
+        assert!(pdf.starts_with(b"%PDF"));
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("s.csv");
+        write_sample_summary_csv(&summaries, &path).unwrap();
+        let text = std::fs::read_to_string(&path).unwrap();
+        assert!(text.contains("2026340211,discordant"), "{text}");
+    }
+}

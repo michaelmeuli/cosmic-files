@@ -7719,6 +7719,12 @@ impl Application for App {
                 } else {
                     log::info!("PDF report → {}", pdf_path.display());
                 }
+                crate::sequencing::sample_summary::write_sample_summary_files(
+                    &records,
+                    self.config.tb_config.report_max_age_days,
+                    &out_path.with_file_name("ab1_sample_summary.csv"),
+                    &pdf_path.with_file_name("ab1_sample_summary.pdf"),
+                );
 
                 // New files still unsent from an earlier scan go out now, before this scan's
                 // new files would replace them.
@@ -7886,6 +7892,12 @@ impl Application for App {
                 } else {
                     log::info!("PDF report → {}", pdf_path_2.display());
                 }
+                crate::sequencing::sample_summary::write_sample_summary_files(
+                    &records,
+                    self.config.tb_config.report_max_age_days_2,
+                    &out_path.with_file_name("ab1_sample_summary_2.csv"),
+                    &pdf_path_2.with_file_name("ab1_sample_summary_2.pdf"),
+                );
 
                 self.report_outbox.second =
                     Some(crate::sequencing::report_outbox::ScanReport { pdf: pdf_bytes });
