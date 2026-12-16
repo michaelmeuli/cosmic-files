@@ -17,9 +17,11 @@ use super::rrs_mtb::is_mtbc;
 use super::tb_data::confidence_rank;
 use super::{
     GappedAlignment, REF_AMPLICON_PNCA, REF_PNCA, RefPool, RefSource, ResistanceEvidence, SeqIdHit,
-    align_to_ref, base_at_ref_pos, iupac_bases, mixed_resistance_warning, parse_multi_fasta,
+    align_to_ref, base_at_ref_pos, iupac_bases, mixed_resistance_warning_in, parse_multi_fasta,
     ref_pool, reverse_complement, trim_alignment_ends,
 };
+use crate::fl_in;
+use crate::localize::Lang;
 use regex::Regex;
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet};
@@ -643,7 +645,7 @@ impl PncaSnpCall {
 
     /// This call's part in a resistant verdict, if any: [`ResistanceEvidence::Mixed`] when it
     /// is a mixed call whose alleles (wild type included) aren't all resistant ones.
-    fn resistance_evidence(&self) -> Option<ResistanceEvidence> {
+    fn resistance_evidence(&self, lang: Lang) -> Option<ResistanceEvidence> {
         if !matches!(self.evidence(), Some(PncaEvidence::Catalogued(rank)) if rank < 2) {
             return None;
         }
@@ -666,7 +668,7 @@ impl PncaSnpCall {
                 .is_some_and(|(_, conf)| confidence_rank(conf) < 2)
         };
         Some(if self.is_mixed() && !alleles.iter().all(resistant) {
-            ResistanceEvidence::Mixed(format!("{} {}", self.site_label(), self.call_tag()))
+            ResistanceEvidence::Mixed(format!("{} {}", self.site_label(), self.call_tag_in(lang)))
         } else {
             ResistanceEvidence::Clear
         })
@@ -702,6 +704,24 @@ impl PncaSnpCall {
     /// the catalogue also names the matched row; any other says whether it shifts the reading
     /// frame.
     pub fn call_tag(&self) -> String {
+        self.call_tag_in(Lang::english())
+    }
+
+    /// `true` when [`Self::call_tag`] isn't empty: an indel, an unresolved base or codon, or
+    /// a base or amino acid other than wild type.
+    pub fn has_tag(&self) -> bool {
+        match &self.kind {
+            PncaCallKind::Indel { .. } => true,
+            PncaCallKind::Nucleotide {
+                query_base: None, ..
+            }
+            | PncaCallKind::Codon { query_aa: None, .. } => false,
+            _ => self.is_unresolved() || self.non_wt_alleles().is_some_and(|a| !a.is_empty()),
+        }
+    }
+
+    /// [`Self::call_tag`] in `lang`.
+    pub fn call_tag_in(&self, lang: Lang) -> String {
         if let PncaCallKind::Indel {
             deletion,
             bases,
@@ -711,7 +731,8 @@ impl PncaSnpCall {
             if let Some(name) = catalogue
                 && let Some((drugs, confidence)) = self.resistance_alts.get(name)
             {
-                return format!("({}, {}, catalogue {name})", drugs.join(", "), confidence);
+                let catalogue = fl_in!(lang, "call-catalogue", name = name.as_str());
+                return format!("({}, {}, {catalogue})", drugs.join(", "), confidence);
             }
             // The first coding base (`c.1`) follows the upstream flank. A deletion is
             // coding when any deleted base is; an insertion when it lies after `c.1`.
@@ -721,14 +742,13 @@ impl PncaSnpCall {
             } else {
                 self.ref_pos > flank
             };
-            let tag = if !coding {
-                "promoter indel (not assessed)"
+            return if !coding {
+                fl_in!(lang, "call-promoter-indel")
             } else if bases.len() % 3 == 0 {
-                "in-frame indel (not assessed)"
+                fl_in!(lang, "call-inframe-indel")
             } else {
-                "frameshift (check read)"
+                fl_in!(lang, "call-frameshift")
             };
-            return tag.to_string();
         }
         let observed = match &self.kind {
             PncaCallKind::Nucleotide {
@@ -742,8 +762,8 @@ impl PncaSnpCall {
         };
         if self.is_unresolved() {
             return match self.kind {
-                PncaCallKind::Codon { .. } => "unresolved codon (check read)".to_string(),
-                _ => format!("{observed} (unresolved base, check read)"),
+                PncaCallKind::Codon { .. } => fl_in!(lang, "call-unresolved-codon"),
+                _ => format!("{observed} ({})", fl_in!(lang, "call-unresolved-base")),
             };
         }
         let Some(alleles) = self.non_wt_alleles() else {
@@ -765,19 +785,19 @@ impl PncaSnpCall {
                         .iter()
                         .map(|&x| (x as char).to_string())
                         .collect();
-                    format!("mixed {}", bases.join("/"))
+                    fl_in!(lang, "call-mixed-bases", bases = bases.join("/"))
                 }
-                _ => "mixed".to_string(),
+                _ => fl_in!(lang, "call-mixed"),
             };
             return format!(
                 "{observed} ({mixed}; {})",
-                catalogued.unwrap_or_else(|| "untested".to_string())
+                catalogued.unwrap_or_else(|| fl_in!(lang, "call-untested"))
             );
         }
         match catalogued {
             Some(c) => format!("({c})"),
-            None if observed == "*" => "premature stop (check read)".to_string(),
-            None => format!("{observed} (mutation, untested)"),
+            None if observed == "*" => fl_in!(lang, "call-premature-stop"),
+            None => format!("{observed} ({})", fl_in!(lang, "call-mutation-untested")),
         }
     }
 
@@ -845,10 +865,16 @@ pub struct PncaSusceptibilityCalls {
 impl PncaSusceptibilityCalls {
     /// Warns when the resistant verdict rests only on mixed calls.
     pub fn warning(&self) -> Option<String> {
-        mixed_resistance_warning(
+        self.warning_in(Lang::english())
+    }
+
+    /// [`Self::warning`] in `lang`.
+    pub fn warning_in(&self, lang: Lang) -> Option<String> {
+        mixed_resistance_warning_in(
             self.snp_calls
                 .iter()
-                .filter_map(PncaSnpCall::resistance_evidence),
+                .filter_map(|c| c.resistance_evidence(lang)),
+            lang,
         )
     }
 

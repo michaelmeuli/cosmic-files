@@ -678,3 +678,65 @@ seq-no-catalogued-sites = Keine Katalogstellen abgedeckt.
 seq-all-wild-type = Alle gelesenen Stellen sind Wildtyp; keine weitere Änderung gefunden.
 seq-pza-susceptible = Voraussichtlich empfindlich auf Pyrazinamid.
 seq-pza-resistant = Voraussichtlich Pyrazinamidresistenz.
+
+## Befunde, Aussagen und Warnungen der Genmodule (Vorschau und PDFs; das CSV bleibt englisch)
+call-poor-no-basecalls = keine Basecalls
+call-poor-no-q20 = kein Teil des Reads erreicht Phred 20
+call-poor-too-short = {$length} bp nach dem Qualitätstrimmen (Minimum {$minimum})
+call-poor-low-quality = mittlere Qualität {$quality} (Minimum {$minimum})
+call-poor-read-warning = SCHLECHTER READ: {$reason}.
+call-no-species-match = kein Treffer >= {$minimum} %
+call-no-species-span = kein Alignment >= {$minimum} bp
+call-undetermined = unbestimmt
+call-position-undetermined = Position {$position} unbestimmt
+call-erm41-position-mixed-t = Position 28 gemischt, enthält T
+call-rrl-position-wt = A2058/A2059 Wildtyp
+call-rrl-position-mutation = Mutation 2058/2059
+call-rrl-position-undetermined = 2058/2059 unbestimmt
+call-rrl-position-mixed = Mutation 2058/2059 (gemischter Basecall)
+call-in-primer = {$labels}: im Primer, nicht prüfbar
+call-lof = {$label}: Funktionsverlust
+call-other-in-codon = andere Änderung im Codon, nicht {$label}
+call-catalogue = Katalog {$name}
+call-promoter-indel = Promotor-Indel (nicht beurteilt)
+call-inframe-indel = In-frame-Indel (nicht beurteilt)
+call-inframe-rrdr-indel = In-frame-RRDR-Indel
+call-frameshift = Leserasterverschiebung (Read prüfen)
+call-unresolved-codon = unklares Codon (Read prüfen)
+call-unresolved-base = unklare Base, Read prüfen
+call-stop-codon = Stopcodon (Read prüfen)
+call-premature-stop = vorzeitiges Stopcodon (Read prüfen)
+call-mixed = gemischt
+call-mixed-bases = gemischt {$bases}
+call-mixed-untested = gemischt, nicht geprüft
+call-untested = nicht geprüft
+call-mutation-untested = Mutation, nicht geprüft
+call-rrdr-rule = RRDR-Regel
+call-interim = {$drug} (interim)
+call-uncertain = unklare Bedeutung
+call-protocol = Protokoll {$protocol}
+call-double-half = Teil einer Doppelmutation in Protokoll {$protocol}
+call-double-mutation = Protokoll {$protocol}, Doppelmutation
+call-not-validated = [Katalog für diese Spezies nicht validiert]
+call-rif-no-align = Der Read lässt sich nicht auf das rpoB-Gen von M. tuberculosis alignieren.
+call-rif-susceptible = RRDR (Codons 426-452) Wildtyp. Voraussichtlich empfindlich auf Rifampicin.
+call-rif-resistant = Voraussichtlich Rifampicinresistenz.
+call-rif-check-read = Keine Aussage zu Rifampicin: Stopcodon oder Leserasterverschiebung gefunden; Read prüfen.
+call-rif-rrdr-not-covered = Keine Aussage zu Rifampicin: Die RRDR (Codons 426-452) ist von diesem Read nicht abgedeckt.
+call-rif-codons-not-read = { $count ->
+    [one] Keine Aussage zu Rifampicin: RRDR-Codon {$codons} ist nicht gelesen (nicht abgedeckt, deletiert oder unklare Base).
+   *[other] Keine Aussage zu Rifampicin: RRDR-Codons {$codons} sind nicht gelesen (nicht abgedeckt, deletiert oder unklare Base).
+}
+call-rif-ungraded = Keine Aussage zu Rifampicin: Eine gefundene Änderung ist im WHO-Katalog nicht als Resistenz eingestuft.
+call-rrs-mtb-no-align = Der Read lässt sich nicht auf rrs von M. tuberculosis alignieren; Resistenz nicht beurteilt.
+call-rrl-mtb-no-align = Der Read lässt sich nicht auf rrl von M. tuberculosis alignieren; Resistenz nicht beurteilt.
+call-predicted-resistance = Voraussichtlich Resistenz gegen {$drugs}.
+call-lzd-resistant = Voraussichtlich Linezolidresistenz: {$findings}.
+call-not-read = {$sites} nicht gelesen (nicht abgedeckt, deletiert oder unklare Base); Resistenz nicht beurteilt.
+call-no-resistance-at = Keine Resistenzmutation an {$sites} gefunden. Keine Aussage zur Empfindlichkeit.
+call-no-catalogued-resistance-at = Keine katalogisierte Resistenzmutation an {$sites}; andere Varianten: {$others}. Keine Aussage zur Empfindlichkeit.
+call-no-resistance-listed = Keine Resistenzmutation an den aufgeführten Positionen gefunden. Keine Aussage zur Empfindlichkeit.
+call-no-catalogued-resistance-listed = Keine katalogisierte Resistenzmutation an den aufgeführten Positionen; andere Varianten: {$others}. Keine Aussage zur Empfindlichkeit.
+call-warning-mixed = WARNUNG gemischter Read: Die Resistenz beruht auf einem gemischten Basecall, der auch ein empfindliches Allel enthält ({$sites}). Chromatogramm prüfen.
+call-warning-erm41-mixed = WARNUNG gemischter Read: erm(41)-Position 28 ist ein gemischter Basecall, der T enthält (induzierbare Resistenz). Chromatogramm prüfen.
+call-warning-hidden-peak = WARNUNG möglicherweise gemischter Read: zweiter Peak {$base} an E. coli {$ecoli} auf dem Vorwärtsstrang ({$second} gegenüber gerufenem A {$called}) ist nicht im Basecall. Nicht auf S verlassen. Chromatogramm prüfen.

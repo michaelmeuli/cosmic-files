@@ -105,7 +105,7 @@ Erm41Position28  // C28 | T28 | G28 | A28 | Undetermined
 - **`LazyLock` singletons** for widget IDs (e.g., `PERMANENT_DELETE_BUTTON_ID`).
 - **`#[cfg(not(windows))]` / `#[cfg(windows)]`** gates throughout; platform-specific deps (`fork`, `uzers`, `procfs`) only on Unix.
 - Async I/O uses **compio** (io_uring on Linux, IOCP on Windows), not tokio's fs.
-- Localization via **Fluent** `.ftl` files in `i18n/`; language-aware sorting via ICU.
+- Localization via **Fluent** `.ftl` files in `i18n/`; language-aware sorting via ICU. `i18n/de-CH` holds only the `de` entries with ß, spelled ss (test `de_ch_overrides_every_sharp_s`). Texts the gene modules build (call tags, verdict statements, mixed-read warnings, `PoorRead` reasons, position labels, `species_label` for the no-match markers) take a `localize::Lang` (`*_in(lang)` variants, `fl_in!`, `call-*` entries): the preview and the PDFs use `Lang::app()`, the CSV report stays English (`Lang::english()`, what `call_tag()`, `warning()` and the `Display` impls return), so `golden_calls` is unaffected. Logic must never test these texts (e.g. `RpobSnpCall::needs_read_check`, `has_tag`).
 - `res/tb_ecoli_mapping.csv` maps TB gene mutations to *E. coli* coordinates.
 
 ## Testing Notes

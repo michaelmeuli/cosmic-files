@@ -94,8 +94,10 @@ pub mod rrs_mtb;
 pub mod serde_helpers;
 pub mod tb_data;
 
-pub use batch::SampleSusceptibilityRecord;
+pub use batch::{PoorRead, SampleSusceptibilityRecord};
 
+use crate::fl_in;
+use crate::localize::Lang;
 use serde::{Deserialize, Serialize};
 use std::borrow::Cow;
 
@@ -496,8 +498,10 @@ pub(crate) enum ResistanceEvidence {
 
 /// The mixed-read warning of a resistant gene verdict: `Some` only when there is resistance
 /// evidence and **all** of it rests on mixed calls that could also be susceptible.
-pub(crate) fn mixed_resistance_warning(
+/// The sites in `evidence` are named in `lang` already ([`ResistanceEvidence::Mixed`]).
+pub(crate) fn mixed_resistance_warning_in(
     evidence: impl IntoIterator<Item = ResistanceEvidence>,
+    lang: Lang,
 ) -> Option<String> {
     let mut sites = Vec::new();
     for e in evidence {
@@ -506,13 +510,7 @@ pub(crate) fn mixed_resistance_warning(
             ResistanceEvidence::Clear => return None,
         }
     }
-    (!sites.is_empty()).then(|| {
-        format!(
-            "WARNING mixed read: resistance rests on a mixed basecall that also contains a \
-             susceptible allele ({}). Check the chromatogram.",
-            sites.join(", ")
-        )
-    })
+    (!sites.is_empty()).then(|| fl_in!(lang, "call-warning-mixed", sites = sites.join(", ")))
 }
 
 /// Susceptibility calls derived from AB1 capillary sequencing, keyed by gene target.
@@ -535,93 +533,98 @@ impl SusceptibilityCalls {
     /// Every gene's mixed-read warning: verdicts that rest on, or may be hiding, a mixed
     /// population. They never change a verdict. Empty for a read without such a problem.
     pub fn warnings(&self) -> Vec<String> {
+        self.warnings_in(Lang::english())
+    }
+
+    /// [`Self::warnings`] in `lang`.
+    pub fn warnings_in(&self, lang: Lang) -> Vec<String> {
         [
-            self.erm41.warning(),
-            self.rrl.warning(),
-            self.rrs.warning(),
-            self.rrs3end.warning(),
-            self.rrs_mtb.warning(),
-            self.rrl_mtb.warning(),
-            self.pnca.warning(),
-            self.rpob.warning(),
+            self.erm41.warning_in(lang),
+            self.rrl.warning_in(lang),
+            self.rrs.warning_in(lang),
+            self.rrs3end.warning_in(lang),
+            self.rrs_mtb.warning_in(lang),
+            self.rrl_mtb.warning_in(lang),
+            self.pnca.warning_in(lang),
+            self.rpob.warning_in(lang),
         ]
         .into_iter()
         .flatten()
         .collect()
     }
-}
 
-/// The "Calls" text of the reports: wild-type calls are left out ([`rrs::RrsSnpCall::report_tag`]
-/// and its siblings).
-impl std::fmt::Display for SusceptibilityCalls {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+    /// The "Calls" text of the reports in `lang`: wild-type calls are left out
+    /// ([`rrs::RrsSnpCall::report_tag`] and its siblings). [`Display`](std::fmt::Display) is the
+    /// English one.
+    pub fn calls_text(&self, lang: Lang) -> String {
+        let not_validated = || fl_in!(lang, "call-not-validated");
         let mut parts: Vec<String> = Vec::new();
 
         let mut erm: Vec<String> = Vec::new();
         if let Some(pos) = &self.erm41.position_28 {
-            erm.push(pos.to_string());
+            erm.push(pos.label(lang));
         }
         for c in &self.erm41.lof_snp_calls {
-            let tag = c.report_tag();
+            let tag = c.report_tag_in(lang);
             if !tag.is_empty() {
                 erm.push(tag);
             }
         }
         if !erm.is_empty() {
-            parts.push(erm.join(", ").to_string());
+            parts.push(erm.join(", "));
         }
 
         let mut rrl: Vec<String> = Vec::new();
         if let Some(pos) = &self.rrl.position_2058_2059
             && *pos != rrl::RrlPosition2058_2059::SusceptibleWildtype
         {
-            rrl.push(pos.to_string());
+            rrl.push(pos.label(lang));
         }
         rrl.extend(
             self.rrl
                 .snp_calls
                 .iter()
-                .map(|c| c.report_tag())
+                .map(|c| c.report_tag_in(lang))
                 .filter(|t| !t.is_empty()),
         );
         if !rrl.is_empty() {
-            parts.push(rrl.join(", ").to_string());
+            parts.push(rrl.join(", "));
         }
 
         let rrs: Vec<String> = self
             .rrs
             .snp_calls
             .iter()
-            .map(|c| c.report_tag())
+            .map(|c| c.report_tag_in(lang))
             .filter(|t| !t.is_empty())
             .collect();
         if !rrs.is_empty() {
-            parts.push(rrs.join(", ").to_string());
+            parts.push(rrs.join(", "));
         }
 
         let mut rrs3end: Vec<String> = Vec::new();
         if let Some(pos) = &self.rrs3end.position_1248 {
-            rrs3end.push(pos.to_string());
+            rrs3end.push(pos.label(lang));
         }
         for c in &self.rrs3end.snp_calls {
-            let tag = c.report_tag();
+            let tag = c.report_tag_in(lang);
             if !tag.is_empty() {
                 rrs3end.push(tag);
             }
         }
         if !rrs3end.is_empty() {
-            parts.push(rrs3end.join(", ").to_string());
+            parts.push(rrs3end.join(", "));
         }
 
         let mut rrs_mtb: Vec<String> = self
             .rrs_mtb
             .snp_calls
             .iter()
-            .map(|c| c.report_tag())
+            .map(|c| c.report_tag_in(lang))
             .filter(|t| !t.is_empty())
             .collect();
         if !self.rrs_mtb.snp_calls.is_empty() && !self.rrs_mtb.species_validated {
-            rrs_mtb.push("[catalogue not validated for this species]".to_string());
+            rrs_mtb.push(not_validated());
         }
         if !rrs_mtb.is_empty() {
             parts.push(rrs_mtb.join(", "));
@@ -631,11 +634,11 @@ impl std::fmt::Display for SusceptibilityCalls {
             .rrl_mtb
             .snp_calls
             .iter()
-            .map(|c| c.report_tag())
+            .map(|c| c.report_tag_in(lang))
             .filter(|t| !t.is_empty())
             .collect();
         if !self.rrl_mtb.snp_calls.is_empty() && !self.rrl_mtb.species_validated {
-            rrl_mtb.push("[catalogue not validated for this species]".to_string());
+            rrl_mtb.push(not_validated());
         }
         if !rrl_mtb.is_empty() {
             parts.push(rrl_mtb.join(", "));
@@ -645,28 +648,36 @@ impl std::fmt::Display for SusceptibilityCalls {
             .pnca
             .snp_calls
             .iter()
-            .filter(|c| !c.call_tag().is_empty())
-            .map(|c| format!("{} {}", c.site_label(), c.call_tag()))
+            .filter(|c| c.has_tag())
+            .map(|c| format!("{} {}", c.site_label(), c.call_tag_in(lang)))
             .collect();
         if !pnca.is_empty() {
-            parts.push(pnca.join(", ").to_string());
+            parts.push(pnca.join(", "));
         }
 
         let mut rpob: Vec<String> = self
             .rpob
             .snp_calls
             .iter()
-            .filter(|c| !c.call_tag().is_empty())
-            .map(|c| format!("{} {}", c.site_label(), c.call_tag()))
+            .filter(|c| c.has_tag())
+            .map(|c| format!("{} {}", c.site_label(), c.call_tag_in(lang)))
             .collect();
         if !self.rpob.snp_calls.is_empty() && !self.rpob.species_validated {
-            rpob.push("[catalogue not validated for this species]".to_string());
+            rpob.push(not_validated());
         }
         if !rpob.is_empty() {
             parts.push(rpob.join(", "));
         }
 
-        write!(f, "{}", parts.join(" | "))
+        parts.join(" | ")
+    }
+}
+
+/// The "Calls" text of the reports: wild-type calls are left out ([`rrs::RrsSnpCall::report_tag`]
+/// and its siblings).
+impl std::fmt::Display for SusceptibilityCalls {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "{}", self.calls_text(Lang::english()))
     }
 }
 
@@ -2042,7 +2053,7 @@ pub struct SeqData {
     /// Whether the hits below [`MIN_SEQ_ID_IDENTITY`] were requested from the preview.
     pub more_hits: MoreHits,
     /// Why the analysis found the read too poor to report ([`batch::poor_read_reason`]).
-    pub poor_read: Option<String>,
+    pub poor_read: Option<PoorRead>,
 }
 
 /// State of the preview's "show alignments below [`MIN_SEQ_ID_IDENTITY`]" request for one item.
@@ -2069,7 +2080,7 @@ pub struct Ab1Read {
     /// Mean Phred quality of the trimmed region; `None` if quality scores weren't available.
     pub trimmed_avg_quality_opt: Option<f32>,
     /// Why the reports treat the read as too poor ([`batch::poor_read_reason`]).
-    pub poor_read: Option<String>,
+    pub poor_read: Option<PoorRead>,
 }
 
 // ── PDF report ───────────────────────────────────────────────────────────────
@@ -2143,17 +2154,23 @@ pub fn build_new_files_report_text(records: &[&batch::SampleSusceptibilityRecord
         .iter()
         .filter(|r| r.is_listed())
         .map(|rec| {
-            let warnings = rec.warnings();
+            let warnings = rec.warnings_in(Lang::app());
             let (susceptible, calls) = pdf_verdict_and_calls(
                 rec.is_susceptible,
                 &warnings,
-                rec.susceptibility_calls.to_string(),
+                rec.susceptibility_calls.calls_text(Lang::app()),
             );
             let mark = if warnings.is_empty() { "" } else { "(!) " };
             let mut block = format!("{mark}{}", rec.file_name);
-            if let Some(species) =
-                text_species_line(rec.species.as_deref(), rec.species_gtdb.as_deref())
-            {
+            let species = rec
+                .species
+                .as_deref()
+                .map(|s| batch::species_label(s, Lang::app()));
+            let species_gtdb = rec
+                .species_gtdb
+                .as_deref()
+                .map(|s| batch::species_label(s, Lang::app()));
+            if let Some(species) = text_species_line(species.as_deref(), species_gtdb.as_deref()) {
                 block.push('\n');
                 block.push_str(&species);
             }
@@ -2226,19 +2243,29 @@ fn build_report_pdf_inner(filtered: &[&batch::SampleSusceptibilityRecord], title
     let page_first_row_y = PDF_PAGE_H - PDF_MARGIN_T - PDF_ROW_H * 2.5;
 
     for rec in filtered {
-        let warnings = rec.warnings();
+        let warnings = rec.warnings_in(Lang::app());
         let (susceptible, calls) = pdf_verdict_and_calls(
             rec.is_susceptible,
             &warnings,
-            rec.susceptibility_calls.to_string(),
+            rec.susceptibility_calls.calls_text(Lang::app()),
         );
+        let species = rec
+            .species
+            .as_deref()
+            .map(|s| batch::species_label(s, Lang::app()))
+            .unwrap_or_default();
+        let species_gtdb = rec
+            .species_gtdb
+            .as_deref()
+            .map(|s| batch::species_label(s, Lang::app()))
+            .unwrap_or_default();
         // A warned row's verdict and calls are drawn bold and red.
         let highlight = (!warnings.is_empty()).then_some(&font_bold);
         let texts: [&str; 6] = [
             &rec.file_name,
             rec.gene.as_deref().unwrap_or(""),
-            rec.species.as_deref().unwrap_or(""),
-            rec.species_gtdb.as_deref().unwrap_or(""),
+            &species,
+            &species_gtdb,
             &susceptible,
             &calls,
         ];
@@ -2326,7 +2353,13 @@ fn pdf_write_row(
             }
             _ => font,
         };
-        layer.use_text(*text, size, Mm(PDF_MARGIN_L + PDF_COL_X[i]), Mm(y), font);
+        layer.use_text(
+            alignment_pdf::canvas::pdf_text(text),
+            size,
+            Mm(PDF_MARGIN_L + PDF_COL_X[i]),
+            Mm(y),
+            font,
+        );
     }
     if highlight.is_some() {
         layer.set_fill_color(Color::Greyscale(Greyscale::new(0.0, None)));
@@ -2562,13 +2595,13 @@ mod tests {
         let good = text_record("A1", 99.5);
         let below = text_record("B2", 80.0);
         let mut poor = text_record("C3", 50.0);
-        poor.poor_read = Some("too short".to_string());
+        poor.poor_read = Some(super::PoorRead::TooShort { len: 45 });
         let text = build_new_files_report_text(&[&good, &below, &poor]);
         assert_eq!(
             text,
             "A1_hsp65.ab1\nNCBI: Mycobacterium kansasii\n\n\
              (!) C3_hsp65.ab1\nNCBI: Mycobacterium kansasii\n\
-             (!)  POOR READ: too short."
+             (!)  POOR READ: 45 bp after quality trimming (minimum 100)."
         );
         assert!(build_new_files_report_text(&[&below]).starts_with("No new file"));
     }

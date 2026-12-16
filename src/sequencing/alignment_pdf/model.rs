@@ -16,6 +16,7 @@ use super::super::{
     reverse_complement, rrl, rrs, rrs3end, species_group,
 };
 use super::msa::{Matrix, Placed, UNCOVERED};
+use crate::localize::Lang;
 
 /// H37Rv groEL2 (Rv0440): the numbering of hsp65 alignments.
 const REF_HSP65_H37RV: &str = include_str!("../../../res/sequences/hsp65/hsp65_h37rv.fasta");
@@ -1040,7 +1041,7 @@ fn erm41_sites(model: &Model, hits: &[SeqIdHit]) -> Vec<Site> {
             .lof_alts
             .values()
             .next()
-            .map_or_else(|| c.call_tag(), |(label, _)| label.clone());
+            .map_or_else(|| c.call_tag_in(Lang::app()), |(label, _)| label.clone());
         let status = match c.query_base {
             _ if c.is_lof => Status::Variant,
             None => Status::NotRead,
@@ -1048,9 +1049,9 @@ fn erm41_sites(model: &Model, hits: &[SeqIdHit]) -> Vec<Site> {
             Some(_) => Status::Variant,
         };
         let note = if c.in_primer {
-            c.call_tag()
+            c.call_tag_in(Lang::app())
         } else {
-            or_wild_type(c.call_tag(), status)
+            or_wild_type(c.call_tag_in(Lang::app()), status)
         };
         Site {
             start: offset + c.ref_pos,
@@ -1133,7 +1134,7 @@ fn rrl_sites(model: &Model, hits: &[SeqIdHit], reference: &[u8], offset: usize) 
                 end: offset + c.ref_pos + 1,
                 label: catalogue_label(&name, c.query_base, status, false),
                 status,
-                note: or_wild_type(c.call_tag(), status),
+                note: or_wild_type(c.call_tag_in(Lang::app()), status),
             }
         })
         .collect()
@@ -1163,7 +1164,7 @@ fn rrs_sites(calls: &[rrs::RrsSnpCall], offset: usize) -> Vec<Site> {
                 end: offset + c.ref_pos + 1,
                 label: catalogue_label(&name, c.query_base, status, c.deleted),
                 status,
-                note: or_wild_type(c.call_tag(), status),
+                note: or_wild_type(c.call_tag_in(Lang::app()), status),
             }
         })
         .collect()
@@ -1197,7 +1198,7 @@ fn pnca_sites(hits: &[SeqIdHit]) -> Vec<Site> {
     let offset = pnca_offset();
     top.pnca_snp_calls
         .iter()
-        .filter(|c| !c.call_tag().is_empty())
+        .filter(|c| c.has_tag())
         .map(|c| {
             let len = match &c.kind {
                 PncaCallKind::Nucleotide { .. } => 1,
@@ -1230,7 +1231,7 @@ fn pnca_sites(hits: &[SeqIdHit]) -> Vec<Site> {
                     }
                 ),
                 status,
-                note: c.call_tag(),
+                note: c.call_tag_in(Lang::app()),
             }
         })
         .collect()
@@ -1462,7 +1463,7 @@ fn rpob_sites(hits: &[SeqIdHit]) -> Vec<Site> {
     top.rpob_snp_calls
         .iter()
         .filter_map(|c| {
-            let tag = c.call_tag();
+            let tag = c.call_tag_in(Lang::app());
             let (len, outside_rrdr, query) = match &c.kind {
                 RpobCallKind::Codon {
                     codon, query_aa, ..
@@ -1584,7 +1585,7 @@ fn sites(
                     end: c.ref_pos + 1,
                     label: catalogue_label(&name, c.query_base, status, c.deleted),
                     status,
-                    note: or_wild_type(c.call_tag(), status),
+                    note: or_wild_type(c.call_tag_in(Lang::app()), status),
                 }
             })
             .collect(),
@@ -1608,7 +1609,7 @@ fn sites(
                     end: c.ref_pos + 1,
                     label: catalogue_label(&name, c.query_base, status, c.deleted),
                     status,
-                    note: or_wild_type(c.call_tag(), status),
+                    note: or_wild_type(c.call_tag_in(Lang::app()), status),
                 }
             })
             .collect(),

@@ -16,9 +16,11 @@
 use super::{
     GappedAlignment, REF_AMPLICON_RRS, REF_MYCO_RRS, RRS403_ANCHOR_L, RRS403_ANCHOR_R, RefPool,
     ResistanceEvidence, SeqIdHit, align_to_ref, base_at_ref_pos, ecoli_prefix,
-    find_base_between_anchors, iupac_bases, mixed_resistance_warning, mixed_with_susceptible,
+    find_base_between_anchors, iupac_bases, mixed_resistance_warning_in, mixed_with_susceptible,
     ref_pool, reverse_complement, site_display_window, trim_alignment_ends,
 };
+use crate::fl_in;
+use crate::localize::Lang;
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, HashSet};
 use std::sync::LazyLock;
@@ -82,13 +84,13 @@ impl RrsPosition403 {
 
     /// The base alone, for the preview: "C", "T", … or "undetermined".
     #[must_use]
-    pub fn base_label(self) -> &'static str {
+    pub fn base_label(self, lang: Lang) -> String {
         match self {
-            Self::A403 => "A",
-            Self::C403 => "C",
-            Self::G403 => "G",
-            Self::T403 => "T",
-            Self::Undetermined => "undetermined",
+            Self::A403 => "A".to_string(),
+            Self::C403 => "C".to_string(),
+            Self::G403 => "G".to_string(),
+            Self::T403 => "T".to_string(),
+            Self::Undetermined => fl_in!(lang, "call-undetermined"),
         }
     }
 }
@@ -304,13 +306,18 @@ impl RrsSnpCall {
 
     /// [`Self::call_tag`] for the reports: empty also for a wild-type base.
     pub fn report_tag(&self) -> String {
+        self.report_tag_in(Lang::english())
+    }
+
+    /// [`Self::report_tag`] in `lang`.
+    pub fn report_tag_in(&self, lang: Lang) -> String {
         if self
             .query_base
             .is_some_and(|b| b.eq_ignore_ascii_case(&self.wt_base))
         {
             String::new()
         } else {
-            self.call_tag()
+            self.call_tag_in(lang)
         }
     }
 
@@ -321,6 +328,11 @@ impl RrsSnpCall {
     /// literature uses. Empty for a position the read doesn't cover, so panes and reports leave
     /// it out.
     pub fn call_tag(&self) -> String {
+        self.call_tag_in(Lang::english())
+    }
+
+    /// [`Self::call_tag`] in `lang`.
+    pub fn call_tag_in(&self, lang: Lang) -> String {
         let site = format!("{}{}", self.wt_base as char, self.ref_pos + 1);
         let ecoli_site: Option<&str> = self
             .resistance_bases
@@ -350,7 +362,10 @@ impl RrsSnpCall {
                     .iter()
                     .map(|&x| (x as char).to_string())
                     .collect();
-                format!("mixed {}; ", bases.join("/"))
+                format!(
+                    "{}; ",
+                    fl_in!(lang, "call-mixed-bases", bases = bases.join("/"))
+                )
             };
             return format!(
                 "{site}{} ({mixed}{}{})",
@@ -381,21 +396,29 @@ pub struct RrsSusceptibilityCalls {
 impl RrsSusceptibilityCalls {
     /// Warns when the resistant verdict rests only on mixed basecalls.
     pub fn warning(&self) -> Option<String> {
-        rrs_mixed_warning(&self.snp_calls)
+        self.warning_in(Lang::english())
+    }
+
+    /// [`Self::warning`] in `lang`.
+    pub fn warning_in(&self, lang: Lang) -> Option<String> {
+        rrs_mixed_warning(&self.snp_calls, lang)
     }
 }
 
 /// The mixed-read warning of rrs catalogue calls, shared with the 16S 3' end.
-pub(super) fn rrs_mixed_warning(snp_calls: &[RrsSnpCall]) -> Option<String> {
-    mixed_resistance_warning(snp_calls.iter().filter_map(|c| {
-        c.resistance_alt()?;
-        let listed = |b| c.resistance_bases.contains_key(&b);
-        Some(if mixed_with_susceptible(c.query_base?, listed) {
-            ResistanceEvidence::Mixed(c.call_tag())
-        } else {
-            ResistanceEvidence::Clear
-        })
-    }))
+pub(super) fn rrs_mixed_warning(snp_calls: &[RrsSnpCall], lang: Lang) -> Option<String> {
+    mixed_resistance_warning_in(
+        snp_calls.iter().filter_map(|c| {
+            c.resistance_alt()?;
+            let listed = |b| c.resistance_bases.contains_key(&b);
+            Some(if mixed_with_susceptible(c.query_base?, listed) {
+                ResistanceEvidence::Mixed(c.call_tag_in(lang))
+            } else {
+                ResistanceEvidence::Clear
+            })
+        }),
+        lang,
+    )
 }
 
 /// Returns `Some(false)` if any observed SNP base is a resistance-conferring alt (or a mixed
@@ -690,7 +713,10 @@ mod tests {
     #[test]
     fn warning_only_when_resistance_rests_on_a_mix() {
         let warning = |calls: &[Option<u8>]| {
-            rrs_mixed_warning(&calls.iter().map(|&b| call(b)).collect::<Vec<_>>())
+            rrs_mixed_warning(
+                &calls.iter().map(|&b| call(b)).collect::<Vec<_>>(),
+                Lang::english(),
+            )
         };
         let text = warning(&[Some(b'W')]).expect("A/T with wild type T");
         assert!(text.contains("T1373W (mixed A/T"), "{text}");

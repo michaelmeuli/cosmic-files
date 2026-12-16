@@ -15,9 +15,11 @@ use super::tb_data::confidence_rank;
 use super::{
     GappedAlignment, REF_AMPLICON_RRL_MTB, REF_MYCO_RRL, REF_RRL_H37RV, RefPool,
     ResistanceEvidence, SeqIdHit, align_to_ref, base_at_ref_pos, iupac_bases, listed_alt,
-    mixed_resistance_warning, mixed_with_susceptible, parse_fasta_seq, ref_pool,
+    mixed_resistance_warning_in, mixed_with_susceptible, parse_fasta_seq, ref_pool,
     reverse_complement, sort_hits_by_identity, trim_alignment_ends,
 };
+use crate::fl_in;
+use crate::localize::Lang;
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 use std::sync::LazyLock;
@@ -90,8 +92,8 @@ fn who_label(interim: bool) -> &'static str {
     if interim { "WHO interim" } else { "WHO" }
 }
 
-/// `"mixed G/T; "` when `base` is a mixed basecall, else empty.
-fn mixed_note(base: u8, allele: u8) -> String {
+/// `"mixed G/T; "` (in `lang`) when `base` is a mixed basecall, else empty.
+fn mixed_note(base: u8, allele: u8, lang: Lang) -> String {
     if base == allele {
         return String::new();
     }
@@ -99,7 +101,15 @@ fn mixed_note(base: u8, allele: u8) -> String {
         .iter()
         .map(|&b| (b as char).to_string())
         .collect();
-    format!("mixed {}; ", bases.join("/"))
+    format!(
+        "{}; ",
+        fl_in!(lang, "call-mixed-bases", bases = bases.join("/"))
+    )
+}
+
+/// `"protocol 32.43604"` in `lang`.
+fn protocol_label(lang: Lang) -> String {
+    fl_in!(lang, "call-protocol", protocol = "32.43604")
 }
 
 impl RrlMtbSnpCall {
@@ -154,13 +164,13 @@ impl RrlMtbSnpCall {
 
     /// The sources of a resistance allele at this site, e.g. `["WHO interim", "protocol
     /// 32.43604"]`.
-    fn sources(&self, alt: u8) -> Vec<&'static str> {
+    fn sources(&self, alt: u8, lang: Lang) -> Vec<String> {
         let mut sources = Vec::new();
         if self.who_alts.contains(&alt) {
-            sources.push(who_label(self.who_interim_alts.contains(&alt)));
+            sources.push(who_label(self.who_interim_alts.contains(&alt)).to_string());
         }
         if self.protocol_alt == Some(alt) {
-            sources.push("protocol 32.43604");
+            sources.push(protocol_label(lang));
         }
         sources
     }
@@ -174,7 +184,19 @@ impl RrlMtbSnpCall {
         if wild_type && !self.insertion_t {
             String::new()
         } else {
-            self.call_tag()
+            self.call_tag_in(Lang::english())
+        }
+    }
+
+    /// [`Self::report_tag`] in `lang`.
+    pub fn report_tag_in(&self, lang: Lang) -> String {
+        let wild_type = self
+            .query_base
+            .is_some_and(|b| b.eq_ignore_ascii_case(&self.wt_base));
+        if wild_type && !self.insertion_t {
+            String::new()
+        } else {
+            self.call_tag_in(lang)
         }
     }
 
@@ -184,6 +206,11 @@ impl RrlMtbSnpCall {
     /// `G2814del (E.coli: G2576del)`, or `G2814?` if not covered. Sites outside the protocol
     /// have no *E. coli* name.
     pub fn call_tag(&self) -> String {
+        self.call_tag_in(Lang::english())
+    }
+
+    /// [`Self::call_tag`] in `lang`.
+    pub fn call_tag_in(&self, lang: Lang) -> String {
         let wt = self.wt_base as char;
         let pos = self.ref_pos + 1;
         let insertion = if self.insertion_t {
@@ -204,16 +231,16 @@ impl RrlMtbSnpCall {
             };
         };
         let alt = self.listed_alt();
-        let mixed = alt.map_or(String::new(), |a| mixed_note(base, a));
-        let mut notes: Vec<&str> = Vec::new();
+        let mixed = alt.map_or(String::new(), |a| mixed_note(base, a, lang));
+        let mut notes: Vec<String> = Vec::new();
         if let Some(a) = self.resistance_alt() {
-            notes.extend(self.sources(a));
+            notes.extend(self.sources(a, lang));
         }
         if alt.is_some_and(|a| self.is_pair_half(a)) {
-            notes.push("part of a double mutation in protocol 32.43604");
+            notes.push(fl_in!(lang, "call-double-half", protocol = "32.43604"));
         }
         if notes.is_empty() && alt.is_some_and(|a| self.uncertain_alts.contains(&a)) {
-            notes.push("uncertain significance");
+            notes.push(fl_in!(lang, "call-uncertain"));
         }
         let shown = alt.unwrap_or(base) as char;
         let mut detail = notes.join(", ");
@@ -249,6 +276,11 @@ impl RrlMtbSusceptibilityCalls {
     /// Warns when the resistant verdict rests only on mixed basecalls. A protocol double
     /// mutation is unambiguous only when both halves are single bases.
     pub fn warning(&self) -> Option<String> {
+        self.warning_in(Lang::english())
+    }
+
+    /// [`Self::warning`] in `lang`.
+    pub fn warning_in(&self, lang: Lang) -> Option<String> {
         let mut evidence = Vec::new();
         for call in &self.snp_calls {
             if call.insertion_t {
@@ -259,7 +291,7 @@ impl RrlMtbSusceptibilityCalls {
             };
             let listed = |b| call.who_alts.contains(&b) || call.protocol_alt == Some(b);
             evidence.push(if mixed_with_susceptible(base, listed) {
-                ResistanceEvidence::Mixed(call.call_tag())
+                ResistanceEvidence::Mixed(call.call_tag_in(lang))
             } else {
                 ResistanceEvidence::Clear
             });
@@ -279,13 +311,14 @@ impl RrlMtbSusceptibilityCalls {
                     if halves.iter().all(|&(c, alt)| c.query_base == Some(alt)) {
                         ResistanceEvidence::Clear
                     } else {
-                        let tags: Vec<String> = halves.iter().map(|(c, _)| c.call_tag()).collect();
+                        let tags: Vec<String> =
+                            halves.iter().map(|(c, _)| c.call_tag_in(lang)).collect();
                         ResistanceEvidence::Mixed(tags.join(" + "))
                     },
                 );
             }
         }
-        mixed_resistance_warning(evidence)
+        mixed_resistance_warning_in(evidence, lang)
     }
 }
 
@@ -294,6 +327,11 @@ impl RrlMtbSusceptibilityCalls {
 /// `"G2814K (mixed G/T; WHO interim, protocol 32.43604)"`. A single half of a protocol pair is
 /// not one.
 pub fn rrl_mtb_findings(calls: &[RrlMtbSnpCall]) -> Vec<String> {
+    rrl_mtb_findings_in(calls, Lang::english())
+}
+
+/// [`rrl_mtb_findings`] in `lang`.
+pub fn rrl_mtb_findings_in(calls: &[RrlMtbSnpCall], lang: Lang) -> Vec<String> {
     let mut findings = Vec::new();
     for call in calls {
         if call.insertion_t {
@@ -310,8 +348,8 @@ pub fn rrl_mtb_findings(calls: &[RrlMtbSnpCall]) -> Vec<String> {
             call.wt_base as char,
             call.ref_pos + 1,
             base as char,
-            mixed_note(base, alt),
-            call.sources(alt).join(", ")
+            mixed_note(base, alt, lang),
+            call.sources(alt, lang).join(", ")
         ));
     }
     for pair in PROTOCOL_PAIRS {
@@ -326,17 +364,18 @@ pub fn rrl_mtb_findings(calls: &[RrlMtbSnpCall]) -> Vec<String> {
                     let mixed = if base == alt {
                         String::new()
                     } else {
-                        format!(" (mixed {})", base as char)
+                        format!(
+                            " ({})",
+                            fl_in!(lang, "call-mixed-bases", bases = (base as char).to_string())
+                        )
                     };
                     format!("{}{pos}{}{mixed}", call.wt_base as char, alt as char)
                 })
             })
             .collect();
         if observed.len() == pair.len() {
-            findings.push(format!(
-                "{} (protocol 32.43604, double mutation)",
-                observed.join(" + ")
-            ));
+            let note = fl_in!(lang, "call-double-mutation", protocol = "32.43604");
+            findings.push(format!("{} ({note})", observed.join(" + ")));
         }
     }
     findings
@@ -352,12 +391,17 @@ pub fn is_susceptible_rrl_mtb(calls: &[RrlMtbSnpCall]) -> Option<bool> {
 /// says that no resistance mutation was found. A protocol site that isn't read (uncovered,
 /// deleted, `N` or another ambiguous base) is named.
 pub fn rrl_mtb_statement(calls: &[RrlMtbSnpCall]) -> String {
+    rrl_mtb_statement_in(calls, Lang::english())
+}
+
+/// [`rrl_mtb_statement`] in `lang`.
+pub fn rrl_mtb_statement_in(calls: &[RrlMtbSnpCall], lang: Lang) -> String {
     if calls.is_empty() {
-        return "Read does not align to M. tuberculosis rrl; resistance not assessed.".to_string();
+        return fl_in!(lang, "call-rrl-mtb-no-align");
     }
-    let findings = rrl_mtb_findings(calls);
+    let findings = rrl_mtb_findings_in(calls, lang);
     if !findings.is_empty() {
-        return format!("Predicted linezolid resistance: {}.", findings.join("; "));
+        return fl_in!(lang, "call-lzd-resistant", findings = findings.join("; "));
     }
     let unread: Vec<String> = calls
         .iter()
@@ -365,24 +409,20 @@ pub fn rrl_mtb_statement(calls: &[RrlMtbSnpCall]) -> String {
         .map(|c| (c.ref_pos + 1).to_string())
         .collect();
     if !unread.is_empty() {
-        return format!(
-            "{} not read (not covered, deleted or unclear base); resistance not assessed.",
-            unread.join(", ")
-        );
+        return fl_in!(lang, "call-not-read", sites = unread.join(", "));
     }
     let others: Vec<String> = calls
         .iter()
         .filter(|c| c.is_other_variant())
-        .map(RrlMtbSnpCall::call_tag)
+        .map(|c| c.call_tag_in(lang))
         .collect();
     if others.is_empty() {
-        "No resistance mutation found at the listed positions. No susceptibility verdict."
-            .to_string()
+        fl_in!(lang, "call-no-resistance-listed")
     } else {
-        format!(
-            "No catalogued resistance mutation at the listed positions; other variants: {}. No \
-             susceptibility verdict.",
-            others.join(", ")
+        fl_in!(
+            lang,
+            "call-no-catalogued-resistance-listed",
+            others = others.join(", ")
         )
     }
 }

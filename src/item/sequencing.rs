@@ -8,20 +8,21 @@ use std::path::Path;
 
 use super::{Item, ItemMetadata};
 use crate::fl;
+use crate::localize::Lang;
 use crate::location::Location;
 use crate::sequencing::ab1_filename::Ab1GeneSet;
 use crate::sequencing::batch::{
     Ab1Analysis, Ab1Gene, MIN_REPORT_READ_LEN, NO_SPECIES_MATCH, RpoBRegion, parse_ab1_filename,
-    poor_read_reason, species_call,
+    poor_read_reason, species_call, species_label,
 };
 use crate::sequencing::erm41::{Erm41SusceptibilityCalls, is_susceptible_erm41_by_lof_snps};
 use crate::sequencing::rrl::{RrlPosition2058_2059, RrlSusceptibilityCalls};
-use crate::sequencing::rrl_mtb::rrl_mtb_statement;
-use crate::sequencing::rrs_mtb::rrs_mtb_statement;
+use crate::sequencing::rrl_mtb::rrl_mtb_statement_in;
+use crate::sequencing::rrs_mtb::rrs_mtb_statement_in;
 use crate::sequencing::rrs3end::Rrs3EndPosition1248;
 use crate::sequencing::{
-    Ab1Channels, Ab1Read, MAX_HITS_PER_SOURCE, MIN_SEQ_ID_IDENTITY, MoreHits, RefSource, SeqData,
-    SeqIdHit, SusceptibilityCalls, best_snp_hit, display_description, hits_from,
+    Ab1Channels, Ab1Read, MAX_HITS_PER_SOURCE, MIN_SEQ_ID_IDENTITY, MoreHits, PoorRead, RefSource,
+    SeqData, SeqIdHit, SusceptibilityCalls, best_snp_hit, display_description, hits_from,
     is_mycobacteriaceae, parse_ab1_quality, parse_ab1_sequence,
     tb_data::{DrVariant, TB_ECOLI_MAPPING},
     trim_to_min_quality,
@@ -137,7 +138,7 @@ fn push_species_calls<'a>(
     for &source in sources {
         let label = source.label();
         details = details.push(widget::text::heading(match species_for(source) {
-            Some(species) => format!("{gene} ({label}): {species}"),
+            Some(species) => format!("{gene} ({label}): {}", species_label(&species, Lang::app())),
             None => fl!("seq-no-species", gene = gene, source = label),
         }));
     }
@@ -209,7 +210,7 @@ fn push_hit_links<'a>(mut details: Details<'a>, hits: &[&SeqIdHit]) -> Details<'
 /// none, as in the reports.
 pub fn ab1_susceptibility(
     hits: &[SeqIdHit],
-    poor_read: Option<&str>,
+    poor_read: Option<PoorRead>,
 ) -> (Option<bool>, SusceptibilityCalls) {
     if poor_read.is_some() {
         return (None, SusceptibilityCalls::default());
@@ -277,11 +278,11 @@ fn push_mixed_warning<'a>(details: Details<'a>, warning: Option<String>) -> Deta
 fn no_call_reason(
     best_identity: Option<f32>,
     trimmed_length: Option<usize>,
-    poor_read: Option<&str>,
+    poor_read: Option<PoorRead>,
     all_loaded: bool,
     default: &str,
 ) -> String {
-    let poor = poor_read.map(|reason| fl!("seq-poor-read", reason = reason));
+    let poor = poor_read.map(|reason| fl!("seq-poor-read", reason = reason.text(Lang::app())));
     let too_short = trimmed_length.is_some_and(|n| n < MIN_REPORT_READ_LEN);
     let matches = best_identity.is_some_and(|i| i >= MIN_SEQ_ID_IDENTITY);
     if (too_short || matches)
@@ -794,7 +795,10 @@ impl Item {
             if self.metadata.is_abscessus_seq_id() || self.metadata.is_bolletii_seq_id() {
                 let call = self.metadata.erm41position28_call();
                 details = details.push(widget::text::body(""));
-                details = details.push(widget::text::heading(format!("erm(41) {}", call)));
+                details = details.push(widget::text::heading(format!(
+                    "erm(41) {}",
+                    call.label(Lang::app())
+                )));
             }
 
             details = details.push(widget::text::body(""));
@@ -802,7 +806,7 @@ impl Item {
                 let snp_tags: Vec<String> = best
                     .erm41_snp_calls
                     .iter()
-                    .map(|s| s.call_tag())
+                    .map(|s| s.call_tag_in(Lang::app()))
                     .filter(|t| !t.is_empty())
                     .collect();
                 details = details.push(widget::text::body(fl!("seq-erm41-lof-snps")));
@@ -858,7 +862,10 @@ impl Item {
             }
             details = push_mixed_warning(
                 details,
-                self.metadata.susceptibility_calls().erm41.warning(),
+                self.metadata
+                    .susceptibility_calls()
+                    .erm41
+                    .warning_in(Lang::app()),
             );
             if let Some((verdict, reason)) = erm41_verdict_text(
                 &self.metadata.susceptibility_calls().erm41,
@@ -1036,11 +1043,7 @@ impl Item {
             details = details.push(widget::text::body(fl!("seq-rif-not-mtb-rpob")));
             return details;
         }
-        let called: Vec<_> = rpob
-            .snp_calls
-            .iter()
-            .filter(|c| !c.call_tag().is_empty())
-            .collect();
+        let called: Vec<_> = rpob.snp_calls.iter().filter(|c| c.has_tag()).collect();
         if called.is_empty() {
             details = details.push(widget::text::body(fl!("seq-no-catalogued-mutation")));
         }
@@ -1048,12 +1051,12 @@ impl Item {
             details = details.push(widget::text::body(format!(
                 "    {}: {}",
                 call.site_label(),
-                call.call_tag()
+                call.call_tag_in(Lang::app())
             )));
         }
-        details = push_mixed_warning(details, rpob.warning());
+        details = push_mixed_warning(details, rpob.warning_in(Lang::app()));
         details = details.push(widget::text::heading(
-            crate::sequencing::rpob::rpob_statement(&rpob.snp_calls),
+            crate::sequencing::rpob::rpob_statement_in(&rpob.snp_calls, Lang::app()),
         ));
         if !rpob.species_validated {
             details = details.push(widget::text::body(fl!("seq-rif-species-warning")));
@@ -1076,7 +1079,7 @@ impl Item {
         details = details.push(widget::text::body(""));
         // The base only: the species line above names the subspecies, and only when the top
         // hits are M. intracellulare (`batch::m_intracellulare_call`).
-        let base = call.map_or_else(|| fl!("seq-undetermined"), |c| c.base_label().to_string());
+        let base = call.map_or_else(|| fl!("seq-undetermined"), |c| c.base_label(Lang::app()));
         details = details.push(widget::text::heading(fl!("seq-position-403", base = base)));
         if let Some((chrom, view_state)) = chrom {
             details = details.push(widget::text::body(fl!("seq-position-403-window")));
@@ -1175,7 +1178,7 @@ impl Item {
                 let covered: Vec<String> = snp_hit
                     .rrs_snp_calls
                     .iter()
-                    .map(|snp| snp.call_tag())
+                    .map(|snp| snp.call_tag_in(Lang::app()))
                     .filter(|tag| !tag.is_empty())
                     .collect();
                 if covered.is_empty() {
@@ -1191,8 +1194,13 @@ impl Item {
                     }
                 }
             }
-            details =
-                push_mixed_warning(details, self.metadata.susceptibility_calls().rrs.warning());
+            details = push_mixed_warning(
+                details,
+                self.metadata
+                    .susceptibility_calls()
+                    .rrs
+                    .warning_in(Lang::app()),
+            );
             details = push_source_section(details, &hits, RefSource::Gtdb, "16S");
         }
 
@@ -1280,7 +1288,7 @@ impl Item {
                 let covered: Vec<String> = snp_hit
                     .rrs_snp_calls_3end
                     .iter()
-                    .map(|snp| snp.call_tag())
+                    .map(|snp| snp.call_tag_in(Lang::app()))
                     .filter(|tag| !tag.is_empty())
                     .collect();
                 if covered.is_empty() {
@@ -1334,7 +1342,10 @@ impl Item {
 
             details = push_mixed_warning(
                 details,
-                self.metadata.susceptibility_calls().rrs3end.warning(),
+                self.metadata
+                    .susceptibility_calls()
+                    .rrs3end
+                    .warning_in(Lang::app()),
             );
             // The base only: many species share A1248, so a species is named above, and only
             // when the sample's 16S read supports it (`is_marinum` / `is_ulcerans`).
@@ -1406,10 +1417,16 @@ impl Item {
             details = details.push(widget::text::heading(fl!("seq-aminoglycoside-heading")));
             details = details.push(widget::text::body(fl!("seq-rrs-source")));
             for call in &rrs.snp_calls {
-                details = details.push(widget::text::body(format!("    {}", call.call_tag())));
+                details = details.push(widget::text::body(format!(
+                    "    {}",
+                    call.call_tag_in(Lang::app())
+                )));
             }
-            details = push_mixed_warning(details, rrs.warning());
-            details = details.push(widget::text::heading(rrs_mtb_statement(&rrs.snp_calls)));
+            details = push_mixed_warning(details, rrs.warning_in(Lang::app()));
+            details = details.push(widget::text::heading(rrs_mtb_statement_in(
+                &rrs.snp_calls,
+                Lang::app(),
+            )));
             details = details.push(widget::text::body(fl!("seq-streptomycin-not-covered")));
             if !rrs.snp_calls.is_empty() && !rrs.species_validated {
                 details = details.push(widget::text::body(fl!("seq-rrs-species-warning")));
@@ -1470,10 +1487,16 @@ impl Item {
             details = details.push(widget::text::heading(fl!("seq-linezolid-heading")));
             details = details.push(widget::text::body(fl!("seq-rrl-mtb-source")));
             for call in &rrl.snp_calls {
-                details = details.push(widget::text::body(format!("    {}", call.call_tag())));
+                details = details.push(widget::text::body(format!(
+                    "    {}",
+                    call.call_tag_in(Lang::app())
+                )));
             }
-            details = push_mixed_warning(details, rrl.warning());
-            details = details.push(widget::text::heading(rrl_mtb_statement(&rrl.snp_calls)));
+            details = push_mixed_warning(details, rrl.warning_in(Lang::app()));
+            details = details.push(widget::text::heading(rrl_mtb_statement_in(
+                &rrl.snp_calls,
+                Lang::app(),
+            )));
             details = details.push(widget::text::body(fl!("seq-rplc-not-assessed")));
             if !rrl.snp_calls.is_empty() && !rrl.species_validated {
                 details = details.push(widget::text::body(fl!("seq-rrl-mtb-species-warning")));
@@ -1558,7 +1581,7 @@ impl Item {
                 for tag in snp_hit
                     .rrl_snp_calls
                     .iter()
-                    .map(|snp| snp.call_tag())
+                    .map(|snp| snp.call_tag_in(Lang::app()))
                     .filter(|tag| !tag.is_empty())
                 {
                     details = details.push(widget::text::body(tag));
@@ -1600,8 +1623,13 @@ impl Item {
                 )));
                 details = details.push(widget::text::body(""));
             }
-            details =
-                push_mixed_warning(details, self.metadata.susceptibility_calls().rrl.warning());
+            details = push_mixed_warning(
+                details,
+                self.metadata
+                    .susceptibility_calls()
+                    .rrl
+                    .warning_in(Lang::app()),
+            );
             if let Some(verdict) = rrl_verdict_text(&self.metadata.susceptibility_calls().rrl) {
                 details = details.push(widget::text::heading(verdict));
             }
@@ -1629,7 +1657,7 @@ impl Item {
             .pnca
             .snp_calls
             .iter()
-            .filter(|c| !c.call_tag().is_empty())
+            .filter(|c| c.has_tag())
             .count()
             .max(1);
 
@@ -1684,11 +1712,7 @@ impl Item {
             );
 
             let pnca = &self.metadata.susceptibility_calls().pnca;
-            let called: Vec<_> = pnca
-                .snp_calls
-                .iter()
-                .filter(|c| !c.call_tag().is_empty())
-                .collect();
+            let called: Vec<_> = pnca.snp_calls.iter().filter(|c| c.has_tag()).collect();
             details = details.push(widget::text::body(""));
             details = details.push(widget::text::heading(fl!("seq-pza-heading")));
             details = details.push(widget::text::body(fl!("seq-pnca-source")));
@@ -1716,11 +1740,11 @@ impl Item {
                     details = details.push(widget::text::body(format!(
                         "    {}: {}",
                         snp.site_label(),
-                        snp.call_tag()
+                        snp.call_tag_in(Lang::app())
                     )));
                 }
             }
-            details = push_mixed_warning(details, pnca.warning());
+            details = push_mixed_warning(details, pnca.warning_in(Lang::app()));
             match pnca.is_susceptible {
                 Some(true) => {
                     details = details.push(widget::text::heading(fl!("seq-pza-susceptible")))
@@ -2027,7 +2051,7 @@ mod tests {
         hit.identity = 99.0;
         let hits = [hit];
         assert_eq!(ab1_susceptibility(&hits, None).0, Some(true));
-        let (verdict, calls) = ab1_susceptibility(&hits, Some("too short"));
+        let (verdict, calls) = ab1_susceptibility(&hits, Some(PoorRead::TooShort { len: 45 }));
         assert_eq!(verdict, None);
         assert_eq!(calls.erm41.is_susceptible, None);
     }
@@ -2036,7 +2060,7 @@ mod tests {
     fn no_call_reason_names_what_is_wrong() {
         // Without Fluent's isolation marks around the arguments.
         let reason = |identity, len, poor, loaded| {
-            crate::sequencing::alignment_pdf::without_isolation(&no_call_reason(
+            crate::localize::without_isolation(&no_call_reason(
                 identity,
                 Some(len),
                 poor,
@@ -2044,12 +2068,12 @@ mod tests {
                 "default",
             ))
         };
-        let short = "45 bp after quality trimming (minimum 100)";
+        let short = PoorRead::TooShort { len: 45 };
         assert_eq!(
             reason(Some(99.0), 45, Some(short), false),
-            format!("Poor read: {short}.")
+            "Poor read: 45 bp after quality trimming (minimum 100)."
         );
-        let noisy = "mean quality 19.5 (minimum 20)";
+        let noisy = PoorRead::LowQuality { mean: 19.5 };
         assert_eq!(
             reason(Some(93.4), 220, Some(noisy), true),
             format!("Best alignment: 93.4% identity, below the 96% minimum.\nPoor read: {noisy}.")
@@ -2139,7 +2163,7 @@ mod tests {
         let mut poor_hit = hit.clone();
         poor_hit.accession = "POOR".to_string();
         sequence.seq_id_hits = vec![poor_hit];
-        sequence.poor_read = Some("mean quality 19.5 (minimum 20)".to_string());
+        sequence.poor_read = Some(PoorRead::LowQuality { mean: 19.5 });
 
         let items = [empty, poor, with_hits];
         let found = target.sibling_16s_hits(&items).unwrap();
