@@ -10,11 +10,13 @@
 
 use super::{
     Ab1Channels, GappedAlignment, RefPool, ResistanceEvidence, SeqIdHit, align_to_ref,
-    base_at_ref_pos, iupac_bases, mixed_resistance_warning, mixed_with_susceptible, ref_pool,
+    base_at_ref_pos, iupac_bases, mixed_resistance_warning_in, mixed_with_susceptible, ref_pool,
     trim_alignment_ends,
 };
 use super::{REF_AMPLICON_RRL, REF_MYCO_RRL, RRL_ANCHOR_L, RRL_ANCHOR_R};
 use super::{ecoli_prefix, reverse_complement};
+use crate::fl_in;
+use crate::localize::Lang;
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 use std::sync::LazyLock;
@@ -133,6 +135,20 @@ impl std::fmt::Display for RrlPosition2058_2059 {
             Self::ResistanceConferringMutation => write!(f, "Mutation 2058/2059"),
             Self::Undetermined => write!(f, "2058/2059 undetermined"),
             Self::MixedMutation => write!(f, "Mutation 2058/2059 (mixed basecall)"),
+        }
+    }
+}
+
+impl RrlPosition2058_2059 {
+    /// The call as the preview and the PDFs show it, in `lang`. [`Display`](std::fmt::Display)
+    /// is the English one the CSV report writes.
+    #[must_use]
+    pub fn label(&self, lang: Lang) -> String {
+        match self {
+            Self::SusceptibleWildtype => fl_in!(lang, "call-rrl-position-wt"),
+            Self::ResistanceConferringMutation => fl_in!(lang, "call-rrl-position-mutation"),
+            Self::Undetermined => fl_in!(lang, "call-rrl-position-undetermined"),
+            Self::MixedMutation => fl_in!(lang, "call-rrl-position-mixed"),
         }
     }
 }
@@ -292,13 +308,20 @@ impl RrlSusceptibilityCalls {
     /// Warns when a resistant verdict rests only on mixed basecalls, or when a susceptible one
     /// has a second peak at 2058/2059.
     pub fn warning(&self) -> Option<String> {
+        self.warning_in(Lang::english())
+    }
+
+    /// [`Self::warning`] in `lang`.
+    pub fn warning_in(&self, lang: Lang) -> Option<String> {
         match self.is_susceptible? {
             true => self.hidden_peak.map(|p| {
-                format!(
-                    "WARNING possible mixed read: second peak {} at E. coli {} on the forward \
-                     strand ({} vs called A {}) is not in the basecall. Do not rely on S. Check \
-                     the chromatogram.",
-                    p.base as char, p.ecoli, p.second_height, p.called_height
+                fl_in!(
+                    lang,
+                    "call-warning-hidden-peak",
+                    base = (p.base as char).to_string(),
+                    ecoli = p.ecoli.to_string(),
+                    second = p.second_height.to_string(),
+                    called = p.called_height.to_string()
                 )
             }),
             false => {
@@ -310,7 +333,7 @@ impl RrlSusceptibilityCalls {
                         let base = c.query_base?;
                         let listed = |b| c.resistance_bases.contains_key(&b);
                         Some(if mixed_with_susceptible(base, listed) {
-                            ResistanceEvidence::Mixed(c.call_tag())
+                            ResistanceEvidence::Mixed(c.call_tag_in(lang))
                         } else {
                             ResistanceEvidence::Clear
                         })
@@ -326,7 +349,7 @@ impl RrlSusceptibilityCalls {
                     }
                     _ => {}
                 }
-                mixed_resistance_warning(evidence)
+                mixed_resistance_warning_in(evidence, lang)
             }
         }
     }
@@ -489,13 +512,18 @@ impl RrlSnpCall {
 
     /// [`Self::call_tag`] for the reports: empty also for a wild-type base.
     pub fn report_tag(&self) -> String {
+        self.report_tag_in(Lang::english())
+    }
+
+    /// [`Self::report_tag`] in `lang`.
+    pub fn report_tag_in(&self, lang: Lang) -> String {
         if self
             .query_base
             .is_some_and(|b| b.eq_ignore_ascii_case(&self.wt_base))
         {
             String::new()
         } else {
-            self.call_tag()
+            self.call_tag_in(lang)
         }
     }
 
@@ -505,6 +533,11 @@ impl RrlSnpCall {
     /// when known, since that's the numbering most macrolide-resistance literature uses. Empty
     /// when the read doesn't cover the site, so reports leave it out.
     pub fn call_tag(&self) -> String {
+        self.call_tag_in(Lang::english())
+    }
+
+    /// [`Self::call_tag`] in `lang`.
+    pub fn call_tag_in(&self, lang: Lang) -> String {
         // E.coli position prefix shared by all alts at this position (e.g. "A2059").
         let ecoli_site: Option<&str> = self
             .resistance_bases
@@ -543,11 +576,11 @@ impl RrlSnpCall {
                     .map(|&x| (x as char).to_string())
                     .collect();
                 format!(
-                    "{}{}{} (mixed {}; {}, E.coli: {})",
+                    "{}{}{} ({}; {}, E.coli: {})",
                     self.wt_base as char,
                     self.ref_pos + 1,
                     b as char,
-                    mixed.join("/"),
+                    fl_in!(lang, "call-mixed-bases", bases = mixed.join("/")),
                     drugs.join(", "),
                     ecoli
                 )

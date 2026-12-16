@@ -14,15 +14,8 @@
 /// fonts can't show them, and they would get in the way of comparing texts.
 macro_rules! tr {
     ($($args:tt)*) => {
-        $crate::sequencing::alignment_pdf::without_isolation(&$crate::fl!($($args)*))
+        $crate::localize::without_isolation(&$crate::fl!($($args)*))
     };
-}
-
-/// `s` without U+2068 (first strong isolate) and U+2069 (pop directional isolate).
-pub(crate) fn without_isolation(s: &str) -> String {
-    s.chars()
-        .filter(|c| !matches!(c, '\u{2068}' | '\u{2069}'))
-        .collect()
 }
 
 pub(crate) mod canvas;
@@ -39,6 +32,7 @@ use rayon::prelude::*;
 use super::Ab1Channels;
 use super::ab1_filename::{Ab1Gene, RpoBRegion};
 use super::batch::{self, ReadAnalysis, SampleSusceptibilityRecord};
+use crate::localize::Lang;
 
 /// The two configured output folders; an empty string means not configured.
 #[derive(Clone, Debug, Default)]
@@ -309,7 +303,7 @@ fn export_file(
         },
     };
     if let Some(reason) = &analysis.poor_read {
-        return Outcome::Skipped(tr!("alnpdf-poor-read", reason = reason.as_str()));
+        return Outcome::Skipped(tr!("alnpdf-poor-read", reason = reason.text(Lang::app())));
     }
     // Records keep only these hits; checked anyway, so no caller can draw a weaker read.
     if !analysis
@@ -476,7 +470,10 @@ fn sequencing_primer_text(file_name: &str, model: Option<&model::Model>) -> Stri
 }
 
 fn heading(gene: Ab1Gene, analysis: &ReadAnalysis, model: Option<&model::Model>) -> draw::Heading {
-    let name = |s: &Option<String>| s.clone().unwrap_or_else(|| "-".to_string());
+    let name = |s: &Option<String>| {
+        s.as_deref()
+            .map_or_else(|| "-".to_string(), |s| batch::species_label(s, Lang::app()))
+    };
     let mut lines = vec![
         tr!("alnpdf-file", file = analysis.file_name.as_str()),
         primer_line(&analysis.file_name, model),
@@ -506,7 +503,7 @@ fn heading(gene: Ab1Gene, analysis: &ReadAnalysis, model: Option<&model::Model>)
         }
         lines.push(line);
     }
-    lines.extend(analysis.calls.warnings());
+    lines.extend(analysis.calls.warnings_in(Lang::app()));
     lines.push(tr!(
         "alnpdf-created",
         date = jiff::Zoned::now().strftime("%d.%m.%Y").to_string()

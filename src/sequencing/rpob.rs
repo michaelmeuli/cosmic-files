@@ -21,9 +21,11 @@ use super::tb_data::confidence_rank;
 use super::{
     GappedAlignment, REF_AMPLICON_RPOB, REF_AMPLICON_RPOB_5PRIME, REF_AMPLICON_RPOB_RRDR,
     REF_AMPLICON_RPOB_XPERT, REF_MYCO_RPOB, REF_RPOB_H37RV, RefPool, ResistanceEvidence, SeqIdHit,
-    align_to_ref, mixed_resistance_warning, parse_fasta_seq, ref_pool, reverse_complement,
+    align_to_ref, mixed_resistance_warning_in, parse_fasta_seq, ref_pool, reverse_complement,
     sort_hits_by_identity, trim_alignment_ends,
 };
+use crate::fl_in;
+use crate::localize::Lang;
 use regex::Regex;
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
@@ -372,13 +374,45 @@ impl RpobSnpCall {
 
     /// Annotation for the observed allele: empty for wildtype / uncovered codons.
     pub fn call_tag(&self) -> String {
+        self.call_tag_in(Lang::english())
+    }
+
+    /// `true` for a call that points to a read error rather than a resistance change: a stop
+    /// codon, or a frameshifting RRDR indel that isn't in the catalogue.
+    fn needs_read_check(&self) -> bool {
+        match &self.kind {
+            RpobCallKind::Codon {
+                wt_aa,
+                query_aa: Some(aa),
+                ..
+            } => aa == "*" && aa != wt_aa && self.codon_resistance().is_none(),
+            RpobCallKind::Codon { .. } => false,
+            RpobCallKind::RrdrIndel {
+                bases, catalogue, ..
+            } => catalogue.is_none() && bases.len() % 3 != 0,
+        }
+    }
+
+    /// `true` when [`Self::call_tag`] isn't empty: a codon that differs from wild type, or an
+    /// RRDR indel.
+    pub fn has_tag(&self) -> bool {
+        match &self.kind {
+            RpobCallKind::Codon {
+                wt_aa, query_aa, ..
+            } => query_aa.as_ref().is_some_and(|aa| aa != wt_aa),
+            RpobCallKind::RrdrIndel { .. } => true,
+        }
+    }
+
+    /// [`Self::call_tag`] in `lang`.
+    pub fn call_tag_in(&self, lang: Lang) -> String {
         match &self.kind {
             RpobCallKind::Codon {
                 wt_aa, query_aa, ..
             } => match query_aa {
                 None => String::new(),
                 Some(aa) if aa == wt_aa => String::new(),
-                Some(aa) if aa == UNRESOLVED_AA => "unresolved codon (check read)".to_string(),
+                Some(aa) if aa == UNRESOLVED_AA => fl_in!(lang, "call-unresolved-codon"),
                 Some(aa) => {
                     let mixed = aa.contains('/');
                     let resistance = self.codon_resistance().map(|(conf, by_rule)| {
@@ -388,15 +422,20 @@ impl RpobSnpCall {
                             .find_map(|a| self.resistance_alts.get(a))
                             .filter(|_| !by_rule)
                             .map_or("rifampicin".to_string(), |(d, _)| d.join(", "));
-                        let rule = if by_rule { ", RRDR rule" } else { "" };
-                        format!("{drugs}, {conf}{rule}")
+                        if by_rule {
+                            format!("{drugs}, {conf}, {}", fl_in!(lang, "call-rrdr-rule"))
+                        } else {
+                            format!("{drugs}, {conf}")
+                        }
                     });
                     match (mixed, resistance) {
-                        (true, Some(r)) => format!("{aa} (mixed; {r})"),
-                        (true, None) => format!("{aa} (mixed, untested)"),
+                        (true, Some(r)) => format!("{aa} ({}; {r})", fl_in!(lang, "call-mixed")),
+                        (true, None) => format!("{aa} ({})", fl_in!(lang, "call-mixed-untested")),
                         (false, Some(r)) => format!("({r})"),
-                        (false, None) if aa == "*" => "stop codon (check read)".to_string(),
-                        (false, None) => format!("{aa} (mutation, untested)"),
+                        (false, None) if aa == "*" => fl_in!(lang, "call-stop-codon"),
+                        (false, None) => {
+                            format!("{aa} ({})", fl_in!(lang, "call-mutation-untested"))
+                        }
                     }
                 }
             },
@@ -407,11 +446,13 @@ impl RpobSnpCall {
                 ..
             } => {
                 if let Some(name) = catalogue {
-                    format!("(rifampicin, {confidence}, catalogue {name})")
+                    let catalogue = fl_in!(lang, "call-catalogue", name = name.as_str());
+                    format!("(rifampicin, {confidence}, {catalogue})")
                 } else if bases.len() % 3 == 0 {
-                    format!("(rifampicin, {confidence}, in-frame RRDR indel)")
+                    let indel = fl_in!(lang, "call-inframe-rrdr-indel");
+                    format!("(rifampicin, {confidence}, {indel})")
                 } else {
-                    "frameshift (check read)".to_string()
+                    fl_in!(lang, "call-frameshift")
                 }
             }
         }
@@ -419,7 +460,7 @@ impl RpobSnpCall {
 
     /// This call's part in a resistant verdict, if any: [`ResistanceEvidence::Mixed`] when it
     /// is a mixed codon that can also encode an amino acid that isn't resistant.
-    fn resistance_evidence(&self) -> Option<ResistanceEvidence> {
+    fn resistance_evidence(&self, lang: Lang) -> Option<ResistanceEvidence> {
         if !matches!(self.evidence(), Some(RpobEvidence::Resistant(rank)) if rank < 2) {
             return None;
         }
@@ -445,7 +486,7 @@ impl RpobSnpCall {
                     .is_some_and(|conf| confidence_rank(conf) < 2)
         };
         Some(if aa.contains('/') && !aa.split('/').all(resistant) {
-            ResistanceEvidence::Mixed(format!("{} {}", self.site_label(), self.call_tag()))
+            ResistanceEvidence::Mixed(format!("{} {}", self.site_label(), self.call_tag_in(lang)))
         } else {
             ResistanceEvidence::Clear
         })
@@ -517,10 +558,16 @@ pub struct RpobSusceptibilityCalls {
 impl RpobSusceptibilityCalls {
     /// Warns when the resistant verdict rests only on mixed codons.
     pub fn warning(&self) -> Option<String> {
-        mixed_resistance_warning(
+        self.warning_in(Lang::english())
+    }
+
+    /// [`Self::warning`] in `lang`.
+    pub fn warning_in(&self, lang: Lang) -> Option<String> {
+        mixed_resistance_warning_in(
             self.snp_calls
                 .iter()
-                .filter_map(RpobSnpCall::resistance_evidence),
+                .filter_map(|c| c.resistance_evidence(lang)),
+            lang,
         )
     }
 }
@@ -565,26 +612,21 @@ fn ranges(numbers: &[usize]) -> String {
 /// The verdict sentence of the rpoB preview: the [`is_susceptible_rpob`] verdict and, when there
 /// is none, why (RRDR codons not read, a probable read error, or an uncatalogued change).
 pub fn rpob_statement(calls: &[RpobSnpCall]) -> String {
+    rpob_statement_in(calls, Lang::english())
+}
+
+/// [`rpob_statement`] in `lang`.
+pub fn rpob_statement_in(calls: &[RpobSnpCall], lang: Lang) -> String {
     if calls.is_empty() {
-        return "Read does not align to the M. tuberculosis rpoB gene.".to_string();
+        return fl_in!(lang, "call-rif-no-align");
     }
     match is_susceptible_rpob(calls) {
-        Some(true) => {
-            return "RRDR (codons 426-452) wild type. Predicted rifampicin susceptible."
-                .to_string();
-        }
-        Some(false) => {
-            return "Predicted rifampicin resistance.".to_string();
-        }
+        Some(true) => return fl_in!(lang, "call-rif-susceptible"),
+        Some(false) => return fl_in!(lang, "call-rif-resistant"),
         None => {}
     }
-    let check_read = calls.iter().any(|c| {
-        let tag = c.call_tag();
-        tag.contains("check read") && !tag.starts_with("unresolved")
-    });
-    if check_read {
-        return "No rifampicin verdict: a stop codon or frameshift was found; check the read."
-            .to_string();
+    if calls.iter().any(RpobSnpCall::needs_read_check) {
+        return fl_in!(lang, "call-rif-check-read");
     }
     let unread: Vec<usize> = calls
         .iter()
@@ -595,21 +637,16 @@ pub fn rpob_statement(calls: &[RpobSnpCall]) -> String {
         })
         .collect();
     if unread.len() == RRDR_CODONS.count() {
-        "No rifampicin verdict: the RRDR (codons 426-452) is not covered by this read.".to_string()
+        fl_in!(lang, "call-rif-rrdr-not-covered")
     } else if !unread.is_empty() {
-        let (noun, verb) = if unread.len() == 1 {
-            ("codon", "is")
-        } else {
-            ("codons", "are")
-        };
-        format!(
-            "No rifampicin verdict: RRDR {noun} {} {verb} not read (not covered, deleted or \
-             unclear base).",
-            ranges(&unread)
+        fl_in!(
+            lang,
+            "call-rif-codons-not-read",
+            count = unread.len(),
+            codons = ranges(&unread)
         )
     } else {
-        "No rifampicin verdict: a change found is not graded as resistance by the WHO catalogue."
-            .to_string()
+        fl_in!(lang, "call-rif-ungraded")
     }
 }
 
@@ -1282,6 +1319,40 @@ mod tests {
             "No rifampicin verdict: a stop codon or frameshift was found; check the read."
         );
         assert_eq!(ranges(&[1, 2, 3, 7, 9, 10]), "1-3, 7, 9-10");
+    }
+
+    /// The statements in German come from the same calls: the verdict doesn't depend on the
+    /// language (the read-error check looks at the calls, not at their text).
+    #[test]
+    fn statements_in_german() {
+        let de = crate::localize::Lang::for_test("de");
+        assert_eq!(
+            rpob_statement_in(&call_rpob_rif(&read(400, 520)), de),
+            "RRDR (Codons 426-452) Wildtyp. Voraussichtlich empfindlich auf Rifampicin."
+        );
+        let mut r = read(400, 520);
+        r.remove((440 - 400) * 3 + 1);
+        let calls = call_rpob_rif(&r);
+        assert_eq!(
+            rpob_statement_in(&calls, de),
+            "Keine Aussage zu Rifampicin: Stopcodon oder Leserasterverschiebung gefunden; Read \
+             prüfen."
+        );
+        assert!(
+            calls
+                .iter()
+                .any(|c| c.call_tag_in(de) == "Leserasterverschiebung (Read prüfen)")
+        );
+        assert_eq!(
+            rpob_statement_in(&call_rpob_rif(&read(380, 440)), de),
+            "Keine Aussage zu Rifampicin: RRDR-Codons 441-452 sind nicht gelesen (nicht \
+             abgedeckt, deletiert oder unklare Base)."
+        );
+        let mut r = read(400, 520);
+        set_codon(&mut r, 400, 440, b"CNG");
+        assert!(
+            rpob_statement_in(&call_rpob_rif(&r), de).contains("RRDR-Codon 440 ist nicht gelesen")
+        );
     }
 
     #[test]

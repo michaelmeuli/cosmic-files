@@ -13,6 +13,8 @@ use super::{
     align_to_ref, find_base_between_anchors, ref_pool, reverse_complement, site_display_window,
     trim_alignment_ends,
 };
+use crate::fl_in;
+use crate::localize::Lang;
 use serde::{Deserialize, Serialize};
 use std::sync::LazyLock;
 
@@ -41,6 +43,18 @@ impl std::fmt::Display for Rrs3EndPosition1248 {
             Self::C1248 => write!(f, "C1248"),
             Self::T1248 => write!(f, "T1248"),
             Self::Undetermined => write!(f, "Position 1248 undetermined"),
+        }
+    }
+}
+
+impl Rrs3EndPosition1248 {
+    /// The call as the preview and the PDFs show it, in `lang`. [`Display`](std::fmt::Display)
+    /// is the English one the CSV report writes.
+    #[must_use]
+    pub fn label(&self, lang: Lang) -> String {
+        match self {
+            Self::Undetermined => fl_in!(lang, "call-position-undetermined", position = "1248"),
+            _ => self.to_string(),
         }
     }
 }
@@ -106,7 +120,12 @@ pub struct RrsSusceptibilityCalls3End {
 impl RrsSusceptibilityCalls3End {
     /// Warns when the resistant verdict rests only on mixed basecalls.
     pub fn warning(&self) -> Option<String> {
-        rrs_mixed_warning(&self.snp_calls)
+        self.warning_in(Lang::english())
+    }
+
+    /// [`Self::warning`] in `lang`.
+    pub fn warning_in(&self, lang: Lang) -> Option<String> {
+        rrs_mixed_warning(&self.snp_calls, lang)
     }
 }
 

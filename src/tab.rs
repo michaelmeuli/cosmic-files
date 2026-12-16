@@ -278,7 +278,7 @@ fn set_ab1_hits(item: &mut Item, analysis: Ab1Analysis) {
 
 /// Recomputes an AB1 item's susceptibility calls from its hits and poor-read reason.
 fn update_ab1_susceptibility(item: &mut Item) {
-    let poor_read = item.metadata.poor_read().map(str::to_string);
+    let poor_read = item.metadata.poor_read();
     if let ItemMetadata::Path {
         sequence_opt: Some(sequence),
         is_susceptible,
@@ -287,7 +287,7 @@ fn update_ab1_susceptibility(item: &mut Item) {
     } = &mut item.metadata
     {
         (*is_susceptible, *susceptibility_calls) =
-            ab1_susceptibility(&sequence.seq_id_hits, poor_read.as_deref());
+            ab1_susceptibility(&sequence.seq_id_hits, poor_read);
     }
 }
 
@@ -2778,7 +2778,7 @@ impl Tab {
                     // A re-alignment that couldn't read the file returns no reason; keep the
                     // one the item has.
                     if analysis.poor_read.is_none() && analysis.hits.is_empty() {
-                        analysis.poor_read = item.metadata.poor_read().map(str::to_string);
+                        analysis.poor_read = item.metadata.poor_read();
                     }
                     set_ab1_hits(item, analysis);
                     set_ab1_more_hits(item, MoreHits::Loaded);

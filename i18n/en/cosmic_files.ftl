@@ -650,3 +650,65 @@ seq-no-catalogued-sites = No catalogued sites covered.
 seq-all-wild-type = All sites read are wild type; no other change found.
 seq-pza-susceptible = Predicted pyrazinamide susceptible.
 seq-pza-resistant = Predicted pyrazinamide resistance.
+
+## Calls, verdicts and warnings of the gene modules (preview and PDFs; the CSV stays English)
+call-poor-no-basecalls = no basecalls
+call-poor-no-q20 = no part of the read reaches Phred 20
+call-poor-too-short = {$length} bp after quality trimming (minimum {$minimum})
+call-poor-low-quality = mean quality {$quality} (minimum {$minimum})
+call-poor-read-warning = POOR READ: {$reason}.
+call-no-species-match = no match >= {$minimum}%
+call-no-species-span = no alignment >= {$minimum} bp
+call-undetermined = undetermined
+call-position-undetermined = Position {$position} undetermined
+call-erm41-position-mixed-t = Position 28 mixed, includes T
+call-rrl-position-wt = A2058/A2059 wildtype
+call-rrl-position-mutation = Mutation 2058/2059
+call-rrl-position-undetermined = 2058/2059 undetermined
+call-rrl-position-mixed = Mutation 2058/2059 (mixed basecall)
+call-in-primer = {$labels}: in primer, not testable
+call-lof = {$label}: loss of function
+call-other-in-codon = other change in the codon, not {$label}
+call-catalogue = catalogue {$name}
+call-promoter-indel = promoter indel (not assessed)
+call-inframe-indel = in-frame indel (not assessed)
+call-inframe-rrdr-indel = in-frame RRDR indel
+call-frameshift = frameshift (check read)
+call-unresolved-codon = unresolved codon (check read)
+call-unresolved-base = unresolved base, check read
+call-stop-codon = stop codon (check read)
+call-premature-stop = premature stop (check read)
+call-mixed = mixed
+call-mixed-bases = mixed {$bases}
+call-mixed-untested = mixed, untested
+call-untested = untested
+call-mutation-untested = mutation, untested
+call-rrdr-rule = RRDR rule
+call-interim = {$drug} (interim)
+call-uncertain = uncertain significance
+call-protocol = protocol {$protocol}
+call-double-half = part of a double mutation in protocol {$protocol}
+call-double-mutation = protocol {$protocol}, double mutation
+call-not-validated = [catalogue not validated for this species]
+call-rif-no-align = Read does not align to the M. tuberculosis rpoB gene.
+call-rif-susceptible = RRDR (codons 426-452) wild type. Predicted rifampicin susceptible.
+call-rif-resistant = Predicted rifampicin resistance.
+call-rif-check-read = No rifampicin verdict: a stop codon or frameshift was found; check the read.
+call-rif-rrdr-not-covered = No rifampicin verdict: the RRDR (codons 426-452) is not covered by this read.
+call-rif-codons-not-read = { $count ->
+    [one] No rifampicin verdict: RRDR codon {$codons} is not read (not covered, deleted or unclear base).
+   *[other] No rifampicin verdict: RRDR codons {$codons} are not read (not covered, deleted or unclear base).
+}
+call-rif-ungraded = No rifampicin verdict: a change found is not graded as resistance by the WHO catalogue.
+call-rrs-mtb-no-align = Read does not align to M. tuberculosis rrs; resistance not assessed.
+call-rrl-mtb-no-align = Read does not align to M. tuberculosis rrl; resistance not assessed.
+call-predicted-resistance = Predicted {$drugs} resistance.
+call-lzd-resistant = Predicted linezolid resistance: {$findings}.
+call-not-read = {$sites} not read (not covered, deleted or unclear base); resistance not assessed.
+call-no-resistance-at = No resistance mutation found at {$sites}. No susceptibility verdict.
+call-no-catalogued-resistance-at = No catalogued resistance mutation at {$sites}; other variants: {$others}. No susceptibility verdict.
+call-no-resistance-listed = No resistance mutation found at the listed positions. No susceptibility verdict.
+call-no-catalogued-resistance-listed = No catalogued resistance mutation at the listed positions; other variants: {$others}. No susceptibility verdict.
+call-warning-mixed = WARNING mixed read: resistance rests on a mixed basecall that also contains a susceptible allele ({$sites}). Check the chromatogram.
+call-warning-erm41-mixed = WARNING mixed read: erm(41) position 28 is a mixed basecall that includes T (inducible resistance). Check the chromatogram.
+call-warning-hidden-peak = WARNING possible mixed read: second peak {$base} at E. coli {$ecoli} on the forward strand ({$second} vs called A {$called}) is not in the basecall. Do not rely on S. Check the chromatogram.

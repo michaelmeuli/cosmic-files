@@ -11,6 +11,8 @@
 //! scan directories, with its own disk cache (`ab1_preview_cache.sqlite`).
 //! [`write_ab1_csv`] and [`write_rare_mutations_csv`] export the results.
 
+use crate::fl_in;
+use crate::localize::Lang;
 use serde::{Deserialize, Serialize};
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
@@ -85,7 +87,7 @@ pub(crate) struct CachedHits {
 #[derive(Clone, Debug, Default)]
 pub struct Ab1Analysis {
     pub hits: Vec<SeqIdHit>,
-    pub poor_read: Option<String>,
+    pub poor_read: Option<PoorRead>,
 }
 
 /// In-memory cache: maps each AB1 file's canonical path to its top seq_id_hits (by identity),
@@ -304,7 +306,7 @@ pub struct SampleSusceptibilityRecord {
     /// Why the read is too poor to report ([`poor_read_reason`]); such a record has no species,
     /// identities, calls or verdict, but keeps its hits for the preview.
     #[serde(default)]
-    pub poor_read: Option<String>,
+    pub poor_read: Option<PoorRead>,
 }
 
 /// Fewest bases after quality trimming for a read to be reported (the preview's limit too).
@@ -318,14 +320,14 @@ const MIN_REPORT_MEAN_QUALITY: f32 = 20.0;
 /// after that trimming, or a mean quality of the trimmed read below
 /// [`MIN_REPORT_MEAN_QUALITY`]. Without quality scores only the length counts. Poor reads can
 /// still score high identities (`N` matches `N`).
-pub(crate) fn poor_read_reason(seq: Option<&[u8]>, qual: Option<&[u8]>) -> Option<String> {
+pub(crate) fn poor_read_reason(seq: Option<&[u8]>, qual: Option<&[u8]>) -> Option<PoorRead> {
     let Some(seq) = seq else {
-        return Some("no basecalls".to_string());
+        return Some(PoorRead::NoBasecalls);
     };
     let (trimmed, mean) = match qual {
         Some(qual) => {
             let Some(trimmed) = trim_to_min_quality(seq, qual, 20) else {
-                return Some("no part of the read reaches Phred 20".to_string());
+                return Some(PoorRead::NoQ20);
             };
             let start = trimmed.as_ptr() as usize - seq.as_ptr() as usize;
             let sum: u32 = qual[start..start + trimmed.len()]
@@ -337,13 +339,54 @@ pub(crate) fn poor_read_reason(seq: Option<&[u8]>, qual: Option<&[u8]>) -> Optio
         None => (seq, None),
     };
     if trimmed.len() < MIN_REPORT_READ_LEN {
-        return Some(format!(
-            "{} bp after quality trimming (minimum {MIN_REPORT_READ_LEN})",
-            trimmed.len()
-        ));
+        return Some(PoorRead::TooShort { len: trimmed.len() });
     }
     mean.filter(|&q| q < MIN_REPORT_MEAN_QUALITY)
-        .map(|q| format!("mean quality {q:.1} (minimum {MIN_REPORT_MEAN_QUALITY:.0})"))
+        .map(|mean| PoorRead::LowQuality { mean })
+}
+
+/// Why a read is too poor to report ([`poor_read_reason`]). Stored in the disk cache; the text
+/// is made when shown ([`Self::text`]), so it follows the app language.
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+pub enum PoorRead {
+    /// The file has no basecalls.
+    NoBasecalls,
+    /// No window of the read reaches Phred 20.
+    NoQ20,
+    /// Fewer than [`MIN_REPORT_READ_LEN`] bases after quality trimming.
+    TooShort { len: usize },
+    /// Mean quality of the trimmed read below [`MIN_REPORT_MEAN_QUALITY`].
+    LowQuality { mean: f32 },
+}
+
+impl PoorRead {
+    /// The reason in `lang`, e.g. "mean quality 19.5 (minimum 20)".
+    #[must_use]
+    pub fn text(self, lang: Lang) -> String {
+        match self {
+            Self::NoBasecalls => fl_in!(lang, "call-poor-no-basecalls"),
+            Self::NoQ20 => fl_in!(lang, "call-poor-no-q20"),
+            Self::TooShort { len } => fl_in!(
+                lang,
+                "call-poor-too-short",
+                length = len.to_string(),
+                minimum = MIN_REPORT_READ_LEN.to_string()
+            ),
+            Self::LowQuality { mean } => fl_in!(
+                lang,
+                "call-poor-low-quality",
+                quality = format!("{mean:.1}"),
+                minimum = format!("{MIN_REPORT_MEAN_QUALITY:.0}")
+            ),
+        }
+    }
+}
+
+/// The English reason, as the CSV report writes it.
+impl std::fmt::Display for PoorRead {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(&self.text(Lang::english()))
+    }
 }
 
 /// Version of the per-file analysis stored in disk-cached records. Bump it whenever the calls
@@ -448,10 +491,11 @@ pub(crate) fn poor_read_reason(seq: Option<&[u8]>, qual: Option<&[u8]>) -> Optio
 /// 74: NCBI rpoB *M. abscessus* / *M. chelonae* references are only the four type strains of
 ///     `rpob::ABSCESSUS_CHELONAE_RPOB_PANEL` (drops the partials, e.g. AB548600, JCM 15300
 ///     labelled bolletii).
+/// 76: the poor-read reason is stored as data ([`PoorRead`]), no longer as English text.
 ///
 /// Changes to the embedded reference data (FASTAs, ntm-db `variants.csv`, the WHO catalogue)
 /// don't need a bump: [`REF_FINGERPRINT`] covers them. Bump for changes to the calls' code.
-pub(crate) const ANALYSIS_VERSION: u32 = 75;
+pub(crate) const ANALYSIS_VERSION: u32 = 76;
 
 /// Hash of the reference data the analysis embeds, computed by `build.rs`
 /// (`reference_fingerprint`). Part of the disk-cache key next to [`ANALYSIS_VERSION`], so a
@@ -485,9 +529,19 @@ impl SampleSusceptibilityRecord {
     /// warnings of its calls.
     #[must_use]
     pub fn warnings(&self) -> Vec<String> {
-        match &self.poor_read {
-            Some(reason) => vec![format!("POOR READ: {reason}.")],
-            None => self.susceptibility_calls.warnings(),
+        self.warnings_in(Lang::english())
+    }
+
+    /// [`Self::warnings`] in `lang`.
+    #[must_use]
+    pub fn warnings_in(&self, lang: Lang) -> Vec<String> {
+        match self.poor_read {
+            Some(reason) => vec![fl_in!(
+                lang,
+                "call-poor-read-warning",
+                reason = reason.text(lang)
+            )],
+            None => self.susceptibility_calls.warnings_in(lang),
         }
     }
 }
@@ -506,6 +560,25 @@ pub(crate) const MIN_SPECIES_SPAN: usize = 100;
 /// Species call of a source with hits, none of them spanning [`MIN_SPECIES_SPAN`]. ASCII, for
 /// the PDF's built-in font.
 pub(crate) const NO_SPECIES_SPAN: &str = "no alignment >= 100 bp";
+
+/// A species call as the preview and the PDFs show it in `lang`: the markers
+/// [`NO_SPECIES_MATCH`] and [`NO_SPECIES_SPAN`] translated, species names as they are. The
+/// records and the CSV keep the English markers.
+pub(crate) fn species_label(species: &str, lang: Lang) -> String {
+    match species {
+        NO_SPECIES_MATCH => fl_in!(
+            lang,
+            "call-no-species-match",
+            minimum = format!("{MIN_SEQ_ID_IDENTITY:.0}")
+        ),
+        NO_SPECIES_SPAN => fl_in!(
+            lang,
+            "call-no-species-span",
+            minimum = MIN_SPECIES_SPAN.to_string()
+        ),
+        _ => species.to_string(),
+    }
+}
 
 /// The hits of one source that count for the species call of a `gene` read, in their existing
 /// (identity) order: those spanning at least [`MIN_SPECIES_SPAN`] reference bases, and for the
@@ -1239,7 +1312,7 @@ fn align_ab1(
     String,
     Option<Ab1Gene>,
     String,
-    Option<String>,
+    Option<PoorRead>,
     Vec<SeqIdHit>,
 )> {
     let file_name = path
@@ -1312,7 +1385,7 @@ pub(crate) fn hits_for_read(gene: Ab1Gene, read: &[u8]) -> Vec<SeqIdHit> {
 pub(crate) struct ReadAnalysis {
     pub sample_id: String,
     pub file_name: String,
-    pub poor_read: Option<String>,
+    pub poor_read: Option<PoorRead>,
     /// Best first.
     pub hits: Vec<SeqIdHit>,
     pub species: Option<String>,
@@ -1327,7 +1400,7 @@ impl ReadAnalysis {
         Self {
             sample_id: record.sample_id.clone(),
             file_name: record.file_name.clone(),
-            poor_read: record.poor_read.clone(),
+            poor_read: record.poor_read,
             hits: record.seq_id_hits.clone(),
             species: record.species.clone(),
             species_gtdb: record.species_gtdb.clone(),
@@ -1390,7 +1463,7 @@ pub(crate) fn record_from_hits(
     file_name: String,
     file_path: PathBuf,
     file_created: Option<SystemTime>,
-    poor_read: Option<String>,
+    poor_read: Option<PoorRead>,
     mut all_hits: Vec<SeqIdHit>,
 ) -> SampleSusceptibilityRecord {
     // These species calls need every tied hit, so they come before the cut below.
@@ -1480,7 +1553,7 @@ fn insert_cached_record(
 fn record_analysis(record: &SampleSusceptibilityRecord) -> Ab1Analysis {
     Ab1Analysis {
         hits: record.seq_id_hits.clone(),
-        poor_read: record.poor_read.clone(),
+        poor_read: record.poor_read,
     }
 }
 
@@ -3303,25 +3376,57 @@ mod tests {
         assert_eq!(reason(200, &|_| 40), None);
         assert_eq!(reason(100, &|_| 20), None);
         assert_eq!(
-            reason(5, &|_| 0).as_deref(),
+            reason(5, &|_| 0).map(|r| r.to_string()).as_deref(),
             Some("no part of the read reaches Phred 20")
         );
         assert_eq!(
-            reason(99, &|_| 40).as_deref(),
+            reason(99, &|_| 40).map(|r| r.to_string()).as_deref(),
             Some("99 bp after quality trimming (minimum 100)")
         );
         // Good ends keep the trimming from cutting a bad middle.
         assert_eq!(
-            reason(300, &|i| if (40..260).contains(&i) { 10 } else { 40 }).as_deref(),
+            reason(300, &|i| if (40..260).contains(&i) { 10 } else { 40 })
+                .map(|r| r.to_string())
+                .as_deref(),
             Some("mean quality 18.0 (minimum 20)")
         );
         assert_eq!(
-            poor_read_reason(None, None).as_deref(),
+            poor_read_reason(None, None)
+                .map(|r| r.to_string())
+                .as_deref(),
             Some("no basecalls")
         );
         // Without quality scores only the length counts.
         assert_eq!(poor_read_reason(Some(&[b'A'; 100]), None), None);
         assert!(poor_read_reason(Some(&[b'A'; 99]), None).is_some());
+    }
+
+    /// The preview and the PDFs follow the language; the CSV report stays English.
+    #[test]
+    fn poor_read_texts_follow_the_language_but_the_csv_stays_english() {
+        let de = crate::localize::Lang::for_test("de");
+        let poor = PoorRead::LowQuality { mean: 19.5 };
+        assert_eq!(poor.text(de), "mittlere Qualität 19.5 (Minimum 20)");
+        assert_eq!(poor.to_string(), "mean quality 19.5 (minimum 20)");
+        let mut record = cached_record(Path::new("2024000001_hsp65.ab1"));
+        record.poor_read = Some(poor);
+        assert_eq!(
+            record.warnings_in(de),
+            ["SCHLECHTER READ: mittlere Qualität 19.5 (Minimum 20)."]
+        );
+        assert_eq!(
+            ab1_csv_row(&record).last().unwrap(),
+            "POOR READ: mean quality 19.5 (minimum 20)."
+        );
+        assert_eq!(species_label(NO_SPECIES_MATCH, de), "kein Treffer >= 96 %");
+        assert_eq!(
+            species_label(NO_SPECIES_MATCH, Lang::english()),
+            NO_SPECIES_MATCH
+        );
+        assert_eq!(
+            species_label(NO_SPECIES_SPAN, Lang::english()),
+            NO_SPECIES_SPAN
+        );
     }
 
     #[test]
@@ -3479,7 +3584,7 @@ mod tests {
         let path = path.canonicalize().unwrap();
         let meta = std::fs::metadata(&path).unwrap();
         let mut record = cached_record(&path);
-        record.poor_read = Some("too short".to_string());
+        record.poor_read = Some(PoorRead::TooShort { len: 45 });
         insert_hits(
             path.clone(),
             file_stamp(Some(&meta)),
@@ -3487,7 +3592,7 @@ mod tests {
         );
         let cached = cached_hits(&path, &meta).unwrap();
         assert_eq!(cached.hits.len(), 1);
-        assert_eq!(cached.poor_read.as_deref(), Some("too short"));
+        assert_eq!(cached.poor_read, Some(PoorRead::TooShort { len: 45 }));
 
         std::fs::write(&path, b"rewritten, longer").unwrap();
         let changed = std::fs::metadata(&path).unwrap();

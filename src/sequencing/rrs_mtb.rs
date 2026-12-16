@@ -13,9 +13,11 @@ use super::tb_data::confidence_rank;
 use super::{
     REF_AMPLICON_RRS_MTB, REF_MYCO_RRS, REF_RRS_H37RV, RefPool, ResistanceEvidence, SeqIdHit,
     align_to_ref, base_at_ref_pos, canonical_binomial, iupac_bases, listed_alt,
-    mixed_resistance_warning, mixed_with_susceptible, parse_fasta_seq, ref_pool,
+    mixed_resistance_warning_in, mixed_with_susceptible, parse_fasta_seq, ref_pool,
     reverse_complement, sort_hits_by_identity, trim_alignment_ends,
 };
+use crate::fl_in;
+use crate::localize::Lang;
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 use std::sync::LazyLock;
@@ -104,13 +106,18 @@ impl RrsMtbSnpCall {
 
     /// [`Self::call_tag`] for the reports: empty for a wild-type base.
     pub fn report_tag(&self) -> String {
+        self.report_tag_in(Lang::english())
+    }
+
+    /// [`Self::report_tag`] in `lang`.
+    pub fn report_tag_in(&self, lang: Lang) -> String {
         if self
             .query_base
             .is_some_and(|b| b.eq_ignore_ascii_case(&self.wt_base))
         {
             String::new()
         } else {
-            self.call_tag()
+            self.call_tag_in(lang)
         }
     }
 
@@ -121,6 +128,11 @@ impl RrsMtbSnpCall {
     /// `A1401del (E.coli: A1408del)`, or `A1401?` if not covered. Sites outside the protocol
     /// have no *E. coli* name.
     pub fn call_tag(&self) -> String {
+        self.call_tag_in(Lang::english())
+    }
+
+    /// [`Self::call_tag`] in `lang`.
+    pub fn call_tag_in(&self, lang: Lang) -> String {
         let wt = self.wt_base as char;
         let pos = self.ref_pos + 1;
         let ecoli = |allele: &str| {
@@ -142,20 +154,20 @@ impl RrsMtbSnpCall {
                 .iter()
                 .map(|&b| (b as char).to_string())
                 .collect();
-            notes.push(format!("mixed {}", bases.join("/")));
+            notes.push(fl_in!(lang, "call-mixed-bases", bases = bases.join("/")));
         }
         let mut detail = Vec::new();
         if let Some(alt) = self.resistance_alt() {
             let interim = self.interim_drugs.get(&alt);
             detail.extend(self.resistance_bases[&alt].iter().map(|d| {
                 if interim.is_some_and(|i| i.contains(d)) {
-                    format!("{d} (interim)")
+                    fl_in!(lang, "call-interim", drug = d.as_str())
                 } else {
                     d.clone()
                 }
             }));
         } else if self.uncertain_alt().is_some() {
-            detail.push("uncertain significance".to_string());
+            detail.push(fl_in!(lang, "call-uncertain"));
         }
         let shown = (alt.unwrap_or(base)) as char;
         detail.extend(ecoli(&shown.to_string()));
@@ -179,8 +191,13 @@ impl RrsMtbSnpCall {
 /// says that no resistance mutation was found. The sites named are the protocol sites that
 /// carry a catalogued resistance allele.
 pub fn rrs_mtb_statement(calls: &[RrsMtbSnpCall]) -> String {
+    rrs_mtb_statement_in(calls, Lang::english())
+}
+
+/// [`rrs_mtb_statement`] in `lang`.
+pub fn rrs_mtb_statement_in(calls: &[RrsMtbSnpCall], lang: Lang) -> String {
     if calls.is_empty() {
-        return "Read does not align to M. tuberculosis rrs; resistance not assessed.".to_string();
+        return fl_in!(lang, "call-rrs-mtb-no-align");
     }
     // drug → graded "interim" by every resistance call that gives it.
     let mut drugs: BTreeMap<&str, bool> = BTreeMap::new();
@@ -202,13 +219,13 @@ pub fn rrs_mtb_statement(calls: &[RrsMtbSnpCall]) -> String {
             .iter()
             .map(|(d, interim)| {
                 if *interim {
-                    format!("{d} (interim)")
+                    fl_in!(lang, "call-interim", drug = d.to_string())
                 } else {
                     (*d).to_string()
                 }
             })
             .collect();
-        return format!("Predicted {} resistance.", names.join("/"));
+        return fl_in!(lang, "call-predicted-resistance", drugs = names.join("/"));
     }
     let resistance_sites: Vec<&RrsMtbSnpCall> = calls
         .iter()
@@ -227,24 +244,22 @@ pub fn rrs_mtb_statement(calls: &[RrsMtbSnpCall]) -> String {
         .filter(|c| !c.is_read())
         .collect();
     if !unread.is_empty() {
-        return format!(
-            "{} not read (not covered, deleted or unclear base); resistance not assessed.",
-            list(&unread)
-        );
+        return fl_in!(lang, "call-not-read", sites = list(&unread));
     }
     let others: Vec<String> = calls
         .iter()
         .filter(|c| c.is_other_variant())
-        .map(RrsMtbSnpCall::call_tag)
+        .map(|c| c.call_tag_in(lang))
         .collect();
     let sites = list(&resistance_sites);
     if others.is_empty() {
-        format!("No resistance mutation found at {sites}. No susceptibility verdict.")
+        fl_in!(lang, "call-no-resistance-at", sites = sites)
     } else {
-        format!(
-            "No catalogued resistance mutation at {sites}; other variants: {}. No \
-             susceptibility verdict.",
-            others.join(", ")
+        fl_in!(
+            lang,
+            "call-no-catalogued-resistance-at",
+            sites = sites,
+            others = others.join(", ")
         )
     }
 }
@@ -273,15 +288,23 @@ pub struct RrsMtbSusceptibilityCalls {
 impl RrsMtbSusceptibilityCalls {
     /// Warns when the resistant verdict rests only on mixed basecalls.
     pub fn warning(&self) -> Option<String> {
-        mixed_resistance_warning(self.snp_calls.iter().filter_map(|c| {
-            c.resistance_alt()?;
-            let listed = |b| c.resistance_bases.contains_key(&b);
-            Some(if mixed_with_susceptible(c.query_base?, listed) {
-                ResistanceEvidence::Mixed(c.call_tag())
-            } else {
-                ResistanceEvidence::Clear
-            })
-        }))
+        self.warning_in(Lang::english())
+    }
+
+    /// [`Self::warning`] in `lang`.
+    pub fn warning_in(&self, lang: Lang) -> Option<String> {
+        mixed_resistance_warning_in(
+            self.snp_calls.iter().filter_map(|c| {
+                c.resistance_alt()?;
+                let listed = |b| c.resistance_bases.contains_key(&b);
+                Some(if mixed_with_susceptible(c.query_base?, listed) {
+                    ResistanceEvidence::Mixed(c.call_tag_in(lang))
+                } else {
+                    ResistanceEvidence::Clear
+                })
+            }),
+            lang,
+        )
     }
 }
 
@@ -649,6 +672,26 @@ mod tests {
         };
         assert!(warning(&amplicon_with(1401, b'R')).is_some());
         assert_eq!(warning(&amplicon_with(1401, b'G')), None);
+    }
+
+    /// In German the words around the alleles change; alleles, drugs and E. coli names don't.
+    #[test]
+    fn mixed_call_in_german() {
+        let de = crate::localize::Lang::for_test("de");
+        let calls = call_rrs_mtb(&amplicon_with(1401, b'R'));
+        let tag = calls[0].call_tag_in(de);
+        assert!(tag.starts_with("A1401R (gemischt A/G; amikacin"), "{tag}");
+        assert!(tag.ends_with("E.coli: A1408G)"), "{tag}");
+        assert!(calls[0].call_tag().starts_with("A1401R (mixed A/G;"));
+        assert!(rrs_mtb_statement_in(&calls, de).starts_with("Voraussichtlich Resistenz gegen"));
+        let warning = RrsMtbSusceptibilityCalls {
+            snp_calls: calls,
+            ..Default::default()
+        }
+        .warning_in(de)
+        .unwrap();
+        assert!(warning.starts_with("WARNUNG gemischter Read"), "{warning}");
+        assert!(warning.contains("A1401R (gemischt A/G;"), "{warning}");
     }
 
     #[test]

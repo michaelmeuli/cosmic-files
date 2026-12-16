@@ -2,6 +2,7 @@ use std::fs::Metadata;
 use std::path::PathBuf;
 use std::time::{Duration, SystemTime};
 
+use crate::sequencing::PoorRead;
 use crate::sequencing::erm41::Erm41Position28;
 use crate::sequencing::rrl::RrlPosition2058_2059;
 use crate::sequencing::rrs::RrsPosition403;
@@ -290,16 +291,13 @@ impl ItemMetadata {
 
     /// Why the read is too poor to report, from its analysis or, once the preview has read
     /// the file, from the read itself; `None` for a usable or not yet known one.
-    pub fn poor_read(&self) -> Option<&str> {
+    pub fn poor_read(&self) -> Option<PoorRead> {
         match self {
             Self::Path { sequence_opt, .. } => {
                 let sequence = sequence_opt.as_ref()?;
-                sequence.poor_read.as_deref().or_else(|| {
-                    sequence
-                        .read_opt
-                        .as_ref()
-                        .and_then(|read| read.poor_read.as_deref())
-                })
+                sequence
+                    .poor_read
+                    .or_else(|| sequence.read_opt.as_ref().and_then(|read| read.poor_read))
             }
             _ => None,
         }

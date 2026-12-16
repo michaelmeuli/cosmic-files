@@ -21,6 +21,8 @@ use super::{
     GappedAlignment, SeqIdHit, align_to_ref, base_at_ref_pos, parse_fasta_seq, trim_alignment_ends,
 };
 use super::{iupac_bases, reverse_complement};
+use crate::fl_in;
+use crate::localize::Lang;
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 use std::ops::Range;
@@ -85,6 +87,19 @@ impl std::fmt::Display for Erm41Position28 {
     }
 }
 
+impl Erm41Position28 {
+    /// The call as the preview and the PDFs show it, in `lang`. [`Display`](std::fmt::Display)
+    /// is the English one the CSV report writes.
+    #[must_use]
+    pub fn label(&self, lang: Lang) -> String {
+        match self {
+            Self::Undetermined => fl_in!(lang, "call-position-undetermined", position = "28"),
+            Self::MixedT28 => fl_in!(lang, "call-erm41-position-mixed-t"),
+            _ => self.to_string(),
+        }
+    }
+}
+
 /// Returns susceptibility for an erm(41) call given the observed LOF SNP calls.
 ///
 /// Returns `Some(true)` if any call is a loss-of-function change ([`Erm41LofCall::is_lof`]) — a
@@ -121,13 +136,13 @@ impl Erm41SusceptibilityCalls {
     /// Warns when position 28 is a mixed basecall including T and nothing else (a
     /// loss-of-function call, *massiliense*) gives a verdict.
     pub fn warning(&self) -> Option<String> {
-        (self.is_susceptible.is_none() && self.position_28 == Some(Erm41Position28::MixedT28)).then(
-            || {
-                "WARNING mixed read: erm(41) position 28 is a mixed basecall that includes T \
-                 (inducible resistance). Check the chromatogram."
-                    .to_string()
-            },
-        )
+        self.warning_in(Lang::english())
+    }
+
+    /// [`Self::warning`] in `lang`.
+    pub fn warning_in(&self, lang: Lang) -> Option<String> {
+        (self.is_susceptible.is_none() && self.position_28 == Some(Erm41Position28::MixedT28))
+            .then(|| fl_in!(lang, "call-warning-erm41-mixed"))
     }
 }
 
@@ -464,10 +479,15 @@ impl Erm41LofCall {
     /// [`Self::call_tag`] for the reports: empty for a wild-type base and for a site that
     /// wasn't read (inside a primer, or not covered).
     pub fn report_tag(&self) -> String {
+        self.report_tag_in(Lang::english())
+    }
+
+    /// [`Self::report_tag`] in `lang`.
+    pub fn report_tag_in(&self, lang: Lang) -> String {
         match self.query_base {
             None => String::new(),
             Some(b) if b.eq_ignore_ascii_case(&self.wt_base) && !self.is_lof => String::new(),
-            Some(_) => self.call_tag(),
+            Some(_) => self.call_tag_in(lang),
         }
     }
 
@@ -475,23 +495,28 @@ impl Erm41LofCall {
     /// loss-of-function call, `C19? (p.Arg7*: in primer, not testable)` for a site inside a
     /// primer, or plain `T28C`/`T28?` otherwise.
     pub fn call_tag(&self) -> String {
+        self.call_tag_in(Lang::english())
+    }
+
+    /// [`Self::call_tag`] in `lang`.
+    pub fn call_tag_in(&self, lang: Lang) -> String {
         let site = format!("{}{}", self.wt_base as char, self.ref_pos + 1);
         if self.in_primer {
             let mut labels: Vec<&str> = self.lof_alts.values().map(|(l, _)| l.as_str()).collect();
             labels.dedup();
-            return format!("{site}? ({}: in primer, not testable)", labels.join(", "));
+            let note = fl_in!(lang, "call-in-primer", labels = labels.join(", "));
+            return format!("{site}? ({note})");
         }
         match self.query_base {
             None => format!("{site}?"),
             Some(b) => match self.lof_alts.get(&b) {
                 Some((label, _)) if self.is_lof => {
-                    format!("{site}{} ({label}: loss of function)", b as char)
+                    let note = fl_in!(lang, "call-lof", label = label.as_str());
+                    format!("{site}{} ({note})", b as char)
                 }
                 Some((label, _)) if b != self.wt_base => {
-                    format!(
-                        "{site}{} (other change in the codon, not {label})",
-                        b as char
-                    )
+                    let note = fl_in!(lang, "call-other-in-codon", label = label.as_str());
+                    format!("{site}{} ({note})", b as char)
                 }
                 _ => format!("{site}{}", b as char),
             },
