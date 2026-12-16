@@ -36,9 +36,11 @@ rrl Mtb, rpoB, pncA) align the read to an H37Rv reference and use its numbering.
 | hsp65, rpoB NTM | — | — | nothing | none |
 
 "WHO catalogue" is `tbprofiler/mutations.csv`, an unchanged copy of TBProfiler's
-[tbdb](https://github.com/jodyphelan/tbdb) `mutations.csv` at commit `618cf0f` (2026-03-11). It
-holds the WHO catalogue v2 rows (`source` = `WHO catalogue v2`) and tbdb's own literature rows
-(`source` = `tbdb`); rows without a `confidence` are ignored. To update it, follow
+[tbdb](https://github.com/jodyphelan/tbdb) `mutations.csv` at commit `0a909094` (2025-08-05), the
+tbdb of the cluster's TB-Profiler 6.6.6, pinned in `tbprofiler/tbdb.toml`
+([TBPROFILER.md](TBPROFILER.md)). It holds the WHO catalogue v2 rows (`source` =
+`WHO catalogue v2`) and tbdb's own literature rows (`source` = `tbdb`); rows without a
+`confidence` are ignored. To update it, follow
 [MAINTENANCE.md](MAINTENANCE.md#update-the-who-catalogue-tbdb-mutationscsv).
 
 ### erm(41): inducible macrolide resistance

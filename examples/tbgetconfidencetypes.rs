@@ -1,7 +1,8 @@
 use serde::{Deserialize, Serialize};
 use std::collections::HashSet;
 
-const TBDB_COMMIT: &str = "618cf0f";
+/// The pinned tbdb commit (`tbprofiler/tbdb.toml`).
+use tb_sequencing::tb_data::TBDB_COMMIT;
 
 #[derive(Debug, Deserialize, Serialize)]
 struct Record {

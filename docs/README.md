@@ -51,8 +51,8 @@ files). The code is in [`tb-sequencing/src/`](../tb-sequencing/src/), and the pr
 **Science and data**
 
 - [RESISTANCE.md](RESISTANCE.md): resistance calls per gene and the combined verdict.
-- [TBPROFILER.md](TBPROFILER.md): the `tbprofiler/` folder: the embedded WHO catalogue
-  (`mutations.csv`), who reads it, and the notes and sample files beside it.
+- [TBPROFILER.md](TBPROFILER.md): the embedded WHO catalogue (`tbprofiler/mutations.csv`), who
+  reads it, and how it is pinned to the cluster's TB-Profiler (`tbdb.toml`, `just tbdb-check`).
 - [REFERENCES.md](REFERENCES.md): the two reference sources (NCBI and GTDB), which target uses
   which, how species are named, and how `cosmic-refs` builds the GTDB references.
 - [SHORT_REFERENCES.md](SHORT_REFERENCES.md): why short references reach high identity and

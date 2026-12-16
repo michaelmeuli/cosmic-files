@@ -82,4 +82,4 @@ d9dda6284e136b171e08449c52692afc466df202fdc87dc99b5807e4931fabec       7  res/se
 4e4d57462c9ba39f028caa6916157da469c52390d205a40960a93ed232bb3a23       1  res/sequences/rpob/rpob_h37rv.fasta
 00da1b0d4cc49dc09a2b1da50a606f318e965047d25e55557173eafcab58aed8       1  res/sequences/rrl/rrl_h37rv.fasta
 6d17fd34bcf2c568335933b728dd040f74d7ae31ce820b12dc253c1a72c4bee7       1  res/sequences/rrs/rrs_h37rv.fasta
-9dcaa790ca50a921289bbb255532f44d673851926017d5769f334e67244b3d30   49331  tbprofiler/mutations.csv
+422f62afeccdab0d674248054653a1ae498833118ada69a1dc363e99574e95da   49329  tbprofiler/mutations.csv

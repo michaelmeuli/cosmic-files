@@ -1113,8 +1113,35 @@ fn workspace_root() -> PathBuf {
         .to_path_buf()
 }
 
+/// `tbprofiler/tbdb.toml`: the tbdb commit of the vendored `mutations.csv`.
+#[derive(serde::Deserialize)]
+struct TbdbPin {
+    commit: String,
+    date: String,
+}
+
+/// Reads `tbprofiler/tbdb.toml` and exports its commit and date as `TBDB_COMMIT` and
+/// `TBDB_DATE`. Panics on a missing file or a commit that is not a full 40-digit SHA.
+fn export_tbdb_pin(root: &Path) {
+    let path = root.join("tbprofiler/tbdb.toml");
+    println!("cargo:rerun-if-changed={}", path.display());
+    let text = fs::read_to_string(&path)
+        .unwrap_or_else(|e| panic!("tbdb pin: cannot read {}: {e}", path.display()));
+    let pin: TbdbPin = toml::from_str(&text)
+        .unwrap_or_else(|e| panic!("tbdb pin: cannot parse {}: {e}", path.display()));
+    assert!(
+        pin.commit.len() == 40 && pin.commit.bytes().all(|b| b.is_ascii_hexdigit()),
+        "tbdb pin: commit {:?} in {} is not a full SHA",
+        pin.commit,
+        path.display()
+    );
+    println!("cargo:rustc-env=TBDB_COMMIT={}", pin.commit);
+    println!("cargo:rustc-env=TBDB_DATE={}", pin.date);
+}
+
 fn main() {
     let root = workspace_root();
+    export_tbdb_pin(&root);
     let seq_dir = root.join("res/sequences");
     println!("cargo:rerun-if-env-changed=NCBI_API_KEY");
     let api_key = env::var("NCBI_API_KEY").expect("NCBI_API_KEY must be set");

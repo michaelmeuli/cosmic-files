@@ -86,7 +86,8 @@ Two PDFs per AB1 read, in the layout of the alignments the lab exported by hand
   graded only uncertain or not associated are in the site table), then the sites outside the
   stretch read. A note under its
   heading names the source: the WHO catalogue v2 as distributed in tbdb (Jody Phelan, author of
-  TBProfiler, which the institute's immense pipeline uses), at `pnca::CATALOGUE_TBDB_COMMIT`.
+  TBProfiler, which the institute's immense pipeline uses), at the commit pinned in
+  `tbprofiler/tbdb.toml` (`tb_data::tbdb_commit_short`).
 - **`<file> alignment comparison.pdf`**: percent identity (lower left) and number of differences
   (upper right) between all rows.
 

@@ -111,6 +111,18 @@ run *args:
 test *args:
     cargo test -p cosmic-files -p tb-sequencing {{args}}
 
+# Checks over SSH that the cluster's TB-Profiler (the container in the job script and the newest
+# results.json) uses the tbdb pinned in tbprofiler/tbdb.toml. Needs TB_SSH_HOST, TB_OUT_DIR and
+# TB_SCRIPT (docs/TBPROFILER.md)
+tbdb-check *args:
+    cargo test -p cosmic-files --lib {{args}} -- tbprofiler_live --ignored --nocapture --test-threads 1
+
+# Pins the WHO catalogue to a tbdb commit (the cluster's, from `just tbdb-check`): downloads its
+# mutations.csv, rewrites tbprofiler/tbdb.toml and filtered_mutations.csv; review the diff after
+tbdb-pin commit *args:
+    cargo run --example tbdbpin -- {{commit}} {{args}}
+    cargo run --example tbassocwr
+
 flamegraph *args:
     cargo flamegraph --release --bin {{bin-name}} -- --no-daemon {{args}}
     xdg-open flamegraph.svg

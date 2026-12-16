@@ -100,30 +100,33 @@ species groups are edited in `cosmic-refs/data/`.
 ## Update the WHO catalogue (tbdb `mutations.csv`)
 
 `tbprofiler/mutations.csv` is an unchanged copy of tbdb's `mutations.csv`, embedded at build time
-by pnca.rs, rpob.rs, rrs_mtb.rs and rrl_mtb.rs. Never edit it by hand.
+by pnca.rs, rpob.rs, rrs_mtb.rs and rrl_mtb.rs. Never edit it by hand. Its commit is pinned in
+`tbprofiler/tbdb.toml` and must be the tbdb of the cluster's TB-Profiler, so that the AB1 calls
+and the WGS results use the same catalogue ([TBPROFILER.md](TBPROFILER.md)). Update it when the
+cluster's job script moves to a new TB-Profiler container, not on its own.
 
-1. Pick the tbdb commit (full SHA from <https://github.com/jodyphelan/tbdb/commits>) and download
-   its file over ours:
-
-   ```bash
-   curl -fsSL -o tbprofiler/mutations.csv \
-     https://raw.githubusercontent.com/jodyphelan/tbdb/<sha>/mutations.csv
-   ```
-
-   For example `618cf0ff5f22886971bd437929d2c49defa6c7bf`, the current copy.
-2. Review `git diff tbprofiler/mutations.csv`. Only the `pncA`, `rpoB`, `rrs` and `rrl` rows are
-   read. Changes to the `comment` column don't matter. New kinds of rows (such as the rpoB rule
-   rows `disruptive_inframe_{deletion,insertion}_c.1276_1356` in `618cf0f`) or new mutation
-   notation may need parser work in the gene module: check that each new row is picked up.
-3. Set `TBDB_COMMIT` in `examples/tbgetconfidencetypes.rs` and run
-   `cargo run --example tbgetconfidencetypes`. Every confidence value it prints must be ranked in
-   `confidence_rank` ([tb_data.rs](../tb-sequencing/src/tb_data.rs)).
-4. Regenerate `tbprofiler/filtered_mutations.csv`: `cargo run --example tbassocwr`.
-5. Run the sequencing tests (some rpob.rs tests read the catalogue directly).
+1. Find the cluster's commit: `just tbdb-check` (with `TB_SSH_HOST`, `TB_SCRIPT`, `TB_OUT_DIR`,
+   see [SEQUENCING_TESTING.md](SEQUENCING_TESTING.md#6-live-tests-opt-in)) fails and names it.
+2. Pin it: `just tbdb-pin <commit> --tb-profiler <version> --container <image>`. This resolves
+   the full SHA, downloads that commit's `mutations.csv` over ours, rewrites `tbdb.toml` and
+   regenerates `filtered_mutations.csv`.
+3. Review `git diff tbprofiler`. Only the `pncA`, `rpoB`, `rrs` and `rrl` rows are read. Changes
+   to the `comment` column don't matter. New kinds of rows (such as the rpoB rule rows
+   `disruptive_inframe_{deletion,insertion}_c.1276_1356`, added in tbdb `618cf0f`) or new
+   mutation notation may need parser work in the gene module: check that each new row is picked
+   up.
+4. Replace `tb-sequencing/src/testdata/tbprofiler/ERR10610040.6.6.6.results.json` with a report
+   the new container made (and rename it to the new version), and update the expected commit in
+   `tb_data.rs`'s tests.
+5. Rewrite the references lock (`just references-lock`) and run the tests (`just test`): they
+   check that every grade is ranked by `confidence_rank`, that `filtered_mutations.csv` is
+   current, and that the cluster report's grades equal the catalogue's; some rpob.rs tests read
+   the catalogue directly. Then `just tbdb-check` must pass.
 6. Raise `ANALYSIS_VERSION` if any call can change. If none can (e.g. only comments changed, or
-   a new row has the same grade as an existing one), leave it and say why in the commit message.
-7. Update the commit and its date in [RESISTANCE.md](RESISTANCE.md#2-per-gene), and the short
-   commit in `pnca::CATALOGUE_TBDB_COMMIT` (named on the pncA PDF's catalogue page).
+   a row has the same grade as an existing one), leave it and say why in the commit message.
+   `REF_FINGERPRINT` covers `mutations.csv`, so cached files are re-analysed either way.
+7. Update the commit and its date in [RESISTANCE.md](RESISTANCE.md#2-per-gene). The pncA PDF
+   takes its commit from `tbdb.toml`.
 8. Commit with the old and new tbdb commit and a per-gene summary of what changed.
 
 ## Change a resistance rule or catalogue

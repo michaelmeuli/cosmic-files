@@ -1128,8 +1128,10 @@ mod tests {
             let cat = parse_rpob_catalogue(&format!("{header}{rows}"), &RPOB_H37RV);
             assert_eq!(cat.indel_confidence, want, "{rows}");
         }
+        // The embedded catalogue (tbdb 0a909094, the cluster's) has only the conservative rule
+        // rows; tbdb added the disruptive ones in 618cf0f, with the same grade.
         let csv = include_str!("../../tbprofiler/mutations.csv");
-        assert!(csv.contains("disruptive_inframe_deletion_c.1276_1356"));
+        assert!(csv.contains("conservative_inframe_deletion_c.1276_1356"));
     }
 
     #[test]

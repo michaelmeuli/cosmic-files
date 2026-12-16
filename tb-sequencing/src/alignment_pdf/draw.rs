@@ -250,7 +250,8 @@ fn draw_catalogue_grid(pdf: &mut Pdf, model: &Model) {
     pdf.y += 4.5;
     let source = pdf_text(&tr!(
         "alnpdf-catalogue-source",
-        commit = crate::pnca::CATALOGUE_TBDB_COMMIT
+        // The tbdb commit of `tbprofiler/mutations.csv`, pinned in `tbprofiler/tbdb.toml`.
+        commit = crate::tb_data::tbdb_commit_short(7)
     ));
     for part in wrapped(&source, 190) {
         pdf.need(3.8);

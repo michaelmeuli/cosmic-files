@@ -644,6 +644,19 @@ impl Item {
                 "DB: {} ({})",
                 json.pipeline.db_version.name, json.pipeline.db_version.commit
             )));
+            // The AB1 calls use the catalogue pinned in tbprofiler/tbdb.toml; a report made
+            // with another tbdb grades variants against a different catalogue.
+            if !json.pipeline.db_version.matches_embedded() {
+                let color = Color::from(theme::active().cosmic().destructive_text_color());
+                column = column.push(
+                    widget::text::body(fl!(
+                        "seq-tbdb-mismatch",
+                        report = json.pipeline.db_version.commit.as_str(),
+                        embedded = crate::sequencing::tb_data::tbdb_commit_short(8)
+                    ))
+                    .class(theme::Text::Color(color)),
+                );
+            }
             let mut dr_variants = json.dr_variants.clone();
             dr_variants.sort_by_key(|v| v.highest_confidence_rank());
             for v in &dr_variants {
