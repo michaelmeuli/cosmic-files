@@ -46,7 +46,9 @@ carries these PDFs:
 | File | Sent when |
 |---|---|
 | `ab1_susceptibility_report.pdf` | The first directory was scanned |
+| `ab1_sample_summary.pdf` | The first directory was scanned (one identification per sample, [REPORTS.md](REPORTS.md#7-sample-summary)) |
 | `ab1_susceptibility_report_2.pdf` | The second directory is configured and was scanned |
+| `ab1_sample_summary_2.pdf` | Same, for the second directory |
 | `ab1_new_files_report.pdf` | Always |
 | `kansasii_complex_alignment.pdf` | A new hsp65 read is in the *M. kansasii* complex |
 

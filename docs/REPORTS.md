@@ -15,7 +15,7 @@ For where they go, see [CONFIGURATION.md](CONFIGURATION.md).
 | `ab1_new_files_report.pdf` | after a scan with new Microsynth files | only those of the newest order |
 | `kansasii_complex_alignment.pdf` | same, if a new hsp65 file is in the *M. kansasii* complex | alignment of the new hsp65 reads to the complex |
 | [alignment PDFs](#4-alignment-pdfs) | after every scan of the AB1 scan directory, for reads within the max age that have none yet, if a folder is set; on request by right-click | one alignment and one comparison PDF per read |
-| email | only after scans with new Microsynth files, if configured | `ab1_new_files_report.pdf` and `kansasii_complex_alignment.pdf` plus the main PDFs of both directories; not the alignment PDFs |
+| email | only after scans with new Microsynth files, if configured | `ab1_new_files_report.pdf` and `kansasii_complex_alignment.pdf` plus the main PDFs and sample summaries of both directories; not the alignment PDFs |
 | ntfy push | same, if configured | the new-files report as one text message |
 
 The second scan directory writes the main report and the rare-mutation list with a `_2` suffix
@@ -181,7 +181,7 @@ Only when there are new Microsynth files: once the scans following them have fin
 sends a report. A scan without new files, including the one at launch, sends nothing
 ([report_outbox.rs](../src/sequencing/report_outbox.rs)). Email
 ([email_notify.rs](../src/sequencing/email_notify.rs), feature `russh`) carries the two PDFs of
-section 3 together with `ab1_susceptibility_report.pdf` and `ab1_susceptibility_report_2.pdf` (if
+section 3 together with `ab1_susceptibility_report.pdf`, `ab1_sample_summary.pdf` and their `_2` counterparts (if
 the second directory is configured) in one message. ntfy
 ([ntfy_notify.rs](../src/sequencing/ntfy_notify.rs)) gets one plain-text message with the rows of
 the new-files report, readable on a phone; no PDFs. Details:
@@ -248,4 +248,6 @@ photochromogenicity, 16S 3′ end + photochromogenicity, or GenoType MTBC.
 `identification`, `level` (subspecies, species, complex, genus), `cultures` and
 `direct_detection` (genes and call of each unit), `flags`, `pending`, `notes`, `reads`,
 `reads_without_call` (poor reads and reads without a species call), `files`. The PDF shows the
-same in one row per sample, flagged rows in red.
+same in one row per sample, flagged rows in red. Both are rewritten after every scan; the PDF goes
+along in the email after new Microsynth files (section 5), right after the main PDF of its
+directory.

@@ -5,15 +5,21 @@
 pub const REPORT_NAME: &str = "ab1_susceptibility_report.pdf";
 /// File name of the sent report of `ab1_scan_path_2`.
 pub const REPORT_NAME_2: &str = "ab1_susceptibility_report_2.pdf";
+/// File name of the sent sample summary of `ab1_scan_path`.
+pub const SUMMARY_NAME: &str = "ab1_sample_summary.pdf";
+/// File name of the sent sample summary of `ab1_scan_path_2`.
+pub const SUMMARY_NAME_2: &str = "ab1_sample_summary_2.pdf";
 /// File name of the report on newly downloaded Microsynth files.
 pub const NEW_FILES_NAME: &str = "ab1_new_files_report.pdf";
 /// File name of the *M. kansasii* complex alignment of the new files.
 pub const ALIGNMENT_NAME: &str = "kansasii_complex_alignment.pdf";
 
-/// The susceptibility report of one scan directory.
+/// The susceptibility report and the sample summary of one scan directory.
 #[derive(Clone, Debug)]
 pub struct ScanReport {
     pub pdf: Vec<u8>,
+    /// One identification per sample ([`super::sample_summary`]).
+    pub summary_pdf: Vec<u8>,
 }
 
 /// The reports on the files a Microsynth sync has just downloaded.
@@ -73,15 +79,22 @@ pub struct ReportOutbox {
 impl ReportOutbox {
     /// The email text, the files to send and the ntfy message; `None` without new Microsynth
     /// files, so a scan alone sends nothing. With new files, the susceptibility reports go along
-    /// in the email too.
+    /// in the email too, each followed by the sample summary of its scan directory.
     pub fn into_bundle(self) -> Option<Bundle> {
         let new = self.new_files?;
         let mut files = Vec::new();
-        for (name, report) in [(REPORT_NAME, self.main), (REPORT_NAME_2, self.second)] {
+        for (name, summary_name, report) in [
+            (REPORT_NAME, SUMMARY_NAME, self.main),
+            (REPORT_NAME_2, SUMMARY_NAME_2, self.second),
+        ] {
             if let Some(report) = report {
                 files.push(ReportFile {
                     name,
                     pdf: report.pdf,
+                });
+                files.push(ReportFile {
+                    name: summary_name,
+                    pdf: report.summary_pdf,
                 });
             }
         }
@@ -131,6 +144,7 @@ mod tests {
     fn report() -> Option<ScanReport> {
         Some(ScanReport {
             pdf: b"%PDF".to_vec(),
+            summary_pdf: b"%PDF".to_vec(),
         })
     }
 
@@ -173,7 +187,16 @@ mod tests {
         }
         .into_bundle()
         .unwrap();
-        assert_eq!(names(&bundle), [REPORT_NAME, REPORT_NAME_2, NEW_FILES_NAME]);
+        assert_eq!(
+            names(&bundle),
+            [
+                REPORT_NAME,
+                SUMMARY_NAME,
+                REPORT_NAME_2,
+                SUMMARY_NAME_2,
+                NEW_FILES_NAME
+            ]
+        );
     }
 
     #[test]
@@ -187,7 +210,7 @@ mod tests {
         .unwrap();
         assert_eq!(
             names(&bundle),
-            [REPORT_NAME, NEW_FILES_NAME, ALIGNMENT_NAME]
+            [REPORT_NAME, SUMMARY_NAME, NEW_FILES_NAME, ALIGNMENT_NAME]
         );
         assert_eq!(bundle.subject, "New AB1 files from Microsynth - 2 file(s)");
         assert!(bundle.body.contains("3 new AB1 file(s) of order 123"));

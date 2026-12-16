@@ -990,14 +990,14 @@ pub fn build_sample_summary_pdf(summaries: &[SampleSummary], title: &str) -> Vec
     doc.save_to_bytes().unwrap_or_default()
 }
 
-/// Writes the summary CSV and PDF next to the report CSV `report_csv`
-/// (`ab1_susceptibility_report<suffix>.csv` → `ab1_sample_summary<suffix>.csv/.pdf`).
+/// Writes the summary CSV and PDF of the samples the report lists ([`summaries_for_report`]) to
+/// `csv_path` and `pdf_path`, and returns the PDF for the email.
 pub fn write_sample_summary_files(
     records: &[SampleSusceptibilityRecord],
     report_max_age_days: u32,
     csv_path: &Path,
     pdf_path: &Path,
-) {
+) -> Vec<u8> {
     let summaries = summaries_for_report(records, report_max_age_days);
     if let Err(e) = write_sample_summary_csv(&summaries, csv_path) {
         log::warn!("sample summary CSV write failed: {e}");
@@ -1006,6 +1006,7 @@ pub fn write_sample_summary_files(
     if let Err(e) = super::batch::write_file_atomic(pdf_path, &pdf) {
         log::warn!("sample summary PDF write failed: {e}");
     }
+    pdf
 }
 
 #[cfg(test)]
