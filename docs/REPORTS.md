@@ -11,6 +11,7 @@ For where they go, see [CONFIGURATION.md](CONFIGURATION.md).
 |---|---|---|
 | [`ab1_susceptibility_report.csv` and `.pdf`](SUSCEPTIBILITY_REPORT.md) | after every scan | all reportable records, one row per file |
 | `rare_mutations.csv` | after every scan; deleted when empty | records with a rare or Mtb resistance mutation |
+| [`ab1_sample_summary.csv` and `.pdf`](#7-sample-summary) | after every scan | one identification per sample, with flags |
 | `ab1_new_files_report.pdf` | after a scan with new Microsynth files | only those of the newest order |
 | `kansasii_complex_alignment.pdf` | same, if a new hsp65 file is in the *M. kansasii* complex | alignment of the new hsp65 reads to the complex |
 | [alignment PDFs](#4-alignment-pdfs) | after every scan of the AB1 scan directory, for reads within the max age that have none yet, if a folder is set; on request by right-click | one alignment and one comparison PDF per read |
@@ -192,3 +193,59 @@ that.
 
 They must reflect the current folder: files age out of the window, are deleted, or are
 re-analysed after an `ANALYSIS_VERSION` change. Rewriting is cheap compared with alignment.
+
+## 7. Sample summary
+
+`ab1_sample_summary.csv` and `ab1_sample_summary.pdf` (`_2` for the second scan directory)
+combine all reads of a sample ID into one identification
+([sample_summary.rs](../src/sequencing/sample_summary.rs)), following the lab's algorithm for
+positive cultures (Arbeitshandbuch Mykobakteriologie, `ahb_32-50103-15`). They are written next to
+the main CSV and PDF and list the samples that have a row in the main report, each from all of
+its reads.
+
+**Which reads go together.** The file name tells where a read was amplified from
+(`ab1_filename::ab1_origin`):
+
+| Tag | Origin | Handbook |
+|---|---|---|
+| `LC1`, `TB LC2`, … | a culture | 32.43522 (LightCycler, cultures) |
+| `MTB`, `MTB1`, `Mtb E12` (16S only) | direct detection from the clinical material | 32.43325 (LightCycler, direct) |
+| none | the refining genes (rpoB, erm(41), hsp65, 16S 3′ end, Mtb genes), untagged 16S | |
+| `rep`, `rep1`, `wdh` | a repeat of the same extract | |
+
+The number after `LC` is not used, since it doesn't reliably tell cultures apart. All culture
+reads, untagged reads and refining reads of a sample form one **culture unit**. The direct
+detection reads form a second unit.
+
+**How calls are combined.** Each read's species call (NCBI, else GTDB) is a set of candidate
+taxa: a group label stands for every species of the group, a tie for each tied species. Reads
+are combined by intersecting these sets:
+
+1. Reads of one gene (forward/reverse, repeats, several cultures) that share no taxon make the
+   sample **discordant** ("mixed culture, several cultures or contamination?").
+2. As in the algorithm, the refining gene names the species within the group 16S gives: rpoB for
+   the *M. chelonae/abscessus* and *M. fortuitum* complexes, hsp65 for the *M. kansasii*
+   complex, the 16S 3′ end for *M. marinum/ulcerans*. A 16S species call is therefore widened to
+   its group when a refining read is there, and a note says what 16S alone named.
+3. erm(41) names the *M. abscessus* subspecies by its alignment only (the *massiliense*
+   deletion). Position 28 is a susceptibility call and is not used here. If erm(41) and rpoB
+   disagree on the subspecies, the sample is reported as *M. abscessus*, flagged ("Diskrepanz
+   zw. erm(41)- und rpoB-Resultat").
+4. Genes that share no taxon (e.g. 16S MAC, rpoB *M. abscessus*) make the sample discordant.
+5. The *M. tuberculosis* complex species are widened to the complex for every gene but pncA.
+
+A discordant sample gets flags and no identification: the app never picks a winner. Direct
+detection identifies the sample only when there is no culture read with a call. Otherwise it is
+compared with the culture and flagged if it differs.
+
+**Flags and next steps.** Besides discordance, the summary flags a non-mycobacterial culture
+read next to mycobacterial ones (possible contaminant) and an identification as *M. celatum*,
+the Genus+ control strain of the culture LightCycler run. For an identification that lacks the
+algorithm's refining read, it lists the next step: rpoB (and erm(41) for *M. abscessus*), hsp65 +
+photochromogenicity, 16S 3′ end + photochromogenicity, or GenoType MTBC.
+
+**Columns** (CSV): `sample_id`, `status` (`identified`, `discordant`, `no call`),
+`identification`, `level` (subspecies, species, complex, genus), `cultures` and
+`direct_detection` (genes and call of each unit), `flags`, `pending`, `notes`, `reads`,
+`reads_without_call` (poor reads and reads without a species call), `files`. The PDF shows the
+same in one row per sample, flagged rows in red.
