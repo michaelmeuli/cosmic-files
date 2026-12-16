@@ -2133,15 +2133,18 @@ const PDF_ROW_H: f32 = 5.5;
 const PDF_COL_X: [f32; 6] = [0.0, 60.0, 75.0, 125.0, 175.0, 193.0];
 /// Width of the table, i.e. the right edge of the last column from [`PDF_MARGIN_L`].
 const PDF_TABLE_W: f32 = 277.0;
-/// Column titles, in the order of [`PDF_COL_X`].
-const PDF_COL_HEADERS: [&str; 6] = [
-    "Filename",
-    "Gene",
-    "Species (NCBI)",
-    "Species (GTDB)",
-    "Susceptible",
-    "Calls",
-];
+/// Column titles in the app language, in the order of [`PDF_COL_X`].
+fn pdf_col_headers() -> [String; 6] {
+    let lang = Lang::app();
+    [
+        fl_in!(lang, "report-col-file"),
+        fl_in!(lang, "report-col-gene"),
+        fl_in!(lang, "report-col-species-ncbi"),
+        fl_in!(lang, "report-col-species-gtdb"),
+        fl_in!(lang, "report-col-susceptible"),
+        fl_in!(lang, "report-col-calls"),
+    ]
+}
 /// Baseline distance between the wrapped lines of one table row (mm).
 const PDF_LINE_H: f32 = 3.5;
 /// Characters per line of each column; longer text wraps onto the next line of the row.
@@ -2165,7 +2168,7 @@ pub fn build_report_pdf(
         .filter(|r| batch::within_report_age(r.file_created, report_max_age_days, now))
         .collect();
 
-    build_report_pdf_inner(&filtered, "AB1 Susceptibility Report")
+    build_report_pdf_inner(&filtered, &fl_in!(Lang::app(), "report-title"))
 }
 
 /// Report of only the given records (the files newly downloaded from Microsynth for the newest
@@ -2173,7 +2176,7 @@ pub fn build_report_pdf(
 pub fn build_new_files_report_pdf(records: &[&batch::SampleSusceptibilityRecord]) -> Vec<u8> {
     let filtered: Vec<&batch::SampleSusceptibilityRecord> =
         records.iter().copied().filter(|r| r.is_listed()).collect();
-    build_report_pdf_inner(&filtered, "AB1 Report - new Microsynth files")
+    build_report_pdf_inner(&filtered, &fl_in!(Lang::app(), "report-title-new-files"))
 }
 
 /// The rows of [`build_new_files_report_pdf`] as plain text for a phone (the ntfy push): one
@@ -2213,8 +2216,10 @@ pub fn build_new_files_report_text(records: &[&batch::SampleSusceptibilityRecord
         })
         .collect();
     if blocks.is_empty() {
-        return format!(
-            "No new file has a known gene with a hit >= {MIN_SEQ_ID_IDENTITY} % identity."
+        return fl_in!(
+            Lang::app(),
+            "report-no-new-files",
+            identity = format!("{MIN_SEQ_ID_IDENTITY}")
         );
     }
     blocks.join("\n\n")
@@ -2240,6 +2245,8 @@ fn text_species_line(ncbi: Option<&str>, gtdb: Option<&str>) -> Option<String> {
 fn build_report_pdf_inner(filtered: &[&batch::SampleSusceptibilityRecord], title: &str) -> Vec<u8> {
     use printpdf::*;
 
+    let headers = pdf_col_headers();
+    let headers: [&str; 6] = std::array::from_fn(|i| headers[i].as_str());
     let (doc, page1, layer1) = PdfDocument::new(title, Mm(PDF_PAGE_W), Mm(PDF_PAGE_H), "Layer 1");
 
     let font = doc.add_builtin_font(BuiltinFont::Helvetica).unwrap();
@@ -2250,11 +2257,13 @@ fn build_report_pdf_inner(filtered: &[&batch::SampleSusceptibilityRecord], title
     let mut y = title_y - PDF_ROW_H * 1.5;
 
     layer.use_text(
-        format!(
-            "{title}  -  {}  ({} records)",
-            pdf_current_date(),
-            filtered.len()
-        ),
+        alignment_pdf::canvas::pdf_text(&fl_in!(
+            Lang::app(),
+            "report-heading",
+            title = title,
+            date = pdf_current_date(),
+            count = filtered.len()
+        )),
         10.0_f32,
         Mm(PDF_MARGIN_L),
         Mm(title_y),
@@ -2262,7 +2271,7 @@ fn build_report_pdf_inner(filtered: &[&batch::SampleSusceptibilityRecord], title
     );
 
     pdf_hline(&layer, y + 4.0);
-    pdf_write_row(&layer, &font_bold, 7.5_f32, y, &PDF_COL_HEADERS, None);
+    pdf_write_row(&layer, &font_bold, 7.5_f32, y, &headers, None);
     y -= PDF_ROW_H;
     pdf_hline(&layer, y + 4.0);
 
@@ -2320,7 +2329,7 @@ fn build_report_pdf_inner(filtered: &[&batch::SampleSusceptibilityRecord], title
                 layer = doc.get_page(new_page).get_layer(new_layer);
                 y = PDF_PAGE_H - PDF_MARGIN_T - PDF_ROW_H * 1.5;
                 pdf_hline(&layer, y + 4.0);
-                pdf_write_row(&layer, &font_bold, 7.5_f32, y, &PDF_COL_HEADERS, None);
+                pdf_write_row(&layer, &font_bold, 7.5_f32, y, &headers, None);
                 y -= PDF_ROW_H;
                 pdf_hline(&layer, y + 4.0);
             }
@@ -2739,6 +2748,29 @@ mod tests {
             let _ = super::Ab1Channels::from_bytes(&damaged);
         }
         assert!(super::parse_ab1_sequence(&patch(34 + 20, i32::MAX)).is_none());
+    }
+
+    /// The heading of the summary PDF in German, with the record count in singular and plural.
+    #[test]
+    fn report_heading_in_german() {
+        let de = crate::localize::Lang::for_test("de");
+        let heading = |count: usize| {
+            crate::fl_in!(
+                de,
+                "report-heading",
+                title = crate::fl_in!(de, "report-title"),
+                date = "2026-12-16",
+                count = count
+            )
+        };
+        assert_eq!(
+            heading(1),
+            "AB1-Empfindlichkeitsbericht  -  2026-12-16  (1 Eintrag)"
+        );
+        assert_eq!(
+            heading(3),
+            "AB1-Empfindlichkeitsbericht  -  2026-12-16  (3 Einträge)"
+        );
     }
 
     #[test]

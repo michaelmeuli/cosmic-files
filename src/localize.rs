@@ -206,7 +206,11 @@ mod tests {
             entries(ftl)
                 .into_iter()
                 .map(|(id, _)| id)
-                .filter(|id| id.starts_with("seq-") || id.starts_with("call-"))
+                .filter(|id| {
+                    ["seq-", "call-", "report-"]
+                        .iter()
+                        .any(|p| id.starts_with(p))
+                })
                 .collect()
         };
         let en = ids(include_str!("../i18n/en/cosmic_files.ftl"));

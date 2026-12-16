@@ -712,3 +712,18 @@ call-no-catalogued-resistance-listed = No catalogued resistance mutation at the 
 call-warning-mixed = WARNING mixed read: resistance rests on a mixed basecall that also contains a susceptible allele ({$sites}). Check the chromatogram.
 call-warning-erm41-mixed = WARNING mixed read: erm(41) position 28 is a mixed basecall that includes T (inducible resistance). Check the chromatogram.
 call-warning-hidden-peak = WARNING possible mixed read: second peak {$base} at E. coli {$ecoli} on the forward strand ({$second} vs called A {$called}) is not in the basecall. Do not rely on S. Check the chromatogram.
+
+## Summary PDF report and the phone text of new Microsynth files
+report-title = AB1 Susceptibility Report
+report-title-new-files = AB1 Report - new Microsynth files
+report-heading = {$title}  -  {$date}  ({ $count ->
+    [one] {$count} record
+   *[other] {$count} records
+})
+report-col-file = Filename
+report-col-gene = Gene
+report-col-species-ncbi = Species (NCBI)
+report-col-species-gtdb = Species (GTDB)
+report-col-susceptible = Susceptible
+report-col-calls = Calls
+report-no-new-files = No new file has a known gene with a hit >= {$identity} % identity.
