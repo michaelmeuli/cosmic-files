@@ -740,3 +740,18 @@ call-no-catalogued-resistance-listed = Keine katalogisierte Resistenzmutation an
 call-warning-mixed = WARNUNG gemischter Read: Die Resistenz beruht auf einem gemischten Basecall, der auch ein empfindliches Allel enthält ({$sites}). Chromatogramm prüfen.
 call-warning-erm41-mixed = WARNUNG gemischter Read: erm(41)-Position 28 ist ein gemischter Basecall, der T enthält (induzierbare Resistenz). Chromatogramm prüfen.
 call-warning-hidden-peak = WARNUNG möglicherweise gemischter Read: zweiter Peak {$base} an E. coli {$ecoli} auf dem Vorwärtsstrang ({$second} gegenüber gerufenem A {$called}) ist nicht im Basecall. Nicht auf S verlassen. Chromatogramm prüfen.
+
+## Zusammenfassender PDF-Bericht und Handy-Text der neuen Microsynth-Dateien
+report-title = AB1-Empfindlichkeitsbericht
+report-title-new-files = AB1-Bericht - neue Microsynth-Dateien
+report-heading = {$title}  -  {$date}  ({ $count ->
+    [one] {$count} Eintrag
+   *[other] {$count} Einträge
+})
+report-col-file = Dateiname
+report-col-gene = Gen
+report-col-species-ncbi = Spezies (NCBI)
+report-col-species-gtdb = Spezies (GTDB)
+report-col-susceptible = Empfindlich
+report-col-calls = Befunde
+report-no-new-files = Keine neue Datei hat ein bekanntes Gen mit einem Treffer >= {$identity} % Identität.
