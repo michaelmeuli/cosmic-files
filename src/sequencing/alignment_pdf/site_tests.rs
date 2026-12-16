@@ -437,6 +437,12 @@ fn primer_site_widens_the_alignment_only() {
     );
     let plain = model::build(gene, "sample", &hits, None, None).unwrap();
     assert!(plain.primer.is_none() && plain.primer_note.is_none());
+    // Without a named primer the window still spans the amplicon, both primers included.
+    let amplicon = plain.amplicon.as_ref().expect("TR1/TR2b amplicon");
+    assert_eq!(amplicon.name, "rpoB_TR1_TR2b");
+    assert_eq!(amplicon.span(), (1118, 1529));
+    let columns: Vec<usize> = plain.matrix.ref_pos.iter().flatten().copied().collect();
+    assert!(columns.contains(&1118) && columns.contains(&1528));
 
     for (file, start, end, reverse) in [
         ("2026000001 rpoB_TR1.ab1", 1118, 1138, false),
@@ -465,10 +471,20 @@ fn primer_site_widens_the_alignment_only() {
         assert_eq!(model.differences, plain.differences);
         assert_eq!(model.regions, plain.regions);
         assert_eq!(model.compare_row, plain.compare_row);
-        // The read's own columns are the unwidened matrix.
-        let read_columns = model.read_columns();
-        assert_eq!(&model.row(1)[read_columns.clone()], plain.row(1), "{file}");
-        assert_eq!(&model.row(0)[read_columns], plain.row(0), "{file}");
+        // The read's own columns are the same with and without the primer.
+        let (read_columns, plain_columns) = (model.read_columns(), plain.read_columns());
+        assert_eq!(
+            &model.row(1)[read_columns.clone()],
+            &plain.row(1)[plain_columns.clone()],
+            "{file}"
+        );
+        assert_eq!(
+            &model.row(0)[read_columns],
+            &plain.row(0)[plain_columns],
+            "{file}"
+        );
+        // The sequencing primer is one of the amplicon's, so it is drawn once.
+        assert_eq!(model.primer_sites().len(), 2, "{file}");
     }
 
     // A primer of another gene, and one without a sequence, get a note instead.
@@ -502,4 +518,222 @@ fn primer_site_widens_the_alignment_only() {
         unknown.primer_note.as_deref(),
         Some("no sequence in primers.tsv")
     );
+}
+
+/// H37Rv's record (`GCF_000195955.2`) of the bundle amplicon `name`, uppercase.
+fn h37rv_amplicon(name: &str) -> Vec<u8> {
+    let path = format!(
+        "{}/res/sequences/references/{name}.fasta",
+        env!("CARGO_MANIFEST_DIR")
+    );
+    let text = std::fs::read_to_string(&path).unwrap();
+    super::super::parse_multi_fasta(&text)
+        .into_iter()
+        .find(|(acc, _, _)| acc == "GCF_000195955.2")
+        .map(|(_, _, seq)| seq.to_ascii_uppercase())
+        .unwrap_or_else(|| panic!("{name}: no H37Rv record"))
+}
+
+/// Every gene's amplicons are in the bundle's primer-pair table, and every record of the
+/// gene's reference amplicons names one of them.
+#[test]
+fn amplicon_names_cover_the_reference_amplicons() {
+    use super::super::{
+        REF_AMPLICON_HSP65, REF_AMPLICON_PNCA, REF_AMPLICON_RPOB, REF_AMPLICON_RPOB_5PRIME,
+        REF_AMPLICON_RPOB_RRDR, REF_AMPLICON_RPOB_XPERT, REF_AMPLICON_RRL, REF_AMPLICON_RRL_MTB,
+        REF_AMPLICON_RRS, REF_AMPLICON_RRS_MTB, REF_AMPLICON_RRS3END,
+    };
+    for gene in Ab1Gene::ALL {
+        for name in model::amplicon_names(gene) {
+            assert!(
+                super::super::ab1_filename::amplicon_primers(name).is_some(),
+                "{name} not in tables/amplicons.tsv"
+            );
+        }
+    }
+    for (gene, fasta) in [
+        (Ab1Gene::Hsp65, REF_AMPLICON_HSP65),
+        (Ab1Gene::RpoB(RpoBRegion::Ntm), REF_AMPLICON_RPOB),
+        (Ab1Gene::RpoB(RpoBRegion::MtbRrdr), REF_AMPLICON_RPOB_RRDR),
+        (
+            Ab1Gene::RpoB(RpoBRegion::Mtb5Prime),
+            REF_AMPLICON_RPOB_5PRIME,
+        ),
+        (Ab1Gene::RpoB(RpoBRegion::MtbXpert), REF_AMPLICON_RPOB_XPERT),
+        (Ab1Gene::Rrs16S, REF_AMPLICON_RRS),
+        (Ab1Gene::Rrs3End, REF_AMPLICON_RRS3END),
+        (Ab1Gene::RrsMtb, REF_AMPLICON_RRS_MTB),
+        (Ab1Gene::Rrl, REF_AMPLICON_RRL),
+        (Ab1Gene::RrlMtb, REF_AMPLICON_RRL_MTB),
+        (Ab1Gene::PncA, REF_AMPLICON_PNCA),
+    ] {
+        for header in fasta.lines().filter(|l| l.starts_with('>')) {
+            let amplicon = header.split('|').nth(1).unwrap();
+            assert!(
+                model::amplicon_names(gene).contains(&amplicon),
+                "{gene:?}: {amplicon} missing from amplicon_names"
+            );
+        }
+    }
+}
+
+/// On every gene's coordinate reference, a read inside one of its H37Rv amplicons gets that
+/// amplicon, both primers at its ends, when sequenced with a primer only that amplicon has.
+#[test]
+fn locate_amplicon_finds_both_primers_on_each_reference() {
+    let hsp65 = parse_fasta_seq(include_str!(
+        "../../../res/sequences/hsp65/hsp65_h37rv.fasta"
+    ));
+    let rpob = parse_fasta_seq(REF_RPOB_H37RV);
+    let rrs = parse_fasta_seq(REF_RRS_H37RV);
+    let rrl = parse_fasta_seq(REF_RRL_H37RV);
+    let cases: Vec<(Ab1Gene, Vec<u8>)> = vec![
+        (Ab1Gene::Hsp65, hsp65),
+        (Ab1Gene::RpoB(RpoBRegion::Ntm), rpob.clone()),
+        (Ab1Gene::RpoB(RpoBRegion::MtbRrdr), rpob.clone()),
+        (Ab1Gene::RpoB(RpoBRegion::Mtb5Prime), rpob.clone()),
+        (Ab1Gene::RpoB(RpoBRegion::MtbXpert), rpob),
+        (Ab1Gene::Rrs16S, rrs.clone()),
+        (Ab1Gene::Rrs3End, rrs.clone()),
+        (Ab1Gene::RrsMtb, rrs),
+        (Ab1Gene::Rrl, rrl.clone()),
+        (Ab1Gene::RrlMtb, rrl),
+    ];
+    for (gene, reference) in cases {
+        let reference = reference.to_ascii_uppercase();
+        let names = model::amplicon_names(gene);
+        for name in names {
+            let amplicon = h37rv_amplicon(name);
+            let start = reference
+                .windows(amplicon.len())
+                .position(|w| w == amplicon.as_slice())
+                .unwrap_or_else(|| panic!("{name} not in the {gene:?} reference"));
+            let end = start + amplicon.len();
+            let pair = super::super::ab1_filename::amplicon_primers(name).unwrap();
+            // A primer of this pair only, among the gene's amplicons.
+            let own = [&pair.forward, &pair.reverse].into_iter().find(|p| {
+                names
+                    .iter()
+                    .filter(|other| *other != name)
+                    .filter_map(|other| super::super::ab1_filename::amplicon_primers(other))
+                    .all(|o| o.forward.name != p.name && o.reverse.name != p.name)
+            });
+            let site = model::locate_amplicon(&reference, gene, (start + 30, end - 30), own)
+                .unwrap_or_else(|| panic!("{name}: no amplicon"));
+            assert!(!site.forward.reverse && site.reverse.reverse, "{name}");
+            if own.is_some() {
+                assert_eq!(site.name, *name, "{gene:?}");
+                assert_eq!(site.span(), (start, end), "{name}");
+            } else {
+                // No primer tells the products apart (Xpert F2 with R or R2): the shortest
+                // one holding the read.
+                let (lo, hi) = site.span();
+                assert!(
+                    lo <= start + 30 && end - 30 <= hi,
+                    "{name}: {:?}",
+                    site.span()
+                );
+            }
+        }
+    }
+    // erm(41) and pncA draw on their amplicon: the primers are its ends.
+    for (gene, (seq, _)) in [
+        (Ab1Gene::Erm41, erm41::ERM41_AMPLICON_ABSCESSUS.clone()),
+        (Ab1Gene::PncA, pnca::PNCA_AMPLICON_H37RV.clone()),
+    ] {
+        let site = model::locate_amplicon(&seq, gene, (100, seq.len() - 100), None).unwrap();
+        assert_eq!(site.span(), (0, seq.len()), "{gene:?}");
+    }
+}
+
+/// A hsp65 read sequenced with TB-11 is drawn on the whole TB-11/TB-12w product, the read's
+/// own stretch unchanged.
+#[test]
+fn hsp65_window_spans_the_amplicon() {
+    use super::super::hsp65::identify_sequence_hsp65;
+    let reference = parse_fasta_seq(include_str!(
+        "../../../res/sequences/hsp65/hsp65_h37rv.fasta"
+    ))
+    .to_ascii_uppercase();
+    let amplicon = h37rv_amplicon("hsp65_TB11_TB12w");
+    let start = reference
+        .windows(amplicon.len())
+        .position(|w| w == amplicon.as_slice())
+        .unwrap();
+    let end = start + amplicon.len();
+    let query = read(&reference, start + 40, end - 60, &[]);
+    let hits = identify_sequence_hsp65(&query);
+    let model = model::build(
+        Ab1Gene::Hsp65,
+        "sample",
+        &hits,
+        Some(&query),
+        Some(&primer("2026000001 hsp65_TB-11.ab1")),
+    )
+    .unwrap();
+    let site = model.amplicon.as_ref().expect("amplicon");
+    assert_eq!(site.span(), (start, end));
+    assert_eq!(model.covered, (start + 40, end - 60));
+    let columns: Vec<usize> = model.matrix.ref_pos.iter().flatten().copied().collect();
+    assert_eq!(columns.first(), Some(&start));
+    assert_eq!(columns.last(), Some(&(end - 1)));
+    assert_eq!(site.name, "hsp65_TB11_TB12w");
+    // TB-11 is the amplicon's forward primer: drawn once.
+    assert_eq!(model.primer_sites().len(), 2);
+}
+
+#[test]
+fn amplicon_overhang_adds_the_ends_past_the_gene() {
+    let gene = b"ACGTTGCAAGGCTTACCGATGCATGCCATTGGACCTTAGGCATCGATCGGATCCATGACT".to_vec();
+    let amplicon = [b"TTTGGG".as_slice(), &gene, b"CCCAAA"].concat();
+    assert_eq!(
+        model::amplicon_overhang(&gene, &amplicon),
+        (b"TTTGGG".to_vec(), b"CCCAAA".to_vec())
+    );
+    // Reverse strand, and an amplicon inside the gene adds nothing.
+    assert_eq!(
+        model::amplicon_overhang(&gene, &reverse_complement(&amplicon)),
+        (b"TTTGGG".to_vec(), b"CCCAAA".to_vec())
+    );
+    assert_eq!(
+        model::amplicon_overhang(&gene, &gene[2..50]),
+        (Vec::new(), Vec::new())
+    );
+}
+
+/// The ntm-db *M. avium* 16S ends before the Mbak283f and the #261 / Bact-1525a sites; padded
+/// with its GTDB amplicons' overhangs, both bind.
+#[test]
+fn short_m_avium_16s_reference_is_extended_to_the_primers() {
+    use super::model::locate_primer;
+    let pool = |refs: &super::super::RefPool| -> Vec<u8> {
+        refs.iter()
+            .find(|(_, acc, _, _)| acc.starts_with("CP000479.1:"))
+            .map(|(_, _, _, seq)| seq.to_ascii_uppercase())
+            .expect("ntm-db M. avium rrs")
+    };
+    let binds = |seq: &[u8], name: &str| {
+        let p = super::super::ab1_filename::Primer {
+            name: name.to_string(),
+            direction: None,
+        };
+        locate_primer(seq, p.sequence().unwrap(), (0, seq.len())).is_some()
+    };
+    let gene = pool(&super::super::rrs::RRS_REFS);
+    assert!(!binds(&gene, "Mbak283f") && !binds(&gene, "Bact-1525a"));
+    let (seq, left) = model::with_amplicon_overhang(
+        gene.clone(),
+        "Mycobacterium avium",
+        &[],
+        &super::super::rrs::RRS_REFS,
+    );
+    assert!(left > 0 && binds(&seq, "Mbak283f"), "5' end not extended");
+    assert_eq!(&seq[left..left + gene.len()], gene.as_slice());
+    let (seq, _) = model::with_amplicon_overhang(
+        gene,
+        "Mycobacterium avium",
+        &[],
+        &super::super::rrs3end::RRS_REFS,
+    );
+    assert!(binds(&seq, "Bact-1525a"), "3' end not extended");
 }

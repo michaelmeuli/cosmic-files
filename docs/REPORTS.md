@@ -98,19 +98,42 @@ direction the name doesn't give comes from the lab's primer table
 The alignment PDF also shows where that primer binds. Its sequence from `primers.tsv` is
 looked up on the coordinate reference, on either strand, allowing a fifth of its bases to
 mismatch (IUPAC codes count as matches; `model::locate_primer`). The site is a teal arrow under
-the read bar of the gene map and, when it lies within 150 bases of the read, an arrow over its
-columns in the alignment, which is widened to include it (the read row stays empty there), with
-the bound bases shaded on the reference. Arrows point to the primer's 3' end: right for a
-primer binding as forward, left for one binding as reverse. The heading gives the site
-(`Primer: TB-11 (forward), binds 145 to 164 (no mismatch)`) or says why there is none: the
-primer isn't in `primers.tsv`, or it doesn't bind the reference shown. The latter is the case
-where the coordinate reference stops at the gene and the primers bind outside it. pncA and
-erm(41) PDFs avoid it by using the whole amplicon as the reference: for pncA the H37Rv
+the read bar of the gene map and, when it lies within 150 bases of the read or inside the
+amplicon, an arrow over its columns in the alignment, which is widened to include it (the read
+row stays empty there), with the bound bases shaded on the reference. Arrows point to the
+primer's 3' end: right for a primer binding as forward, left for one binding as reverse. The
+heading gives the site (`Primer: TB-11 (forward), binds 145 to 164 (no mismatch)`) or says why
+there is none: the primer isn't in `primers.tsv`, or it doesn't bind the reference shown.
+
+Every gene's PDF also shows the whole PCR product the read comes from, both primers drawn the
+same way (`model::locate_amplicon`, `Model::amplicon`), and the alignment window always spans
+it, whether the read reaches the primers or not. The primer pairs come from the bundle's
+`tables/amplicons.tsv` (`name`, `forward`, `reverse`, exported by `cosmic-refs` from
+`cosmic-refs/data/amplicons.tsv`; drawing only, so not part of `REF_FINGERPRINT`); the
+candidates of a gene are the amplicons its `REF_AMPLICON_*` references come from
+(`model::amplicon_names`, plus erm41f/r and the erm(41) promoter pair). A candidate counts when
+both primers bind the reference facing each other, at most 2,000 bases apart, and overlapping
+the read; preferred is one with the sequencing primer, then one the read lies inside, then the
+shortest (Xpert rpoB-F2 reads, whose products with rpoB-R and rpoB-R2 no primer tells apart,
+get the shorter one the read fits). The heading names it after the primer
+(`; amplicon hsp65_TB11_TB12w: 145 to 585 (441 bp)`). Every read is drawn as the analysis got it
+(Q20-trimmed basecalls), not just the stretch its best hits aligned, so its ends next to the
+primers show.
+
+The H37Rv references (rpoB, hsp65 *groEL2*, rrs, rrl) hold all their genes' amplicons. Some
+full-length ntm-db 16S references that NTM catalogue calls use are cut short (*M. abscessus*,
+*M. avium*, *M. intracellulare*: no #261 / Bact-1525a site, *M. avium* also no Mbak283f); the
+PDF pads such a reference with the overhang of the same species' GTDB amplicons, placed by
+exact 25-base anchors (`model::with_amplicon_overhang`), numbering the gene from 1 and bases
+before it from -1, with the catalogue sites shifted accordingly (`Coordinates::calls_offset`).
+
+Where the coordinate reference stops at the gene and the primers bind outside it, pncA and
+erm(41) PDFs use the whole amplicon as the reference: for pncA the H37Rv
 pncA-Ber amplicon (from `pncA_Ber.fasta`, `pnca::PNCA_AMPLICON_H37RV`), for erm(41) the
 *M. abscessus* ATCC 19977 erm41f2/erm41r2 amplicon (from `erm41_f2_r2.fasta`,
 `erm41::ERM41_AMPLICON_ABSCESSUS`; it also holds erm41f and erm41r; gene numbered from 1,
-bases before it from -1). Both draw the read as the analysis got it (Q20-trimmed basecalls),
-not the stretch the analysis cuts it to for the calls (pncA c.-50..c.561, erm(41) the gene).
+bases before it from -1). Both draw the whole read, not the stretch the analysis cuts it to
+for the calls (pncA c.-50..c.561, erm(41) the gene).
 The bold verdict line judges only that called region ("Called region read (-50 to 561,
 611 bp) identical to M. tuberculosis H37Rv: wild type."); a plain line under it gives what the
 read shows outside it, not judged (`Model::called`, `Model::outside_note`), since the read ends
@@ -126,7 +149,7 @@ The comparison PDF still compares the rows over the read's stretch only.
 | Mtb rrs, Mtb 23S | resistance | H37Rv | protocol positions and variants |
 | NTM 23S | resistance | full-length reference of the calls; best species | *E. coli* 2058/2059, catalogue positions |
 | NTM rpoB | identification | H37Rv; best species | none; RRDR marked |
-| 16S | identification | full-length reference of the calls; best species | *E. coli* 1406/1408/1409 and catalogue positions; 403 for *M. intracellulare* |
+| 16S | identification | full-length reference of the calls (padded to the primers where cut short); best species | *E. coli* 1406/1408/1409 and catalogue positions; 403 for *M. intracellulare* |
 | 16S 3′ end | identification | as 16S; *M. marinum*, *M. ulcerans* | 1248, aminoglycoside positions |
 | hsp65 | identification | H37Rv *groEL2*; best species (all of the *M. kansasii* complex) | none |
 

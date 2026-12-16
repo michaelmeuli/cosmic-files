@@ -942,10 +942,9 @@ fn delete_sequences_for_refetch(seq_dir: &Path) {
 
 /// The reference data the AB1 analysis embeds with `include_str!`, as (path relative to the
 /// crate root with `/` separators, path), in sorted order: the top-level `res/sequences/*.fasta`,
-/// the gene folders and the cosmic-refs bundle with its `tables/` (without `primers.tsv` and
-/// `MANIFEST.txt`), the
-/// ntm-db `variants.csv` files and the WHO catalogue. Run after the fetch steps, which change
-/// these files.
+/// the gene folders and the cosmic-refs bundle with its `tables/` (without `primers.tsv`,
+/// `amplicons.tsv` and `MANIFEST.txt`), the ntm-db `variants.csv` files and the WHO catalogue.
+/// Run after the fetch steps, which change these files.
 fn reference_files(root: &Path) -> Vec<(String, PathBuf)> {
     let seq = root.join("res/sequences");
 
@@ -979,12 +978,14 @@ fn reference_files(root: &Path) -> Vec<(String, PathBuf)> {
     ] {
         let dir = seq.join(sub);
         println!("cargo:rerun-if-changed={}", dir.display());
-        // The primer table only places primers in the alignment PDFs, and MANIFEST.txt only
-        // records where the bundle came from; the analysis uses neither, so they mustn't
-        // invalidate cached analyses.
+        // The primer and amplicon tables only place primers in the alignment PDFs, and
+        // MANIFEST.txt only records where the bundle came from; the analysis uses none of
+        // them, so they mustn't invalidate cached analyses.
         files.extend(list(&dir).into_iter().filter(|p| {
             !(sub.starts_with("references")
-                && (p.ends_with("primers.tsv") || p.ends_with("MANIFEST.txt")))
+                && (p.ends_with("primers.tsv")
+                    || p.ends_with("amplicons.tsv")
+                    || p.ends_with("MANIFEST.txt")))
         }));
     }
     if let Ok(entries) = fs::read_dir(seq.join("ntm-db/db")) {

@@ -349,6 +349,41 @@ static PRIMER_TABLE: LazyLock<HashMap<String, PrimerEntry>> = LazyLock::new(|| {
         .collect()
 });
 
+/// The lab's primer pairs (`name`, `forward`, `reverse`), exported with the reference amplicons
+/// by `cosmic-refs` from `cosmic-refs/data/amplicons.tsv`; `name` is the stem of the amplicon's
+/// FASTA in `res/sequences/references/`.
+const AMPLICONS_TSV: &str = include_str!("../../res/sequences/references/tables/amplicons.tsv");
+
+/// One primer pair of [`AMPLICONS_TSV`].
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct AmpliconPrimers {
+    /// E.g. `hsp65_TB11_TB12`.
+    pub name: &'static str,
+    pub forward: Primer,
+    pub reverse: Primer,
+}
+
+static AMPLICON_TABLE: LazyLock<Vec<AmpliconPrimers>> = LazyLock::new(|| {
+    let primer = |name: &str, direction| Primer {
+        name: name.to_string(),
+        direction: Some(direction),
+    };
+    cosmic_refs::bundle::parse_amplicons_tsv(AMPLICONS_TSV)
+        .into_iter()
+        .map(|a| AmpliconPrimers {
+            name: a.name,
+            forward: primer(a.forward, PrimerDirection::Forward),
+            reverse: primer(a.reverse, PrimerDirection::Reverse),
+        })
+        .collect()
+});
+
+/// The primer pair of the amplicon `name` (a FASTA stem of the reference bundle).
+#[must_use]
+pub fn amplicon_primers(name: &str) -> Option<&'static AmpliconPrimers> {
+    AMPLICON_TABLE.iter().find(|a| a.name == name)
+}
+
 // A primer name in lowercase alphanumerics only, so `SP2 R mod`, `sp2rmod` and `SP2-R-mod` are
 // the same name (shared with the generator, which checks the names are unique).
 use cosmic_refs::bundle::compact_primer_name;
