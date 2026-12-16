@@ -81,66 +81,8 @@ macro_rules! fl {
     }};
 }
 
-/// English texts only, whatever the app language: for output that must not depend on it, such
-/// as the CSV report.
-static EN_LOADER: LazyLock<FluentLanguageLoader> = LazyLock::new(|| {
-    let loader: FluentLanguageLoader = fluent_language_loader!();
-    loader
-        .load_fallback_language(&Localizations)
-        .expect("Error while loading fallback language");
-    loader
-});
-
-/// The language a text is built in: the app's ([`Lang::app`]) for the preview and the PDFs, or
-/// English ([`Lang::english`]) for the CSV report. Texts in it come from [`fl_in!`].
-#[derive(Clone, Copy)]
-pub struct Lang(pub &'static FluentLanguageLoader);
-
-impl Lang {
-    /// The app's language ([`LANGUAGE_LOADER`]).
-    #[must_use]
-    pub fn app() -> Self {
-        Self(&LANGUAGE_LOADER)
-    }
-
-    /// English, whatever the app's language.
-    #[must_use]
-    pub fn english() -> Self {
-        Self(&EN_LOADER)
-    }
-
-    /// A language of its own, for tests: `tag` (e.g. `"de"`) over English.
-    #[cfg(test)]
-    pub fn for_test(tag: &str) -> Self {
-        let loader: FluentLanguageLoader = fluent_language_loader!();
-        let id: i18n_embed::unic_langid::LanguageIdentifier = tag.parse().unwrap();
-        loader
-            .load_languages(&Localizations, &[id, "en".parse().unwrap()])
-            .unwrap();
-        Self(Box::leak(Box::new(loader)))
-    }
-}
-
-/// `s` without U+2068 (first strong isolate) and U+2069 (pop directional isolate), which Fluent
-/// puts around every argument.
-pub(crate) fn without_isolation(s: &str) -> String {
-    s.chars()
-        .filter(|c| !matches!(c, '\u{2068}' | '\u{2069}'))
-        .collect()
-}
-
-/// Like [`fl!`], in the language `lang` ([`Lang`]) and without Fluent's isolation marks, so the
-/// text can go into a CSV or PDF as is.
-#[macro_export]
-macro_rules! fl_in {
-    ($lang:expr, $message_id:literal) => {{
-        $crate::localize::without_isolation(&i18n_embed_fl::fl!(($lang).0, $message_id))
-    }};
-
-    ($lang:expr, $message_id:literal, $($args:tt)*) => {{
-        $crate::localize::without_isolation(&i18n_embed_fl::fl!(($lang).0, $message_id, $($args)*))
-    }};
-}
+/// The language the AB1 analysis texts (`tb-sequencing`) are built in.
+pub use tb_sequencing::localize::Lang;
 
 // Get the `Localizer` to be used for localizing this library.
 pub fn localizer() -> Box<dyn Localizer> {
@@ -153,6 +95,10 @@ pub fn localize() {
 
     if let Err(error) = localizer.select(&requested_languages) {
         eprintln!("Error while loading language for COSMIC Files {error}");
+    }
+    // The AB1 analysis texts follow the app's language.
+    if let Err(error) = tb_sequencing::localize::localizer().select(&requested_languages) {
+        eprintln!("Error while loading language for the AB1 analysis {error}");
     }
 }
 
@@ -198,19 +144,15 @@ mod tests {
         assert_eq!(actual, expected);
     }
 
-    /// Every `seq-*` (sequence analysis pane) and `call-*` (gene calls) text has a German entry: `fl!` checks the
-    /// English file only.
+    /// Every `seq-*` (sequence analysis pane) text has a German entry: `fl!` checks the English
+    /// file only. The analysis texts (`call-*`, `alnpdf-*`, …) are checked in `tb-sequencing`.
     #[test]
-    fn every_sequence_and_call_text_has_a_german_translation() {
+    fn every_sequence_text_has_a_german_translation() {
         let ids = |ftl| -> Vec<&str> {
             entries(ftl)
                 .into_iter()
                 .map(|(id, _)| id)
-                .filter(|id| {
-                    ["seq-", "call-", "report-", "summary-"]
-                        .iter()
-                        .any(|p| id.starts_with(p))
-                })
+                .filter(|id| id.starts_with("seq-"))
                 .collect()
         };
         let en = ids(include_str!("../i18n/en/cosmic_files.ftl"));

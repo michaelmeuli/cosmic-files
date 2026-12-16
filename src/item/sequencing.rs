@@ -2060,7 +2060,7 @@ mod tests {
     fn no_call_reason_names_what_is_wrong() {
         // Without Fluent's isolation marks around the arguments.
         let reason = |identity, len, poor, loaded| {
-            crate::localize::without_isolation(&no_call_reason(
+            tb_sequencing::localize::without_isolation(&no_call_reason(
                 identity,
                 Some(len),
                 poor,

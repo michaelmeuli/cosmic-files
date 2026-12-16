@@ -1,0 +1,45 @@
+[package]
+name = "tb-sequencing"
+version = "0.1.0"
+edition = "2024"
+license = "GPL-3.0-only"
+rust-version = "1.95"
+description = "AB1 (Sanger) analysis of the TB-Explorer file manager: species identification, resistance calls, reports and alignment PDFs"
+publish = false
+
+[dependencies]
+anyhow = "1"
+bio = "1"
+# Species names and the formats of the reference bundle (no network: default features).
+cosmic-refs = { path = "../cosmic-refs" }
+csv = "1.4.0"
+dirs = "7.0.0"
+i18n-embed = { version = "0.16", features = ["fluent-system"] }
+i18n-embed-fl = "0.10"
+jiff = "0.2"
+log.workspace = true
+num_cpus = "1.17.0"
+open = "5.4.5"
+printpdf = "0.7"
+rayon = "1.12"
+regex = "1"
+rusqlite = { version = "0.43.0", features = ["bundled"] }
+rust-embed = "8"
+serde = { version = "1", features = ["serde_derive"] }
+serde_json = "1.0.149"
+url = "2.5"
+walkdir = "2.5.0"
+
+[build-dependencies]
+ureq = { version = "2", features = ["json"] }
+serde_json = "1"
+toml = "0.8"
+serde = { version = "1", features = ["derive"] }
+sha2 = "0.11"
+
+[dev-dependencies]
+tempfile = "3"
+
+[features]
+# Test helpers for the tests of crates that use this one (synthetic AB1 files: `abif`).
+test-support = []

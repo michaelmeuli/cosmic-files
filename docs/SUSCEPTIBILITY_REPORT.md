@@ -149,7 +149,7 @@ No rebuild. Set them in the app's settings under **TB Profiler**; they apply fro
 These are in the source code, so each change needs a rebuild.
 
 The **Bump** column says whether `ANALYSIS_VERSION`
-([batch.rs](../src/sequencing/batch.rs)) must also be raised. "yes" means the value is baked into
+([batch.rs](../tb-sequencing/src/batch.rs)) must also be raised. "yes" means the value is baked into
 cached results: without the bump, unchanged files keep their old results. "no" means the value is
 applied each time the report is written.
 
@@ -157,27 +157,27 @@ applied each time the report is written.
 
 | Constant | Value | File | Effect | Bump |
 |---|---|---|---|---|
-| `MIN_SEQ_ID_IDENTITY` | 96 | [mod.rs](../src/sequencing/mod.rs) | Identity needed to be listed and to name a species. Also limits the cached hits and the preview calls. The text `NO_SPECIES_MATCH` in [batch.rs](../src/sequencing/batch.rs) repeats the value. | yes |
+| `MIN_SEQ_ID_IDENTITY` | 96 | [lib.rs](../tb-sequencing/src/lib.rs) | Identity needed to be listed and to name a species. Also limits the cached hits and the preview calls. The text `NO_SPECIES_MATCH` in [batch.rs](../tb-sequencing/src/batch.rs) repeats the value. | yes |
 | `DEFAULT_REPORT_MAX_AGE_DAYS` | 60 | [config.rs](../src/config.rs) | Default age limit. A saved setting overrides it. | no |
 
 ### When a read counts as poor
 
 | Constant | Value | File | Effect | Bump |
 |---|---|---|---|---|
-| `MIN_REPORT_READ_LEN` | 100 | [batch.rs](../src/sequencing/batch.rs) | Minimum bases after quality trimming. The preview panes have their own `100` literals in [item/sequencing.rs](../src/item/sequencing.rs). | yes |
-| `MIN_REPORT_MEAN_QUALITY` | 20.0 | [batch.rs](../src/sequencing/batch.rs) | Minimum mean quality of the trimmed read. | yes |
-| *(literal)* `20` | Phred 20 | `poor_read_reason` and `align_ab1` in [batch.rs](../src/sequencing/batch.rs), [item/sequencing.rs](../src/item/sequencing.rs) | Quality a window must reach in trimming. Change all three together. | yes |
-| `WINDOW` | 15 | `trim_to_min_quality` in [mod.rs](../src/sequencing/mod.rs) | Trimming window. | yes |
+| `MIN_REPORT_READ_LEN` | 100 | [batch.rs](../tb-sequencing/src/batch.rs) | Minimum bases after quality trimming. The preview panes have their own `100` literals in [item/sequencing.rs](../src/item/sequencing.rs). | yes |
+| `MIN_REPORT_MEAN_QUALITY` | 20.0 | [batch.rs](../tb-sequencing/src/batch.rs) | Minimum mean quality of the trimmed read. | yes |
+| *(literal)* `20` | Phred 20 | `poor_read_reason` and `align_ab1` in [batch.rs](../tb-sequencing/src/batch.rs), [item/sequencing.rs](../src/item/sequencing.rs) | Quality a window must reach in trimming. Change all three together. | yes |
+| `WINDOW` | 15 | `trim_to_min_quality` in [lib.rs](../tb-sequencing/src/lib.rs) | Trimming window. | yes |
 
 ### Species columns
 
 | Constant | Value | File | Effect | Bump |
 |---|---|---|---|---|
-| `TIE_IDENTITY` | 0 | [batch.rs](../src/sequencing/batch.rs) | Hits this close to the best one count as tied and are named together. | yes |
-| `MIN_SPECIES_SPAN` | 100 | [batch.rs](../src/sequencing/batch.rs) | Reference bases a hit's alignment must cover to count for a species name (every gene). The text `NO_SPECIES_SPAN` repeats the value. | yes |
-| `MIN_SPECIES_SPAN_SHARE` | 0.80 | [batch.rs](../src/sequencing/batch.rs) | Reference span a hit needs to count for a 16S, 16S 3′-end, rrs Mtb, rrl, rrl Mtb, pncA or erm(41) species name. | yes |
-| `UNGROUPED_16S_ACCESSIONS` | `GCF_003284975.1` | [batch.rs](../src/sequencing/batch.rs) | References that give no complex name. | yes |
-| `MIN_RRS3END_SPECIES_IDENTITY` | 99 | [mod.rs](../src/sequencing/mod.rs) | Identity needed to name a 16S 3′-end read without a 16S read of the sample. Redone after every scan. | no |
+| `TIE_IDENTITY` | 0 | [batch.rs](../tb-sequencing/src/batch.rs) | Hits this close to the best one count as tied and are named together. | yes |
+| `MIN_SPECIES_SPAN` | 100 | [batch.rs](../tb-sequencing/src/batch.rs) | Reference bases a hit's alignment must cover to count for a species name (every gene). The text `NO_SPECIES_SPAN` repeats the value. | yes |
+| `MIN_SPECIES_SPAN_SHARE` | 0.80 | [batch.rs](../tb-sequencing/src/batch.rs) | Reference span a hit needs to count for a 16S, 16S 3′-end, rrs Mtb, rrl, rrl Mtb, pncA or erm(41) species name. | yes |
+| `UNGROUPED_16S_ACCESSIONS` | `GCF_003284975.1` | [batch.rs](../tb-sequencing/src/batch.rs) | References that give no complex name. | yes |
+| `MIN_RRS3END_SPECIES_IDENTITY` | 99 | [lib.rs](../tb-sequencing/src/lib.rs) | Identity needed to name a 16S 3′-end read without a 16S read of the sample. Redone after every scan. | no |
 
 Complex names come from `species_groups.tsv`, whose curated input is `cosmic-refs/data/species_groups.tsv` (see
 [REFERENCES.md](REFERENCES.md)).
@@ -186,22 +186,22 @@ Complex names come from `species_groups.tsv`, whose curated input is `cosmic-ref
 
 | Constant | Value | File | Effect | Bump |
 |---|---|---|---|---|
-| `ERM41_ANCHOR_*`, `RRL_ANCHOR_*`, `RRS3END_ANCHOR_*`, `RRS403_ANCHOR_*` | sequences | [mod.rs](../src/sequencing/mod.rs) | Flanks of the position calls. 403 also decides the *M. intracellulare* subspecies in the 16S species columns. | yes |
-| `RRDR_CODONS` and `RRDR_NT` | 426–452 | [rpob.rs](../src/sequencing/rpob.rs) | Rifampicin region. Change together. | yes |
-| `MIN_H37RV_IDENTITY` | 80 | [rpob.rs](../src/sequencing/rpob.rs), [rrl_mtb.rs](../src/sequencing/rrl_mtb.rs), [rrs_mtb.rs](../src/sequencing/rrs_mtb.rs) | Minimum identity for any Mtb call. | yes |
-| `SITES` | position lists | [rrs_mtb.rs](../src/sequencing/rrs_mtb.rs), [rrl_mtb.rs](../src/sequencing/rrl_mtb.rs) | Mtb sites that are always read. | yes |
-| `PROTOCOL_PAIRS` | 2 double mutations | [rrl_mtb.rs](../src/sequencing/rrl_mtb.rs) | Linezolid double mutations. | yes |
-| `RRL_SECONDARY_PEAK_RATIO` | 0.25 | [rrl.rs](../src/sequencing/rrl.rs) | Second-peak size that triggers the rrl mixed-read warning. | yes |
-| `PEAK_SEARCH_SCANS` | 3 | [rrl.rs](../src/sequencing/rrl.rs) | Search width for that second peak. | yes |
+| `ERM41_ANCHOR_*`, `RRL_ANCHOR_*`, `RRS3END_ANCHOR_*`, `RRS403_ANCHOR_*` | sequences | [lib.rs](../tb-sequencing/src/lib.rs) | Flanks of the position calls. 403 also decides the *M. intracellulare* subspecies in the 16S species columns. | yes |
+| `RRDR_CODONS` and `RRDR_NT` | 426–452 | [rpob.rs](../tb-sequencing/src/rpob.rs) | Rifampicin region. Change together. | yes |
+| `MIN_H37RV_IDENTITY` | 80 | [rpob.rs](../tb-sequencing/src/rpob.rs), [rrl_mtb.rs](../tb-sequencing/src/rrl_mtb.rs), [rrs_mtb.rs](../tb-sequencing/src/rrs_mtb.rs) | Minimum identity for any Mtb call. | yes |
+| `SITES` | position lists | [rrs_mtb.rs](../tb-sequencing/src/rrs_mtb.rs), [rrl_mtb.rs](../tb-sequencing/src/rrl_mtb.rs) | Mtb sites that are always read. | yes |
+| `PROTOCOL_PAIRS` | 2 double mutations | [rrl_mtb.rs](../tb-sequencing/src/rrl_mtb.rs) | Linezolid double mutations. | yes |
+| `RRL_SECONDARY_PEAK_RATIO` | 0.25 | [rrl.rs](../tb-sequencing/src/rrl.rs) | Second-peak size that triggers the rrl mixed-read warning. | yes |
+| `PEAK_SEARCH_SCANS` | 3 | [rrl.rs](../tb-sequencing/src/rrl.rs) | Search width for that second peak. | yes |
 
 The verdict rules themselves are code (`is_susceptible_*` in the gene modules), and the order in
 which genes fill "Susceptible" is in `susceptibility_from_hits`
-([batch.rs](../src/sequencing/batch.rs)). Resistance alleles come from the embedded catalogues.
+([batch.rs](../tb-sequencing/src/batch.rs)). Resistance alleles come from the embedded catalogues.
 Changing any of these needs a bump.
 
 ### PDF appearance
 
-All in [mod.rs](../src/sequencing/mod.rs); no bump.
+All in [lib.rs](../tb-sequencing/src/lib.rs); no bump.
 
 | Constant or place | Value | Effect |
 |---|---|---|
@@ -224,10 +224,10 @@ column by moving the later `PDF_COL_X` values and raising its `PDF_COL_CHARS`.
 
 | Goal | Place | Bump |
 |---|---|---|
-| Show or hide entries in "Calls" | `report_tag` in each gene module; `Display for SusceptibilityCalls` in [mod.rs](../src/sequencing/mod.rs) | no |
-| Reword a warning | `warning` in each gene module; poor read: `warnings` and `poor_read_reason` in [batch.rs](../src/sequencing/batch.rs) | only for the poor-read reason |
-| Change CSV columns | `write_ab1_csv` in [batch.rs](../src/sequencing/batch.rs); append at the end | no |
-| Change the sort order | end of `scan_ab1_directory` in [batch.rs](../src/sequencing/batch.rs) | no |
+| Show or hide entries in "Calls" | `report_tag` in each gene module; `Display for SusceptibilityCalls` in [lib.rs](../tb-sequencing/src/lib.rs) | no |
+| Reword a warning | `warning` in each gene module; poor read: `warnings` and `poor_read_reason` in [batch.rs](../tb-sequencing/src/batch.rs) | only for the poor-read reason |
+| Change CSV columns | `write_ab1_csv` in [batch.rs](../tb-sequencing/src/batch.rs); append at the end | no |
+| Change the sort order | end of `scan_ab1_directory` in [batch.rs](../tb-sequencing/src/batch.rs) | no |
 | Change the file names | `Ab1ScanComplete` and `Ab1ScanComplete2` in [app.rs](../src/app.rs) | no |
 | Change the 15-minute poll | `POLL_INTERVAL` in [microsynth.rs](../src/sequencing/microsynth.rs) | no |
 

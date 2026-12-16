@@ -12,7 +12,7 @@ The code logs through two sets of macros:
 
 | Macros | Used by |
 |---|---|
-| `log::error!`, `log::warn!`, `log::info!`, `log::debug!`, `log::trace!` | most of the code, including `src/sequencing/` |
+| `log::error!`, `log::warn!`, `log::info!`, `log::debug!`, `log::trace!` | most of the code, including `tb-sequencing/src/` |
 | `tracing::error!`, `tracing::info!`, … | a few places (`src/mime_app.rs`, `src/operation/recursive.rs`) |
 
 Both end up in one `tracing-subscriber` that is set up at startup in
@@ -29,7 +29,7 @@ The subscriber has two parts:
 
 `cosmic-files-thumbnailer` does not set up this logging.
 
-Build messages from [`build.rs`](../build.rs) (the reference FASTA downloads) are separate. They
+Build messages from [`tb-sequencing/build.rs`](../tb-sequencing/build.rs) (the reference FASTA downloads) are separate. They
 appear as Cargo warnings during the build and `RUST_LOG` does not affect them.
 
 ## Log levels

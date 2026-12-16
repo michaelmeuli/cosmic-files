@@ -608,7 +608,7 @@ mod tests {
         read[16] = if read[16] == b'A' { b'T' } else { b'A' };
         assert_eq!(RrsPosition403::from_single_read(&read), None);
         // H37Rv differs in the right anchor: no call for M. tuberculosis.
-        let h37rv = crate::sequencing::parse_fasta_seq(crate::sequencing::REF_RRS_H37RV);
+        let h37rv = crate::parse_fasta_seq(crate::REF_RRS_H37RV);
         assert_eq!(
             RrsPosition403::from_single_read(&h37rv.to_ascii_uppercase()),
             None
@@ -636,7 +636,7 @@ mod tests {
         );
         // A mixed basecall in an anchor: no call, but the window is shown.
         let mut mixed = fwd.clone();
-        mixed[pos + 2] = crate::sequencing::iupac_pair(mixed[pos + 2], b'A');
+        mixed[pos + 2] = crate::iupac_pair(mixed[pos + 2], b'A');
         assert_eq!(RrsPosition403::from_single_read(&mixed), None);
         assert_eq!(
             find_16s_403_display_window(&mixed, &peaks(mixed.len())).map(|w| w.3),
@@ -649,8 +649,8 @@ mod tests {
     /// and with T403 subsp. *chimaera*.
     #[test]
     fn m_intracellulare_subspecies_from_gtdb_amplicon() {
-        use crate::sequencing::batch::species_call;
-        use crate::sequencing::{DESC_SUBSP_CHIMAERA, RefSource, ab1_filename::Ab1Gene, hits_from};
+        use crate::batch::species_call;
+        use crate::{DESC_SUBSP_CHIMAERA, RefSource, ab1_filename::Ab1Gene, hits_from};
         let amplicon = RRS_REFS
             .iter()
             .find(|(source, acc, desc, seq)| {
@@ -705,7 +705,7 @@ mod tests {
             call(Some(b'A')).call_tag(),
             "T1373A (amikacin, E.coli: T1406A)"
         );
-        let mut calls = crate::sequencing::SusceptibilityCalls::default();
+        let mut calls = crate::SusceptibilityCalls::default();
         calls.rrs.snp_calls = vec![call(None)];
         assert_eq!(calls.to_string(), "");
     }
@@ -763,7 +763,7 @@ mod tests {
         let alt = *alts.keys().next().unwrap();
         let mut read = refseq.clone();
         assert_eq!(read[pos], *wt, "catalogue wild type matches the reference");
-        read[pos] = crate::sequencing::iupac_pair(*wt, alt);
+        read[pos] = crate::iupac_pair(*wt, alt);
         for read in [read.clone(), reverse_complement(&read)] {
             let hits = identify_sequence_16s(&read);
             let hit = hits

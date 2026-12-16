@@ -2,7 +2,7 @@
 
 An AB1 file's name decides which sample the read belongs to and which analysis it gets. Both
 come from one function, `parse_ab1_filename` in
-[`src/sequencing/ab1_filename.rs`](../src/sequencing/ab1_filename.rs). The batch scan, the disk
+[`tb-sequencing/src/ab1_filename.rs`](../tb-sequencing/src/ab1_filename.rs). The batch scan, the disk
 caches and the preview pane all use it, so they cannot disagree about a file's gene.
 
 This document describes the parser, the types it produces and where they are used afterwards.
@@ -159,7 +159,7 @@ Defined in `ab1_filename.rs`. `label()` gives the string stored in records, cach
 
 ### `RpoBRegion`
 
-Defined in [`rpob.rs`](../src/sequencing/rpob.rs) and re-exported by the parser module. It is
+Defined in [`rpob.rs`](../tb-sequencing/src/rpob.rs) and re-exported by the parser module. It is
 carried inside `Ab1Gene::RpoB` and used for:
 
 - the reference pool the read is aligned against;
@@ -169,7 +169,7 @@ carried inside `Ab1Gene::RpoB` and used for:
 
 ### `SampleSusceptibilityRecord`
 
-Defined in [`batch.rs`](../src/sequencing/batch.rs), one per file. `analyse_ab1_file` builds it.
+Defined in [`batch.rs`](../tb-sequencing/src/batch.rs), one per file. `analyse_ab1_file` builds it.
 These fields come from, or depend on, the file name:
 
 | Field | Source |

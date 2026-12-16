@@ -1119,9 +1119,9 @@ mod tests {
     use std::path::PathBuf;
 
     use super::*;
-    use crate::sequencing::SusceptibilityCalls;
-    use crate::sequencing::ab1_filename::parse_ab1_filename;
-    use crate::sequencing::batch::ANALYSIS_VERSION;
+    use crate::SusceptibilityCalls;
+    use crate::ab1_filename::parse_ab1_filename;
+    use crate::batch::ANALYSIS_VERSION;
 
     fn rec(file_name: &str, species: &str) -> SampleSusceptibilityRecord {
         let (sample_id, gene) = parse_ab1_filename(file_name);
@@ -1334,7 +1334,7 @@ mod tests {
     #[test]
     fn poor_and_uncalled_reads_are_counted() {
         let mut poor = rec("2026341163 LC3_Mbak14.ab1", "");
-        poor.poor_read = Some(crate::sequencing::PoorRead::LowQuality { mean: 12.0 });
+        poor.poor_read = Some(crate::PoorRead::LowQuality { mean: 12.0 });
         let s = one(&[
             poor,
             rec("2026341163 LC5_Mbak14.ab1", "Mycobacterium canariasense"),

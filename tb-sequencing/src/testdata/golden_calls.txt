@@ -1,5 +1,5 @@
 # Calls the pipeline makes for reads cut from the committed references; see
-# src/sequencing/golden_calls.rs. Cells of the CSV report's row, empty ones left out.
+# tb-sequencing/src/golden_calls.rs. Cells of the CSV report's row, empty ones left out.
 # Rewrite after a reviewed reference or catalogue change: `just golden-calls`.
 
 [hsp65 TB11/TB12, M. kansasii]

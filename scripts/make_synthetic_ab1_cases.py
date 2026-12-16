@@ -348,7 +348,7 @@ def rrs16s_cases(cases):
               pane="amikacin SNP block in the 16S pane")
 
 
-RRS403_ANCHOR_L = "CTTTCACCATCGACGAAGGT"  # src/sequencing/mod.rs
+RRS403_ANCHOR_L = "CTTTCACCATCGACGAAGGT"  # tb-sequencing/src/lib.rs
 RRS403_ANCHOR_R = "CGGGTTTTCTCGGATTGACG"
 
 

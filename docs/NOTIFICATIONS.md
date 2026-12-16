@@ -276,6 +276,6 @@ The Windows release `.exe` has no console: redirect its output to a file as desc
 | Email transport and password | [email_notify.rs](../src/sequencing/email_notify.rs) |
 | ntfy request | [ntfy_notify.rs](../src/sequencing/ntfy_notify.rs) |
 | Triggers, file selection, sending | `App::report_new_files`, `App::flush_reports`, `App::send_reports` in [app.rs](../src/app.rs) |
-| What is sent, email text, titles | [report_outbox.rs](../src/sequencing/report_outbox.rs) |
+| What is sent, email text, titles | [report_outbox.rs](../tb-sequencing/src/report_outbox.rs) |
 | New files and newest order | `sync_ab1`, `newest_order` in [microsynth.rs](../src/sequencing/microsynth.rs) |
 | Settings | `TBConfig` in [config.rs](../src/config.rs) |
