@@ -1,6 +1,6 @@
 # Sequencing constants
 
-The thresholds, sequences, names and other fixed values used by `src/sequencing/`, and what
+The thresholds, sequences, names and other fixed values used by `tb-sequencing/src/`, and what
 changes when you edit them.
 
 For the constants that change the susceptibility report, see
@@ -15,7 +15,7 @@ tests are not listed. Values written inline in the code, without a name, are mar
 ## 1. Before you change a value
 
 Cached results are not recomputed just because the code changed. Bump `ANALYSIS_VERSION`
-([batch.rs](../src/sequencing/batch.rs)) whenever an edit changes hits, species
+([batch.rs](../tb-sequencing/src/batch.rs)) whenever an edit changes hits, species
 or calls: quality or alignment thresholds, anchors, primers, reference files, species groups,
 tie handling or verdict rules. A disk-cached record with another version is re-analysed. Add a
 line for the new version to the history in the constant's doc comment. More checklists are in
@@ -25,26 +25,26 @@ line for the new version to the history in the constant's doc comment. More chec
 
 | Name | Value | Defined in | Meaning |
 |---|---|---|---|
-| *(literal)* minimum quality | Phred 20 | [batch.rs](../src/sequencing/batch.rs), [item/sequencing.rs](../src/item/sequencing.rs) | `min_q` passed to `trim_to_min_quality`. Written three times (`align_ab1` and `poor_read_reason` in `batch.rs`, and the preview): change them together. If no window passes, the analysis uses the untrimmed read. |
-| `WINDOW` | 15 bases | `trim_to_min_quality` in [mod.rs](../src/sequencing/mod.rs) | Sliding window for quality trimming. Shorter reads are scanned base by base. |
-| *(literal)* match / mismatch | +1 / −1 | `align_to_ref` in [mod.rs](../src/sequencing/mod.rs) | Alignment score, case-insensitive. |
+| *(literal)* minimum quality | Phred 20 | [batch.rs](../tb-sequencing/src/batch.rs), [item/sequencing.rs](../src/item/sequencing.rs) | `min_q` passed to `trim_to_min_quality`. Written three times (`align_ab1` and `poor_read_reason` in `batch.rs`, and the preview): change them together. If no window passes, the analysis uses the untrimmed read. |
+| `WINDOW` | 15 bases | `trim_to_min_quality` in [lib.rs](../tb-sequencing/src/lib.rs) | Sliding window for quality trimming. Shorter reads are scanned base by base. |
+| *(literal)* match / mismatch | +1 / −1 | `align_to_ref` in [lib.rs](../tb-sequencing/src/lib.rs) | Alignment score, case-insensitive. |
 | *(literal)* gap open / extend | −5 / −1 | `align_to_ref` | Gap penalties of the semiglobal alignment. |
-| `ALIGN_TRIM_WINDOW` | 15 columns | [mod.rs](../src/sequencing/mod.rs) | Sliding window of `trim_alignment_ends`. |
-| `ALIGN_TRIM_MIN_IDENTITY` | 70 | [mod.rs](../src/sequencing/mod.rs) | Minimum match rate of a window at an alignment end. With 15 columns the threshold rounds to 11 matches. Deliberately looser than `MIN_SEQ_ID_IDENTITY`. |
+| `ALIGN_TRIM_WINDOW` | 15 columns | [lib.rs](../tb-sequencing/src/lib.rs) | Sliding window of `trim_alignment_ends`. |
+| `ALIGN_TRIM_MIN_IDENTITY` | 70 | [lib.rs](../tb-sequencing/src/lib.rs) | Minimum match rate of a window at an alignment end. With 15 columns the threshold rounds to 11 matches. Deliberately looser than `MIN_SEQ_ID_IDENTITY`. |
 
 ## 3. Identity thresholds and hit limits
 
 | Name | Value | Defined in | Meaning |
 |---|---|---|---|
-| `MIN_SEQ_ID_IDENTITY` | 96 | [mod.rs](../src/sequencing/mod.rs) | One threshold for two purposes that must agree. **Reporting:** a read is in the CSV and PDF reports and gets preview calls only if its best hit (NCBI or GTDB) reaches it. **Caching:** only hits reaching it are stored in any AB1 cache (`retain_cacheable`); lower hits are re-aligned on request and never cached. Species and calls of a record come from the unfiltered hits. Until version 33 these were two values (80 and 98). |
-| `MIN_RRS3END_SPECIES_IDENTITY` | 99 | [mod.rs](../src/sequencing/mod.rs) | Report species of a 16S 3′-end read whose sample has no 16S read: a *M. marinum* / *M. ulcerans* hit must be above it. |
-| `RRL_SECONDARY_PEAK_RATIO` | 0.25 | [rrl.rs](../src/sequencing/rrl.rs) | A second trace peak at rrl 2058/2059 of at least this fraction of the stronger signal gives a mixed-read warning. Set on few reads. |
-| `PEAK_SEARCH_SCANS` | 3 scans | [rrl.rs](../src/sequencing/rrl.rs) | Scans on either side of a called peak searched for each channel's local maximum. |
-| `MAX_HITS_PER_SOURCE` | 10 | [mod.rs](../src/sequencing/mod.rs) | Top hits kept per reference source (NCBI, GTDB); `truncate_per_source` adds the hits the calls need. The preview lists at most this many. |
-| `TIE_IDENTITY` | 0 | [batch.rs](../src/sequencing/batch.rs) | Hits within this many percentage points of the best 16S hit are reported together (0: only exact ties). |
-| `MIN_H37RV_IDENTITY` | 80 | [rpob.rs](../src/sequencing/rpob.rs), [rrl_mtb.rs](../src/sequencing/rrl_mtb.rs), [rrs_mtb.rs](../src/sequencing/rrs_mtb.rs) | Minimum identity to the H37Rv reference for any Mtb call; one constant per module. NTM reads align at about 85–92 % and are still called, flagged by `species_validated`. Independent of `MIN_SEQ_ID_IDENTITY`. |
-| `MIN_RPOB_REF_LEN` | 400 bp | [mod.rs](../src/sequencing/mod.rs) | Minimum length of NTM-region rpoB references. Not applied to the Mtb regions, whose amplicons are shorter by design. |
-| `MIN_PNCA_REF_LEN` | 500 bp | [mod.rs](../src/sequencing/mod.rs) | Minimum length of pncA references. |
+| `MIN_SEQ_ID_IDENTITY` | 96 | [lib.rs](../tb-sequencing/src/lib.rs) | One threshold for two purposes that must agree. **Reporting:** a read is in the CSV and PDF reports and gets preview calls only if its best hit (NCBI or GTDB) reaches it. **Caching:** only hits reaching it are stored in any AB1 cache (`retain_cacheable`); lower hits are re-aligned on request and never cached. Species and calls of a record come from the unfiltered hits. Until version 33 these were two values (80 and 98). |
+| `MIN_RRS3END_SPECIES_IDENTITY` | 99 | [lib.rs](../tb-sequencing/src/lib.rs) | Report species of a 16S 3′-end read whose sample has no 16S read: a *M. marinum* / *M. ulcerans* hit must be above it. |
+| `RRL_SECONDARY_PEAK_RATIO` | 0.25 | [rrl.rs](../tb-sequencing/src/rrl.rs) | A second trace peak at rrl 2058/2059 of at least this fraction of the stronger signal gives a mixed-read warning. Set on few reads. |
+| `PEAK_SEARCH_SCANS` | 3 scans | [rrl.rs](../tb-sequencing/src/rrl.rs) | Scans on either side of a called peak searched for each channel's local maximum. |
+| `MAX_HITS_PER_SOURCE` | 10 | [lib.rs](../tb-sequencing/src/lib.rs) | Top hits kept per reference source (NCBI, GTDB); `truncate_per_source` adds the hits the calls need. The preview lists at most this many. |
+| `TIE_IDENTITY` | 0 | [batch.rs](../tb-sequencing/src/batch.rs) | Hits within this many percentage points of the best 16S hit are reported together (0: only exact ties). |
+| `MIN_H37RV_IDENTITY` | 80 | [rpob.rs](../tb-sequencing/src/rpob.rs), [rrl_mtb.rs](../tb-sequencing/src/rrl_mtb.rs), [rrs_mtb.rs](../tb-sequencing/src/rrs_mtb.rs) | Minimum identity to the H37Rv reference for any Mtb call; one constant per module. NTM reads align at about 85–92 % and are still called, flagged by `species_validated`. Independent of `MIN_SEQ_ID_IDENTITY`. |
+| `MIN_RPOB_REF_LEN` | 400 bp | [lib.rs](../tb-sequencing/src/lib.rs) | Minimum length of NTM-region rpoB references. Not applied to the Mtb regions, whose amplicons are shorter by design. |
+| `MIN_PNCA_REF_LEN` | 500 bp | [lib.rs](../tb-sequencing/src/lib.rs) | Minimum length of pncA references. |
 
 ## 4. Primers and anchors
 
@@ -56,11 +56,11 @@ If a primer is not found, that end of the read stays untrimmed. Both orientation
 
 | Name | Sequence (5′→3′) | Defined in |
 |---|---|---|
-| `ERM41_FWD_START` | `gtgtccggccaacggtcgcg` | [mod.rs](../src/sequencing/mod.rs) |
-| `ERM41_FWD_END` | `tggtgatcaggcggcgctga` | [mod.rs](../src/sequencing/mod.rs) |
-| `PNCA_FWD_START` | `GCGTCGGTAGGCAAACTGCC` | [mod.rs](../src/sequencing/mod.rs) |
-| `PNCA_FWD_END` | `AGTTGGTTTGCAGCTCCTGA` | [mod.rs](../src/sequencing/mod.rs) |
-| `FWD_START` (hsp65) | `ATGGTGTGTCCATCGCCAAG`, `GAGGACCCGTACGAGAAGATCGGCGCTGA` | `trim_hsp65_primers` in [hsp65.rs](../src/sequencing/hsp65.rs) |
+| `ERM41_FWD_START` | `gtgtccggccaacggtcgcg` | [lib.rs](../tb-sequencing/src/lib.rs) |
+| `ERM41_FWD_END` | `tggtgatcaggcggcgctga` | [lib.rs](../tb-sequencing/src/lib.rs) |
+| `PNCA_FWD_START` | `GCGTCGGTAGGCAAACTGCC` | [lib.rs](../tb-sequencing/src/lib.rs) |
+| `PNCA_FWD_END` | `AGTTGGTTTGCAGCTCCTGA` | [lib.rs](../tb-sequencing/src/lib.rs) |
+| `FWD_START` (hsp65) | `ATGGTGTGTCCATCGCCAAG`, `GAGGACCCGTACGAGAAGATCGGCGCTGA` | `trim_hsp65_primers` in [hsp65.rs](../tb-sequencing/src/hsp65.rs) |
 | `FWD_END` (hsp65) | `GAGCTCACCGAGGGTATGCG`, `CGCTGTCCACCCTGGTCGTC` | `trim_hsp65_primers` |
 
 `FWD_START` and `FWD_END` name the two boundaries of the amplicon **in forward orientation**.
@@ -83,34 +83,34 @@ rrs 403 is the numbering of Soetaert et al. 2016 (J Med Microbiol 65:1307); it i
 difference between *M. intracellulare* ATCC 13950 (C) and the *M. chimaera* type-strain genomes (T). The anchors are
 conserved in the GTDB *M. avium* complex genomes; H37Rv differs in the right one.
 
-All anchors are defined in [mod.rs](../src/sequencing/mod.rs).
+All anchors are defined in [lib.rs](../tb-sequencing/src/lib.rs).
 
 ### Chromatogram display windows
 
 Bases shown around the diagnostic position. These affect the view only, not the calls. The 16S windows (rrs 403,
 rrs 1248) search the anchors with up to `ANCHOR_DISPLAY_MAX_MISMATCHES` (2) mismatches, mixed basecalls counting as
-matches ([mod.rs](../src/sequencing/mod.rs)).
+matches ([lib.rs](../tb-sequencing/src/lib.rs)).
 
 | Position | `LEFT` | `RIGHT` | Function |
 |---|---|---|---|
-| erm(41) 28 | 9 | 11 | `find_erm41_display_window` ([erm41.rs](../src/sequencing/erm41.rs)) |
-| rrl 2058/2059 | 9 | 10 | `find_rrl_ntm_display_window` ([rrl.rs](../src/sequencing/rrl.rs)) |
-| rrs 1248 | 10 | 10 | `find_16s3end_display_window` ([rrs3end.rs](../src/sequencing/rrs3end.rs)) |
-| rrs 403 | 10 | 10 | `find_16s_403_display_window` ([rrs.rs](../src/sequencing/rrs.rs)) |
+| erm(41) 28 | 9 | 11 | `find_erm41_display_window` ([erm41.rs](../tb-sequencing/src/erm41.rs)) |
+| rrl 2058/2059 | 9 | 10 | `find_rrl_ntm_display_window` ([rrl.rs](../tb-sequencing/src/rrl.rs)) |
+| rrs 1248 | 10 | 10 | `find_16s3end_display_window` ([rrs3end.rs](../tb-sequencing/src/rrs3end.rs)) |
+| rrs 403 | 10 | 10 | `find_16s_403_display_window` ([rrs.rs](../tb-sequencing/src/rrs.rs)) |
 
 ## 5. Resistance calling
 
 | Name | Value | Defined in | Meaning |
 |---|---|---|---|
-| `RRDR_CODONS` | 426–452 | [rpob.rs](../src/sequencing/rpob.rs) | Rifampicin resistance-determining region, H37Rv numbering (WHO catalogue v2). |
-| `RRDR_NT` | `(426 − 1) × 3 ..= 452 × 3 − 1` | [rpob.rs](../src/sequencing/rpob.rs) | The same region as 0-based CDS indices (c.1276–c.1356). It repeats the codon numbers, so edit it together with `RRDR_CODONS`. |
-| `RRDR_RULE_FALLBACK` | `"Assoc w R - Interim"` | [rpob.rs](../src/sequencing/rpob.rs) | Confidence used when neither catalogue rule row can be read. |
-| `UPSTREAM_FLANK` | 50 bp | [pnca.rs](../src/sequencing/pnca.rs) | Promoter bases before the pncA start codon in the reference. **Must match** `upstream_flank` in [sequences.toml](../res/sequences/sequences.toml). |
-| `AA3` | 20 three-letter codes | [pnca.rs](../src/sequencing/pnca.rs) | Amino acid codes of the catalogue's `p.` notation. |
+| `RRDR_CODONS` | 426–452 | [rpob.rs](../tb-sequencing/src/rpob.rs) | Rifampicin resistance-determining region, H37Rv numbering (WHO catalogue v2). |
+| `RRDR_NT` | `(426 − 1) × 3 ..= 452 × 3 − 1` | [rpob.rs](../tb-sequencing/src/rpob.rs) | The same region as 0-based CDS indices (c.1276–c.1356). It repeats the codon numbers, so edit it together with `RRDR_CODONS`. |
+| `RRDR_RULE_FALLBACK` | `"Assoc w R - Interim"` | [rpob.rs](../tb-sequencing/src/rpob.rs) | Confidence used when neither catalogue rule row can be read. |
+| `UPSTREAM_FLANK` | 50 bp | [pnca.rs](../tb-sequencing/src/pnca.rs) | Promoter bases before the pncA start codon in the reference. **Must match** `upstream_flank` in [sequences.toml](../res/sequences/sequences.toml). |
+| `AA3` | 20 three-letter codes | [pnca.rs](../tb-sequencing/src/pnca.rs) | Amino acid codes of the catalogue's `p.` notation. |
 
 ### Confidence ranks
 
-`confidence_rank` ([tb_data.rs](../src/sequencing/tb_data.rs)) turns a WHO catalogue label into a
+`confidence_rank` ([tb_data.rs](../tb-sequencing/src/tb_data.rs)) turns a WHO catalogue label into a
 number. Lower is stronger. The pncA and rpoB verdicts treat **rank < 2** *(literal)* as
 resistance.
 
@@ -130,16 +130,16 @@ rebuild. Paths are relative to `res/sequences/`.
 
 | Constant | File(s) | Source |
 |---|---|---|
-| `REF_MYCO_RRS` | `myco_rrs.fasta` | NCBI, assembled by `build.rs` |
-| `REF_MYCO_RPOB` | `myco_rpob.fasta` | NCBI, assembled by `build.rs` |
-| `REF_MYCO_RRL` | `myco_rrl.fasta` | NCBI, assembled by `build.rs` |
-| `REF_MYCO_HSP65` | `myco_hsp65.fasta` | NCBI, assembled by `build.rs` (type material + ntm-db groEL2) |
+| `REF_MYCO_RRS` | `myco_rrs.fasta` | NCBI, assembled by `tb-sequencing/build.rs` |
+| `REF_MYCO_RPOB` | `myco_rpob.fasta` | NCBI, assembled by `tb-sequencing/build.rs` |
+| `REF_MYCO_RRL` | `myco_rrl.fasta` | NCBI, assembled by `tb-sequencing/build.rs` |
+| `REF_MYCO_HSP65` | `myco_hsp65.fasta` | NCBI, assembled by `tb-sequencing/build.rs` (type material + ntm-db groEL2) |
 | `REF_ERM41_ABSCESSUS` | `erm41/erm41_abscessus_ATCC_19977.fasta` | single reference |
 | `REF_ERM41_BOLLETII` | `erm41/erm41_bolletii_CIP_108541.fasta` | single reference |
 | `REF_ERM41_MASSILENSE` | `erm41/erm41_massiliense_CCUG_48898.fasta` | single reference (the constant name is spelled with one "I") |
 | `REF_PNCA` | `pnca/pnca_h37rv`, `pnca_bovis_AF2122_97`, `pnca_canettii_CIPT_140010059` (`.fasta`) | CDS + 50 bp promoter |
 | `REF_RPOB_H37RV` | `rpob/rpob_h37rv.fasta` | H37Rv Rv0667 CDS (3519 bp), coordinate system for rifampicin calls |
-| `REF_HSP65_H37RV` | `hsp65/hsp65_h37rv.fasta` | H37Rv groEL2, via `sequences.toml`; numbering of the hsp65 alignment PDFs only, not in the species pool (defined in [alignment_pdf/model.rs](../src/sequencing/alignment_pdf/model.rs)) |
+| `REF_HSP65_H37RV` | `hsp65/hsp65_h37rv.fasta` | H37Rv groEL2, via `sequences.toml`; numbering of the hsp65 alignment PDFs only, not in the species pool (defined in [alignment_pdf/model.rs](../tb-sequencing/src/alignment_pdf/model.rs)) |
 | `REF_AMPLICON_HSP65` | `references/hsp65_TB11_TB12`, `hsp65_TB11_TB12w` (`.fasta`) | GTDB (`cosmic-refs`) |
 | `REF_AMPLICON_RPOB` | `references/rpoB_2573f_3337r.fasta` | GTDB |
 | `REF_AMPLICON_RPOB_RRDR` | `references/rpoB_TR1_TR2b.fasta` | GTDB |
@@ -166,15 +166,15 @@ without a named constant.
 
 | Name | Value | Defined in | Meaning |
 |---|---|---|---|
-| `DESC_ABSCESSUS` | `M. abscessus subsp. abscessus` | [mod.rs](../src/sequencing/mod.rs) | Description of erm(41) hits. |
-| `DESC_BOLLETII` | `M. abscessus subsp. bolletii` | [mod.rs](../src/sequencing/mod.rs) | Same. |
-| `DESC_MASSILIENSE` | `M. abscessus subsp. massiliense` | [mod.rs](../src/sequencing/mod.rs) | Same. A top hit with exactly this description is reported susceptible. |
+| `DESC_ABSCESSUS` | `M. abscessus subsp. abscessus` | [lib.rs](../tb-sequencing/src/lib.rs) | Description of erm(41) hits. |
+| `DESC_BOLLETII` | `M. abscessus subsp. bolletii` | [lib.rs](../tb-sequencing/src/lib.rs) | Same. |
+| `DESC_MASSILIENSE` | `M. abscessus subsp. massiliense` | [lib.rs](../tb-sequencing/src/lib.rs) | Same. A top hit with exactly this description is reported susceptible. |
 | `MYCOBACTERIUM_SYNONYMS` | `Mycobacteroides`, `Mycolicibacterium`, `Mycolicibacter`, `Mycolicibacillus` | [names.rs](../cosmic-refs/src/names.rs) | Genera read as *Mycobacterium* in the species-group lookup. Shared with the reference generator (`cosmic_refs::names`). |
-| `UNGROUPED_16S_ACCESSIONS` | `GCF_003284975.1` | [batch.rs](../src/sequencing/batch.rs) | References whose group-named species calls (16S, rrs Mtb, rrl) get no species group (GTDB *M. europaeum_A*, see [REFERENCES.md](REFERENCES.md#species-groups-16s-rrs-mtb-and-rrl)). |
-| `M_INTRACELLULARE` | `Mycobacterium intracellulare` | [mod.rs](../src/sequencing/mod.rs) | NCBI taxid 1767 (*M. intracellulare* and its subspecies, also as *chimaera*, *yongonense*; mapped like `M_AVIUM`): the 16S position-403 call (`m_intracellulare_call` in [batch.rs](../src/sequencing/batch.rs)). |
-| `M_AVIUM` | `Mycobacterium avium` | [mod.rs](../src/sequencing/mod.rs) | NCBI taxid 1764 (*M. avium* and its subspecies, also under their former species names *hominissuis*, *paratuberculosis*, *silvaticum*, which `ncbi_species` maps by the `ncbi_name` column of `species_groups.tsv`): when every tied top hit is one of them, the species call is "Mycobacterium avium" (all genes but the 16S 3′ end; for rpoB only when several hits tie, see `mac_rpob_call` in [batch.rs](../src/sequencing/batch.rs)). |
-| `MIN_SPECIES_SPAN` | 100 | [batch.rs](../src/sequencing/batch.rs) | Reference bases (`SeqIdHit::ref_span`) a hit's alignment must cover to count for any species call and the record's identity; without such a hit the call reads `NO_SPECIES_SPAN` ("no alignment >= 100 bp"). |
-| `MIN_SPECIES_SPAN_SHARE` | 0.80 | [batch.rs](../src/sequencing/batch.rs) | Share of the longest reference span (among hits ≥ 96 %) a hit needs to count for a 16S, 16S 3′-end, rrs Mtb, rrl, rrl Mtb, pncA or erm(41) species call and identity (`covering_hits`). Not hsp65 and rpoB. |
+| `UNGROUPED_16S_ACCESSIONS` | `GCF_003284975.1` | [batch.rs](../tb-sequencing/src/batch.rs) | References whose group-named species calls (16S, rrs Mtb, rrl) get no species group (GTDB *M. europaeum_A*, see [REFERENCES.md](REFERENCES.md#species-groups-16s-rrs-mtb-and-rrl)). |
+| `M_INTRACELLULARE` | `Mycobacterium intracellulare` | [lib.rs](../tb-sequencing/src/lib.rs) | NCBI taxid 1767 (*M. intracellulare* and its subspecies, also as *chimaera*, *yongonense*; mapped like `M_AVIUM`): the 16S position-403 call (`m_intracellulare_call` in [batch.rs](../tb-sequencing/src/batch.rs)). |
+| `M_AVIUM` | `Mycobacterium avium` | [lib.rs](../tb-sequencing/src/lib.rs) | NCBI taxid 1764 (*M. avium* and its subspecies, also under their former species names *hominissuis*, *paratuberculosis*, *silvaticum*, which `ncbi_species` maps by the `ncbi_name` column of `species_groups.tsv`): when every tied top hit is one of them, the species call is "Mycobacterium avium" (all genes but the 16S 3′ end; for rpoB only when several hits tie, see `mac_rpob_call` in [batch.rs](../tb-sequencing/src/batch.rs)). |
+| `MIN_SPECIES_SPAN` | 100 | [batch.rs](../tb-sequencing/src/batch.rs) | Reference bases (`SeqIdHit::ref_span`) a hit's alignment must cover to count for any species call and the record's identity; without such a hit the call reads `NO_SPECIES_SPAN` ("no alignment >= 100 bp"). |
+| `MIN_SPECIES_SPAN_SHARE` | 0.80 | [batch.rs](../tb-sequencing/src/batch.rs) | Share of the longest reference span (among hits ≥ 96 %) a hit needs to count for a 16S, 16S 3′-end, rrs Mtb, rrl, rrl Mtb, pncA or erm(41) species call and identity (`covering_hits`). Not hsp65 and rpoB. |
 
 The `DESC_*` strings are compared exactly, in the verdicts and in the preview code. Changing one
 can silently change calls.
@@ -183,18 +183,18 @@ can silently change calls.
 
 | Name | Value | Defined in | Meaning |
 |---|---|---|---|
-| `ANALYSIS_VERSION` | see the code | [batch.rs](../src/sequencing/batch.rs) | Version of the analysis stored with cached records (see §1). |
-| `MIN_REPORT_READ_LEN` | 100 | [batch.rs](../src/sequencing/batch.rs) | Fewer bases after quality trimming make a read poor: no species, verdict or calls in the reports. |
-| `MIN_REPORT_MEAN_QUALITY` | 20.0 | [batch.rs](../src/sequencing/batch.rs) | A lower mean quality of the trimmed read makes it poor. |
-| `SCHEMA_VERSION` | 1 | [disk_cache.rs](../src/sequencing/disk_cache.rs) | SQLite table layout. A database with another `user_version` is recreated. |
-| `FLUSH_EVERY_ROWS` | 20 | [disk_cache.rs](../src/sequencing/disk_cache.rs) | Buffered scan rows that trigger a write. |
-| `FLUSH_AFTER` | 5 s | [disk_cache.rs](../src/sequencing/disk_cache.rs) | A row arriving this long after the last write attempt triggers a write. |
-| *(literal)* busy timeout | 5 s | [disk_cache.rs](../src/sequencing/disk_cache.rs) | How long SQLite waits for a lock. |
-| `SYNCED_FOLDER_MARKERS` | `OneDrive`, `Dropbox`, `Google Drive`, `iCloud` | [disk_cache.rs](../src/sequencing/disk_cache.rs) | A cache path containing one of these logs a warning. |
-| `SCAN_CACHE_FILE_NAME` | `ab1_scan_cache.sqlite` | [batch.rs](../src/sequencing/batch.rs) | Cache of the first scan directory. |
-| `SCAN_CACHE_FILE_NAME_2` | `ab1_scan_cache_2.sqlite` | [batch.rs](../src/sequencing/batch.rs) | Cache of the second scan directory. |
-| `PREVIEW_CACHE_FILE_NAME` | `ab1_preview_cache.sqlite` | [batch.rs](../src/sequencing/batch.rs) | Cache of files analysed for the preview. |
-| *(literal)* scan threads | half the logical cores, 1–8 | `SCAN_POOL` in [batch.rs](../src/sequencing/batch.rs) | Alignment worker pool shared by both scans. |
+| `ANALYSIS_VERSION` | see the code | [batch.rs](../tb-sequencing/src/batch.rs) | Version of the analysis stored with cached records (see §1). |
+| `MIN_REPORT_READ_LEN` | 100 | [batch.rs](../tb-sequencing/src/batch.rs) | Fewer bases after quality trimming make a read poor: no species, verdict or calls in the reports. |
+| `MIN_REPORT_MEAN_QUALITY` | 20.0 | [batch.rs](../tb-sequencing/src/batch.rs) | A lower mean quality of the trimmed read makes it poor. |
+| `SCHEMA_VERSION` | 1 | [disk_cache.rs](../tb-sequencing/src/disk_cache.rs) | SQLite table layout. A database with another `user_version` is recreated. |
+| `FLUSH_EVERY_ROWS` | 20 | [disk_cache.rs](../tb-sequencing/src/disk_cache.rs) | Buffered scan rows that trigger a write. |
+| `FLUSH_AFTER` | 5 s | [disk_cache.rs](../tb-sequencing/src/disk_cache.rs) | A row arriving this long after the last write attempt triggers a write. |
+| *(literal)* busy timeout | 5 s | [disk_cache.rs](../tb-sequencing/src/disk_cache.rs) | How long SQLite waits for a lock. |
+| `SYNCED_FOLDER_MARKERS` | `OneDrive`, `Dropbox`, `Google Drive`, `iCloud` | [disk_cache.rs](../tb-sequencing/src/disk_cache.rs) | A cache path containing one of these logs a warning. |
+| `SCAN_CACHE_FILE_NAME` | `ab1_scan_cache.sqlite` | [batch.rs](../tb-sequencing/src/batch.rs) | Cache of the first scan directory. |
+| `SCAN_CACHE_FILE_NAME_2` | `ab1_scan_cache_2.sqlite` | [batch.rs](../tb-sequencing/src/batch.rs) | Cache of the second scan directory. |
+| `PREVIEW_CACHE_FILE_NAME` | `ab1_preview_cache.sqlite` | [batch.rs](../tb-sequencing/src/batch.rs) | Cache of files analysed for the preview. |
+| *(literal)* scan threads | half the logical cores, 1–8 | `SCAN_POOL` in [batch.rs](../tb-sequencing/src/batch.rs) | Alignment worker pool shared by both scans. |
 | `AB1_SCAN_STALL_TIMEOUT` | 12 h | [app.rs](../src/app.rs) | A scan running longer is presumed stalled; the next request starts a new one. |
 
 ## 9. Network and notification
@@ -236,7 +236,7 @@ PDF reports of that directory. `report_max_age_days` also limits the Microsynth 
 
 Millimetres unless stated. These affect appearance only, except the alignment-call thresholds.
 
-### Susceptibility report ([mod.rs](../src/sequencing/mod.rs))
+### Susceptibility report ([lib.rs](../tb-sequencing/src/lib.rs))
 
 | Name | Value |
 |---|---|
@@ -251,7 +251,7 @@ Millimetres unless stated. These affect appearance only, except the alignment-ca
 
 `PDF_COL_X`, `PDF_COL_HEADERS` and `PDF_COL_CHARS` must have the same number of entries.
 
-### *M. kansasii* complex alignment ([kansasii_align_pdf.rs](../src/sequencing/kansasii_align_pdf.rs))
+### *M. kansasii* complex alignment ([kansasii_align_pdf.rs](../tb-sequencing/src/kansasii_align_pdf.rs))
 
 | Name | Value | Meaning |
 |---|---|---|

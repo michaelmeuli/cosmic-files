@@ -18,8 +18,8 @@ call.
 |---|---|---|
 | Content | Gene sequences from NCBI records and ntm-db genomes | In-silico PCR amplicons of GTDB species-representative genomes |
 | Files | `res/sequences/myco_*.fasta`, `erm41/`, `pnca/`, `rpob/`, `rrs/`, `rrl/`, `hsp65/` | `res/sequences/references/` |
-| In git | yes (committed; `build.rs` downloads a file only when it is missing or empty) | yes (committed) |
-| Updated by | `build.rs` | the `cosmic-refs` crate (`just refs`), run by hand |
+| In git | yes (committed; `tb-sequencing/build.rs` downloads a file only when it is missing or empty) | yes (committed) |
+| Updated by | `tb-sequencing/build.rs` | the `cosmic-refs` crate (`just refs`), run by hand |
 | Length | Mostly longer, partly full genes | Short, only the region between the primers |
 | Used for | Species calls and resistance calls | Species calls |
 | Taxonomy | Names as in the record; split genera such as *Mycobacteroides* occur | GTDB names; *Mycobacterium* includes *Mycobacteroides* and *Mycolicibacterium* |
@@ -56,7 +56,7 @@ call.
 | pncA | H37Rv, *M. bovis*, *M. canettii* (CDS + 50 bp promoter, ≥ 500 bp) | `pncA_Ber`, *M. tuberculosis* complex entries only (species call; no resistance calls) |
 
 `references/` holds many more amplicon files than these (embB, gyrA, katG, …). Only the files
-named in a `REF_AMPLICON_*` constant in [mod.rs](../src/sequencing/mod.rs) are used.
+named in a `REF_AMPLICON_*` constant in [lib.rs](../tb-sequencing/src/lib.rs) are used.
 `myco_erm41.fasta` is generated but not used, and neither are the erm41 amplicon files
 (`erm41_f_r`, `erm41_f2_r2`, `erm41prom_for_rev`).
 
@@ -73,7 +73,7 @@ named in a `REF_AMPLICON_*` constant in [mod.rs](../src/sequencing/mod.rs) are u
 
 ## 3. How the NCBI references are built
 
-[build.rs](../build.rs) assembles `myco_*.fasta` in three steps:
+[tb-sequencing/build.rs](../tb-sequencing/build.rs) assembles `myco_*.fasta` in three steps:
 
 1. **Bulk queries** per gene over `Mycobacteriales[Organism]`. The rpoB, hsp65, 16S and 23S
    queries are limited to type material and by sequence length.
@@ -114,16 +114,16 @@ Three checks, all run by `cargo test`:
 | Check | What it compares | Rewrite with |
 |---|---|---|
 | `references_lock_is_current` | SHA-256 and entry count of every embedded reference file against `res/sequences/references.lock` | `just references-lock` |
-| `golden_calls_are_current` | the calls for a fixed set of reads against `src/sequencing/testdata/golden_calls.txt` | `just golden-calls` |
-| `check_rrl_integrity` / `check_rrs_integrity` (in `build.rs`) | that the SNP catalogues' species have a full-length reference | — (fix the references) |
+| `golden_calls_are_current` | the calls for a fixed set of reads against `tb-sequencing/src/testdata/golden_calls.txt` | `just golden-calls` |
+| `check_rrl_integrity` / `check_rrs_integrity` (in `tb-sequencing/build.rs`) | that the SNP catalogues' species have a full-length reference | — (fix the references) |
 
-- **The lock** ([`references_lock`](../build.rs)) covers every file the analysis embeds: the
+- **The lock** ([`references_lock`](../tb-sequencing/build.rs)) covers every file the analysis embeds: the
   pooled `myco_*.fasta`, the gene folders, the `cosmic-refs` bundle (without `primers.tsv` and
   `MANIFEST.txt`, which the analysis does not read), the ntm-db `variants.csv` files and
   `tbprofiler/mutations.csv`. Whatever changes a reference — a `cosmic-refs export`, a refetch, an
   ntm-db submodule bump, a file silently restored by a fetch step — shows up as one readable
   line in review. Checksums ignore `\r`, so CRLF checkouts match.
-- **The golden snapshot** ([`golden_calls.rs`](../src/sequencing/golden_calls.rs)) is what the
+- **The golden snapshot** ([`golden_calls.rs`](../tb-sequencing/src/golden_calls.rs)) is what the
   lock cannot give: it records the *verdicts*. Reads cut from the committed references, some
   with a mutation planted at a position the gene module's own tests verify, go through the same
   path as a scan (`hits_for_read` → `record_from_hits` → `ab1_csv_row`) and their CSV cells are
@@ -193,8 +193,8 @@ an export). Requests to NCBI carry no personal data (User-Agent `cosmic-refs/<ve
 
 The export mirrors its source FASTAs, reports changed record counts, checks headers, primers
 and primer ends, and refuses to drop a file that a `REF_*` constant embeds. Then rebuild, run
-`cargo test -- sequencing`, review the diff and commit. `references/MANIFEST.txt` records the
-tool version, commit and inputs. `build.rs` never touches this folder. A changed reference file
+`cargo test -p tb-sequencing`, review the diff and commit. `references/MANIFEST.txt` records the
+tool version, commit and inputs. `tb-sequencing/build.rs` never touches this folder. A changed reference file
 changes `REF_FINGERPRINT`, which re-analyses cached AB1 files; `MANIFEST.txt` and `primers.tsv`
 don't count, so an export that changes only them re-analyses nothing.
 

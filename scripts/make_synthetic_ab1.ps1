@@ -2,7 +2,7 @@
 # sequencing preview in the GUI without a real capillary read. Basecalls = the FASTA
 # sequence, quality 50 everywhere, one Gaussian peak per base (12 scans apart).
 # Name the output so parse_ab1_filename() picks the gene (e.g. *_hsp65.ab1, see
-# src/sequencing/ab1_filename.rs). Works with Windows PowerShell 5.1 and pwsh.
+# tb-sequencing/src/ab1_filename.rs). Works with Windows PowerShell 5.1 and pwsh.
 #
 # Example:
 #   ./scripts/make_synthetic_ab1.ps1 -Fasta res/sequences/references/hsp65_TB11_TB12.fasta `

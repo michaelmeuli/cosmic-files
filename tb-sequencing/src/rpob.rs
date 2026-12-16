@@ -908,7 +908,7 @@ pub fn identify_sequence_rpob(query: &[u8], region: RpoBRegion) -> Vec<SeqIdHit>
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::sequencing::RefSource;
+    use crate::RefSource;
 
     /// The Adékambi complete-cds type strains are 3.8–4.2 kb; they drop out of the pool if the
     /// `[SLEN]` cap of the rpoB query in `build.rs::fetch_myco_sequences` falls below that.
@@ -933,7 +933,7 @@ mod tests {
             .iter()
             .filter(|(source, _, desc, _)| {
                 *source == RefSource::Ncbi
-                    && crate::sequencing::catalogue_species(desc).is_some_and(|s| {
+                    && crate::catalogue_species(desc).is_some_and(|s| {
                         s == "Mycobacterium abscessus" || s == "Mycobacterium chelonae"
                     })
             })
@@ -948,19 +948,16 @@ mod tests {
 
         let name = |acc: &str| {
             let (_, desc) = ncbi.iter().find(|(a, _)| *a == acc).unwrap();
-            crate::sequencing::abscessus_subspecies_desc(desc)
+            crate::abscessus_subspecies_desc(desc)
         };
         assert_eq!(
             name("AY147163.1"),
             None,
             "chelonae is not an abscessus subspecies"
         );
-        assert_eq!(name("AY147164.1"), Some(crate::sequencing::DESC_ABSCESSUS));
-        assert_eq!(name("AY859692.1"), Some(crate::sequencing::DESC_BOLLETII));
-        assert_eq!(
-            name("AY593981.2"),
-            Some(crate::sequencing::DESC_MASSILIENSE)
-        );
+        assert_eq!(name("AY147164.1"), Some(crate::DESC_ABSCESSUS));
+        assert_eq!(name("AY859692.1"), Some(crate::DESC_BOLLETII));
+        assert_eq!(name("AY593981.2"), Some(crate::DESC_MASSILIENSE));
 
         for (source, species) in [
             (RefSource::Ncbi, "Mycobacterium franklinii"),
@@ -1221,7 +1218,7 @@ mod tests {
 
     #[test]
     fn identify_attaches_calls_and_species_flag() {
-        use crate::sequencing::batch::rpob_susceptibility_calls;
+        use crate::batch::rpob_susceptibility_calls;
 
         let hits = identify_sequence_rpob(&read(400, 520), RpoBRegion::MtbRrdr);
         let calls = rpob_susceptibility_calls(&hits[0]);

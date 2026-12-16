@@ -7,7 +7,7 @@ How to read `ab1_susceptibility_report*.pdf`, written by the AB1 module of cosmi
 - The rules behind the verdicts: [RESISTANCE.md](RESISTANCE.md).
 - A worked example of two reads that disagree: [CASE_2025500636.md](CASE_2025500636.md).
 
-Written from the source in `src/sequencing/`. Where this page and the code differ, the code decides.
+Written from the source in `tb-sequencing/src/`. Where this page and the code differ, the code decides.
 
 ## 1. The two columns in general
 

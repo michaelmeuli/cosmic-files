@@ -523,7 +523,7 @@ fn primer_site_widens_the_alignment_only() {
 /// H37Rv's record (`GCF_000195955.2`) of the bundle amplicon `name`, uppercase.
 fn h37rv_amplicon(name: &str) -> Vec<u8> {
     let path = format!(
-        "{}/res/sequences/references/{name}.fasta",
+        "{}/../res/sequences/references/{name}.fasta",
         env!("CARGO_MANIFEST_DIR")
     );
     let text = std::fs::read_to_string(&path).unwrap();

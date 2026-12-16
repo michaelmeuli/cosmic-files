@@ -1,6 +1,6 @@
 # Testing the sequencing module
 
-How [`src/sequencing/`](../src/sequencing/) is tested: the automated Rust tests, the opt-in tests
+How [`tb-sequencing/src/`](../tb-sequencing/src/) is tested: the automated Rust tests, the opt-in tests
 against real servers, and the manual check of the preview panes with synthetic reads.
 
 [TESTING.md](../TESTING.md) in the repository root is the manual checklist for the file manager
@@ -18,7 +18,7 @@ The tests embed the reference data at compile time, so they need everything a bu
 
 | Requirement | Why |
 |---|---|
-| `NCBI_API_KEY` set | [build.rs](../build.rs) stops without it |
+| `NCBI_API_KEY` set | [tb-sequencing/build.rs](../tb-sequencing/build.rs) stops without it |
 | ntm-db submodule checked out (`git submodule update --init`) | Reference sequences and `variants.csv` catalogues |
 | Network, only if a `res/sequences/myco_*.fasta` file is missing or empty | The build downloads it again |
 
@@ -28,14 +28,17 @@ See [NCBI.md](NCBI.md#5-pitfalls).
 ## 2. Run the automated tests
 
 ```bash
-cargo test -p cosmic-files -- sequencing        # the module and its preview tests
-cargo test -p cosmic-files -- sequencing::pnca  # one module
-cargo test -p cosmic-files -- wildtype          # every test with "wildtype" in its name
-just test                                       # the whole crate
+cargo test -p tb-sequencing                    # the analysis crate
+cargo test -p tb-sequencing -- pnca             # one module
+cargo test -p tb-sequencing -- wildtype         # every test with "wildtype" in its name
+cargo test -p cosmic-files -- sequencing        # the app side: preview, Microsynth, email, ntfy
+just test                                       # both crates
 ```
 
-The `sequencing` filter matches test paths, so it also selects the tests of
-[item/sequencing.rs](../src/item/sequencing.rs) (the preview side).
+The analysis lives in the workspace crate `tb-sequencing`; the app re-exports it as
+`crate::sequencing`. Its tests build without the GUI. The `sequencing` filter on the app
+selects the tests of [item/sequencing.rs](../src/item/sequencing.rs) (the preview side) and of
+`src/sequencing/` (Microsynth download, email and ntfy).
 
 The whole crate takes a few minutes to run after compiling. Four tests are ignored by default
 (section 6).
@@ -48,32 +51,33 @@ files.
 
 | File | Covers |
 |---|---|
-| [mod.rs](../src/sequencing/mod.rs) | ABIF parsing (including damaged headers), reverse complement, end trimming, FASTA headers, reference pools, per-source truncation, cache filter, SNP reference choice, report and new-files text, PDF text helpers |
-| [pnca.rs](../src/sequencing/pnca.rs) | WHO catalogue parsing, codon and position mapping, substitutions, indels, mixed and unresolved basecalls, serde |
-| [batch.rs](../src/sequencing/batch.rs) | Species naming from hits (complexes, *M. avium*, *M. intracellulare* and position 403), combined verdict, poor reads, report age filter, rare-mutation CSV, in-memory and disk cache preload |
-| [rpob.rs](../src/sequencing/rpob.rs) | Reference pools, H37Rv coordinates, RRDR codons and indels, susceptible only with full coverage, species flag |
-| [rrs_mtb.rs](../src/sequencing/rrs_mtb.rs) | Mtb rrs positions, both strands, mixed calls, deletions, interim and uncertain variants |
-| [rrl_mtb.rs](../src/sequencing/rrl_mtb.rs) | Linezolid alleles, protocol double mutations, insertions, deletions, uncovered sites |
-| [rrs.rs](../src/sequencing/rrs.rs) | Aminoglycoside SNP calls, coverage and deletions, catalogue integrity, position 403 |
-| [disk_cache.rs](../src/sequencing/disk_cache.rs) | Round trip, staleness, analysis version, pruning, corrupt file and damaged page, buffered writes, busy database, reading during a write |
+| [lib.rs](../tb-sequencing/src/lib.rs) | ABIF parsing (including damaged headers), reverse complement, end trimming, FASTA headers, reference pools, per-source truncation, cache filter, SNP reference choice, report and new-files text, PDF text helpers |
+| [pnca.rs](../tb-sequencing/src/pnca.rs) | WHO catalogue parsing, codon and position mapping, substitutions, indels, mixed and unresolved basecalls, serde |
+| [batch.rs](../tb-sequencing/src/batch.rs) | Species naming from hits (complexes, *M. avium*, *M. intracellulare* and position 403), combined verdict, poor reads, report age filter, rare-mutation CSV, in-memory and disk cache preload |
+| [rpob.rs](../tb-sequencing/src/rpob.rs) | Reference pools, H37Rv coordinates, RRDR codons and indels, susceptible only with full coverage, species flag |
+| [rrs_mtb.rs](../tb-sequencing/src/rrs_mtb.rs) | Mtb rrs positions, both strands, mixed calls, deletions, interim and uncertain variants |
+| [rrl_mtb.rs](../tb-sequencing/src/rrl_mtb.rs) | Linezolid alleles, protocol double mutations, insertions, deletions, uncovered sites |
+| [rrs.rs](../tb-sequencing/src/rrs.rs) | Aminoglycoside SNP calls, coverage and deletions, catalogue integrity, position 403 |
+| [disk_cache.rs](../tb-sequencing/src/disk_cache.rs) | Round trip, staleness, analysis version, pruning, corrupt file and damaged page, buffered writes, busy database, reading during a write |
 | [microsynth.rs](../src/sequencing/microsynth.rs) | Login error detection, file filters, overwrite rules, zip extraction, pending list; one live test (ignored) |
-| [hsp65.rs](../src/sequencing/hsp65.rs) | Species identification, primer trimming, accessions, ties |
-| [rrl.rs](../src/sequencing/rrl.rs) | Positions 2058/2059, alignment fallback, mixed calls, display window |
-| [kansasii_align_pdf.rs](../src/sequencing/kansasii_align_pdf.rs) | Projection of hits onto the read, orientation, status, PDF build |
-| [erm41.rs](../src/sequencing/erm41.rs) | HGVS parsing, catalogue sites, loss of function, primer sites, ambiguous position 28 |
-| [ab1_filename.rs](../src/sequencing/ab1_filename.rs) | Lab numbers, gene dispatch, rpoB regions, real file names (`routine_corpus`) |
-| [rrs3end.rs](../src/sequencing/rrs3end.rs) | Position 1248 in both orientations, anchors, resistance SNPs |
-| [report_outbox.rs](../src/sequencing/report_outbox.rs) | What is sent: nothing without new files, which PDFs go along, the ntfy text |
+| [hsp65.rs](../tb-sequencing/src/hsp65.rs) | Species identification, primer trimming, accessions, ties |
+| [rrl.rs](../tb-sequencing/src/rrl.rs) | Positions 2058/2059, alignment fallback, mixed calls, display window |
+| [kansasii_align_pdf.rs](../tb-sequencing/src/kansasii_align_pdf.rs) | Projection of hits onto the read, orientation, status, PDF build |
+| [erm41.rs](../tb-sequencing/src/erm41.rs) | HGVS parsing, catalogue sites, loss of function, primer sites, ambiguous position 28 |
+| [ab1_filename.rs](../tb-sequencing/src/ab1_filename.rs) | Lab numbers, gene dispatch, rpoB regions, real file names (`routine_corpus`) |
+| [rrs3end.rs](../tb-sequencing/src/rrs3end.rs) | Position 1248 in both orientations, anchors, resistance SNPs |
+| [report_outbox.rs](../tb-sequencing/src/report_outbox.rs) | What is sent: nothing without new files, which PDFs go along, the ntfy text |
 | [email_notify.rs](../src/sequencing/email_notify.rs) | Configuration check, message and attachments, bad recipient; two live tests (ignored) |
-| [blast.rs](../src/sequencing/blast.rs) | BLAST URL and POST page, rejection of non-AB1 files |
+| [blast.rs](../tb-sequencing/src/blast.rs) | BLAST URL and POST page, rejection of non-AB1 files |
 | [ntfy_notify.rs](../src/sequencing/ntfy_notify.rs) | Warned rows, timeout of a silent server |
-| [tb_data.rs](../src/sequencing/tb_data.rs) | Sample names of TB-Profiler results |
-| [alignment_pdf/](../src/sequencing/alignment_pdf/mod.rs) | Merging pairwise alignments, trace mapping, flagged sites per gene, year subfolders, no overwriting, concurrent exports; one test on real files (ignored) |
+| [tb_data.rs](../tb-sequencing/src/tb_data.rs) | Sample names of TB-Profiler results |
+| [alignment_pdf/](../tb-sequencing/src/alignment_pdf/mod.rs) | Merging pairwise alignments, trace mapping, flagged sites per gene, year subfolders, no overwriting, concurrent exports; one test on real files (ignored) |
 | [item/sequencing.rs](../src/item/sequencing.rs) | File reading, which files get a gene preview, 16S sibling lookup, verdict texts |
-| [golden_calls.rs](../src/sequencing/golden_calls.rs) | Golden snapshot: the calls for a fixed set of reads, against `testdata/golden_calls.txt` |
+| [golden_calls.rs](../tb-sequencing/src/golden_calls.rs) | Golden snapshot: the calls for a fixed set of reads, against `testdata/golden_calls.txt` |
 
 These files have no tests of their own: `bed.rs` and `serde_helpers.rs`. Count the current tests
-with `cargo test -p cosmic-files -- sequencing --list`.
+with `cargo test -p tb-sequencing -- --list` (plus `cargo test -p cosmic-files -- sequencing --list`
+for the app side).
 
 ## 4. Test data and techniques
 
@@ -194,12 +198,12 @@ decides the gene, see [FILENAME_PARSING.md](FILENAME_PARSING.md).
 requests. On Ubuntu it checks out the submodules and runs `cargo test` with no default features,
 default features and all features.
 
-- The repository secret `NCBI_API_KEY` must be set: `build.rs` requires it even when every
+- The repository secret `NCBI_API_KEY` must be set: `tb-sequencing/build.rs` requires it even when every
   reference file is committed. Pull requests from forks do not receive secrets, so their build
   stops.
 - CI tests against the committed `res/sequences/myco_*.fasta` files; nothing is cached or
   downloaded. A fetch step that would download a missing file panics there instead
-  (`build.rs::guard_ncbi_fetch`), so CI can never build against whatever NCBI serves that day;
+  (`tb-sequencing/build.rs::guard_ncbi_fetch`), so CI can never build against whatever NCBI serves that day;
   restore the file or refetch it locally.
 - `just check` (clippy) and `cargo fmt` are separate local steps; the workflow runs neither.
 

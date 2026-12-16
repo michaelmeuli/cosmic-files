@@ -75,7 +75,7 @@ static SCAN_POOL: LazyLock<Option<rayon::ThreadPool>> = LazyLock::new(|| {
 });
 
 /// Hits in [`AB1_SEQ_CACHE`], with the stamp of the file they were computed for.
-pub(crate) struct CachedHits {
+pub struct CachedHits {
     /// `(mtime_secs, file_size)` from [`file_stamp`].
     stamp: (u64, u64),
     /// The hits and poor-read reason of that analysis.
@@ -100,7 +100,7 @@ pub(crate) static AB1_SEQ_CACHE: LazyLock<RwLock<HashMap<PathBuf, CachedHits>>> 
 /// The [`AB1_SEQ_CACHE`] hits for `path` (canonical), if they were computed for the file as
 /// `meta` describes it (same mtime and size). No file I/O, so callers on the UI thread pass the
 /// metadata they already have.
-pub(crate) fn cached_hits(path: &Path, meta: &std::fs::Metadata) -> Option<Ab1Analysis> {
+pub fn cached_hits(path: &Path, meta: &std::fs::Metadata) -> Option<Ab1Analysis> {
     let guard = AB1_SEQ_CACHE.read().ok()?;
     let entry = guard.get(path)?;
     (entry.stamp == file_stamp(Some(meta))).then(|| entry.analysis.clone())
@@ -116,7 +116,7 @@ fn insert_hits(canonical_path: PathBuf, stamp: (u64, u64), analysis: Ab1Analysis
 /// Sample-id → 16S seq_id_hits, populated by [`scan_ab1_directory`]. Unlike `AB1_SEQ_CACHE`
 /// (keyed by path), this lets a sibling file look up its sample's 16S species even when the
 /// 16S AB1 lives in a different directory than the file being previewed.
-pub(crate) static SIXTEEN_S_HITS_CACHE: LazyLock<RwLock<HashMap<String, Vec<SeqIdHit>>>> =
+pub static SIXTEEN_S_HITS_CACHE: LazyLock<RwLock<HashMap<String, Vec<SeqIdHit>>>> =
     LazyLock::new(|| RwLock::new(HashMap::default()));
 
 /// File name of the on-disk cache for AB1 files aligned on demand by the preview panel, kept
@@ -234,23 +234,18 @@ pub fn scan_cache_file(ab1_cache_path: &str, file_name: &str) -> PathBuf {
 pub const SCAN_CACHE_FILE_NAME: &str = "ab1_scan_cache.sqlite";
 pub const SCAN_CACHE_FILE_NAME_2: &str = "ab1_scan_cache_2.sqlite";
 
-/// Disk caches of the configured scan directories (those with a non-empty scan path).
-pub fn scan_cache_files(tb_config: &crate::config::TBConfig) -> Vec<PathBuf> {
+/// Disk caches of the configured scan directories (those with a non-empty scan path), given as
+/// `(scan path, cache path)` of the first (`ab1_scan_path`) and second (`ab1_scan_path_2`) one.
+#[must_use]
+pub fn scan_cache_files(dirs: [(&str, &str); 2]) -> Vec<PathBuf> {
+    let [first, second] = dirs;
     [
-        (
-            &tb_config.ab1_scan_path,
-            &tb_config.ab1_cache_path,
-            SCAN_CACHE_FILE_NAME,
-        ),
-        (
-            &tb_config.ab1_scan_path_2,
-            &tb_config.ab1_cache_path_2,
-            SCAN_CACHE_FILE_NAME_2,
-        ),
+        (first, SCAN_CACHE_FILE_NAME),
+        (second, SCAN_CACHE_FILE_NAME_2),
     ]
     .into_iter()
-    .filter(|(scan_path, _, _)| !scan_path.is_empty())
-    .map(|(_, cache_path, file_name)| scan_cache_file(cache_path, file_name))
+    .filter(|((scan_path, _), _)| !scan_path.is_empty())
+    .map(|((_, cache_path), file_name)| scan_cache_file(cache_path, file_name))
     .collect()
 }
 
@@ -265,7 +260,7 @@ fn file_stamp(meta: Option<&std::fs::Metadata>) -> (u64, u64) {
 
 /// Looks up the 16S seq_id_hits previously computed by a background [`scan_ab1_directory`] run
 /// for `sample_id`, regardless of which directory the 16S AB1 file lives in.
-pub(crate) fn sixteen_s_hits_for_sample(sample_id: &str) -> Option<Vec<SeqIdHit>> {
+pub fn sixteen_s_hits_for_sample(sample_id: &str) -> Option<Vec<SeqIdHit>> {
     SIXTEEN_S_HITS_CACHE.read().ok()?.get(sample_id).cloned()
 }
 
@@ -310,7 +305,7 @@ pub struct SampleSusceptibilityRecord {
 }
 
 /// Fewest bases after quality trimming for a read to be reported (the preview's limit too).
-pub(crate) const MIN_REPORT_READ_LEN: usize = 100;
+pub const MIN_REPORT_READ_LEN: usize = 100;
 
 /// Lowest mean Phred quality of the trimmed read for it to be reported.
 const MIN_REPORT_MEAN_QUALITY: f32 = 20.0;
@@ -320,7 +315,7 @@ const MIN_REPORT_MEAN_QUALITY: f32 = 20.0;
 /// after that trimming, or a mean quality of the trimmed read below
 /// [`MIN_REPORT_MEAN_QUALITY`]. Without quality scores only the length counts. Poor reads can
 /// still score high identities (`N` matches `N`).
-pub(crate) fn poor_read_reason(seq: Option<&[u8]>, qual: Option<&[u8]>) -> Option<PoorRead> {
+pub fn poor_read_reason(seq: Option<&[u8]>, qual: Option<&[u8]>) -> Option<PoorRead> {
     let Some(seq) = seq else {
         return Some(PoorRead::NoBasecalls);
     };
@@ -548,7 +543,7 @@ impl SampleSusceptibilityRecord {
 
 /// Species call of a source whose best hit is below [`MIN_SEQ_ID_IDENTITY`]: the closest
 /// reference is too far from the read to name it. ASCII, for the PDF's built-in font.
-pub(crate) const NO_SPECIES_MATCH: &str = "no match >= 96%";
+pub const NO_SPECIES_MATCH: &str = "no match >= 96%";
 
 /// Fewest reference bases ([`SeqIdHit::ref_span`]) a hit's alignment must cover to count for a
 /// species call. Identity is matches / reference span, so a hit covering only a short stretch
@@ -564,7 +559,7 @@ pub(crate) const NO_SPECIES_SPAN: &str = "no alignment >= 100 bp";
 /// A species call as the preview and the PDFs show it in `lang`: the markers
 /// [`NO_SPECIES_MATCH`] and [`NO_SPECIES_SPAN`] translated, species names as they are. The
 /// records and the CSV keep the English markers.
-pub(crate) fn species_label(species: &str, lang: Lang) -> String {
+pub fn species_label(species: &str, lang: Lang) -> String {
     match species {
         NO_SPECIES_MATCH => fl_in!(
             lang,
@@ -632,7 +627,7 @@ fn species_identity(gene: Option<Ab1Gene>, hits: &[&SeqIdHit]) -> Option<f32> {
 /// first), counting only the hits of [`species_hits`]. `None` without hits,
 /// [`NO_SPECIES_SPAN`] if none spans [`MIN_SPECIES_SPAN`], [`NO_SPECIES_MATCH`] if the best
 /// one that counts is below [`MIN_SEQ_ID_IDENTITY`].
-pub(crate) fn species_call(gene: Option<Ab1Gene>, hits: &[&SeqIdHit]) -> Option<String> {
+pub fn species_call(gene: Option<Ab1Gene>, hits: &[&SeqIdHit]) -> Option<String> {
     if hits.is_empty() {
         return None;
     }
@@ -1528,7 +1523,7 @@ pub(crate) fn record_from_hits(
 /// [`MAX_HITS_PER_SOURCE`] per source ([`truncate_per_source`]) without the cache's identity
 /// filter, with the poor-read reason. Nothing is cached.
 /// Blocking: call from a worker thread.
-pub(crate) fn analyse_ab1_all_hits(path: &Path) -> Ab1Analysis {
+pub fn analyse_ab1_all_hits(path: &Path) -> Ab1Analysis {
     let Some((_, gene, _, poor_read, mut hits)) = align_ab1(path) else {
         return Ab1Analysis::default();
     };
@@ -1570,7 +1565,7 @@ fn insert_16s_hits(sample_id: &str, hits: &[SeqIdHit]) {
 /// Location of the preview disk cache for the `ab1_cache_path` setting, which (as for the scan)
 /// may name either a directory or a cache file; in the latter case its directory is used.
 /// Falls back to the user cache directory when the setting is empty.
-pub(crate) fn preview_cache_file(ab1_cache_path: &str) -> PathBuf {
+pub fn preview_cache_file(ab1_cache_path: &str) -> PathBuf {
     // Inside a configured directory, or next to a configured cache file.
     scan_cache_file(ab1_cache_path, PREVIEW_CACHE_FILE_NAME).with_file_name(PREVIEW_CACHE_FILE_NAME)
 }
@@ -1609,7 +1604,7 @@ pub fn preload_disk_cache(cache_file: &Path) -> usize {
 /// Results for one AB1 file for the preview panel: from [`AB1_SEQ_CACHE`], otherwise as
 /// [`ab1_record`] finds or computes them. Either way the hits end up in [`AB1_SEQ_CACHE`],
 /// keyed by canonical path. Blocking: call from a worker thread.
-pub(crate) fn analyse_ab1_for_preview(
+pub fn analyse_ab1_for_preview(
     path: &Path,
     cache_file: &Path,
     scan_cache_files: &[PathBuf],
@@ -1696,11 +1691,7 @@ pub(crate) fn ab1_record(
 /// Whether a record passes the report age filter. `0` days means no limit; an unknown
 /// creation time always passes, and so does one after `now` (a file server's clock running
 /// ahead), as in the scan's age filter.
-pub(crate) fn within_report_age(
-    created: Option<SystemTime>,
-    max_age_days: u32,
-    now: SystemTime,
-) -> bool {
+pub fn within_report_age(created: Option<SystemTime>, max_age_days: u32, now: SystemTime) -> bool {
     if max_age_days == 0 {
         return true;
     }

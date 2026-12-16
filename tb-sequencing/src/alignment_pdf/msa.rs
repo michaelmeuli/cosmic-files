@@ -1,5 +1,5 @@
 //! A multiple alignment anchored on one coordinate reference: every other sequence is aligned
-//! to it pairwise ([`align_to_ref`]) and the pairs are merged, keeping insertions as extra
+//! to it pairwise ([`align_to_ref`](crate::align_to_ref)) and the pairs are merged, keeping insertions as extra
 //! columns.
 
 use std::collections::BTreeMap;

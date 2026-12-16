@@ -1,6 +1,8 @@
-# Sequencing internals: how `src/sequencing/` works
+# Sequencing internals: how `tb-sequencing/src/` works
 
-A developer's map of the module: which file does what, how one file is analysed, how the
+A developer's map of the AB1 analysis, the workspace crate `tb-sequencing` (no GUI dependency; the app
+re-exports it as `crate::sequencing`, and keeps the Microsynth download, email and ntfy in
+`src/sequencing/`): which file does what, how one file is analysed, how the
 alignment works and which types carry the results. Topics with their own page are only
 summarised here:
 
@@ -26,29 +28,29 @@ opens the browser).
 
 | File | Role |
 |---|---|
-| [`mod.rs`](../src/sequencing/mod.rs) | Shared core: AB1 parsing (`abif_entries`, `parse_ab1_sequence`, `parse_ab1_quality`, `Ab1Channels::from_bytes`), quality trimming (`trim_to_min_quality`), primer trimming (`trim_start_end`), `reverse_complement`, alignment (`align_to_ref`, `trim_alignment_ends`, `base_at_ref_pos`), FASTA parsing, reference pools (`ref_pool`, `retain_cacheable`), species groups, the embedded reference FASTAs, the key types (`SeqIdHit`, `SeqData`, `SusceptibilityCalls`) and the report PDFs (`build_report_pdf`, `build_new_files_report_pdf`). |
-| [`ab1_filename.rs`](../src/sequencing/ab1_filename.rs) | `parse_ab1_filename`: lab number → `sample_id`, marker keywords → `Ab1Gene`. |
-| [`batch.rs`](../src/sequencing/batch.rs) | Directory scan (`scan_ab1_directory`), per-file pipeline (`align_ab1`, `analyse_ab1_file`), species calls, combined verdict (`susceptibility_from_hits`), in-memory caches, preview analysis (`analyse_ab1_for_preview`, `analyse_ab1_all_hits`), startup preload, CSV export (`write_ab1_csv`, `write_rare_mutations_csv`), `ANALYSIS_VERSION`. |
-| [`disk_cache.rs`](../src/sequencing/disk_cache.rs) | SQLite cache of analysed files (`DiskCache`): upserts, buffered writes, pruning. |
-| [`serde_helpers.rs`](../src/sequencing/serde_helpers.rs) | Serde adapters for the cached records (`BTreeMap<u8, _>`, `Option<SystemTime>`, alignment bytes as strings). |
-| [`erm41.rs`](../src/sequencing/erm41.rs) | erm(41), *M. abscessus* complex: subspecies ID, position 28 and loss-of-function SNPs. |
-| [`rrl.rs`](../src/sequencing/rrl.rs) | 23S rRNA, NTM: species ID, macrolide calls at 2058/2059 and catalogue SNPs. |
-| [`rrl_mtb.rs`](../src/sequencing/rrl_mtb.rs) | 23S rRNA, *M. tuberculosis* complex (SP1/SP2): linezolid calls on H37Rv rrl. |
-| [`rrs.rs`](../src/sequencing/rrs.rs) | 16S rRNA, 5′ part: species ID and aminoglycoside SNPs. |
-| [`rrs3end.rs`](../src/sequencing/rrs3end.rs) | 16S rRNA, 3′ end: position 1248 (*M. marinum* / *M. ulcerans*) and the same SNPs as `rrs.rs`. |
-| [`rrs_mtb.rs`](../src/sequencing/rrs_mtb.rs) | rrs, *M. tuberculosis* complex (#289/#261): WHO-catalogue calls on H37Rv rrs. |
-| [`hsp65.rs`](../src/sequencing/hsp65.rs) | hsp65/groEL2: primer trimming and species ID. |
-| [`rpob.rs`](../src/sequencing/rpob.rs) | rpoB: `RpoBRegion`, species ID per region, rifampicin calls for the Mtb regions. |
-| [`pnca.rs`](../src/sequencing/pnca.rs) | pncA, *M. tuberculosis* complex: pyrazinamide calls from the WHO catalogue. |
-| [`tb_data.rs`](../src/sequencing/tb_data.rs) | TBProfiler `*.results.json` types, `confidence_rank`, TB → *E. coli* coordinate map. |
-| [`bed.rs`](../src/sequencing/bed.rs) | Parser for 5-column subspecies barcode BED files. |
-| [`kansasii_align_pdf.rs`](../src/sequencing/kansasii_align_pdf.rs) | *M. kansasii* complex alignment PDF for the new-files email. |
-| [`alignment_pdf/`](../src/sequencing/alignment_pdf/mod.rs) | Per-read alignment and comparison PDFs ([REPORTS.md](REPORTS.md#4-alignment-pdfs)): `model.rs` picks the coordinate reference and sites per gene, `msa.rs` merges the pairwise alignments, `trace.rs` maps the AB1 traces onto the read, `draw.rs` draws (`canvas.rs` is shared with `kansasii_align_pdf.rs`), `mod.rs` exports. |
-| [`blast.rs`](../src/sequencing/blast.rs) | "BLAST at NCBI" context-menu entry: builds the Q20-trimmed multi-FASTA and opens NCBI web BLAST in the browser. No network I/O of its own. |
+| [`lib.rs`](../tb-sequencing/src/lib.rs) | Shared core: AB1 parsing (`abif_entries`, `parse_ab1_sequence`, `parse_ab1_quality`, `Ab1Channels::from_bytes`), quality trimming (`trim_to_min_quality`), primer trimming (`trim_start_end`), `reverse_complement`, alignment (`align_to_ref`, `trim_alignment_ends`, `base_at_ref_pos`), FASTA parsing, reference pools (`ref_pool`, `retain_cacheable`), species groups, the embedded reference FASTAs, the key types (`SeqIdHit`, `SeqData`, `SusceptibilityCalls`) and the report PDFs (`build_report_pdf`, `build_new_files_report_pdf`). |
+| [`ab1_filename.rs`](../tb-sequencing/src/ab1_filename.rs) | `parse_ab1_filename`: lab number → `sample_id`, marker keywords → `Ab1Gene`. |
+| [`batch.rs`](../tb-sequencing/src/batch.rs) | Directory scan (`scan_ab1_directory`), per-file pipeline (`align_ab1`, `analyse_ab1_file`), species calls, combined verdict (`susceptibility_from_hits`), in-memory caches, preview analysis (`analyse_ab1_for_preview`, `analyse_ab1_all_hits`), startup preload, CSV export (`write_ab1_csv`, `write_rare_mutations_csv`), `ANALYSIS_VERSION`. |
+| [`disk_cache.rs`](../tb-sequencing/src/disk_cache.rs) | SQLite cache of analysed files (`DiskCache`): upserts, buffered writes, pruning. |
+| [`serde_helpers.rs`](../tb-sequencing/src/serde_helpers.rs) | Serde adapters for the cached records (`BTreeMap<u8, _>`, `Option<SystemTime>`, alignment bytes as strings). |
+| [`erm41.rs`](../tb-sequencing/src/erm41.rs) | erm(41), *M. abscessus* complex: subspecies ID, position 28 and loss-of-function SNPs. |
+| [`rrl.rs`](../tb-sequencing/src/rrl.rs) | 23S rRNA, NTM: species ID, macrolide calls at 2058/2059 and catalogue SNPs. |
+| [`rrl_mtb.rs`](../tb-sequencing/src/rrl_mtb.rs) | 23S rRNA, *M. tuberculosis* complex (SP1/SP2): linezolid calls on H37Rv rrl. |
+| [`rrs.rs`](../tb-sequencing/src/rrs.rs) | 16S rRNA, 5′ part: species ID and aminoglycoside SNPs. |
+| [`rrs3end.rs`](../tb-sequencing/src/rrs3end.rs) | 16S rRNA, 3′ end: position 1248 (*M. marinum* / *M. ulcerans*) and the same SNPs as `rrs.rs`. |
+| [`rrs_mtb.rs`](../tb-sequencing/src/rrs_mtb.rs) | rrs, *M. tuberculosis* complex (#289/#261): WHO-catalogue calls on H37Rv rrs. |
+| [`hsp65.rs`](../tb-sequencing/src/hsp65.rs) | hsp65/groEL2: primer trimming and species ID. |
+| [`rpob.rs`](../tb-sequencing/src/rpob.rs) | rpoB: `RpoBRegion`, species ID per region, rifampicin calls for the Mtb regions. |
+| [`pnca.rs`](../tb-sequencing/src/pnca.rs) | pncA, *M. tuberculosis* complex: pyrazinamide calls from the WHO catalogue. |
+| [`tb_data.rs`](../tb-sequencing/src/tb_data.rs) | TBProfiler `*.results.json` types, `confidence_rank`, TB → *E. coli* coordinate map. |
+| [`bed.rs`](../tb-sequencing/src/bed.rs) | Parser for 5-column subspecies barcode BED files. |
+| [`kansasii_align_pdf.rs`](../tb-sequencing/src/kansasii_align_pdf.rs) | *M. kansasii* complex alignment PDF for the new-files email. |
+| [`alignment_pdf/`](../tb-sequencing/src/alignment_pdf/mod.rs) | Per-read alignment and comparison PDFs ([REPORTS.md](REPORTS.md#4-alignment-pdfs)): `model.rs` picks the coordinate reference and sites per gene, `msa.rs` merges the pairwise alignments, `trace.rs` maps the AB1 traces onto the read, `draw.rs` draws (`canvas.rs` is shared with `kansasii_align_pdf.rs`), `mod.rs` exports. |
+| [`blast.rs`](../tb-sequencing/src/blast.rs) | "BLAST at NCBI" context-menu entry: builds the Q20-trimmed multi-FASTA and opens NCBI web BLAST in the browser. No network I/O of its own. |
 | [`microsynth.rs`](../src/sequencing/microsynth.rs) | *(feature `russh`)* SFTP download of AB1 archives from Microsynth. |
 | [`email_notify.rs`](../src/sequencing/email_notify.rs) | *(feature `russh`)* SMTP email of the report PDFs. |
 | [`ntfy_notify.rs`](../src/sequencing/ntfy_notify.rs) | Sends the new-files report as a text message to an ntfy topic. |
-| [`report_outbox.rs`](../src/sequencing/report_outbox.rs) | Collects the PDFs of one round of scans and builds what is sent. |
+| [`report_outbox.rs`](../tb-sequencing/src/report_outbox.rs) | Collects the PDFs of one round of scans and builds what is sent. |
 
 Outside the module, [`item/sequencing.rs`](../src/item/sequencing.rs) holds the preview panes and
 the `Item` predicates (`is_erm41`, `rpob_region`, …), and [`app.rs`](../src/app.rs) the timers,
@@ -267,7 +269,7 @@ classDiagram
     GappedAlignment ..> SeqIdHit : copied into
 ```
 
-- **`SampleSusceptibilityRecord`** ([batch.rs](../src/sequencing/batch.rs)): one per file; the
+- **`SampleSusceptibilityRecord`** ([batch.rs](../tb-sequencing/src/batch.rs)): one per file; the
   scan result, the cached row and the source of every report.
 - **`SeqIdHit`**: one aligned reference with its alignment and the calls made on it.
 - **`SusceptibilityCalls`**: the evidence and verdict per gene; its `Display` is the report's
@@ -283,7 +285,8 @@ classDiagram
 ## 7. Tests
 
 ```bash
-cargo test -p cosmic-files -- sequencing
+cargo test -p tb-sequencing                 # the analysis
+cargo test -p cosmic-files -- sequencing    # the app side (preview, Microsynth, email)
 ```
 
 The tests live inline in each module and cover alignment, trimming, anchor calls, resistance

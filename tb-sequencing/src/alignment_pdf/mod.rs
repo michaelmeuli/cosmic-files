@@ -44,10 +44,12 @@ pub struct AlignmentDirs {
 }
 
 impl AlignmentDirs {
-    pub fn from_config(config: &crate::config::TBConfig) -> Self {
+    /// The folders for resistance and identification reads, trimmed; empty for not configured.
+    #[must_use]
+    pub fn new(resistance: &str, identification: &str) -> Self {
         Self {
-            resistance: config.ab1_out_dir_align_resistance.trim().to_string(),
-            identification: config.ab1_out_dir_align_id.trim().to_string(),
+            resistance: resistance.trim().to_string(),
+            identification: identification.trim().to_string(),
         }
     }
 
@@ -186,10 +188,13 @@ pub struct Caches {
 }
 
 impl Caches {
-    pub fn from_config(config: &crate::config::TBConfig) -> Self {
+    /// The preview cache in `preview_cache_dir` ([`batch::preview_cache_file`]) and the scan
+    /// caches `scans` ([`batch::scan_cache_files`]).
+    #[must_use]
+    pub fn new(preview_cache_dir: &str, scans: Vec<PathBuf>) -> Self {
         Self {
-            preview: batch::preview_cache_file(&config.ab1_cache_path),
-            scans: batch::scan_cache_files(config),
+            preview: batch::preview_cache_file(preview_cache_dir),
+            scans,
         }
     }
 }

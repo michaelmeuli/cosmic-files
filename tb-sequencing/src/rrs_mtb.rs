@@ -522,7 +522,7 @@ pub fn identify_sequence_rrs_mtb(query: &[u8]) -> Vec<SeqIdHit> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::sequencing::batch::susceptibility_from_hits;
+    use crate::batch::susceptibility_from_hits;
 
     /// The 212 bp #289/#261 product of H37Rv (positions 1324–1535).
     fn amplicon() -> Vec<u8> {
