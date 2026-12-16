@@ -133,7 +133,7 @@ below is of the earlier behaviour.
 *Seen in code.*
 
 PRIMERS.md describes #289 / #261 as the 16S **3′ end** (212 bp on H37Rv). `REF_AMPLICON_RRS` in
-[mod.rs](../src/sequencing/mod.rs), the 5′ pool, includes it. A 5′ read should not match it, so
+[lib.rs](../tb-sequencing/src/lib.rs), the 5′ pool, includes it. A 5′ read should not match it, so
 the likely effect is only extra alignment work. The 3′-end pool, where #289 reads go, does not
 include it.
 

@@ -11,7 +11,7 @@ commands are for PowerShell.
 
 ## 1. Set `NCBI_API_KEY` permanently
 
-[`build.rs`](../build.rs) stops without this variable. It uses it to download a reference file
+[`tb-sequencing/build.rs`](../tb-sequencing/build.rs) stops without this variable. It uses it to download a reference file
 from NCBI when one is missing; the files are committed, so normally nothing is downloaded. It is needed only to **build** the program, not to run the released `.exe`.
 
 **Get a key:** sign in at [NCBI](https://account.ncbi.nlm.nih.gov/settings/) and create one under
@@ -124,7 +124,7 @@ Run the commands in the repository root.
 
 The NCBI references (`res/sequences/myco_*.fasta`) and the GTDB amplicon references
 (`res/sequences/references/`) are committed, so a release uses the versions of the tagged commit
-and nothing is downloaded. The build still needs `NCBI_API_KEY`, because `build.rs` checks for it
+and nothing is downloaded. The build still needs `NCBI_API_KEY`, because `tb-sequencing/build.rs` checks for it
 first. See [REFERENCES.md](REFERENCES.md).
 
 ### Version numbers
@@ -163,9 +163,8 @@ has to be started on your PC.
 | Workflow (file) | Triggered by | What it does |
 |---|---|---|
 | **Release Windows** ([`release-windows.yml`](../.github/workflows/release-windows.yml)) | Pushing a tag `tbprofiler-v*` | Builds the Windows `.exe` and publishes the release |
-| **Cargo Build & Test** ([`ci.yml`](../.github/workflows/ci.yml)) | Push to `tbprofiler` or `master`; pull requests | Runs `cargo test` on Ubuntu with no, default and all features |
+| **Cargo Build & Test** ([`ci.yml`](../.github/workflows/ci.yml)) | Push to `tbprofiler` or `master`; pull requests | Runs `cargo test` on Ubuntu with no, default and all features, plus `cargo test -p tb-sequencing` |
 | **Deploy cargo doc to GitHub Pages** ([`docs.yml`](../.github/workflows/docs.yml)) | Push to `tbprofiler`; manual start | Builds the code documentation and publishes it |
-| **Require Checklist** ([`require-checklist.yml`](../.github/workflows/require-checklist.yml)) | Pull request opened, edited or updated | Fails unless the description has a checklist with its items ticked |
 | **Validate .desktop files** ([`validate-desktop-files.yml`](../.github/workflows/validate-desktop-files.yml)) | Push to `master`; pull requests | Checks the Linux `.desktop` files |
 
 So in daily work:

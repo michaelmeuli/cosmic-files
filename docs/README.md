@@ -1,7 +1,7 @@
 # Documentation
 
 This fork of the COSMIC file manager analyses the lab's mycobacterial Sanger reads (`.ab1`
-files). The code is in [`src/sequencing/`](../src/sequencing/), and the preview panes are in
+files). The code is in [`tb-sequencing/src/`](../tb-sequencing/src/), and the preview panes are in
 [`src/item/sequencing.rs`](../src/item/sequencing.rs) and appear on the **Sequence analysis** page
 (View → Show sequence analysis). The pages here are about that module, except
 [RELEASE.md](RELEASE.md) and [LOGGING.md](LOGGING.md), which cover the whole app, and

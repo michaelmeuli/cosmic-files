@@ -18,7 +18,7 @@ fn heading_names_the_primer() {
         species: None,
         species_gtdb: None,
         is_susceptible: None,
-        calls: crate::sequencing::SusceptibilityCalls::default(),
+        calls: crate::SusceptibilityCalls::default(),
     };
     let lines = heading(
         Ab1Gene::Hsp65,
@@ -249,11 +249,11 @@ fn every_alignment_pdf_text_has_a_german_translation() {
 
     let de: LanguageIdentifier = "de".parse().unwrap();
     let loader =
-        i18n_embed::fluent::FluentLanguageLoader::new("cosmic_files", "en".parse().unwrap());
+        i18n_embed::fluent::FluentLanguageLoader::new("tb_sequencing", "en".parse().unwrap());
     loader
         .load_languages(&crate::localize::Localizations, std::slice::from_ref(&de))
         .unwrap();
-    let ids: Vec<&str> = include_str!("../../../i18n/en/cosmic_files.ftl")
+    let ids: Vec<&str> = include_str!("../../i18n/en/tb_sequencing.ftl")
         .lines()
         .filter_map(|line| line.split_once(" = ").map(|(id, _)| id.trim()))
         .filter(|id| id.starts_with("alnpdf-"))

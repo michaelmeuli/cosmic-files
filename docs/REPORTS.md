@@ -52,7 +52,7 @@ later; they are still in the main report.
   only, with the same gene and identity filters. It applies no age filter of its own, but the scan
   has already skipped files older than `report_max_age_days`.
 - **`kansasii_complex_alignment.pdf`** (`build_kansasii_alignment_pdf` in
-  [kansasii_align_pdf.rs](../src/sequencing/kansasii_align_pdf.rs)): for each new hsp65 read whose best GTDB
+  [kansasii_align_pdf.rs](../tb-sequencing/src/kansasii_align_pdf.rs)): for each new hsp65 read whose best GTDB
   hit, or one tied with it, is in the *M. kansasii* complex, an alignment against the complex's species, with a call
   per read. A best hit below 98 % identity is marked `divergent`; a next-best species fewer than
   2 differences behind makes the call `ambiguous`. This is a port of `refalign.py::write_pdf`
@@ -67,7 +67,7 @@ first scan after it was written that returned records.
 ## 4. Alignment PDFs
 
 Two PDFs per AB1 read, in the layout of the alignments the lab exported by hand
-([alignment_pdf/](../src/sequencing/alignment_pdf/mod.rs)):
+([alignment_pdf/](../tb-sequencing/src/alignment_pdf/mod.rs)):
 
 - **`<file> alignment.pdf`**: header (sample, gene, primer, species, result), a map of the gene showing
   the stretch read and the relevant positions, then the alignment in blocks of 80: a ruler in
@@ -91,7 +91,7 @@ Two PDFs per AB1 read, in the layout of the alignments the lab exported by hand
   (upper right) between all rows.
 
 Both headers name the sequencing primer, read from the file name (`primer_from_filename` in
-[ab1_filename.rs](../src/sequencing/ab1_filename.rs)): a known primer by its lab name and
+[ab1_filename.rs](../tb-sequencing/src/ab1_filename.rs)): a known primer by its lab name and
 direction, e.g. "TB-12w (reverse)", otherwise the text after the last `_` as written. A
 direction the name doesn't give comes from the lab's primer table
 (`res/sequences/references/tables/primers.tsv`, exported by `cosmic-refs` from `cosmic-refs/data/primers.tsv`).
@@ -179,7 +179,7 @@ numbered copy. Poor reads, reads without a hit of at least
 
 Only when there are new Microsynth files: once the scans following them have finished, the app
 sends a report. A scan without new files, including the one at launch, sends nothing
-([report_outbox.rs](../src/sequencing/report_outbox.rs)). Email
+([report_outbox.rs](../tb-sequencing/src/report_outbox.rs)). Email
 ([email_notify.rs](../src/sequencing/email_notify.rs), feature `russh`) carries the two PDFs of
 section 3 together with `ab1_susceptibility_report.pdf`, `ab1_sample_summary.pdf` and their `_2` counterparts (if
 the second directory is configured) in one message. ntfy
@@ -198,7 +198,7 @@ re-analysed after an `ANALYSIS_VERSION` change. Rewriting is cheap compared with
 
 `ab1_sample_summary.csv` and `ab1_sample_summary.pdf` (`_2` for the second scan directory)
 combine all reads of a sample ID into one identification
-([sample_summary.rs](../src/sequencing/sample_summary.rs)), following the lab's algorithm for
+([sample_summary.rs](../tb-sequencing/src/sample_summary.rs)), following the lab's algorithm for
 positive cultures (Arbeitshandbuch Mykobakteriologie, `ahb_32-50103-15`). They are written next to
 the main CSV and PDF and list the samples that have a row in the main report, each from all of
 its reads.

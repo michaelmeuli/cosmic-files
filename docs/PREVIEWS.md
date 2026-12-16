@@ -133,7 +133,7 @@ Window sizes are listed in
 | **Export alignment PDF** | `.ab1` files | Writes the two [alignment PDFs](REPORTS.md#4-alignment-pdfs) per read. |
 | **BLAST at NCBI** | only local `.ab1` files selected | Opens NCBI web BLAST (blastn, `core_nt`) in the browser, pre-filled with a multi-FASTA of the selected reads, each trimmed to Q20 (the full basecalls if no part reaches Q20). A short query goes in the URL; a long one through an auto-submitting page in the temp folder. The app itself sends nothing; the browser uploads the reads to NCBI. |
 
-The BLAST code is in [blast.rs](../src/sequencing/blast.rs).
+The BLAST code is in [blast.rs](../tb-sequencing/src/blast.rs).
 
 ## 7. File list options
 

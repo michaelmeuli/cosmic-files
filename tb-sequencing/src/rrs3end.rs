@@ -314,7 +314,7 @@ mod tests {
         let other = |base: u8| if base == b'A' { b'T' } else { b'A' };
         // A mixed basecall and a mismatch in the anchors: no call, but the window is shown.
         let mut read = read_with(b'A');
-        read[pos + 3] = crate::sequencing::iupac_pair(read[pos + 3], other(read[pos + 3]));
+        read[pos + 3] = crate::iupac_pair(read[pos + 3], other(read[pos + 3]));
         read[pos - 5] = other(read[pos - 5]);
         read[pos + 8] = other(read[pos + 8]);
         assert_eq!(Rrs3EndPosition1248::from_single_read(&read), None);
@@ -380,7 +380,7 @@ mod tests {
 
         // A mixed wild type / alt basecall is resistant on both strands.
         let mut mixed = wild.clone();
-        mixed[site.ref_pos - start] = crate::sequencing::iupac_pair(site.wt_base, alt);
+        mixed[site.ref_pos - start] = crate::iupac_pair(site.wt_base, alt);
         for read in [mixed.clone(), reverse_complement(&mixed)] {
             let hits = identify_sequence_16s3end(&read);
             let hit = hits.iter().find(|h| h.accession == accession).unwrap();

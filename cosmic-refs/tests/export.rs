@@ -78,7 +78,10 @@ fn golden_export(
 #[test]
 fn golden_export_reproduces_the_bundle() {
     let out = TempDir::new("export");
-    let embedded = embedded_references(&crate_dir().join("../src")).unwrap();
+    let embedded: std::collections::BTreeSet<String> = cosmic_refs::export::EMBEDDING_SOURCES
+        .iter()
+        .flat_map(|dir| embedded_references(&crate_dir().join("..").join(dir)).unwrap())
+        .collect();
     assert!(
         embedded.contains(cosmic_refs::bundle::SPECIES_GROUPS_PATH)
             && embedded.contains(cosmic_refs::bundle::PRIMERS_PATH)

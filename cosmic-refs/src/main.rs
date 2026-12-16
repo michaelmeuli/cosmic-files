@@ -2,7 +2,7 @@
 //!
 //! See `docs/COSMIC_REFS_PLAN.md` and `cosmic-refs --help`.
 
-use std::collections::HashSet;
+use std::collections::{BTreeSet, HashSet};
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 use std::time::Instant;
@@ -677,7 +677,10 @@ fn run_export(args: &Args, inputs: &Inputs) -> Result<(), String> {
         .species_groups
         .clone()
         .unwrap_or_else(|| args.work.join("species_groups/species_groups.tsv"));
-    let embedded = export::embedded_references(&repo().join("src")).map_err(|e| e.to_string())?;
+    let mut embedded = BTreeSet::new();
+    for dir in export::EMBEDDING_SOURCES {
+        embedded.extend(export::embedded_references(&repo().join(dir)).map_err(|e| e.to_string())?);
+    }
     let now = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
         .map_or(0, |d| d.as_secs());

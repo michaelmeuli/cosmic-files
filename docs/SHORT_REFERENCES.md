@@ -32,7 +32,7 @@ the part of the read it does not cover, and why the safeguards below are needed.
 
 ## 2. Length limits on the NCBI references
 
-At build time ([build.rs](../build.rs), `fetch_myco_sequences`) the bulk NCBI queries take only
+At build time ([tb-sequencing/build.rs](../tb-sequencing/build.rs), `fetch_myco_sequences`) the bulk NCBI queries take only
 records of a minimum length (`[SLEN]`):
 
 | Gene | Length (bp) |
@@ -62,7 +62,7 @@ the short copy cannot stand in for it.
 
 Only hits whose alignment covers at least **100 reference bases** count for a species call and
 for the identity in the record (`MIN_SPECIES_SPAN`, `species_hits` in
-[batch.rs](../src/sequencing/batch.rs)). This applies to every gene and to both sources. If no
+[batch.rs](../tb-sequencing/src/batch.rs)). This applies to every gene and to both sources. If no
 hit reaches it, the call reads `no alignment >= 100 bp` (`NO_SPECIES_SPAN`).
 
 100 bp equals the shortest read that is reported at all (`MIN_REPORT_READ_LEN`, a poor read is
@@ -149,11 +149,11 @@ A short GTDB amplicon cannot push the NCBI call aside; where the two disagree, b
 
 | Constant | Value | Where |
 |---|---|---|
-| `MIN_SPECIES_SPAN` | 100 bp | [batch.rs](../src/sequencing/batch.rs) |
-| `MIN_SPECIES_SPAN_SHARE` | 0.80 | [batch.rs](../src/sequencing/batch.rs) |
-| `MIN_REPORT_READ_LEN` | 100 bp | [batch.rs](../src/sequencing/batch.rs) |
-| `MIN_SEQ_ID_IDENTITY` | 96 % | [mod.rs](../src/sequencing/mod.rs) |
-| `MIN_RPOB_REF_LEN` | 400 bp | [mod.rs](../src/sequencing/mod.rs) |
-| `MIN_PNCA_REF_LEN` | 500 bp | [mod.rs](../src/sequencing/mod.rs) |
+| `MIN_SPECIES_SPAN` | 100 bp | [batch.rs](../tb-sequencing/src/batch.rs) |
+| `MIN_SPECIES_SPAN_SHARE` | 0.80 | [batch.rs](../tb-sequencing/src/batch.rs) |
+| `MIN_REPORT_READ_LEN` | 100 bp | [batch.rs](../tb-sequencing/src/batch.rs) |
+| `MIN_SEQ_ID_IDENTITY` | 96 % | [lib.rs](../tb-sequencing/src/lib.rs) |
+| `MIN_RPOB_REF_LEN` | 400 bp | [lib.rs](../tb-sequencing/src/lib.rs) |
+| `MIN_PNCA_REF_LEN` | 500 bp | [lib.rs](../tb-sequencing/src/lib.rs) |
 
 See [SEQUENCING_CONSTANTS.md](SEQUENCING_CONSTANTS.md) for all constants.

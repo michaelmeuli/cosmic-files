@@ -78,21 +78,21 @@ refetch-sequences *args:
 references-lock *args:
     cargo build {{args}}
 
-# Rewrites src/sequencing/testdata/golden_calls.txt, the reviewed calls for reads cut from the
+# Rewrites tb-sequencing/src/testdata/golden_calls.txt, the reviewed calls for reads cut from the
 # committed references; run after a reviewed reference or catalogue change (and bump
 # ANALYSIS_VERSION when the calls themselves moved)
 [env('UPDATE_GOLDEN_CALLS', '1')]
 golden-calls *args:
-    cargo test --release {{args}} sequencing::golden_calls -- --nocapture
+    cargo test --release -p tb-sequencing {{args}} golden_calls -- --nocapture
 
 # Rebuilds res/sequences/references/ with the cosmic-refs crate (inputs in cosmic-refs/data/);
 # review the diff before committing. `just refs check` only reads and checks the inputs.
 refs subcommand='all' *args:
     cargo run --release -p cosmic-refs --features cli,fetch -- {{subcommand}} {{args}}
 
-# Runs a clippy check
+# Runs a clippy check (the app and the AB1 analysis crate)
 check *args:
-    cargo clippy --all-features {{args}} -- -W clippy::pedantic
+    cargo clippy -p cosmic-files -p tb-sequencing --all-features {{args}} -- -W clippy::pedantic
 
 # Runs a clippy check with JSON message format
 check-json: (check '--message-format=json')
@@ -107,9 +107,9 @@ run *args:
     cargo build --release
     env RUST_LOG=cosmic_files=debug RUST_BACKTRACE=full {{bin-src}} {{args}}
 
-# Run tests
+# Run tests (the app and the AB1 analysis crate)
 test *args:
-    cargo test {{args}}
+    cargo test -p cosmic-files -p tb-sequencing {{args}}
 
 flamegraph *args:
     cargo flamegraph --release --bin {{bin-name}} -- --no-daemon {{args}}
