@@ -447,3 +447,132 @@ delete-remote-files-error = Some files on remote could not be deleted
 tb-profiler-success = TB-Profiler started
 ok = OK
 delete-remote-files-success = Deleted remote files sucessfully
+
+## Alignment PDFs (src/sequencing/alignment_pdf): text in the PDFs and the export summary
+alnpdf-saved-in = {$name}: saved in {$folder}
+alnpdf-no-folder = {$name}: no folder configured
+alnpdf-exists = {$name}: already exists
+alnpdf-skipped = {$name}: skipped, {$reason}
+alnpdf-failed = {$name}: failed, {$reason}
+alnpdf-no-known-gene = the file name names no known gene
+alnpdf-cannot-read = cannot read the file
+alnpdf-poor-read = poor read ({$reason})
+alnpdf-no-alignment = no alignment with at least {$identity}% identity
+alnpdf-cannot-create = cannot create the PDF
+alnpdf-too-many-copies = more than {$max} exports of {$stem} in {$folder}
+alnpdf-no-match = the read matches no reference
+alnpdf-no-align = the read doesn't align to {$reference}
+# Heading
+alnpdf-file = File: {$file}
+alnpdf-primer = Primer: {$primer}
+alnpdf-primer-unnamed = Primer: not named in the file name
+alnpdf-primer-binds = binds {$from} to {$to} ({$detail})
+alnpdf-mismatches = { $count ->
+    [0] no mismatch
+    [one] 1 mismatch
+   *[other] {$count} mismatches
+}
+alnpdf-reverse-strand = reverse strand
+alnpdf-primer-far = far from the read: shown on the gene map only
+alnpdf-primer-no-sequence = no sequence in primers.tsv
+alnpdf-primer-no-bind = does not bind {$reference} (the reference shown)
+alnpdf-species-ncbi = Species (NCBI): {$species}
+alnpdf-species-gtdb = Species (GTDB): {$species}
+alnpdf-result = Result: {$verdict}
+alnpdf-calls = Calls: {$calls}
+alnpdf-susceptible = susceptible
+alnpdf-resistant = RESISTANT
+alnpdf-no-verdict = no susceptibility verdict
+alnpdf-created = Created by cosmic-files on {$date}
+# Gene map and reference names
+alnpdf-location = Location in the gene: {$gene}, {$length} bp. Read covers {$from} to {$to} ({$covered} bp, {$identity}% identity).
+alnpdf-read-label = read
+alnpdf-primer-name = primer {$name}
+alnpdf-primer-legend = sequencing primer (binding site shaded on the reference)
+alnpdf-shaded = Shaded bases differ from {$reference}.
+alnpdf-gene-of = {$gene} of {$species}
+alnpdf-h37rv-numbering = {$gene} (H37Rv numbering)
+alnpdf-pnca-numbering = pncA (H37Rv, c. numbering)
+alnpdf-rrdr-codons = RRDR codons {$from}-{$to}
+# Verdict on the whole read
+alnpdf-subject-called = Called region read
+alnpdf-subject-whole = Whole read
+alnpdf-subject-read = Read
+alnpdf-stretch = {$from} to {$to}, {$length} bp
+alnpdf-range = {$from} to {$to}
+alnpdf-and = and
+alnpdf-verdict-not-reached = The read doesn't reach the called region ({$stretch}).
+alnpdf-verdict-identical = {$subject} ({$stretch}) identical to {$other}.
+alnpdf-verdict-identical-wt = {$subject} ({$stretch}) identical to {$other}: wild type.
+alnpdf-verdict-no-difference = No difference from {$other} in the read ({$stretch}), but {$unread}
+alnpdf-verdict-differs = {$subject} ({$stretch}) differs from {$other} at {$differences}.
+alnpdf-outside-called = Outside the called region (read {$ranges}, not judged): {$shows}
+alnpdf-outside-identical = identical to {$other}.
+alnpdf-outside-differs = differs from {$other} at {$differences}.
+alnpdf-unread = { $count ->
+    [one] 1 base unread (N).
+   *[other] {$count} bases unread (N).
+}
+alnpdf-positions = { $count ->
+    [one] 1 position
+   *[other] {$count} positions
+}: {$list}
+alnpdf-and-more = and {$count} more
+alnpdf-mixed = mixed
+# Region table
+alnpdf-regions-title = Regions read, differences from {$reference}
+alnpdf-col-feature = Feature
+alnpdf-col-positions = Positions
+alnpdf-col-read-covers = Read covers
+alnpdf-col-differences = Differences
+alnpdf-col-unread = Unread (N)
+alnpdf-col-result = Result
+alnpdf-complete = {$range} (complete)
+alnpdf-partly-read = {$range} (partly read)
+alnpdf-status-resistance = resistance
+alnpdf-status-variant = variant / check
+alnpdf-status-marker = species marker
+alnpdf-wild-type = wild type
+alnpdf-not-read = not read
+# Alignment blocks and site table
+alnpdf-trace-data = Trace data
+alnpdf-relevant-positions = Relevant positions
+alnpdf-col-site = Site
+alnpdf-col-position = Position
+alnpdf-col-reference = Reference
+alnpdf-col-read = Read
+alnpdf-col-detail = Detail
+alnpdf-outside-read = (outside read)
+alnpdf-no-sites-pnca = No change at any pncA catalogue site in the stretch read (all sites listed below).
+alnpdf-no-sites-defined = No resistance or signature positions are defined for this amplicon.
+alnpdf-no-sites = No change found at the catalogue positions in the stretch read.
+# Sites
+alnpdf-erm41-t28 = T28: inducible macrolide resistance
+alnpdf-erm41-susceptible = {$base}28: susceptible
+alnpdf-erm41-mixed-t28 = mixed base including T
+alnpdf-erm41-28-not-read = position 28 not read
+alnpdf-erm41-massiliense = subsp. massiliense: erm(41) non-functional, susceptible
+alnpdf-erm41-pos-28 = pos. 28
+alnpdf-loss-of-function = loss of function
+alnpdf-no-catalogue = no resistance catalogue for this species
+alnpdf-signature = Signature {$position}: {$base}
+alnpdf-sig403-t = T: subsp. chimaera
+alnpdf-sig403-c = C: subsp. intracellulare
+alnpdf-sig403-other = neither C nor T
+alnpdf-sig403-note = M. intracellulare position 403, {$meaning}
+alnpdf-sig1248-a = A: M. marinum (and other species)
+alnpdf-sig1248-g = G: M. ulcerans, if the read is one of the marinum/ulcerans pair
+alnpdf-sig1248-other = neither A nor G
+alnpdf-sig1248-note = E. coli position 1248, {$meaning}
+# pncA catalogue page
+alnpdf-catalogue-title = Catalogue sites graded Assoc w R or Assoc w R - Interim: {$read} of {$total} in the stretch read, {$changed}
+alnpdf-not-wild-type = { $count ->
+    [0] all wild type
+   *[other] {$count} not wild type
+}
+alnpdf-catalogue-source = Sites: WHO catalogue of mutations in the M. tuberculosis complex, 2nd edition (2023), as distributed in tbdb (github.com/jodyphelan/tbdb, mutations.csv at {$commit}) by Jody Phelan, author of TBProfiler (github.com/jodyphelan/TBProfiler), which the institute's immense pipeline (gitlab.uzh.ch/appliedmicrobiologyresearch/immense) uses. Listed: every site with an allele graded 'Assoc w R' or 'Assoc w R - Interim', the grades that give a resistant verdict (all WHO rows). Changes at other sites are in the site table.
+alnpdf-grid-variant = variant
+alnpdf-grid-marker = marker
+alnpdf-outside-stretch = Outside the stretch read ({$count}): {$sites}
+# Comparison PDF
+alnpdf-comparison-legend = Upper right: number of differences. Lower left: % identity. Compared over the stretch both sequences cover; a gap counts as a difference.

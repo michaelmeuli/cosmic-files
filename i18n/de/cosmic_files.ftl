@@ -471,3 +471,136 @@ error = Fehler
 sidebar-label = Bezeichnung der Seitenleiste
 search-application = Nach App-Name suchen
 change-sidebar-label = Bezeichnung der Seitenleiste ändern
+
+export-alignment-pdf = Alignment-PDF exportieren
+creating-alignment-pdfs = Alignment-PDFs werden erstellt…
+alignment-pdfs-written = Alignment-PDFs gespeichert: {$count}
+
+## Alignment-PDFs (src/sequencing/alignment_pdf): Text in den PDFs und in der Export-Zusammenfassung
+alnpdf-saved-in = {$name}: gespeichert in {$folder}
+alnpdf-no-folder = {$name}: kein Ordner konfiguriert
+alnpdf-exists = {$name}: existiert bereits
+alnpdf-skipped = {$name}: übersprungen, {$reason}
+alnpdf-failed = {$name}: fehlgeschlagen, {$reason}
+alnpdf-no-known-gene = der Dateiname nennt kein bekanntes Gen
+alnpdf-cannot-read = die Datei kann nicht gelesen werden
+alnpdf-poor-read = schlechter Read ({$reason})
+alnpdf-no-alignment = kein Alignment mit mindestens {$identity} % Identität
+alnpdf-cannot-create = das PDF kann nicht erstellt werden
+alnpdf-too-many-copies = mehr als {$max} Exporte von {$stem} in {$folder}
+alnpdf-no-match = der Read passt zu keiner Referenz
+alnpdf-no-align = der Read lässt sich nicht auf {$reference} alignieren
+# Kopf
+alnpdf-file = Datei: {$file}
+alnpdf-primer = Primer: {$primer}
+alnpdf-primer-unnamed = Primer: im Dateinamen nicht genannt
+alnpdf-primer-binds = bindet {$from} bis {$to} ({$detail})
+alnpdf-mismatches = { $count ->
+    [0] keine Fehlpaarung
+    [one] 1 Fehlpaarung
+   *[other] {$count} Fehlpaarungen
+}
+alnpdf-reverse-strand = Gegenstrang
+alnpdf-primer-far = weit vom Read entfernt: nur auf der Genkarte gezeigt
+alnpdf-primer-no-sequence = keine Sequenz in primers.tsv
+alnpdf-primer-no-bind = bindet nicht an {$reference} (die gezeigte Referenz)
+alnpdf-species-ncbi = Spezies (NCBI): {$species}
+alnpdf-species-gtdb = Spezies (GTDB): {$species}
+alnpdf-result = Resultat: {$verdict}
+alnpdf-calls = Befunde: {$calls}
+alnpdf-susceptible = empfindlich
+alnpdf-resistant = RESISTENT
+alnpdf-no-verdict = keine Aussage zur Empfindlichkeit
+alnpdf-created = Erstellt mit cosmic-files am {$date}
+# Genkarte und Referenznamen
+alnpdf-location = Lage im Gen: {$gene}, {$length} bp. Der Read deckt {$from} bis {$to} ab ({$covered} bp, {$identity} % Identität).
+alnpdf-read-label = Read
+alnpdf-primer-name = Primer {$name}
+alnpdf-primer-legend = Sequenzierprimer (Bindungsstelle auf der Referenz schattiert)
+alnpdf-shaded = Schattierte Basen weichen von {$reference} ab.
+alnpdf-gene-of = {$gene} von {$species}
+alnpdf-h37rv-numbering = {$gene} (H37Rv-Nummerierung)
+alnpdf-pnca-numbering = pncA (H37Rv, c.-Nummerierung)
+alnpdf-rrdr-codons = RRDR Codons {$from}-{$to}
+# Urteil über den ganzen Read
+alnpdf-subject-called = Gelesener Teil der ausgewerteten Region
+alnpdf-subject-whole = Ganzer Read
+alnpdf-subject-read = Read
+alnpdf-stretch = {$from} bis {$to}, {$length} bp
+alnpdf-range = {$from} bis {$to}
+alnpdf-and = und
+alnpdf-verdict-not-reached = Der Read erreicht die ausgewertete Region nicht ({$stretch}).
+alnpdf-verdict-identical = {$subject} ({$stretch}) identisch mit {$other}.
+alnpdf-verdict-identical-wt = {$subject} ({$stretch}) identisch mit {$other}: Wildtyp.
+alnpdf-verdict-no-difference = Kein Unterschied zu {$other} im Read ({$stretch}), aber {$unread}
+alnpdf-verdict-differs = {$subject} ({$stretch}) weicht von {$other} ab, an {$differences}.
+alnpdf-outside-called = Außerhalb der ausgewerteten Region (gelesen {$ranges}, nicht beurteilt): {$shows}
+alnpdf-outside-identical = identisch mit {$other}.
+alnpdf-outside-differs = weicht von {$other} ab, an {$differences}.
+alnpdf-unread = { $count ->
+    [one] 1 Base nicht gelesen (N).
+   *[other] {$count} Basen nicht gelesen (N).
+}
+alnpdf-positions = { $count ->
+    [one] 1 Position
+   *[other] {$count} Positionen
+}: {$list}
+alnpdf-and-more = und {$count} weitere
+alnpdf-mixed = gemischt
+# Regionentabelle
+alnpdf-regions-title = Gelesene Regionen, Unterschiede zu {$reference}
+alnpdf-col-feature = Merkmal
+alnpdf-col-positions = Positionen
+alnpdf-col-read-covers = Read deckt ab
+alnpdf-col-differences = Unterschiede
+alnpdf-col-unread = Ungelesen (N)
+alnpdf-col-result = Resultat
+alnpdf-complete = {$range} (vollständig)
+alnpdf-partly-read = {$range} (teilweise gelesen)
+alnpdf-status-resistance = Resistenz
+alnpdf-status-variant = Variante / prüfen
+alnpdf-status-marker = Speziesmarker
+alnpdf-wild-type = Wildtyp
+alnpdf-not-read = nicht gelesen
+# Alignment-Blöcke und Tabelle der Stellen
+alnpdf-trace-data = Chromatogramm
+alnpdf-relevant-positions = Relevante Positionen
+alnpdf-col-site = Stelle
+alnpdf-col-position = Position
+alnpdf-col-reference = Referenz
+alnpdf-col-read = Read
+alnpdf-col-detail = Detail
+alnpdf-outside-read = (außerhalb des Reads)
+alnpdf-no-sites-pnca = Keine Änderung an einer pncA-Katalogstelle im gelesenen Abschnitt (alle Stellen unten aufgeführt).
+alnpdf-no-sites-defined = Für dieses Amplikon sind keine Resistenz- oder Signaturpositionen definiert.
+alnpdf-no-sites = Keine Änderung an den Katalogpositionen im gelesenen Abschnitt.
+# Stellen
+alnpdf-erm41-t28 = T28: induzierbare Makrolidresistenz
+alnpdf-erm41-susceptible = {$base}28: empfindlich
+alnpdf-erm41-mixed-t28 = gemischte Base mit T
+alnpdf-erm41-28-not-read = Position 28 nicht gelesen
+alnpdf-erm41-massiliense = subsp. massiliense: erm(41) nicht funktionsfähig, empfindlich
+alnpdf-erm41-pos-28 = Pos. 28
+alnpdf-loss-of-function = Funktionsverlust
+alnpdf-no-catalogue = kein Resistenzkatalog für diese Spezies
+alnpdf-signature = Signatur {$position}: {$base}
+alnpdf-sig403-t = T: subsp. chimaera
+alnpdf-sig403-c = C: subsp. intracellulare
+alnpdf-sig403-other = weder C noch T
+alnpdf-sig403-note = M. intracellulare Position 403, {$meaning}
+alnpdf-sig1248-a = A: M. marinum (und andere Spezies)
+alnpdf-sig1248-g = G: M. ulcerans, falls der Read zum Paar marinum/ulcerans gehört
+alnpdf-sig1248-other = weder A noch G
+alnpdf-sig1248-note = E. coli Position 1248, {$meaning}
+# pncA-Katalogseite
+alnpdf-catalogue-title = Katalogstellen mit Grad Assoc w R oder Assoc w R - Interim: {$read} von {$total} im gelesenen Abschnitt, {$changed}
+alnpdf-not-wild-type = { $count ->
+    [0] alle Wildtyp
+   *[other] {$count} nicht Wildtyp
+}
+alnpdf-catalogue-source = Stellen: WHO-Katalog der Mutationen im M. tuberculosis-Komplex, 2. Ausgabe (2023), wie von Jody Phelan, dem Autor von TBProfiler (github.com/jodyphelan/TBProfiler), in tbdb verteilt (github.com/jodyphelan/tbdb, mutations.csv bei {$commit}); TBProfiler wird von der immense-Pipeline des Instituts (gitlab.uzh.ch/appliedmicrobiologyresearch/immense) verwendet. Aufgeführt: jede Stelle mit einem Allel des Grades 'Assoc w R' oder 'Assoc w R - Interim', der Grade, die ein resistentes Resultat ergeben (alle WHO-Zeilen). Änderungen an anderen Stellen stehen in der Tabelle der Stellen.
+alnpdf-grid-variant = Variante
+alnpdf-grid-marker = Marker
+alnpdf-outside-stretch = Außerhalb des gelesenen Abschnitts ({$count}): {$sites}
+# Vergleichs-PDF
+alnpdf-comparison-legend = Oben rechts: Anzahl Unterschiede. Unten links: % Identität. Verglichen über den Abschnitt, den beide Sequenzen abdecken; eine Lücke zählt als Unterschied.
