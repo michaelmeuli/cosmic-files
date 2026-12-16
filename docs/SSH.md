@@ -153,6 +153,11 @@ resistant when any of its `dr_variants` has a drug with confidence "Assoc w R" o
 named after the sample, which shows the report. The CSV and DOCX get the JSON's verdict. A sample
 without a `.json` is not grouped.
 
+The report shows the tbdb commit it was made with (`DB: tbdb (…)`). If that isn't the commit the
+AB1 analysis embeds (`tbprofiler/tbdb.toml`), a red line says so and the log gets a warning: the
+WGS and AB1 calls then rest on different catalogue versions. Pin the cluster's commit as in
+[TBPROFILER.md](TBPROFILER.md#3-keeping-the-cluster-and-the-app-in-sync).
+
 A **Delete TB-Profiler results** button appears only when the open folder is the results folder,
 `<out_dir>/results`. A relative or `~/` output directory is resolved against the server's `$HOME`,
 which the app reads once per session, so it doesn't matter how you got to the folder. After

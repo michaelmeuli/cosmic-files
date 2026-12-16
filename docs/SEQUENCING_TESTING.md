@@ -9,7 +9,7 @@ itself. It has no sequencing items.
 | Level | What it checks | How it runs |
 |---|---|---|
 | [Automated tests](#2-run-the-automated-tests) | Parsing, alignment, calls, verdicts, reports, cache, sync helpers | `cargo test` |
-| [Live tests](#6-live-tests-opt-in) | SMTP and Microsynth with real credentials | By name, with `--ignored` |
+| [Live tests](#6-live-tests-opt-in) | SMTP, Microsynth and the cluster's TB-Profiler with real credentials | By name, with `--ignored` |
 | [Synthetic reads](#7-manual-preview-check-with-synthetic-reads) | What the preview panes show | Script, then by eye in the app |
 
 ## 1. Prerequisites
@@ -69,8 +69,8 @@ files.
 | [report_outbox.rs](../tb-sequencing/src/report_outbox.rs) | What is sent: nothing without new files, which PDFs go along, the ntfy text |
 | [email_notify.rs](../src/sequencing/email_notify.rs) | Configuration check, message and attachments, bad recipient; two live tests (ignored) |
 | [blast.rs](../tb-sequencing/src/blast.rs) | BLAST URL and POST page, rejection of non-AB1 files |
+| [tb_data.rs](../tb-sequencing/src/tb_data.rs) | Sample names of TB-Profiler results, reports 6.3.0 and 6.6.6 (`testdata/tbprofiler/`), commit matching, the pinned tbdb, every catalogue grade ranked, `filtered_mutations.csv` up to date, the cluster's grades equal to the embedded catalogue's |
 | [ntfy_notify.rs](../src/sequencing/ntfy_notify.rs) | Warned rows, timeout of a silent server |
-| [tb_data.rs](../tb-sequencing/src/tb_data.rs) | Sample names of TB-Profiler results |
 | [alignment_pdf/](../tb-sequencing/src/alignment_pdf/mod.rs) | Merging pairwise alignments, trace mapping, flagged sites per gene, year subfolders, no overwriting, concurrent exports; one test on real files (ignored) |
 | [item/sequencing.rs](../src/item/sequencing.rs) | File reading, which files get a gene preview, 16S sibling lookup, verdict texts |
 | [golden_calls.rs](../tb-sequencing/src/golden_calls.rs) | Golden snapshot: the calls for a fixed set of reads, against `testdata/golden_calls.txt` |
@@ -148,6 +148,27 @@ MICROSYNTH_USER=<user> cargo test -p cosmic-files -- microsynth_live --ignored -
 ```
 
 In PowerShell, set the variable first: `$env:MICROSYNTH_USER = '<user>'`.
+
+Two more, in [russh/client.rs](../src/russh/client.rs) (`tbdb_sync`), check over SSH that the
+cluster's TB-Profiler uses the tbdb pinned in `tbprofiler/tbdb.toml`
+([TBPROFILER.md](TBPROFILER.md)). They log in with the app's own SSH code (`~/.ssh/config`,
+`known_hosts`, ssh-agent or an unencrypted key; no passphrase dialog) and change nothing on the
+server:
+
+| Test | Checks | Needs |
+|---|---|---|
+| `tbprofiler_live_container_db` | Reads the job script, runs `tb-profiler list_db` in its container, compares the tbdb commit | `TB_SSH_HOST`, `TB_SCRIPT` |
+| `tbprofiler_live_results_db` | Reads the newest `.results.json` in `<TB_OUT_DIR>/results` over SFTP, compares its `db_version.commit` | `TB_SSH_HOST`, `TB_OUT_DIR` |
+
+```powershell
+$env:TB_SSH_HOST = 'cluster.s3it.uzh.ch'
+$env:TB_OUT_DIR = '/shares/sander.imm.uzh/MM/PRJEB57919/out'
+$env:TB_SCRIPT = '/shares/sander.imm.uzh/MM/PRJEB57919/scripts/tbprofiler.sh'
+just tbdb-check
+```
+
+Use PowerShell (or `MSYS_NO_PATHCONV=1`) on Windows: Git Bash rewrites `/shares/…` values into
+Windows paths.
 
 `microsynth_live` writes nothing to disk unless `MICROSYNTH_SYNC_DIR` is set. With it, the test
 also syncs twice into that folder, which downloads real files. `MICROSYNTH_MAX_AGE` sets the age

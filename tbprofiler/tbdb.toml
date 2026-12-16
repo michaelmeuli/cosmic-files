@@ -1,0 +1,13 @@
+# The tbdb (https://github.com/jodyphelan/tbdb) commit whose mutations.csv is vendored as
+# tbprofiler/mutations.csv. It must be the commit the cluster's TB-Profiler runs with (the
+# container named in the Slurm job script), so that AB1 calls and WGS results use the same WHO
+# catalogue: `just tbdb-check` compares them, `just tbdb-pin <sha>` updates this file and the CSV.
+# Read by tb-sequencing/build.rs (env TBDB_COMMIT, TBDB_DATE). See docs/TBPROFILER.md.
+
+# Full SHA of the tbdb commit.
+commit = "0a909094bb3e9f48919d38b37028a0fb95dc26ad"
+# Its commit date.
+date = "2025-08-05"
+# The TB-Profiler release and container the cluster runs, which ship this commit.
+tb_profiler = "6.6.6"
+container = "quay.io/biocontainers/tb-profiler:6.6.6--pyhdfd78af_0"

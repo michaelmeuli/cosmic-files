@@ -887,7 +887,30 @@ async fn read_remote_json(sftp: &SftpSession, path: &str) -> Result<TbProfilerJs
         .map_err(|e| e.to_string())?;
 
     let parsed: TbProfilerJson = serde_json::from_str(&contents).map_err(|e| e.to_string())?;
+    warn_tbdb_mismatch(path, &parsed);
     Ok(parsed)
+}
+
+/// Logs, once per path, that the report at `path` was made with another tbdb than the one
+/// whose catalogue the AB1 analysis embeds (`tbprofiler/tbdb.toml`).
+fn warn_tbdb_mismatch(path: &str, json: &TbProfilerJson) {
+    static WARNED: std::sync::LazyLock<std::sync::Mutex<HashSet<String>>> =
+        std::sync::LazyLock::new(Default::default);
+    let db = &json.pipeline.db_version;
+    if db.matches_embedded() {
+        return;
+    }
+    let mut warned = WARNED
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    if warned.insert(path.to_string()) {
+        log::warn!(
+            "{path}: TB-Profiler used {} {}, but the AB1 analysis embeds tbdb {}",
+            db.name,
+            db.commit,
+            crate::sequencing::tb_data::TBDB_COMMIT
+        );
+    }
 }
 
 /// Downloads the remote `paths` into the local directory `to`, sending one `()` on
@@ -3213,5 +3236,217 @@ Host *
         assert!(parse_remote_home(0, "home").is_err());
         assert!(parse_remote_home(1, "/home/alice").is_err());
         assert!(parse_remote_home(0, "/a\n/b").is_err());
+    }
+}
+
+/// Checks that the cluster's TB-Profiler and the app use the same tbdb (the WHO catalogue
+/// pinned in `tbprofiler/tbdb.toml`), over SSH with the app's own login code: the parsers
+/// below are tested offline, the two `tbprofiler_live_*` tests need the server and are run by
+/// name (`just tbdb-check`). See docs/TBPROFILER.md.
+#[cfg(test)]
+mod tbdb_sync {
+    use super::*;
+    use crate::sequencing::tb_data::{TBDB_COMMIT, commits_match};
+
+    /// The `apptainer` binary and the container image the Slurm job script runs TB-Profiler
+    /// with: the `container_path=` assignment and the program of the `… exec` line that uses
+    /// it. `None` if the script doesn't have that shape.
+    fn parse_job_script(script: &str) -> Option<(String, String)> {
+        let unquote = |s: &str| s.trim().trim_matches(|c| c == '"' || c == '\'').to_string();
+        let container = script.lines().find_map(|line| {
+            let line = line.trim();
+            (!line.starts_with('#'))
+                .then(|| line.strip_prefix("container_path="))
+                .flatten()
+                .map(unquote)
+        })?;
+        let apptainer = script.lines().find_map(|line| {
+            let line = line.trim();
+            if line.starts_with('#') {
+                return None;
+            }
+            let (program, rest) = line.split_once(char::is_whitespace)?;
+            let name = program.rsplit('/').next()?;
+            (matches!(name, "apptainer" | "singularity") && rest.trim_start().starts_with("exec"))
+                .then(|| program.to_string())
+        })?;
+        Some((apptainer, container))
+    }
+
+    /// The commit of the `tbdb` line of `tb-profiler list_db` (tab separated: name, commit,
+    /// author, date, path); other lines, such as Python warnings, are skipped.
+    fn parse_list_db(output: &str) -> Option<String> {
+        output.lines().find_map(|line| {
+            let mut fields = line.split('\t');
+            (fields.next()? == "tbdb").then(|| fields.next().map(str::to_string))?
+        })
+    }
+
+    #[test]
+    fn job_script_gives_apptainer_and_container() {
+        let script = "#!/usr/bin/env bash\n\
+            #SBATCH --time=03:00:00\n\
+            #container_path=/old/tb-profiler_6.3.0.sif\n\
+            container_path=\"/data/singu/tb-profiler_6.6.6.sif\"\n\
+            sample_id=x\n\
+            /apps/apptainer-1.4.1/bin/apptainer exec \\\n\
+            -B /data \\\n\
+            \"$container_path\" tb-profiler profile \\\n";
+        assert_eq!(
+            parse_job_script(script),
+            Some((
+                "/apps/apptainer-1.4.1/bin/apptainer".to_string(),
+                "/data/singu/tb-profiler_6.6.6.sif".to_string()
+            ))
+        );
+        assert_eq!(
+            parse_job_script("container_path=/c.sif\nsingularity exec \"$container_path\" x"),
+            Some(("singularity".to_string(), "/c.sif".to_string()))
+        );
+        assert_eq!(parse_job_script("tb-profiler profile -1 a -2 b"), None);
+        assert_eq!(
+            parse_job_script("container_path=/c.sif\napptainer pull x"),
+            None
+        );
+    }
+
+    #[test]
+    fn list_db_gives_the_tbdb_commit() {
+        let output = "/usr/lib/python3.12/mutation_db.py:140: SyntaxWarning: invalid escape\n\
+            tbdb\t0a909094\tjodyphelan\tTue Aug 5 10:43:00 2025 +0100\t/usr/local/share/tbprofiler/tbdb\n";
+        assert_eq!(parse_list_db(output).as_deref(), Some("0a909094"));
+        assert_eq!(parse_list_db("other\tabc1234\n"), None);
+        assert_eq!(parse_list_db(""), None);
+    }
+
+    fn env(name: &str) -> String {
+        std::env::var(name).unwrap_or_else(|_| panic!("set {name} (see docs/TBPROFILER.md)"))
+    }
+
+    /// A session to `TB_SSH_HOST` (user, `HostName` and `Port` from `~/.ssh/config`), with the
+    /// app's login order and `~/.ssh/known_hosts` verification. Only unencrypted keys (and the
+    /// agent, off Windows) are tried: a test can't show the passphrase dialog.
+    async fn live_session() -> Client {
+        let host = env("TB_SSH_HOST");
+        let config = host_config(&host);
+        let username = config
+            .user
+            .clone()
+            .or_else(|| std::env::var("TB_SSH_USER").ok())
+            .expect("no User for TB_SSH_HOST in ~/.ssh/config; set TB_SSH_USER");
+        let key = SessionKey {
+            username,
+            host,
+            port: 22,
+        };
+        let target = Target::of(&key, &config);
+        let known_hosts = known_hosts_file().expect("~/.ssh/known_hosts");
+        let check = ServerCheckMethod::KnownHostsFile(known_hosts.to_string_lossy().into_owned());
+        let mut tried = Vec::new();
+        for login in login_candidates(&config).expect("no SSH key") {
+            let auth = match &login {
+                #[cfg(not(windows))]
+                Login::Agent => AuthMethod::with_agent(),
+                Login::KeyFile(path) => {
+                    if russh_core::keys::load_secret_key(path, None).is_err() {
+                        tried.push(format!("{login} (encrypted or unreadable)"));
+                        continue;
+                    }
+                    AuthMethod::with_key_file(path, None)
+                }
+            };
+            match open_session(&key, &target, auth, check.clone()).await {
+                Ok(client) => return client,
+                Err(err) if is_login_refused(&err) => tried.push(login.to_string()),
+                Err(err) => panic!("{}", connect_error(&key, &target, &err)),
+            }
+        }
+        panic!("{key} refused every login: {}", tried.join(", "));
+    }
+
+    /// Runs `command` on the server and returns its stdout; panics on a non-zero exit.
+    async fn run(client: &Client, command: &str) -> String {
+        let res = client.execute(command).await.expect("ssh exec");
+        assert_eq!(
+            res.exit_status, 0,
+            "`{command}` failed:\n{}{}",
+            res.stdout, res.stderr
+        );
+        res.stdout
+    }
+
+    fn assert_same_tbdb(what: &str, commit: &str) {
+        assert!(
+            commits_match(commit, TBDB_COMMIT),
+            "{what} uses tbdb {commit}, but tbprofiler/tbdb.toml pins {TBDB_COMMIT}. \
+             Pin the cluster's commit with `just tbdb-pin <full sha>` (docs/TBPROFILER.md)."
+        );
+        println!("{what}: tbdb {commit} = pinned {TBDB_COMMIT}");
+    }
+
+    /// The newest `.results.json` in `$TB_OUT_DIR/results` (over SFTP, parsed by the app's
+    /// `read_remote_json`) was made with the pinned tbdb.
+    #[test]
+    #[ignore = "needs SSH access to the cluster (TB_SSH_HOST, TB_OUT_DIR)"]
+    fn tbprofiler_live_results_db() {
+        let results = format!("{}/results", env("TB_OUT_DIR").trim_end_matches('/'));
+        let rt = Builder::new_current_thread().enable_all().build().unwrap();
+        rt.block_on(async {
+            let client = live_session().await;
+            let channel = client.get_channel().await.expect("channel");
+            channel
+                .request_subsystem(true, "sftp")
+                .await
+                .expect("sftp subsystem");
+            let sftp = SftpSession::new(channel.into_stream())
+                .await
+                .expect("sftp session");
+            let newest = sftp
+                .read_dir(results.clone())
+                .await
+                .unwrap_or_else(|e| panic!("read_dir {results}: {e}"))
+                .filter(|e| e.file_name().ends_with(".results.json"))
+                .max_by_key(|e| e.metadata().modified().ok())
+                .unwrap_or_else(|| panic!("no .results.json in {results}"));
+            let path = format!("{results}/{}", newest.file_name());
+            let json = read_remote_json(&sftp, &path)
+                .await
+                .unwrap_or_else(|e| panic!("{path}: {e}"));
+            let db = &json.pipeline.db_version;
+            assert_eq!(db.name, "tbdb", "{path}");
+            assert_same_tbdb(&path, &db.commit);
+        });
+    }
+
+    /// The container the job script (`$TB_SCRIPT`) runs ships the pinned tbdb, as
+    /// `tb-profiler list_db` reports it. Catches a new container before any job has run.
+    #[test]
+    #[ignore = "needs SSH access to the cluster (TB_SSH_HOST, TB_SCRIPT)"]
+    fn tbprofiler_live_container_db() {
+        let script_path = env("TB_SCRIPT");
+        let rt = Builder::new_current_thread().enable_all().build().unwrap();
+        rt.block_on(async {
+            let client = live_session().await;
+            let script = run(
+                &client,
+                &format!("cat -- {}", shell_quote_remote_path(&script_path)),
+            )
+            .await;
+            let (apptainer, container) = parse_job_script(&script).unwrap_or_else(|| {
+                panic!("{script_path}: no container_path= and apptainer exec line")
+            });
+            let output = run(
+                &client,
+                &format!(
+                    "{} exec {} tb-profiler list_db 2>/dev/null",
+                    shell_quote_remote_path(&apptainer),
+                    shell_quote_remote_path(&container)
+                ),
+            )
+            .await;
+            let commit = parse_list_db(&output)
+                .unwrap_or_else(|| panic!("no tbdb line in `tb-profiler list_db`:\n{output}"));
+            assert_same_tbdb(&container, &commit);
+        });
     }
 }

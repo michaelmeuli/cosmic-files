@@ -497,6 +497,7 @@ seq-show-below = Alignments unter {$minimum} % Identität anzeigen
 seq-alignments-source = Alignments (Datenbank {$source}):
 seq-open-file = {$file} öffnen
 seq-download-file = {$file} herunterladen
+seq-tbdb-mismatch = TB-Profiler hat tbdb {$report} verwendet, die AB1-Analyse aber den WHO-Katalog von tbdb {$embedded}. Die Bewertungen können abweichen; siehe docs/TBPROFILER.md.
 seq-no-align-references = Die Sequenz lässt sich auf keine Referenz alignieren.
 seq-no-align-pnca = Die Sequenz lässt sich nicht auf die pncA-Referenz alignieren.
 seq-sequence-length = Sequenzlänge: {$length}
