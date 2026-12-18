@@ -1,4 +1,5 @@
-//! Step 04 from the saved NCBI answers of the golden run reproduces its outputs byte for byte.
+//! Step 04 from the saved NCBI answers of the golden run reproduces its outputs byte for byte,
+//! except for the rows of [`MTBC_VARIANTS`], one deliberate correction of cosmic-seq.
 
 use std::path::{Path, PathBuf};
 
@@ -10,6 +11,34 @@ fn golden() -> PathBuf {
 
 fn read(path: &Path) -> String {
     std::fs::read_to_string(path).unwrap_or_else(|e| panic!("{}: {e}", path.display()))
+}
+
+/// The *M. tuberculosis* complex members NCBI demoted to `BIOTYPE` nodes
+/// ("Mycobacterium tuberculosis variant bovis"). cosmic-seq, and this crate before it read those
+/// nodes, left them out of the group, so a hit or a lab name spelled with the former species name
+/// was not recognised as a complex member. They are the only difference from the golden run.
+const MTBC_VARIANTS: [&str; 5] = [
+    "Mycobacterium africanum",
+    "Mycobacterium bovis",
+    "Mycobacterium caprae",
+    "Mycobacterium microti",
+    "Mycobacterium pinnipedii",
+];
+
+/// `tsv` without the rows added for [`MTBC_VARIANTS`], and how many were dropped.
+fn without_mtbc_variants(tsv: &str) -> (String, usize) {
+    let mut kept = String::new();
+    let mut dropped = 0;
+    for line in tsv.lines() {
+        let species = line.split('\t').nth(2).unwrap_or_default();
+        if MTBC_VARIANTS.contains(&species) {
+            dropped += 1;
+        } else {
+            kept.push_str(line);
+            kept.push('\n');
+        }
+    }
+    (kept, dropped)
 }
 
 #[test]
@@ -26,8 +55,14 @@ fn from_raw_matches_golden() {
     .unwrap();
     assert!(result.warnings.is_empty(), "{:?}", result.warnings);
     // Compare line by line first for a readable failure, then as a whole.
+    let (species_groups, dropped) = without_mtbc_variants(&result.species_groups_tsv());
+    assert_eq!(
+        dropped,
+        MTBC_VARIANTS.len(),
+        "every MTBC variant is listed as a species of the complex"
+    );
     for (name, ours) in [
-        ("species_groups.tsv", result.species_groups_tsv()),
+        ("species_groups.tsv", species_groups),
         ("groups.tsv", result.groups_tsv()),
     ] {
         let expected = read(&golden().join(name));

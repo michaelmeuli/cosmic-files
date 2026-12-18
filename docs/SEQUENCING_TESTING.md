@@ -40,7 +40,7 @@ The analysis lives in the workspace crate `tb-sequencing`; the app re-exports it
 selects the tests of [item/sequencing.rs](../src/item/sequencing.rs) (the preview side) and of
 `src/sequencing/` (Microsynth download, email and ntfy).
 
-The whole crate takes a few minutes to run after compiling. Four tests are ignored by default
+The whole crate takes a few minutes to run after compiling. Seven tests are ignored by default
 (section 6).
 
 ## 3. How the tests are organised
@@ -127,8 +127,9 @@ What else a change requires (`ANALYSIS_VERSION`, documentation) is in
 ## 6. Live tests (opt-in)
 
 Three tests are `#[ignore]`d because they contact real servers. They use the saved app
-configuration or environment variables, and passwords from the OS keyring. A fourth,
-`export_real_files` in `alignment_pdf/tests.rs`, needs real AB1 files: it exports the PDFs of
+configuration or environment variables, and passwords from the OS keyring. The others need real
+AB1 files: the three of the laboratory comparison ([LAB_COMPARISON.md](LAB_COMPARISON.md),
+`just lab-id-test`) and `export_real_files` in `alignment_pdf/tests.rs`, which exports the PDFs of
 the files in `ALIGNMENT_AB1_DIR` whose names contain one of the comma-separated
 `ALIGNMENT_AB1_FILTER` parts into `ALIGNMENT_OUT_DIR`, for looking at.
 
@@ -140,6 +141,8 @@ the files in `ALIGNMENT_AB1_DIR` whose names contain one of the comma-separated
 | `smtp_login_with_saved_config` | Logs in to the SMTP server; sends nothing | Email settings saved, SMTP password in keyring |
 | `smtp_send_test_email` | Sends a `[TEST]` email to the configured recipients | Same |
 | `microsynth_live` | Logs in, lists recent orders, downloads the newest zip and prints its entries | `MICROSYNTH_USER`, password in keyring, network |
+| `lab_identification_matches_keim` | Compares the sample summary with the laboratory's `KEIM` and writes `lab_comparison.tsv`; never fails on a disagreement ([LAB_COMPARISON.md](LAB_COMPARISON.md)) | The reads and the export in `TB_LAB_ID_TEST_DIR`; hours on the first run |
+| `write_mismatch_fasta`, `print_read_hits` | The FASTA of the contradicting reads, and the hit list of single reads, for examining a difference | A finished `lab_comparison.tsv` / `TB_LAB_ID_READS` |
 
 ```bash
 cargo test -p cosmic-files -- smtp_login --ignored --nocapture

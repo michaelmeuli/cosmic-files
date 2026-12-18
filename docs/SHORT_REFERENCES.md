@@ -113,7 +113,33 @@ When two hits have the same identity, `sort_hits_by_identity` ranks the one with
 aligned reference span first. A full-length gene thus beats an amplicon or partial record at
 100 % each. This holds for every gene except erm(41) and pncA, which sort by identity alone.
 
-## 7. Resistance calls use full-length references only
+## 7. hsp65 and rpoB: a clearly longer reference wins within 0.5 %
+
+Section 5 keeps partial records in the hsp65 and rpoB pools, so there the ranking alone has to
+settle it, and section 6 only settles exact ties. `prefer_long_reference` (`species_hits` in
+[batch.rs](../tb-sequencing/src/batch.rs)) therefore names, among the hits within
+**0.5 %** of the best identity (`LONG_REFERENCE_MARGIN`), the one with the longest reference
+span — but only if the leading hit covers less than 80 % of that span
+(`MIN_SPECIES_SPAN_SHARE`, the same share as section 5). The species call and the record's
+identity come from the promoted hit; the hit list itself keeps its identity order.
+
+Example, the case that led to the rule ([LAB_COMPARISON.md](LAB_COMPARISON.md)): an
+*M. septicum* rpoB read of 710 bases. The only NCBI *M. nivoides* record covers 481 of them and
+scores 98.13 %; the *M. septicum* type-strain complete cds covers all 710 at 98.05 %. The
+0.08 % lead came from the 229 bases *M. nivoides* does not cover. 481 bp is 68 % of 710, so the
+*M. septicum* hit is promoted and the read is named *M. septicum* — as NCBI BLAST ranks it
+(1,279 bits against 1,240).
+
+- **0.5 % is less than one mismatch in a short read** (0.5 % of 200 bp), so a species whose
+  reference really matches better is never demoted. On the 710 bp read above the margin is
+  3.5 bases.
+- **The leading hit must cover clearly less**, below 80 % of the longer span. A partial record
+  that covers 80–95 % of the read, like the ~401 bp hsp65 Telenti fragment against a ~430 bp
+  read (93 %), keeps its place: it has few uncovered bases, so its identity means what it says.
+- **Only the species call changes.** The preview's "Sequence identity to …" headline and the
+  alignment PDFs still list the hits by identity, so the partial hit stays visible.
+
+## 8. Resistance calls use full-length references only
 
 Catalogue positions refer to the full-length ntm-db entries (accession contains `:`), the
 H37Rv references and the WHO catalogue. `best_snp_hit` anchors on the best **NCBI** species and
@@ -121,7 +147,7 @@ takes that species' full-length entry for the calls, so a short GTDB amplicon ca
 species but never supplies a resistance call. The Mtb calls (rpoB, rrs Mtb, rrl Mtb, pncA)
 align to H37Rv directly.
 
-## 8. NCBI and GTDB stay apart
+## 9. NCBI and GTDB stay apart
 
 Each source gets its own species call and identity (`species`/`identity` and
 `species_gtdb`/`identity_gtdb`), and top-N truncation is per source (`truncate_per_source`).
@@ -129,10 +155,10 @@ A short GTDB amplicon cannot push the NCBI call aside; where the two disagree, b
 
 ## What is not covered
 
-- **hsp65 and rpoB: identity still comes first.** The tie-break of section 6 only works on
-  exact ties. A reference of 100 bp or more that covers part of the read at 100 % still
-  outranks a full-length reference at 99.6 % (see section 5 for why the 80 % rule is not
-  applied there).
+- **hsp65 and rpoB: a lead of more than 0.5 % still stands.** Sections 6 and 7 settle exact
+  ties and leads up to 0.5 %. A reference of 100 bp or more that covers part of the read at
+  100 % still outranks a full-length reference at 99.4 % (see section 5 for why the 80 % rule
+  is not applied there, and section 7 for why the margin is not wider).
 - **The span is shown in the preview, not in the reports.** The preview gives every identity
   with its covered length ("99.0%, 790 bp"; the alignment file: "99.0% identity over 790
   reference bases"), so a hit that rests on only part of the read stands out. The CSV and PDF
@@ -151,6 +177,7 @@ A short GTDB amplicon cannot push the NCBI call aside; where the two disagree, b
 |---|---|---|
 | `MIN_SPECIES_SPAN` | 100 bp | [batch.rs](../tb-sequencing/src/batch.rs) |
 | `MIN_SPECIES_SPAN_SHARE` | 0.80 | [batch.rs](../tb-sequencing/src/batch.rs) |
+| `LONG_REFERENCE_MARGIN` | 0.5 % | [batch.rs](../tb-sequencing/src/batch.rs) |
 | `MIN_REPORT_READ_LEN` | 100 bp | [batch.rs](../tb-sequencing/src/batch.rs) |
 | `MIN_SEQ_ID_IDENTITY` | 96 % | [lib.rs](../tb-sequencing/src/lib.rs) |
 | `MIN_RPOB_REF_LEN` | 400 bp | [lib.rs](../tb-sequencing/src/lib.rs) |

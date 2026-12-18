@@ -1,6 +1,6 @@
 tool:    cosmic-refs 0.1.0
-commit:  c438a8951dc3b8a3e06865e570510202e2cf8284 (modified)
-date:    2026-12-16T07:36:19Z
+commit:  10d6eb2600d6175104239d4e8575a1db2cb41e32 (modified)
+date:    2026-12-17T19:41:02Z
 command: cosmic-refs export --fasta res/sequences/references
 inputs:
   cosmic-refs/data/primers.tsv

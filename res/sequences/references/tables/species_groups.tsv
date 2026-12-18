@@ -338,6 +338,11 @@ Mycobacterium avium complex (MAC)	M. avium complex (MAC)	Mycobacterium senriense
 Mycobacterium avium complex (MAC)	M. avium complex (MAC)	Mycobacterium silvaticum	ncbi	120793	44282	Mycobacterium avium subsp. silvaticum
 Mycobacterium avium complex (MAC)	M. avium complex (MAC)	Mycobacterium timonense	ncbi	120793	701043	
 Mycobacterium avium complex (MAC)	M. avium complex (MAC)	Mycobacterium yongonense	ncbi	120793	1203599	Mycobacterium intracellulare subsp. yongonense
+Mycobacterium gordonae complex	M. gordonae complex	Mycobacterium camsae	curated			
+Mycobacterium gordonae complex	M. gordonae complex	Mycobacterium gordonae	curated			
+Mycobacterium gordonae complex	M. gordonae complex	Mycobacterium paragordonae	curated			
+Mycobacterium gordonae complex	M. gordonae complex	Mycobacterium pumcae	curated			
+Mycobacterium gordonae complex	M. gordonae complex	Mycobacterium vicinigordonae	curated			
 Mycobacterium kansasii complex	M. kansasii complex	Mycobacterium attenuatum	curated			
 Mycobacterium kansasii complex	M. kansasii complex	Mycobacterium gastri	curated			
 Mycobacterium kansasii complex	M. kansasii complex	Mycobacterium innocens	curated			
@@ -365,9 +370,14 @@ Mycobacterium simiae complex	M. simiae complex	Mycobacterium shigaense	ncbi	2249
 Mycobacterium simiae complex	M. simiae complex	Mycobacterium simiae	ncbi	2249310	1784	
 Mycobacterium simiae complex	M. simiae complex	Mycobacterium stomatepiae	ncbi	2249310	470076	
 Mycobacterium simiae complex	M. simiae complex	Mycobacterium triplex	ncbi	2249310	47839	
+Mycobacterium tuberculosis complex	M. tuberculosis complex	Mycobacterium africanum	ncbi	77643	33894	Mycobacterium tuberculosis variant africanum
+Mycobacterium tuberculosis complex	M. tuberculosis complex	Mycobacterium bovis	ncbi	77643	1765	Mycobacterium tuberculosis variant bovis
 Mycobacterium tuberculosis complex	M. tuberculosis complex	Mycobacterium canetti	ncbi	77643	78331	
+Mycobacterium tuberculosis complex	M. tuberculosis complex	Mycobacterium caprae	ncbi	77643	115862	Mycobacterium tuberculosis variant caprae
+Mycobacterium tuberculosis complex	M. tuberculosis complex	Mycobacterium microti	ncbi	77643	1806	Mycobacterium tuberculosis variant microti
 Mycobacterium tuberculosis complex	M. tuberculosis complex	Mycobacterium mungi	ncbi	77643	1844474	
 Mycobacterium tuberculosis complex	M. tuberculosis complex	Mycobacterium orygis	ncbi	77643	1305738	
+Mycobacterium tuberculosis complex	M. tuberculosis complex	Mycobacterium pinnipedii	ncbi	77643	194542	Mycobacterium tuberculosis variant pinnipedii
 Mycobacterium tuberculosis complex	M. tuberculosis complex	Mycobacterium tuberculosis	ncbi	77643	1773	
 Mycobacterium ulcerans group	M. marinum/ulcerans group	Mycobacterium liflandii	ncbi	2993898	261524	
 Mycobacterium ulcerans group	M. marinum/ulcerans group	Mycobacterium marinum	ncbi	2993898	1781	

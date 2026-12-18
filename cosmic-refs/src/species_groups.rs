@@ -4,9 +4,10 @@
 //! 1. Every `SPECIES_GROUP` / `SPECIES_SUBGROUP` node below the family (found, not listed by hand).
 //! 2. For each group, every node of rank `SPECIES` below it. Placeholders ("Mycobacterium sp. …",
 //!    "cf.", quoted isolate names) are counted in `groups.tsv` but left out of
-//!    `species_groups.tsv`. Each `SUBSPECIES` "G e subsp. s" below a species is also listed as
-//!    species "G s" unless that species exists: NCBI demoted former species to subspecies
-//!    (*M. chimaera* → *M. intracellulare* subsp.), and old deflines still use the species names.
+//!    `species_groups.tsv`. Each `SUBSPECIES` "G e subsp. s" and `BIOTYPE` "G e variant s" below a
+//!    species is also listed as species "G s" unless that species exists: NCBI demoted former
+//!    species to subspecies (*M. chimaera* → *M. intracellulare* subsp.) and to variants
+//!    (*M. bovis* → *M. tuberculosis* variant), and old deflines still use the species names.
 //! 3. NCBI taxa of another rank named by a `taxid` row of the curated table (genus
 //!    *Mycobacteroides*, subgenus *Mycolicibacterium*, …) are collected the same way; the node's
 //!    NCBI name must equal the row's `group`.
@@ -33,6 +34,10 @@ use crate::{Error, Result};
 
 pub const MYCOBACTERIACEAE_TAXID: u64 = 1762;
 pub const GROUP_RANKS: [&str; 2] = ["SPECIES_GROUP", "SPECIES_SUBGROUP"];
+/// Ranks below a species that are listed under their former species name
+/// ([`subspecies_as_species`]). NCBI demoted the *M. tuberculosis* complex members to `BIOTYPE`
+/// nodes ("Mycobacterium tuberculosis variant bovis"), not `SUBSPECIES`.
+pub const SUBSPECIES_RANKS: &[&str] = &["SUBSPECIES", "BIOTYPE"];
 pub const SPECIES_GROUPS_HEADER: [&str; 8] = [
     "group",
     "label",
@@ -183,11 +188,15 @@ pub fn is_formal(name: &str) -> bool {
     !name.contains(" sp.") && !name.contains(" cf.") && !name.contains(['\'', '"'])
 }
 
-/// "Mycobacterium intracellulare subsp. chimaera" → "Mycobacterium chimaera" (canonical genus);
-/// `None` without "subsp.".
+/// "Mycobacterium intracellulare subsp. chimaera" → "Mycobacterium chimaera" (canonical genus),
+/// and the same for NCBI's "variant" biotypes, how the *M. tuberculosis* complex members are
+/// named since they were demoted from species ("Mycobacterium tuberculosis variant bovis" →
+/// "Mycobacterium bovis"); `None` for any other name.
 #[must_use]
 pub fn subspecies_as_species(name: &str) -> Option<String> {
-    let (head, rest) = name.split_once(" subsp. ")?;
+    let (head, rest) = name
+        .split_once(" subsp. ")
+        .or_else(|| name.split_once(" variant "))?;
     let epithet = rest.split_whitespace().next()?;
     let canonical = canonical_species(head);
     let genus = canonical.split_whitespace().next().unwrap_or_default();
@@ -481,12 +490,12 @@ impl<T: Taxonomy + ?Sized> Collector<'_, T> {
             })?;
             let mut below = self
                 .taxonomy
-                .subtree(number, &["SUBSPECIES"], Level::Species)?;
+                .subtree(number, SUBSPECIES_RANKS, Level::Species)?;
             below.0.sort_by(|a, b| a.0.cmp(&b.0));
             let parent = canonical_species(&edge.scientific_name);
             for (sub_taxid, sub_edge) in below.iter() {
                 let ncbi_name = &sub_edge.scientific_name;
-                if !sub_edge.has_rank("SUBSPECIES") || !is_formal(ncbi_name) {
+                if !SUBSPECIES_RANKS.iter().any(|r| sub_edge.has_rank(r)) || !is_formal(ncbi_name) {
                     continue;
                 }
                 let Some(name) = subspecies_as_species(ncbi_name) else {

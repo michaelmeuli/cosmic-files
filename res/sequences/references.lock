@@ -8,9 +8,9 @@ da7a924df386520638cf15dcbd7be427d59b31a2ab415bf7300d8e9d755e6c7a       1  res/se
 bba8cfafc7467c4572e01d635c1e8e4b7e1bf6eb1a5ee87a83d98eafb5531612       1  res/sequences/hsp65/hsp65_h37rv.fasta
 77c26d59619da554ff1a3ac22e2b071b59f358ef154dd68af0cff91acede119e      42  res/sequences/myco_erm41.fasta
 4eb2e5918afbdbc3d440fa15c23a89bec33d4bd6c3402feb7d503a9534061f99     498  res/sequences/myco_hsp65.fasta
-3a30a0df7b98ea3a2c7b9f0e1482a2d0eb538b8a4e5ace9037079ecf457ebe12     414  res/sequences/myco_rpob.fasta
+5c357befe7bc0c3a69c06ffb80e699816afbb2db5a89dfea34d759958b30e604     415  res/sequences/myco_rpob.fasta
 9aefdccbaccd7610752b80fc1e2bb7a44a0636bf4c66927482206dce0c2c1635      52  res/sequences/myco_rrl.fasta
-f87f4db7d37bbfd5210e4056cbcf5ae3889bc42cd8f1f7b73874eb033983d477    2213  res/sequences/myco_rrs.fasta
+4a31094a81d37a0f5d88384f8591a6a0ee26db7ae38909630c0fbaf37d0aa2a9    2214  res/sequences/myco_rrs.fasta
 cf82615b136229515d1bd813967f97c67d83685e079eef382d9ea2534c01f56f      29  res/sequences/ntm-db/db/Mycobacterium_abscessus/variants.csv
 010dfa4a94fc3a2c23a00be9a61b26627db5845d85c21a161df4b35079addd55      25  res/sequences/ntm-db/db/Mycobacterium_avium/variants.csv
 e9e727197f1e4239f8defa8fced736cbd1c18b53c803494e0e5611865846765a       2  res/sequences/ntm-db/db/Mycobacterium_fortuitum/variants.csv
@@ -72,7 +72,7 @@ ca4b605d1904fe6336ff4a99ccef45f5de89dd5502ab806446f5d627f38a30eb     739  res/se
 30a257c0089b50d986df2a0b38e0765cab179f8eea229235a8370586945e867d       5  res/sequences/references/rpsA_M5.fasta
 1263e14553f7521c455eb9556485294fa385c2876d7c74f2c2ea924700fd9b2a      85  res/sequences/references/rpsL_S13_S16.fasta
 4d5ef29bd1bfaff918c1139e0cf9717b92afa9c20db6f2451b126f0445ab61cb    1468  res/sequences/references/rrs_289_261.fasta
-730567e900e68a537bf6ba8e5d32f9237260ed9e16b350035548e69626a06275     553  res/sequences/references/tables/species_groups.tsv
+d7b56540acb8c6bcb37eabff1d1f2a368156533bc58c7adbbf128a3a809bc596     563  res/sequences/references/tables/species_groups.tsv
 4b6cad96b51089d180583b00327c997b58e9728121222b67351f9f1af4f662f8       1  res/sequences/references/thyA_F1_R1.fasta
 60bc355aa18cdc7e61b2e37891a686d7d5c2ea59580861ac6b188e8368c1f3ae      68  res/sequences/references/tlyA_1f_1r.fasta
 24172d8a56e79bc68c7eda1e28515ed59aeac524963d4c2e59fcd58b82333e80     109  res/sequences/references/tlyA_1fmod_1r.fasta

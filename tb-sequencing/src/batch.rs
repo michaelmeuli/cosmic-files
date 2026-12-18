@@ -487,10 +487,13 @@ impl std::fmt::Display for PoorRead {
 ///     `rpob::ABSCESSUS_CHELONAE_RPOB_PANEL` (drops the partials, e.g. AB548600, JCM 15300
 ///     labelled bolletii).
 /// 76: the poor-read reason is stored as data ([`PoorRead`]), no longer as English text.
+/// 77: the *M. tuberculosis* complex is no longer differentiated by pncA in the sample summary
+///     (GenoType MTBC does it, handbook 32.43502), and the rpoB/hsp65 species call prefers a
+///     clearly longer reference of practically the same identity ([`prefer_long_reference`]).
 ///
 /// Changes to the embedded reference data (FASTAs, ntm-db `variants.csv`, the WHO catalogue)
 /// don't need a bump: [`REF_FINGERPRINT`] covers them. Bump for changes to the calls' code.
-pub(crate) const ANALYSIS_VERSION: u32 = 76;
+pub(crate) const ANALYSIS_VERSION: u32 = 77;
 
 /// Hash of the reference data the analysis embeds, computed by `build.rs`
 /// (`reference_fingerprint`). Part of the disk-cache key next to [`ANALYSIS_VERSION`], so a
@@ -578,6 +581,8 @@ pub fn species_label(species: &str, lang: Lang) -> String {
 /// The hits of one source that count for the species call of a `gene` read, in their existing
 /// (identity) order: those spanning at least [`MIN_SPECIES_SPAN`] reference bases, and for the
 /// genes of [`needs_covering_hits`] only those that also cover the read ([`covering_hits`]).
+/// For the other genes (rpoB, hsp65), [`prefer_long_reference`] puts a clearly longer reference
+/// of practically the same identity first.
 pub(crate) fn species_hits<'a>(gene: Option<Ab1Gene>, hits: &[&'a SeqIdHit]) -> Vec<&'a SeqIdHit> {
     let long: Vec<&SeqIdHit> = hits
         .iter()
@@ -587,8 +592,45 @@ pub(crate) fn species_hits<'a>(gene: Option<Ab1Gene>, hits: &[&'a SeqIdHit]) -> 
     if needs_covering_hits(gene) {
         covering_hits(&long)
     } else {
-        long
+        prefer_long_reference(long)
     }
+}
+
+/// How much lower than the best identity a hit may be and still be named instead of it, when its
+/// reference is the clearly longer one ([`prefer_long_reference`]). Below one mismatch in a short
+/// read (0.5 % of 200 bp), so a species that really matches better is never demoted.
+pub(crate) const LONG_REFERENCE_MARGIN: f32 = 0.5;
+
+/// `hits` with the longest reference among those within [`LONG_REFERENCE_MARGIN`] of the best
+/// identity moved to the front, if the leading hit covers less than [`MIN_SPECIES_SPAN_SHARE`]
+/// of it.
+///
+/// Identity is matches per reference span, so a reference that stops inside the read is judged
+/// on the part it covers: mismatches in the rest of the read don't count and the partial record
+/// can outscore the full-length reference of the species the read really is. The genes of
+/// [`needs_covering_hits`] drop such hits outright; rpoB and hsp65 keep them (many species have
+/// only a partial record) and order them behind an equally good full-length reference instead.
+/// Found in the comparison with the laboratory's identifications (`docs/LAB_COMPARISON.md`): an
+/// *M. septicum* rpoB read was named *M. nivoides*, whose only NCBI record covers 481 of the
+/// read's 710 bases, by 0.08 % over the *M. septicum* type-strain complete cds.
+fn prefer_long_reference(mut hits: Vec<&SeqIdHit>) -> Vec<&SeqIdHit> {
+    let Some(first) = hits.first().copied() else {
+        return hits;
+    };
+    let longest = hits
+        .iter()
+        .copied()
+        .filter(|hit| hit.identity >= first.identity - LONG_REFERENCE_MARGIN)
+        .max_by_key(|hit| hit.ref_span());
+    if let Some(longest) = longest
+        && let Some(index) = hits.iter().position(|hit| std::ptr::eq(*hit, longest))
+        && index > 0
+        && (first.ref_span() as f32) < longest.ref_span() as f32 * MIN_SPECIES_SPAN_SHARE
+    {
+        let promoted = hits.remove(index);
+        hits.insert(0, promoted);
+    }
+    hits
 }
 
 /// `true` for the genes whose species call counts only hits that cover the read
@@ -2471,11 +2513,11 @@ mod tests {
             );
             assert_eq!(
                 call(&[
-                    spanned("Mycobacterium gordonae", 100.0, 400),
+                    spanned("Mycobacterium malmoense", 100.0, 400),
                     spanned("Mycobacterium szulgai", 100.0, 400),
                 ])
                 .as_deref(),
-                Some("Mycobacterium gordonae/szulgai")
+                Some("Mycobacterium malmoense/szulgai")
             );
         }
         let call = |hits: &[SeqIdHit]| {
