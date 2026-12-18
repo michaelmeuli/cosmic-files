@@ -353,9 +353,10 @@ fn gene_index(gene: Ab1Gene) -> usize {
 }
 
 /// The call of one read: none for a poor read; the NCBI call, else the GTDB one (the Mtb rpoB
-/// regions have only GTDB references); *M. tuberculosis* complex species widened to the complex
-/// except for pncA, which tells *M. bovis* apart.
-fn read_call(record: &SampleSusceptibilityRecord, gene: Ab1Gene) -> Option<Call> {
+/// regions have only GTDB references); *M. tuberculosis* complex species widened to the complex for
+/// every gene, pncA too: the complex is differentiated by GenoType MTBC (gyrB, handbook 32.43502),
+/// outside this app, and pncA is sequenced for pyrazinamide resistance only (32.43616).
+fn read_call(record: &SampleSusceptibilityRecord) -> Option<Call> {
     if record.poor_read.is_some() {
         return None;
     }
@@ -364,11 +365,7 @@ fn read_call(record: &SampleSusceptibilityRecord, gene: Ab1Gene) -> Option<Call>
         .as_deref()
         .and_then(parse_call)
         .or_else(|| record.species_gtdb.as_deref().and_then(parse_call))?;
-    Some(if gene == Ab1Gene::PncA {
-        call
-    } else {
-        mtbc_widened(&call)
-    })
+    Some(mtbc_widened(&call))
 }
 
 /// The reads of one gene in one unit, combined.
@@ -719,7 +716,7 @@ fn summarize_sample(
         };
         summary.reads += 1;
         summary.files.push(record.file_name.clone());
-        let Some(call) = read_call(record, gene) else {
+        let Some(call) = read_call(record) else {
             summary.reads_without_call += 1;
             continue;
         };
@@ -865,7 +862,7 @@ fn pending_steps(
     if in_group("Mycobacterium marinum") && !has(Ab1Gene::Rrs3End) {
         steps.push(fl_in!(lang, "summary-step-rrs3end"));
     }
-    if in_group("Mycobacterium tuberculosis") && is_complex_level && !has(Ab1Gene::PncA) {
+    if in_group("Mycobacterium tuberculosis") && is_complex_level {
         steps.push(fl_in!(lang, "summary-step-mtbc"));
     }
     steps
@@ -1386,3 +1383,7 @@ mod tests {
         assert!(text.contains("2026340211,discordant"), "{text}");
     }
 }
+
+/// Comparison with the lab's identifications (`just lab-id-test`, ignored by default).
+#[cfg(test)]
+mod lab_comparison;

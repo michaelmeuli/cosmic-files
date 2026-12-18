@@ -85,6 +85,13 @@ references-lock *args:
 golden-calls *args:
     cargo test --release -p tb-sequencing {{args}} golden_calls -- --nocapture
 
+# Compares the sample summary with the lab's identifications (KEIM of the strain-collection
+# export): scans TB_LAB_ID_TEST_DIR/sequences (default D:\cosmic-myc\id-test), writes
+# lab_comparison.tsv and the disk cache to TB_LAB_ID_TEST_OUT (default target/lab-id-test).
+# Report only: disagreements don't fail it.
+lab-id-test *args:
+    cargo test --release -p tb-sequencing {{args}} lab_identification -- --ignored --nocapture
+
 # Rebuilds res/sequences/references/ with the cosmic-refs crate (inputs in cosmic-refs/data/);
 # review the diff before committing. `just refs check` only reads and checks the inputs.
 refs subcommand='all' *args:
@@ -179,3 +186,18 @@ vendor:
 vendor-extract:
     rm -rf vendor
     tar pxf vendor.tar
+
+# Writes the reads of the samples whose identification contradicts the lab's as one multi-FASTA
+# (target/lab-id-test/mismatch_reads.fasta), from the last `just lab-id-test` run, for NCBI BLAST
+lab-id-fasta *args:
+    cargo test --release -p tb-sequencing {{args}} write_mismatch_fasta -- --ignored --nocapture
+
+# Prints the app's hit list per source for single reads, to examine one lab difference:
+# `just lab-id-hits "2023338236 rpoB_rpoB-2573f.ab1"` (file names or paths, separated by `;`)
+[windows]
+lab-id-hits reads:
+    $env:TB_LAB_ID_READS = '{{reads}}'; cargo test --release -p tb-sequencing print_read_hits -- --ignored --nocapture
+
+[unix]
+lab-id-hits reads:
+    TB_LAB_ID_READS='{{reads}}' cargo test --release -p tb-sequencing print_read_hits -- --ignored --nocapture

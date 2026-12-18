@@ -233,11 +233,17 @@ are combined by intersecting these sets:
    disagree on the subspecies, the sample is reported as *M. abscessus*, flagged ("Diskrepanz
    zw. erm(41)- und rpoB-Resultat").
 4. Genes that share no taxon (e.g. 16S MAC, rpoB *M. abscessus*) make the sample discordant.
-5. The *M. tuberculosis* complex species are widened to the complex for every gene but pncA.
+5. The *M. tuberculosis* complex species are widened to the complex for every gene, pncA
+   included: the complex is differentiated by GenoType MTBC (gyrB, handbook 32.43502), outside
+   this app, and pncA is sequenced for pyrazinamide resistance only (32.43616). An identified
+   complex always lists "differentiation (GenoType MTBC)" as the next step.
 
 A discordant sample gets flags and no identification: the app never picks a winner. Direct
 detection identifies the sample only when there is no culture read with a call. Otherwise it is
 compared with the culture and flagged if it differs.
+
+These identifications are checked against the laboratory's own results by `just lab-id-test`:
+see [LAB_COMPARISON.md](LAB_COMPARISON.md).
 
 **Flags and next steps.** Besides discordance, the summary flags a non-mycobacterial culture
 read next to mycobacterial ones (possible contaminant) and an identification as *M. celatum*,

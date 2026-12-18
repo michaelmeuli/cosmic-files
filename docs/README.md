@@ -24,6 +24,7 @@ files). The code is in [`tb-sequencing/src/`](../tb-sequencing/src/), and the pr
 | Know why a short reference can't win a species call by high identity | [SHORT_REFERENCES.md](SHORT_REFERENCES.md) |
 | Change the code | [SEQUENCING_INTERNALS.md](SEQUENCING_INTERNALS.md), then [MAINTENANCE.md](MAINTENANCE.md) |
 | Run or write tests | [SEQUENCING_TESTING.md](SEQUENCING_TESTING.md) |
+| See how the identifications compare with the laboratory's own results | [LAB_COMPARISON.md](LAB_COMPARISON.md) |
 | Browse a server over SSH, or run TB-Profiler on a Slurm cluster | [SSH.md](SSH.md) |
 | Publish a new Windows `.exe`, or keep it running on a PC | [RELEASE.md](RELEASE.md) |
 | See the log, or keep it in a file | [LOGGING.md](LOGGING.md) |

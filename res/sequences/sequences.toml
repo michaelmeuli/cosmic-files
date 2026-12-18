@@ -66,6 +66,19 @@ locus_tag = "Rv0667"           # rpoB CDS — WHO catalogue codon numbering (RRD
 output    = "rpob/rpob_h37rv.fasta"
 
 
+# --- rpoB: Mycolicibacterium farcinogenes ---
+# The NCBI pool had no farcinogenes rpoB at all, so its reads were named M. fortuitum (found in
+# the comparison with the laboratory's identifications, docs/LAB_COMPARISON.md; BLAST puts this
+# record first at 99 %, ahead of M. senegalense and M. fortuitum). The type strain DSM 43637 has
+# only a 398 bp partial record (AY544910), shorter than a 2573f/3337r read and therefore the kind
+# of reference that outscores a full-length one. The only complete genome of the species
+# (NZ_CP080510.1, BKK/CU-MFGLA-001) matches such reads 1.8 % worse than M. fortuitum does and is
+# not used. GTDB has no representative of the species either.
+
+[[append]]
+accession = "AY262742.1"           # M. farcinogenes strain 3753 — rpoB complete cds (3916 bp)
+fasta     = "myco_rpob.fasta"
+
 # --- rpoB: Tsukamurella type strains ---
 # Appended to myco_rpob.fasta (NCBI source). The `type_material` query in build.rs misses them:
 # their rpoB sits in genome records above its 4500 bp length cap. Full rpoB CDS each.
@@ -219,6 +232,15 @@ output    = "rrs/rrs_h37rv.fasta"
 
 [[append]]
 accession = "AF456240.1"      # Mycobacterium marinum ATCC 927 — 16S rRNA (near-complete)
+fasta     = "myco_rrs.fasta"
+
+# Mycobacterium basiliense (type strain, described from Basel in 2019): the type_material query
+# finds no 16S record for it, so a 16S read of it was named by the next species, the
+# M. marinum/ulcerans group (found in the comparison with the laboratory's identifications,
+# docs/LAB_COMPARISON.md: BLAST puts this record at 100 % and M. marinum at 99 %, so 16S does
+# separate it). The record is titled "partial" but holds the full 1518 bp gene.
+[[append]]
+accession = "LR216719.1"      # Mycobacterium basiliense — 16S rRNA (full length)
 fasta     = "myco_rrs.fasta"
 
 [[append]]
