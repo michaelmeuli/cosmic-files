@@ -148,7 +148,7 @@ scores 98.13 %; the *M. septicum* type-strain complete cds covers all 710 at 98.
 
 ## 8. Resistance calls use full-length references only
 
-Catalogue positions refer to the full-length ntm-db entries (accession contains `:`), the
+Catalogue positions refer to the full-length ntm-db entries (`RefOrigin::NtmDb`), the
 H37Rv references and the WHO catalogue. `best_snp_hit` anchors on the best **NCBI** species and
 takes that species' full-length entry for the calls, so a short GTDB amplicon can name a
 species but never supplies a resistance call. The Mtb calls (rpoB, rrs Mtb, rrl Mtb, pncA)

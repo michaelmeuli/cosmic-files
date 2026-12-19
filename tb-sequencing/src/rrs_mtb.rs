@@ -11,9 +11,9 @@
 use super::pnca::MutationRow;
 use super::tb_data::confidence_rank;
 use super::{
-    REF_AMPLICON_RRS_MTB, REF_MYCO_RRS, REF_RRS_H37RV, RefEntry, RefPool, ResistanceEvidence,
-    SeqIdHit, align_to_ref, base_at_ref_pos, canonical_binomial, iupac_bases, listed_alt,
-    mixed_resistance_warning_in, mixed_with_susceptible, parse_fasta_seq, ref_pool,
+    REF_AMPLICON_RRS_MTB, REF_MYCO_RRS, REF_NTMDB_RRS, REF_RRS_H37RV, RefEntry, RefPool,
+    ResistanceEvidence, SeqIdHit, align_to_ref, base_at_ref_pos, canonical_binomial, iupac_bases,
+    listed_alt, mixed_resistance_warning_in, mixed_with_susceptible, parse_fasta_seq, ref_pool,
     reverse_complement, sort_hits_by_identity, trim_alignment_ends,
 };
 use crate::fl_in;
@@ -469,8 +469,14 @@ pub fn call_rrs_mtb(query: &[u8]) -> Vec<RrsMtbSnpCall> {
 }
 
 /// NCBI 16S references plus the GTDB #289/#261 amplicons.
-static RRS_MTB_REFS: LazyLock<RefPool> =
-    LazyLock::new(|| ref_pool(&[REF_MYCO_RRS], &[REF_AMPLICON_RRS_MTB], |_| true));
+static RRS_MTB_REFS: LazyLock<RefPool> = LazyLock::new(|| {
+    ref_pool(
+        &[REF_MYCO_RRS],
+        &[REF_NTMDB_RRS],
+        &[REF_AMPLICON_RRS_MTB],
+        |_| true,
+    )
+});
 
 /// Align an rrs #289/#261 read against the 16S references and return all hits sorted by
 /// identity, with the resistance calls ([`call_rrs_mtb`]) on the top hit.
@@ -480,7 +486,7 @@ pub fn identify_sequence_rrs_mtb(query: &[u8]) -> Vec<SeqIdHit> {
         .iter()
         .map(
             |RefEntry {
-                 source,
+                 origin,
                  accession,
                  description,
                  sequence: refseq,
@@ -496,7 +502,7 @@ pub fn identify_sequence_rrs_mtb(query: &[u8]) -> Vec<SeqIdHit> {
                 SeqIdHit {
                     accession: accession.clone(),
                     description: description.clone(),
-                    source: *source,
+                    source: origin.source(),
                     identity: ga.identity,
                     is_reverse,
                     rrl_snp_calls: vec![],

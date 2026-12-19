@@ -761,7 +761,7 @@ pub(super) fn with_amplicon_overhang(
         .map(|h| h.accession.as_str())
         .collect();
     let amplicons = pool.iter().filter(|e| {
-        e.source == RefSource::Gtdb
+        e.source() == RefSource::Gtdb
             && canonical_binomial(&e.description).unwrap_or_else(|| e.description.clone())
                 == species
     });

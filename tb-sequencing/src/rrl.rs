@@ -9,9 +9,9 @@
 //! per-species `variants.csv`, combined in [`is_susceptible_rrl`].
 
 use super::{
-    Ab1Channels, GappedAlignment, RefEntry, RefPool, ResistanceEvidence, SeqIdHit, align_to_ref,
-    base_at_ref_pos, iupac_bases, mixed_resistance_warning_in, mixed_with_susceptible, ref_pool,
-    trim_alignment_ends,
+    Ab1Channels, GappedAlignment, REF_NTMDB_RRL, RefEntry, RefOrigin, RefPool, ResistanceEvidence,
+    SeqIdHit, align_to_ref, base_at_ref_pos, iupac_bases, mixed_resistance_warning_in,
+    mixed_with_susceptible, ref_pool, trim_alignment_ends,
 };
 use super::{REF_AMPLICON_RRL, REF_MYCO_RRL, RRL_ANCHOR_L, RRL_ANCHOR_R};
 use super::{ecoli_prefix, reverse_complement};
@@ -442,8 +442,14 @@ fn parse_rrl_resistance_snps(csv: &str, species: &str) -> RrlSnpMap {
 }
 
 /// Parsed and substring-deduplicated rrl reference sequences, initialised once.
-pub(super) static RRL_REFS: LazyLock<RefPool> =
-    LazyLock::new(|| ref_pool(&[REF_MYCO_RRL], &[REF_AMPLICON_RRL], |_| true));
+pub(super) static RRL_REFS: LazyLock<RefPool> = LazyLock::new(|| {
+    ref_pool(
+        &[REF_MYCO_RRL],
+        &[REF_NTMDB_RRL],
+        &[REF_AMPLICON_RRL],
+        |_| true,
+    )
+});
 
 /// Resistance SNP maps per species description, parsed once from each species' ntm-db
 /// `variants.csv`.
@@ -700,7 +706,7 @@ pub fn identify_sequence_rrl_ntm(query: &[u8]) -> Vec<SeqIdHit> {
         .iter()
         .map(
             |RefEntry {
-                 source,
+                 origin,
                  accession,
                  description,
                  sequence: refseq,
@@ -713,7 +719,8 @@ pub fn identify_sequence_rrl_ntm(query: &[u8]) -> Vec<SeqIdHit> {
                     (fwd, false)
                 };
                 let ga = trim_alignment_ends(ga);
-                let rrl_snp_calls = if accession.contains(':') {
+                // The catalogue positions are coordinates in the ntm-db full genes.
+                let rrl_snp_calls = if *origin == RefOrigin::NtmDb {
                     RRL_RESISTANCE_SNPS
                         .get(description.as_str())
                         .map(|snps| call_rrl_snps(snps, &ga))
@@ -724,7 +731,7 @@ pub fn identify_sequence_rrl_ntm(query: &[u8]) -> Vec<SeqIdHit> {
                 SeqIdHit {
                     accession: accession.clone(),
                     description: description.clone(),
-                    source: *source,
+                    source: origin.source(),
                     identity: ga.identity,
                     is_reverse,
                     rrl_snp_calls,

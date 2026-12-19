@@ -133,7 +133,11 @@ rebuild. Paths are relative to `res/sequences/`.
 | `REF_MYCO_RRS` | `myco_rrs.fasta` | NCBI, assembled by `tb-sequencing/build.rs` |
 | `REF_MYCO_RPOB` | `myco_rpob.fasta` | NCBI, assembled by `tb-sequencing/build.rs` |
 | `REF_MYCO_RRL` | `myco_rrl.fasta` | NCBI, assembled by `tb-sequencing/build.rs` |
-| `REF_MYCO_HSP65` | `myco_hsp65.fasta` | NCBI, assembled by `tb-sequencing/build.rs` (type material + ntm-db groEL2) |
+| `REF_MYCO_HSP65` | `myco_hsp65.fasta` | NCBI, assembled by `tb-sequencing/build.rs` (type material) |
+| `REF_NTMDB_RRS` | `ntmdb_rrs.fasta` | ntm-db, cut from the genomes by `tb-sequencing/build.rs`; the coordinate frame of the rrs and 16S 3′-end catalogue calls |
+| `REF_NTMDB_RPOB` | `ntmdb_rpob.fasta` | ntm-db; species identification only |
+| `REF_NTMDB_RRL` | `ntmdb_rrl.fasta` | ntm-db; the coordinate frame of the rrl catalogue calls |
+| `REF_NTMDB_HSP65` | `ntmdb_hsp65.fasta` | ntm-db groEL2 (groEL1 left out by `is_hsp65_paralog2`); species identification only |
 | `REF_ERM41_ABSCESSUS` | `erm41/erm41_abscessus_ATCC_19977.fasta` | single reference |
 | `REF_ERM41_BOLLETII` | `erm41/erm41_bolletii_CIP_108541.fasta` | single reference |
 | `REF_ERM41_MASSILENSE` | `erm41/erm41_massiliense_CCUG_48898.fasta` | single reference (the constant name is spelled with one "I") |

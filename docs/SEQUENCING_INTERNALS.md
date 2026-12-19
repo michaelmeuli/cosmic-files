@@ -183,15 +183,15 @@ pncA lists all NCBI hits before the GTDB hits, since only the NCBI hits carry ca
 
 ## 5. Gene modules at a glance
 
-| Module | References (NCBI + GTDB) | Calls |
+| Module | References (NCBI feeds + GTDB) | Calls |
 |---|---|---|
 | erm41 | three subspecies FASTAs; GTDB call = NCBI call | position 28, LOF SNPs |
-| rrl | `myco_rrl.fasta` + `23S_MCLR19F_MCLR21R` | 2058/2059, ntm-db SNPs |
-| rrl_mtb | `myco_rrl.fasta` + `23S_SP1F_SP2Rmod`; calls on H37Rv rrl | linezolid (WHO, protocol) |
-| rrs | `myco_rrs.fasta` + `16S_IMMF_IMMR2`, `16S_Mbak283f_*` | ntm-db SNPs |
-| rrs3end | `myco_rrs.fasta` + `16S_Bact1098s_Bact1525a` | position 1248, ntm-db SNPs |
-| rrs_mtb | `myco_rrs.fasta` + `rrs_289_261`; calls on H37Rv rrs | WHO catalogue |
-| hsp65 | `myco_hsp65.fasta` + `hsp65_TB11_TB12`, `hsp65_TB11_TB12w` | none |
+| rrl | `myco_rrl.fasta`, `ntmdb_rrl.fasta` + `23S_MCLR19F_MCLR21R` | 2058/2059, ntm-db SNPs |
+| rrl_mtb | `myco_rrl.fasta`, `ntmdb_rrl.fasta` + `23S_SP1F_SP2Rmod`; calls on H37Rv rrl | linezolid (WHO, protocol) |
+| rrs | `myco_rrs.fasta`, `ntmdb_rrs.fasta` + `16S_IMMF_IMMR2`, `16S_Mbak283f_*` | ntm-db SNPs |
+| rrs3end | `myco_rrs.fasta`, `ntmdb_rrs.fasta` + `16S_Bact1098s_Bact1525a` | position 1248, ntm-db SNPs |
+| rrs_mtb | `myco_rrs.fasta`, `ntmdb_rrs.fasta` + `rrs_289_261`; calls on H37Rv rrs | WHO catalogue |
+| hsp65 | `myco_hsp65.fasta`, `ntmdb_hsp65.fasta` + `hsp65_TB11_TB12`, `hsp65_TB11_TB12w` | none |
 | rpob | per region (see `RpoBRegion`); calls on H37Rv rpoB CDS | rifampicin, Mtb regions only |
 | pnca | H37Rv, *M. bovis*, *M. canettii* + `pncA_Ber` (*M. tuberculosis* complex entries) | WHO catalogue, indels |
 

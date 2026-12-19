@@ -693,9 +693,22 @@ fn is_hsp65_paralog2(features: &[GffFeature], candidate: &GffFeature) -> bool {
     })
 }
 
+/// The ntm-db extracts, one file per gene, beside the `myco_*.fasta` of the same genes under
+/// `res/sequences`. They are a feed of their own, not part of the NCBI fetches: full genes cut
+/// out of annotated genomes, whose coordinates the ntm-db `variants.csv` catalogues count on.
+/// Both feeds go into the NCBI reference source (`RefSource::Ncbi`); see `lib.rs::RefOrigin`.
+const NTMDB_ERM41: &str = "ntmdb_erm41.fasta";
+const NTMDB_RPOB: &str = "ntmdb_rpob.fasta";
+const NTMDB_HSP65: &str = "ntmdb_hsp65.fasta";
+const NTMDB_RRS: &str = "ntmdb_rrs.fasta";
+const NTMDB_RRL: &str = "ntmdb_rrl.fasta";
+
+/// Every file [`extract_species_gff_sequences`] writes.
+const NTMDB_TARGETS: &[&str] = &[NTMDB_ERM41, NTMDB_RPOB, NTMDB_HSP65, NTMDB_RRS, NTMDB_RRL];
+
 /// Walks `db_dir` for per-species `<Genus>_<species>/{genome.gff,genome.fasta}` pairs (the
 /// layout of the vendored ntm-db submodule's `db/` directory) and appends matched gene
-/// sequences into the pooled `myco_*.fasta` reference files under `seq_dir`.
+/// sequences into the `ntmdb_*.fasta` reference files under `seq_dir`.
 fn extract_species_gff_sequences(
     seq_dir: &std::path::Path,
     db_dir: &std::path::Path,
@@ -710,23 +723,23 @@ fn extract_species_gff_sequences(
     let targets = [
         Target {
             gene: "erm",
-            fasta: "myco_erm41.fasta",
+            fasta: NTMDB_ERM41,
         },
         Target {
             gene: "rpoB",
-            fasta: "myco_rpob.fasta",
+            fasta: NTMDB_RPOB,
         },
         Target {
             gene: "hsp65",
-            fasta: "myco_hsp65.fasta",
+            fasta: NTMDB_HSP65,
         },
         Target {
             gene: "rrs",
-            fasta: "myco_rrs.fasta",
+            fasta: NTMDB_RRS,
         },
         Target {
             gene: "rrl",
-            fasta: "myco_rrl.fasta",
+            fasta: NTMDB_RRL,
         },
     ];
 
@@ -842,90 +855,65 @@ fn extract_species_gff_sequences(
     }
 }
 
-/// Species that must appear as descriptions in myco_rrl.fasta for RRL_RESISTANCE_SNPS lookups
-/// to work. Keep in sync with the keys in RRL_RESISTANCE_SNPS in src/sequencing/rrl.rs.
+/// Species that must appear in `ntmdb_rrl.fasta` for `RRL_RESISTANCE_SNPS` lookups to work.
+/// Keep in sync with the keys in `RRL_RESISTANCE_SNPS` in `tb-sequencing/src/rrl.rs`.
 const RRL_REQUIRED_SPECIES: &[&str] = &[
     "Mycobacterium abscessus",
     "Mycobacterium avium",
     "Mycobacterium intracellulare",
 ];
 
-fn check_rrl_integrity(seq_dir: &std::path::Path) {
-    let path = seq_dir.join("myco_rrl.fasta");
-    let fasta = match fs::read_to_string(&path) {
-        Ok(s) => s,
-        Err(e) => panic!("cannot read myco_rrl.fasta: {e}"),
-    };
-    // Mirror parse_multi_fasta(): description = word[1] + " " + word[2] of the header.
-    // Only count ntm-db entries (accession contains ':') — those are full-gene sequences
-    // whose coordinates match the variants.csv SNP positions used in call_rrl_snps.
-    let ntm_descriptions: std::collections::HashSet<String> = fasta
-        .lines()
-        .filter(|l| l.starts_with('>'))
-        .filter_map(|l| {
-            let mut words = l[1..].splitn(4, ' ');
-            let accession = words.next()?;
-            if !accession.contains(':') {
-                return None;
-            } // skip NCBI partial sequences
-            let genus = words.next()?;
-            let species = words.next()?;
-            Some(format!("{} {}", genus, species))
-        })
-        .collect();
-    for species in RRL_REQUIRED_SPECIES {
-        assert!(
-            ntm_descriptions.contains(*species),
-            "myco_rrl.fasta has no ntm-db full-gene sequence for \"{species}\" — rrl_snp_calls will always be empty (SNP positions require a full-gene reference)"
-        );
-    }
-}
-
-/// Species that must appear as ntm-db full-gene descriptions in myco_rrs.fasta.
-/// Keep in sync with the keys in RRS_RESISTANCE_SNPS in src/sequencing/rrs.rs.
+/// Species that must appear in `ntmdb_rrs.fasta`.
+/// Keep in sync with the keys in `RRS_RESISTANCE_SNPS` in `tb-sequencing/src/rrs.rs`.
 const RRS_REQUIRED_SPECIES: &[&str] = &[
     "Mycobacterium abscessus",
     "Mycobacterium avium",
     "Mycobacterium intracellulare",
 ];
 
-fn check_rrs_integrity(seq_dir: &std::path::Path) {
-    let path = seq_dir.join("myco_rrs.fasta");
-    let fasta = match fs::read_to_string(&path) {
+/// Panics unless the ntm-db extracts in `fasta` cover every species of `required`. The
+/// catalogue positions of `calls` are coordinates in those full-gene sequences, so without the
+/// species' entry the calls are silently always empty. Every entry of an `ntmdb_*.fasta` is a
+/// full gene, so unlike the mixed `myco_*.fasta` this needs no filter.
+fn check_ntmdb_integrity(seq_dir: &std::path::Path, fasta: &str, required: &[&str], calls: &str) {
+    let path = seq_dir.join(fasta);
+    let text = match fs::read_to_string(&path) {
         Ok(s) => s,
-        Err(e) => panic!("cannot read myco_rrs.fasta: {e}"),
+        Err(e) => panic!("cannot read {fasta}: {e}"),
     };
-    let ntm_descriptions: std::collections::HashSet<String> = fasta
+    // Mirror parse_multi_fasta(): description = word[1] + " " + word[2] of the header.
+    let descriptions: std::collections::HashSet<String> = text
         .lines()
         .filter(|l| l.starts_with('>'))
         .filter_map(|l| {
             let mut words = l[1..].splitn(4, ' ');
-            let accession = words.next()?;
-            if !accession.contains(':') {
-                return None;
-            }
-            let genus = words.next()?;
-            let species = words.next()?;
-            Some(format!("{} {}", genus, species))
+            let (_accession, genus, species) = (words.next()?, words.next()?, words.next()?);
+            Some(format!("{genus} {species}"))
         })
         .collect();
-    for species in RRS_REQUIRED_SPECIES {
+    for species in required {
         assert!(
-            ntm_descriptions.contains(*species),
-            "myco_rrs.fasta has no ntm-db full-gene sequence for \"{species}\" — rrs_snp_calls will always be empty (SNP positions require a full-gene reference)"
+            descriptions.contains(*species),
+            "{fasta} has no ntm-db full-gene sequence for \"{species}\" — {calls} will always \
+             be empty (SNP positions require a full-gene reference)"
         );
     }
 }
 
 /// With `REFETCH_SEQUENCES` set (to anything but empty or `0`), deletes the bulk
-/// `myco_*.fasta` files and every `[[genome]]` output of `sequences.toml`, so the fetch steps
-/// that follow download them again, and the `[[append]]` and ntm-db steps re-add their
-/// entries. Set it for one build only (`just refetch-sequences`), then review the diff.
+/// `myco_*.fasta` files, the `ntmdb_*.fasta` extracts and every `[[genome]]` output of
+/// `sequences.toml`, so the fetch steps that follow download them again, and the `[[append]]`
+/// and ntm-db steps re-add their entries. Set it for one build only (`just refetch-sequences`), then review the diff.
 fn delete_sequences_for_refetch(seq_dir: &Path) {
     if !env_flag("REFETCH_SEQUENCES") {
         return;
     }
-    let mut files: Vec<String> = MYCO_TARGETS.iter().map(|(_, f)| (*f).to_string()).collect();
+    let mut files: Vec<String> = MYCO_TARGETS
+        .iter()
+        .map(|(_, f)| *f)
+        .chain(NTMDB_TARGETS.iter().copied())
+        .map(ToString::to_string)
+        .collect();
     match fs::read_to_string(seq_dir.join("sequences.toml"))
         .map_err(|e| e.to_string())
         .and_then(|s| toml::from_str::<SequencesConfig>(&s).map_err(|e| e.to_string()))
@@ -1150,8 +1138,8 @@ fn main() {
     fetch_myco_sequences(&seq_dir, Some(api_key.as_str()));
     fetch_sequences_from_toml(&seq_dir, Some(api_key.as_str()));
     extract_species_gff_sequences(&seq_dir, &seq_dir.join("ntm-db/db"), "ntm-db");
-    check_rrl_integrity(&seq_dir);
-    check_rrs_integrity(&seq_dir);
+    check_ntmdb_integrity(&seq_dir, NTMDB_RRL, RRL_REQUIRED_SPECIES, "rrl_snp_calls");
+    check_ntmdb_integrity(&seq_dir, NTMDB_RRS, RRS_REQUIRED_SPECIES, "rrs_snp_calls");
 
     // Fingerprint of the embedded reference data, part of the AB1 disk-cache key.
     let reference_files = reference_files(&root);

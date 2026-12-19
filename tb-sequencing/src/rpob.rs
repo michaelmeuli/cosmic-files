@@ -20,9 +20,9 @@ use super::pnca::{
 use super::tb_data::confidence_rank;
 use super::{
     GappedAlignment, REF_AMPLICON_RPOB, REF_AMPLICON_RPOB_5PRIME, REF_AMPLICON_RPOB_RRDR,
-    REF_AMPLICON_RPOB_XPERT, REF_MYCO_RPOB, REF_RPOB_H37RV, RefEntry, RefPool, ResistanceEvidence,
-    SeqIdHit, align_to_ref, mixed_resistance_warning_in, parse_fasta_seq, ref_pool,
-    reverse_complement, sort_hits_by_identity, trim_alignment_ends,
+    REF_AMPLICON_RPOB_XPERT, REF_MYCO_RPOB, REF_NTMDB_RPOB, REF_RPOB_H37RV, RefEntry, RefPool,
+    ResistanceEvidence, SeqIdHit, align_to_ref, mixed_resistance_warning_in, parse_fasta_seq,
+    ref_pool, reverse_complement, sort_hits_by_identity, trim_alignment_ends,
 };
 use crate::fl_in;
 use crate::localize::Lang;
@@ -825,10 +825,13 @@ fn is_off_panel_abscessus_chelonae(source: super::RefSource, accession: &str, de
 /// The NCBI side's *M. abscessus* and *M. chelonae* are only the four type strains of
 /// [`ABSCESSUS_CHELONAE_RPOB_PANEL`]; GTDB keeps its amplicons as the second opinion.
 static RPOB_REFS_NTM: LazyLock<RefPool> = LazyLock::new(|| {
-    let mut pool = ref_pool(&[REF_MYCO_RPOB], &[REF_AMPLICON_RPOB], |seq| {
-        seq.len() >= super::MIN_RPOB_REF_LEN
-    });
-    pool.retain(|e| !is_off_panel_abscessus_chelonae(e.source, &e.accession, &e.description));
+    let mut pool = ref_pool(
+        &[REF_MYCO_RPOB],
+        &[REF_NTMDB_RPOB],
+        &[REF_AMPLICON_RPOB],
+        |seq| seq.len() >= super::MIN_RPOB_REF_LEN,
+    );
+    pool.retain(|e| !is_off_panel_abscessus_chelonae(e.source(), &e.accession, &e.description));
     pool
 });
 
@@ -836,13 +839,13 @@ static RPOB_REFS_NTM: LazyLock<RefPool> = LazyLock::new(|| {
 /// partial sequences of the NTM region and don't cover these, and the amplicons are shorter
 /// than `MIN_RPOB_REF_LEN` by design (Xpert 146–192 bp, Tb176 365 bp), so no length filter.
 static RPOB_REFS_RRDR: LazyLock<RefPool> =
-    LazyLock::new(|| ref_pool(&[], &[REF_AMPLICON_RPOB_RRDR], |_| true));
+    LazyLock::new(|| ref_pool(&[], &[], &[REF_AMPLICON_RPOB_RRDR], |_| true));
 /// Mtb 5′ region (Tb176f/Tb176r): GTDB amplicons only, as [`RPOB_REFS_RRDR`].
 static RPOB_REFS_5PRIME: LazyLock<RefPool> =
-    LazyLock::new(|| ref_pool(&[], &[REF_AMPLICON_RPOB_5PRIME], |_| true));
+    LazyLock::new(|| ref_pool(&[], &[], &[REF_AMPLICON_RPOB_5PRIME], |_| true));
 /// Mtb Xpert region: GTDB amplicons only, as [`RPOB_REFS_RRDR`].
 static RPOB_REFS_XPERT: LazyLock<RefPool> =
-    LazyLock::new(|| ref_pool(&[], &[REF_AMPLICON_RPOB_XPERT], |_| true));
+    LazyLock::new(|| ref_pool(&[], &[], &[REF_AMPLICON_RPOB_XPERT], |_| true));
 
 /// The reference pool for a read of `region`.
 fn refs_for(region: RpoBRegion) -> &'static RefPool {
@@ -865,7 +868,7 @@ pub fn identify_sequence_rpob(query: &[u8], region: RpoBRegion) -> Vec<SeqIdHit>
         .iter()
         .map(
             |RefEntry {
-                 source,
+                 origin,
                  accession,
                  description,
                  sequence: refseq,
@@ -881,7 +884,7 @@ pub fn identify_sequence_rpob(query: &[u8], region: RpoBRegion) -> Vec<SeqIdHit>
                 SeqIdHit {
                     accession: accession.clone(),
                     description: description.clone(),
-                    source: *source,
+                    source: origin.source(),
                     identity: ga.identity,
                     is_reverse,
                     rrl_snp_calls: vec![],
@@ -926,7 +929,7 @@ mod tests {
             assert!(
                 RPOB_REFS_NTM
                     .iter()
-                    .any(|e| e.source == RefSource::Ncbi && e.accession == *acc),
+                    .any(|e| e.source() == RefSource::Ncbi && e.accession == *acc),
                 "{acc} ({species}) missing from myco_rpob.fasta: check the rpoB SLEN cap in \
                  build.rs and delete res/sequences/myco_rpob.fasta to re-download"
             );
@@ -940,7 +943,7 @@ mod tests {
         let ncbi: Vec<(&str, &str)> = RPOB_REFS_NTM
             .iter()
             .filter(|e| {
-                e.source == RefSource::Ncbi
+                e.source() == RefSource::Ncbi
                     && crate::catalogue_species(&e.description).is_some_and(|s| {
                         s == "Mycobacterium abscessus" || s == "Mycobacterium chelonae"
                     })
@@ -979,7 +982,7 @@ mod tests {
             assert!(
                 RPOB_REFS_NTM
                     .iter()
-                    .any(|e| e.source == source && e.description.contains(species)),
+                    .any(|e| e.source() == source && e.description.contains(species)),
                 "{species} ({source:?}) left the NTM pool"
             );
         }
@@ -1006,7 +1009,7 @@ mod tests {
         ] {
             assert!(
                 RPOB_REFS_NTM.iter().any(|e| {
-                    e.source == RefSource::Ncbi
+                    e.source() == RefSource::Ncbi
                         && e.accession.starts_with(acc)
                         && e.description.starts_with("Tsukamurella ")
                 }),

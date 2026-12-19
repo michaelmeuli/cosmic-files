@@ -134,21 +134,30 @@ three fixed references (step 2).
 ### Step 3: ntm-db
 
 Genes are cut out of the genomes of the [ntm-db](https://github.com/pathogen-profiler/ntm-db)
-submodule and appended to the pooled files. Their accessions contain `:`. Resistance positions for
-rrs and rrl are called only on these entries. For hsp65 only groEL2 is taken; groEL1, which is
-also annotated as groL, is left out (`is_hsp65_paralog2`).
+submodule and written to `ntmdb_<gene>.fasta`, one file per gene: they are a feed of their own,
+reported under the NCBI source (`RefOrigin::NtmDb`, see
+[REFERENCES.md](REFERENCES.md#1-three-feeds-two-sources)). Their accessions carry the genome
+coordinates, `ACC:start-stop`. Resistance positions for rrs and rrl are called only on these
+entries. For hsp65 only groEL2 is taken; groEL1, which is also annotated as groL, is left out
+(`is_hsp65_paralog2`).
 
-### Contents of the committed files (2026-12-11)
+### Contents of the committed files (2026-12-19)
 
-All three steps together. The git history records when a file changed.
+The git history records when a file changed; `res/sequences/references.lock` records the record
+count of each.
 
-| File | Records | Length (bp) |
-|---|---|---|
-| `myco_erm41.fasta` | 42 | 443–2948 |
-| `myco_rpob.fasta` | 414 | 400–4405 |
-| `myco_hsp65.fasta` | 498 | 400–1648 |
-| `myco_rrs.fasta` | 2211 | 1220–3104 |
-| `myco_rrl.fasta` | 52 | 1484–3401 |
+| File | Records | Length (bp) | Written by |
+|---|---|---|---|
+| `myco_erm41.fasta` | 41 | 443–2948 | steps 1 and 2 |
+| `myco_rpob.fasta` | 412 | 400–4405 | steps 1 and 2 |
+| `myco_hsp65.fasta` | 491 | 400–1648 | steps 1 and 2 |
+| `myco_rrs.fasta` | 2206 | 1220–3104 | steps 1 and 2 |
+| `myco_rrl.fasta` | 44 | 1484–3401 | steps 1 and 2 |
+| `ntmdb_erm41.fasta` | 1 | 522 | step 3 |
+| `ntmdb_rpob.fasta` | 3 | 3435–3537 | step 3 |
+| `ntmdb_hsp65.fasta` | 7 | 1617–1626 | step 3 |
+| `ntmdb_rrs.fasta` | 8 | 1504–1549 | step 3 |
+| `ntmdb_rrl.fasta` | 8 | 3091–3125 | step 3 |
 
 ## 5. Pitfalls
 
