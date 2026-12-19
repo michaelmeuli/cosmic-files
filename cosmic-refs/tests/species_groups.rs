@@ -1,8 +1,11 @@
 //! Step 04 from the saved NCBI answers of the golden run reproduces its outputs byte for byte,
-//! except for the rows of [`MTBC_VARIANTS`], one deliberate correction of cosmic-seq.
+//! except for the deliberate corrections of [`common`].
+
+mod common;
 
 use std::path::{Path, PathBuf};
 
+use common::{GORDONAE_COMPLEX, MTBC_VARIANTS, OVERRIDDEN_SPECIES, divergent_species_row};
 use cosmic_refs::species_groups::{MYCOBACTERIACEAE_TAXID, RawDir, build, load_curated};
 
 fn golden() -> PathBuf {
@@ -13,32 +16,28 @@ fn read(path: &Path) -> String {
     std::fs::read_to_string(path).unwrap_or_else(|e| panic!("{}: {e}", path.display()))
 }
 
-/// The *M. tuberculosis* complex members NCBI demoted to `BIOTYPE` nodes
-/// ("Mycobacterium tuberculosis variant bovis"). cosmic-seq, and this crate before it read those
-/// nodes, left them out of the group, so a hit or a lab name spelled with the former species name
-/// was not recognised as a complex member. They are the only difference from the golden run.
-const MTBC_VARIANTS: [&str; 5] = [
-    "Mycobacterium africanum",
-    "Mycobacterium bovis",
-    "Mycobacterium caprae",
-    "Mycobacterium microti",
-    "Mycobacterium pinnipedii",
-];
-
-/// `tsv` without the rows added for [`MTBC_VARIANTS`], and how many were dropped.
-fn without_mtbc_variants(tsv: &str) -> (String, usize) {
+/// Lines of `tsv` that [`divergent_species_row`] keeps out of the byte comparison.
+fn split_divergent(tsv: &str) -> (String, Vec<String>) {
     let mut kept = String::new();
-    let mut dropped = 0;
+    let mut diverging = Vec::new();
     for line in tsv.lines() {
-        let species = line.split('\t').nth(2).unwrap_or_default();
-        if MTBC_VARIANTS.contains(&species) {
-            dropped += 1;
+        if divergent_species_row(line) {
+            diverging.push(line.to_owned());
         } else {
             kept.push_str(line);
             kept.push('\n');
         }
     }
-    (kept, dropped)
+    (kept, diverging)
+}
+
+/// The group, label and species of a `species_groups.tsv` row.
+fn triple(line: &str) -> (&str, &str) {
+    let fields: Vec<&str> = line.split('\t').collect();
+    (
+        fields.first().copied().unwrap_or_default(),
+        fields.get(2).copied().unwrap_or_default(),
+    )
 }
 
 #[test]
@@ -54,23 +53,66 @@ fn from_raw_matches_golden() {
     )
     .unwrap();
     assert!(result.warnings.is_empty(), "{:?}", result.warnings);
+
+    let (ours, added) = split_divergent(&result.species_groups_tsv());
+    let (expected, removed) = split_divergent(&read(&golden().join("species_groups.tsv")));
     // Compare line by line first for a readable failure, then as a whole.
-    let (species_groups, dropped) = without_mtbc_variants(&result.species_groups_tsv());
-    assert_eq!(
-        dropped,
-        MTBC_VARIANTS.len(),
-        "every MTBC variant is listed as a species of the complex"
-    );
-    for (name, ours) in [
-        ("species_groups.tsv", species_groups),
-        ("groups.tsv", result.groups_tsv()),
-    ] {
-        let expected = read(&golden().join(name));
-        for (i, (a, b)) in ours.lines().zip(expected.lines()).enumerate() {
-            assert_eq!(a, b, "{name} line {}", i + 1);
-        }
-        assert_eq!(ours, expected, "{name}");
+    for (i, (a, b)) in ours.lines().zip(expected.lines()).enumerate() {
+        assert_eq!(a, b, "species_groups.tsv line {}", i + 1);
     }
+    assert_eq!(ours, expected, "species_groups.tsv");
+
+    // The golden run's only diverging row is M. vulneris under the NCBI subgenus.
+    let removed: Vec<(&str, &str)> = removed.iter().map(|l| triple(l)).collect();
+    assert_eq!(
+        removed,
+        vec![(
+            "Mycobacterium (subgen. Mycolicibacterium)",
+            OVERRIDDEN_SPECIES[0]
+        )],
+        "rows of the golden run this crate does not write"
+    );
+    // Ours adds the MTBC variants, the curated gordonae complex, and M. vulneris under the MAC.
+    let added: Vec<(&str, &str)> = added.iter().map(|l| triple(l)).collect();
+    for species in MTBC_VARIANTS {
+        assert!(
+            added.contains(&("Mycobacterium tuberculosis complex", species)),
+            "{species} is a member of the complex"
+        );
+    }
+    assert_eq!(
+        added.iter().filter(|(g, _)| *g == GORDONAE_COMPLEX).count(),
+        5,
+        "the curated gordonae complex"
+    );
+    assert!(
+        added.contains(&("Mycobacterium avium complex (MAC)", OVERRIDDEN_SPECIES[0])),
+        "M. vulneris is overridden into the MAC"
+    );
+    assert_eq!(added.len(), MTBC_VARIANTS.len() + 5 + 1, "{added:?}");
+
+    groups_match_golden(&result.groups_tsv());
+}
+
+/// `groups.tsv`: the curated gordonae group is the only new row. The MTBC variants and the
+/// override change no count, since both are rows the curated table places, not subtree nodes.
+fn groups_match_golden(ours: &str) {
+    let expected = read(&golden().join("groups.tsv"));
+    let mut golden_rows = expected.lines();
+    for line in ours.lines() {
+        if line.starts_with(GORDONAE_COMPLEX) {
+            continue;
+        }
+        let Some(want) = golden_rows.next() else {
+            panic!("groups.tsv has a row the golden run does not: {line}");
+        };
+        assert_eq!(line, want, "groups.tsv");
+    }
+    assert!(golden_rows.next().is_none(), "groups.tsv is missing a row");
+    assert!(
+        ours.lines().any(|l| l.starts_with(GORDONAE_COMPLEX)),
+        "the curated gordonae group"
+    );
 }
 
 /// The saved answers are in the format `ncbi::python_json` writes, so a live run's `raw/`

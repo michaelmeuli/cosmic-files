@@ -1,9 +1,13 @@
 //! An export from the golden inputs (the FASTAs of `res/sequences/references/`, the golden
-//! species groups) reproduces the committed bundle, apart from `MANIFEST.txt`.
+//! species groups) reproduces the committed bundle, apart from `MANIFEST.txt` and the rows of
+//! the species-group table that [`common`] names as deliberate corrections of the golden run.
+
+mod common;
 
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 
+use common::divergent_species_row;
 use cosmic_refs::Inputs;
 use cosmic_refs::export::{Export, Manifest, embedded_references, export};
 
@@ -90,12 +94,30 @@ fn golden_export_reproduces_the_bundle() {
     assert_eq!(report.removed, 0);
     assert_eq!(files(&out.0), files(&bundle()));
     for name in files(&bundle()) {
-        if name != "MANIFEST.txt" {
-            assert!(
-                text(&out.0.join(&name)) == text(&bundle().join(&name)),
-                "{name} differs from the committed bundle"
-            );
+        if name == "MANIFEST.txt" {
+            continue;
         }
+        let (ours, committed) = (text(&out.0.join(&name)), text(&bundle().join(&name)));
+        if name == cosmic_refs::bundle::SPECIES_GROUPS_PATH {
+            // The committed table carries the corrections of the golden run; the rest matches.
+            let rows = |tsv: &str| {
+                tsv.lines()
+                    .filter(|line| !divergent_species_row(line))
+                    .map(str::to_owned)
+                    .collect::<Vec<_>>()
+            };
+            assert_eq!(rows(&ours), rows(&committed), "{name}");
+            assert!(
+                committed.lines().filter(|l| divergent_species_row(l)).count()
+                    > ours.lines().filter(|l| divergent_species_row(l)).count(),
+                "{name}: the committed table adds the corrected rows"
+            );
+            continue;
+        }
+        assert!(
+            ours == committed,
+            "{name} differs from the committed bundle"
+        );
     }
     // Every PCR record starts and ends with its primers, as in the cosmic-seq export.
     assert!(

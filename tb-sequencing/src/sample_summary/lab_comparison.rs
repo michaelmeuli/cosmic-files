@@ -419,6 +419,13 @@ fn write_mismatch_fasta() {
 /// Prints the app's own hit list for the reads named in `TB_LAB_ID_READS` (file names or paths,
 /// separated by `;`), per source and with identity, next to the record's species call: the
 /// in-app counterpart of the NCBI BLAST check when a difference is examined.
+///
+/// Each hit carries its reference span and what the species call makes of it: `out` for one
+/// [`crate::batch::species_hits`] drops (too short a span, or, for the genes of `covering_hits`,
+/// a reference that stops inside the read), `tie` for one of the tied best hits the call is made
+/// from, three spaces for a kept hit behind them. Tied hits below the listed ones are added, so
+/// the whole tie is always visible: a hit printed at 100 % can be `out`, and then the call rests
+/// on hits further down the list.
 #[test]
 #[ignore = "needs the lab's reads; run with `just lab-id-hits '<file name>;<file name>'`"]
 fn print_read_hits() {
@@ -470,16 +477,41 @@ fn print_read_hits() {
             read_call(&called).as_deref().map(call_name)
         );
         for source in [crate::RefSource::Ncbi, crate::RefSource::Gtdb] {
-            println!("  {source:?}:");
-            for hit in record
+            let of_source: Vec<&crate::SeqIdHit> = record
                 .hits
                 .iter()
-                .filter(|h| h.source == source)
-                .take(MAX_HITS_SHOWN)
-            {
+                .filter(|hit| hit.source == source)
+                .collect();
+            let named = crate::batch::species_hits(gene, &of_source);
+            let ties = crate::batch::tied_hits(&named);
+            let holds = |hits: &[&crate::SeqIdHit], wanted: &crate::SeqIdHit| {
+                hits.iter().any(|hit| std::ptr::eq(*hit, wanted))
+            };
+            println!("  {source:?}:");
+            for hit in of_source.iter().take(MAX_HITS_SHOWN) {
+                let role = if holds(&ties, hit) {
+                    "tie"
+                } else if holds(&named, hit) {
+                    "   "
+                } else {
+                    "out"
+                };
                 println!(
-                    "    {:>6.2}%  {}  {}",
-                    hit.identity, hit.accession, hit.description
+                    "    {role} {:>6.2}%  span {:>4}  {}  {}",
+                    hit.identity,
+                    hit.ref_span(),
+                    hit.accession,
+                    hit.description
+                );
+            }
+            let listed = &of_source[..of_source.len().min(MAX_HITS_SHOWN)];
+            for hit in ties.iter().filter(|hit| !holds(listed, hit)) {
+                println!(
+                    "    tie {:>6.2}%  span {:>4}  {}  {}  (below the listed hits)",
+                    hit.identity,
+                    hit.ref_span(),
+                    hit.accession,
+                    hit.description
                 );
             }
         }

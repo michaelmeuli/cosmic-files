@@ -72,7 +72,7 @@ ca4b605d1904fe6336ff4a99ccef45f5de89dd5502ab806446f5d627f38a30eb     739  res/se
 30a257c0089b50d986df2a0b38e0765cab179f8eea229235a8370586945e867d       5  res/sequences/references/rpsA_M5.fasta
 1263e14553f7521c455eb9556485294fa385c2876d7c74f2c2ea924700fd9b2a      85  res/sequences/references/rpsL_S13_S16.fasta
 4d5ef29bd1bfaff918c1139e0cf9717b92afa9c20db6f2451b126f0445ab61cb    1468  res/sequences/references/rrs_289_261.fasta
-d7b56540acb8c6bcb37eabff1d1f2a368156533bc58c7adbbf128a3a809bc596     563  res/sequences/references/tables/species_groups.tsv
+cc8b7645b302ffb2d0931c411d3f7f5ae042d7efb14e31eb0f110f06f1843d7d     563  res/sequences/references/tables/species_groups.tsv
 4b6cad96b51089d180583b00327c997b58e9728121222b67351f9f1af4f662f8       1  res/sequences/references/thyA_F1_R1.fasta
 60bc355aa18cdc7e61b2e37891a686d7d5c2ea59580861ac6b188e8368c1f3ae      68  res/sequences/references/tlyA_1f_1r.fasta
 24172d8a56e79bc68c7eda1e28515ed59aeac524963d4c2e59fcd58b82333e80     109  res/sequences/references/tlyA_1fmod_1r.fasta
