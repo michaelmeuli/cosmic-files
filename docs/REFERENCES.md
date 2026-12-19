@@ -278,29 +278,41 @@ The library has no network code by default; the app depends on it that way, for 
 
 ## 5. From hits to a species name
 
-For every target and each source on its own, only hits whose alignment covers at least 100 reference
+An *M. tuberculosis* complex rrs read (#289/#261, handbook 32.43613) names no species at all:
+the call reads `not used for identification` (`NO_SPECIES_ASSAY`, `identifying_assay`). Its
+212 bp product lies in a stretch the complex shares with the *M. kansasii* complex and others
+(`h37rv_amplicon_does_not_separate_species_groups`), and the assay is one of the handbook's
+*Spezielle Untersuchungen* (amikacin / capreomycin), like pncA. The 16S 3′-end read
+(Bact-1098s / Bact-1525a, 32.43506) does identify: it is the handbook's own identification
+protocol and the only read that separates *M. marinum* from *M. ulcerans* (position 1248),
+which its calls are restricted to anyway (the table below).
+
+For every other target, and each source on its own, only hits whose alignment covers at least 100 reference
 bases count (`MIN_SPECIES_SPAN`, `species_hits`): identity is matches / reference span, so a short
-partial alignment can reach 100 % and would otherwise outrank the full-length matches. For
+partial alignment can reach 100 % and would otherwise outrank the full-length matches. A 5′-part
+16S read (Mbak14, 32.43304) needs 400 (`MIN_SPECIES_SPAN_16S`, `min_species_span`), a floor just
+below its routine read length. For
 16S, 16S 3′ end, rrs Mtb, rrl, rrl Mtb, pncA and erm(41), whose pools are full length, a hit
 must also cover at least 80 % of the longest reference span among the hits ≥ 96 %
 (`MIN_SPECIES_SPAN_SHARE`, `covering_hits`); not for hsp65 and rpoB, where many species have
 only partial NCBI records ([SHORT_REFERENCES.md](SHORT_REFERENCES.md)). Without
-such a hit the call reads `no alignment >= 100 bp` (`NO_SPECIES_SPAN`). If the best of them is below 96 % identity
+such a hit the call reads `no alignment >= 100 bp` (`>= 400 bp` for 16S; `no_species_span`). If the best of them is below 96 % identity
 (`MIN_SEQ_ID_IDENTITY`), no species is named and the call reads `no match >= 96%`
 (`NO_SPECIES_MATCH`). Otherwise the table below applies to hits of the family Mycobacteriaceae
 (NCBI taxid 1762: *Mycobacterium* and `MYCOBACTERIUM_SYNONYMS`, `is_mycobacteriaceae`). **A hit of
 any other family is shown by genus alone**, e.g. "Corynebacterium sp.", for every gene, in the
 reports and the preview's species and identity lines (`display_description`). Only the preview's
 alignment links and the alignment view they open show the reference's own species name. Where tied
-hits are named together (16S, rrs Mtb, rrl, rrl Mtb), the other genera follow the mycobacterial
+hits are named together (16S, rrl, rrl Mtb), the other genera follow the mycobacterial
 name, joined by "/": "M. kansasii complex/Nocardia sp.", "Corynebacterium sp./Nocardia sp.". The
 other genes name the best hit only.
 
 | Target | Species call (per source) |
 |---|---|
-| 16S (5′ part) | Hits with the same identity as the best (`TIE_IDENTITY` = 0) are tied. Tied species with a group get the group name; a tie across groups reads "Mycobacterium sp.". Ties without a group are joined by epithet. |
+| 16S (5′ part) | Hits with the same identity as the best (`TIE_IDENTITY` = 0) are tied. Tied species with a group get the group name; a tie across groups reads "Mycobacterium sp.". Ties without a group are joined by epithet. Needs an alignment of 400 bases. |
 | 16S 3′ end | *M. marinum* or *M. ulcerans* from position 1248, if supported ([details](RESISTANCE.md#rrs-and-the-16s-3-end-aminoglycosides)); otherwise "not diagnostic (top: M. …)". |
-| rrs Mtb, rrl, rrl Mtb | The 16S rule over all hits (not only the top 10). The preview pane lists the single hits. |
+| rrs Mtb | None: "not used for identification" (`NO_SPECIES_ASSAY`). |
+| rrl, rrl Mtb | The 16S rule over all hits (not only the top 10). The preview pane lists the single hits. |
 | rpoB | Description of the best hit; no grouping, no tie joining. *M. abscessus* subspecies are named like erm(41) (`DESC_*`). |
 | all others | Description of the best hit. |
 
@@ -308,11 +320,12 @@ When two hits have equal identity, every gene except erm(41) and pncA ranks the 
 alignment first (`sort_hits_by_identity`), so a full gene beats a short amplicon. All the
 safeguards against short references are collected in [SHORT_REFERENCES.md](SHORT_REFERENCES.md).
 
-### Species groups (16S, rrs Mtb and rrl)
+### Species groups (16S and rrl)
 
-16S does not separate the members of a complex, so tied 16S hits are named by their group, as are rrs Mtb, rrl and
+16S does not separate the members of a complex, so tied 16S hits are named by their group, as are rrl and
 rrl Mtb hits in the reports, from
-`references/tables/species_groups.tsv`. Examples of labels:
+`references/tables/species_groups.tsv`. (The rrs Mtb read is named by no rule: it names no
+species, see the start of this section.) Examples of labels:
 
 | Group | Label | Defined by |
 |---|---|---|

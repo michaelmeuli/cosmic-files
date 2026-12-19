@@ -51,8 +51,13 @@ within the report's age limit are listed
 
 A species column reads `no match >= 96%` if the best hit of that source is below 96 % identity, for example when the
 read is listed because only the other source matches it. This applies to every gene. Only hits whose
-alignment covers at least 100 reference bases (`MIN_SPECIES_SPAN`) count for the species and its identity; if no hit
-of a source does, its species column reads `no alignment >= 100 bp`.
+alignment covers at least 100 reference bases (`MIN_SPECIES_SPAN`), or 400 for a 5'-part 16S read
+(`MIN_SPECIES_SPAN_16S`), count for the species and its identity; if no hit of a source does, its species column
+reads `no alignment >= 100 bp` (`>= 400 bp` for 16S).
+
+The species column of an *M. tuberculosis* complex rrs read (#289/#261, handbook 32.43613) reads
+`not used for identification` (`NO_SPECIES_ASSAY`): its 212 bp product lies in a stretch the complex shares with the
+*M. kansasii* complex and others, so the read is scored for resistance only.
 
 ### Poor reads
 

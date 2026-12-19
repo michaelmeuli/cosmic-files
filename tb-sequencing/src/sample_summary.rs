@@ -50,7 +50,8 @@ use crate::localize::Lang;
 
 use super::ab1_filename::{Ab1Gene, Ab1Origin, RpoBRegion, ab1_origin};
 use super::batch::{
-    NO_SPECIES_MATCH, NO_SPECIES_SPAN, SampleSusceptibilityRecord, within_report_age,
+    NO_SPECIES_ASSAY, NO_SPECIES_MATCH, NO_SPECIES_SPAN_PREFIX, SampleSusceptibilityRecord,
+    within_report_age,
 };
 use super::{
     abscessus_subspecies_desc, ncbi_species_name, species_group, species_group_labels,
@@ -293,12 +294,14 @@ fn name_taxon(name: &str) -> Option<Taxon> {
 }
 
 /// The candidate taxa of a record's species call, or `None` when it names nothing (no call, a
-/// best hit below 96 %, no long alignment, a 16S 3'-end read that is not diagnostic).
+/// best hit below 96 %, no long alignment, an assay that doesn't identify, a 16S 3'-end read
+/// that is not diagnostic).
 fn parse_call(call: &str) -> Option<Call> {
     let call = call.trim();
     if call.is_empty()
         || call == NO_SPECIES_MATCH
-        || call == NO_SPECIES_SPAN
+        || call == NO_SPECIES_ASSAY
+        || call.starts_with(NO_SPECIES_SPAN_PREFIX)
         || call.starts_with("not diagnostic")
     {
         return None;
@@ -1172,6 +1175,8 @@ mod tests {
             "Corynebacterium sp."
         );
         assert!(parse_call(NO_SPECIES_MATCH).is_none());
+        assert!(parse_call(NO_SPECIES_ASSAY).is_none());
+        assert!(parse_call("no alignment >= 400 bp").is_none());
         assert!(parse_call("not diagnostic (top: M. marinum)").is_none());
     }
 
