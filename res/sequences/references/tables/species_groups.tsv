@@ -318,7 +318,6 @@ Mycobacterium (subgen. Mycolicibacterium)	M. fortuitum complex	Mycobacterium tok
 Mycobacterium (subgen. Mycolicibacterium)	M. fortuitum complex	Mycobacterium tusciae	ncbi	1866885	75922	Mycolicibacterium tusciae
 Mycobacterium (subgen. Mycolicibacterium)	M. fortuitum complex	Mycobacterium vaccae	ncbi	1866885	1810	Mycolicibacterium vaccae
 Mycobacterium (subgen. Mycolicibacterium)	M. fortuitum complex	Mycobacterium vinylchloridicum	ncbi	1866885	2736928	Mycolicibacterium vinylchloridicum
-Mycobacterium (subgen. Mycolicibacterium)	M. fortuitum complex	Mycobacterium vulneris	ncbi	1866885	547163	Mycolicibacterium vulneris
 Mycobacterium (subgen. Mycolicibacterium)	M. fortuitum complex	Mycobacterium wolinskyi	ncbi	1866885	59750	Mycolicibacterium wolinskyi
 Mycobacterium (subgen. Mycolicibacterium)	M. fortuitum complex	Mycobacterium xanthum	ncbi	1866885	2796469	Mycolicibacterium xanthum
 Mycobacterium avium complex (MAC)	M. avium complex (MAC)	Mycobacterium arosiense	ncbi	120793	425468	
@@ -337,6 +336,7 @@ Mycobacterium avium complex (MAC)	M. avium complex (MAC)	Mycobacterium paratuber
 Mycobacterium avium complex (MAC)	M. avium complex (MAC)	Mycobacterium senriense	ncbi	120793	2775496	
 Mycobacterium avium complex (MAC)	M. avium complex (MAC)	Mycobacterium silvaticum	ncbi	120793	44282	Mycobacterium avium subsp. silvaticum
 Mycobacterium avium complex (MAC)	M. avium complex (MAC)	Mycobacterium timonense	ncbi	120793	701043	
+Mycobacterium avium complex (MAC)	M. avium complex (MAC)	Mycobacterium vulneris	curated			Mycolicibacterium vulneris
 Mycobacterium avium complex (MAC)	M. avium complex (MAC)	Mycobacterium yongonense	ncbi	120793	1203599	Mycobacterium intracellulare subsp. yongonense
 Mycobacterium gordonae complex	M. gordonae complex	Mycobacterium camsae	curated			
 Mycobacterium gordonae complex	M. gordonae complex	Mycobacterium gordonae	curated			

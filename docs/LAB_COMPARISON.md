@@ -3,7 +3,7 @@
 The sample summary names one species per lab number from the reads of a run
 ([REPORTS.md](REPORTS.md#7-sample-summary)). This page describes the test that compares those
 names with the laboratory's own results, what it found on 1,746 samples of the strain collection
-(95.2 % concordant), and what was changed because of it.
+(95.7 % concordant), and what was changed because of it.
 
 The test is **report only**: a disagreement never fails it. It aligns thousands of reads, so it
 is ignored by default.
@@ -99,6 +99,30 @@ in the export. One scan of the whole folder takes about seven hours in release m
 
 | Outcome | Samples | % |
 |---|---:|---:|
+| `match` | 1,066 | 61.1 |
+| `app_less_specific` | 372 | 21.3 |
+| `mtbc_not_differentiated` | 159 | 9.1 |
+| `app_more_specific` | 74 | 4.2 |
+| **Concordant** | **1,671** | **95.7** |
+| `app_discordant` | 36 | 2.1 |
+| `mismatch` | 23 | 1.3 |
+| `app_no_call` | 16 | 0.9 |
+| `overlap` | 0 | 0.0 |
+
+`app_less_specific` is the largest non-identical outcome and is where the method's real limit sits:
+the app reports a complex label where the laboratory reports a species. About 150 of the 372 are
+*M. avium* complex, about 130 the *M. gordonae* complex, 42 *M. simiae*, 19 *M. kansasii*, and 18
+are the bare genus (section 6.6). In each the 16S read cannot separate the members (section 6.2),
+and the laboratory's name comes from a method the app does not run. A read of the refining gene —
+NTM rpoB or hsp65 — resolves them, and the pipeline already uses it when it is there; these
+samples were sequenced for 16S only.
+
+### 5.2 Before the tie rule of section 6.6
+
+The reference and group changes of sections 6.1 to 6.4 were in place, the tie rule of 6.6 was not:
+
+| Outcome | Samples | % |
+|---|---:|---:|
 | `match` | 1,065 | 61.0 |
 | `app_less_specific` | 367 | 21.0 |
 | `mtbc_not_differentiated` | 158 | 9.0 |
@@ -109,14 +133,7 @@ in the export. One scan of the whole folder takes about seven hours in release m
 | `app_no_call` | 16 | 0.9 |
 | `overlap` | 2 | 0.1 |
 
-`app_less_specific` is the largest non-identical outcome and is where the method's real limit sits:
-the app reports a complex label where the laboratory reports a species. 150 of the 367 are
-*M. avium* complex, 128 the *M. gordonae* complex, 42 *M. simiae*, 19 *M. kansasii*. In each the
-16S read cannot separate the members (section 6.2), and the laboratory's name comes from a method
-the app does not run. A read of the refining gene — NTM rpoB or hsp65 — resolves them, and the
-pipeline already uses it when it is there; these samples were sequenced for 16S only.
-
-### 5.2 Before them
+### 5.3 Before all of them
 
 The same 1,746 samples, with the reference data and rules as they stood before section 6:
 
@@ -131,12 +148,14 @@ The same 1,746 samples, with the reference data and rules as they stood before s
 | `app_no_call` | 16 | 0.9 |
 | `overlap` | 9 | 0.5 |
 
-Concordance rose from 91.6 % to 95.2 % and the contradictions fell from 84 to 24. The two tables
-are not read column by column: `match` is *lower* in the first, because 158 complex samples moved
+Concordance rose from 91.6 % to 95.7 % and the contradictions fell from 84 to 23. The tables are
+not read column by column: `match` is *lower* in 5.1 than in 5.3, because 159 complex samples moved
 to `mtbc_not_differentiated` (section 4) and about 130 *M. gordonae* samples moved to
 `app_less_specific` once the group was introduced (section 6.2). Both moves are deliberate: the
-app now says less than before, and what it says is right.
-
+app now says less than before, and what it says is right. The same holds for the last step, 5.2 to
+5.1: it adds five samples to `app_less_specific` and takes five away from `app_discordant`, so a
+rule that makes the app *less* specific on one read lets the sample as a whole be decided by
+another (section 6.6).
 ## 6. The contradictions, and what came of them
 
 Every group of contradictions was examined by submitting the Q20-trimmed read to NCBI BLAST
@@ -151,8 +170,10 @@ at all. NCBI has demoted them from species to `BIOTYPE` nodes named "Mycobacteri
 variant bovis", which `cosmic-refs` only read as "subsp." — so *M. bovis* counted as a species in
 no group. `subspecies_as_species` now reads "variant" as well
 ([REFERENCES.md](REFERENCES.md#5-from-hits-to-a-species-name), `SUBSPECIES_RANKS`), which adds the five variants
-to the complex. This is the one deliberate difference from the frozen cosmic-seq output, asserted
-as such in `cosmic-refs/tests/species_groups.rs`.
+to the complex. This is one of three deliberate differences from the frozen cosmic-seq output, each
+named and asserted in [`cosmic-refs/tests/common/mod.rs`](../cosmic-refs/tests/common/mod.rs) so
+that any *other* change to the table still fails the golden tests; the other two are the curated
+*M. gordonae* complex (section 6.2) and the *M. vulneris* override (section 6.5).
 
 ### 6.2 *M. gordonae* and its new neighbours (about 40 samples)
 
@@ -198,27 +219,81 @@ Both samples now read *M. septicum*.
   shorter than a 2573f/3337r read and therefore the very kind of reference section 6.3 is about,
   and the species' only complete genome (NZ_CP080510.1, strain BKK/CU-MFGLA-001) matches such
   reads 1.8 % *worse* than *M. fortuitum* does — it is not used. The reads now read
-  *M. farcinogenes* at 98.5 %, and one of the three samples matches outright. The other two are
-  now `app_discordant`, as is a fourth the export calls the M. fortuitum group, for a reason worth its own note: NCBI no longer places the species in
-  subgenus *Mycolicibacterium* (taxid 1802 sits directly under genus *Mycobacterium*), so
-  *M. farcinogenes* is in no species group, and the sample's 16S read — which can only say
-  "M. fortuitum complex" — shares no taxon with the rpoB call. The app is right about the species
-  and right that the two reads do not agree as the table stands; whether the curated part of the
-  group table should re-adopt the farcinogenes–senegalense clade is a question for the laboratory,
-  not something to decide from the reads.
+  *M. farcinogenes* at 98.5 %. Three of the four samples involved now match outright, but only
+  because of the tie rule of section 6.6, for a reason worth its own note: NCBI no longer
+  places the species in subgenus *Mycolicibacterium* (taxid 1802 sits directly under genus
+  *Mycobacterium*), so *M. farcinogenes* is in no species group, and the sample's 16S read — which
+  can only say "M. fortuitum complex" — shares no taxon with the rpoB call. Until section 6.6 that made the
+  samples `app_discordant`; now the 16S read says only "Mycobacterium sp." and the rpoB call
+  decides. The one remaining contradiction is the sample the export itself calls the
+  M. fortuitum group. Whether the curated part of the group table should re-adopt the
+  farcinogenes–senegalense clade is a question for the laboratory, not something to decide from
+  the reads.
 
-### 6.5 The rest
+### 6.5 *M. vulneris*, a MAC species NCBI files elsewhere (2 samples)
 
-The 24 contradictions that remain are single samples, almost all between distant species
+Two samples the export calls the *M. avium* complex were read as *M. vulneris* — correctly, as far
+as the read goes, but the sample then contradicted the laboratory instead of refining it, because
+NCBI puts taxid 547163 in subgenus *Mycolicibacterium* (the *M. fortuitum* group) while the species
+was described as a member of the *M. avium* complex, from MAC sequevar MAC-Q
+([van Ingen et al. 2009, IJSEM 59:2277](https://doi.org/10.1099/ijs.0.008854-0); its genome
+announcement likewise treats it as MAC, [Amrine et al. 2014](https://doi.org/10.1128/genomeA.00370-14)).
+A curated `override` row in
+[`cosmic-refs/data/species_groups.tsv`](../cosmic-refs/data/species_groups.tsv) moves it into the
+complex. Both samples are now concordant, and two further samples the laboratory itself calls
+*M. vulneris* match as before.
+
+### 6.6 A tie that spanned a group and an ungrouped species (5 samples)
+
+16S cannot separate the members of a complex, so when the tied best hits include a member of a
+species group the app reports the group. That rule quietly assumed every tied species *has* a
+group, and NCBI leaves many directly under the genus: a tie between, say, *M. farcinogenes* and the
+*M. fortuitum* group named the group, although the read cannot exclude the ungrouped species.
+
+`mycobacterial_call` now counts a tied species in no group as a taxon of its own, so such a tie
+reads "Mycobacterium sp." (`ANALYSIS_VERSION` 78). Two kinds of hit are excluded from the tie
+outright, since neither is a named species: the GTDB *M. europaeum_A* accession of
+`UNGROUPED_16S_ACCESSIONS`, and GTDB `sp<digits>` placeholders.
+
+18 samples now carry the bare genus, 16 of them counted `app_less_specific` and 2 matching a
+laboratory "Mycobacterium sp.". The gain is at sample level: a genus call still intersects with a
+species call from another gene, so five samples that were `app_discordant` are now decided by
+their refining read. Three of them are the *M. farcinogenes* samples of section 6.4, which the app
+had been unable to report at all because their 16S read insisted on the *M. fortuitum* complex.
+
+### 6.7 The rest
+
+The 23 contradictions that remain are single samples, almost all between distant species
 (*M. tuberculosis* against *M. avium*, *M. abscessus* against *M. kansasii*). These are not
 analysis errors: a read and a laboratory result that far apart point to a mix-up, a contamination
 or a transcription error on either side, and each needs the sample's history. They stay in the
-report, listed by `KEIM` → app identification, for review with the laboratory.
+report, listed by `KEIM` → app identification, for review with the laboratory. Three groups are
+worth naming:
 
-Two pairs are not of that kind and deserve a second look: two *M. avium* complex samples read
-*M. vulneris* (a MAC member the export does not use), and two *M. jacuzzii* samples read
-*M. wolinskyi*. Both pairs are close relatives rather than mix-ups, and in both the two sides are
-naming the same organism from different vocabularies.
+- **Six consecutive 2026 lab numbers** (…567, …572, …575, …578, …579, …587) where both sides see
+  the same organisms attached to different numbers: in five of the six the app's call equals the
+  laboratory's call for the *next* sequenced number. The hit lists are unambiguous (…572
+  *M. fortuitum* 98.98 %, the next species 0.45 % behind; …575 and …579 *M. avium* 99.00 % with no
+  *M. intracellulare* in the top eight), so this looks like an off-by-one on a plate rather than a
+  sequence being misread. It needs the laboratory's plate sheet, not a code change.
+- **Two *M. jacuzzii* samples read *M. wolinskyi***, and single samples where the two names are in
+  one complex (colombiense/intracellulare, septicum/neoaurum-bacteremicum,
+  chelonae/abscessus-massiliense). These are the expected residue of naming a complex member from
+  one gene.
+- ***M. syngnathidarum*** and ***M. jacuzzii*** have no NCBI subgenus at all (taxids 1908205 and
+  344984 sit directly under the genus), so like *M. farcinogenes* they share no taxon with a
+  *M. fortuitum* complex 16S call. Whether the curated part of the table should place them is a
+  laboratory decision.
+
+One sample shows a limit of the reference pool rather than of the rules. `2023500014` has seven
+*rrs* reads of which six are poor; the seventh leaves 134 usable bases. Every separate NCBI 16S
+record stops inside such a read and is dropped, so the only NCBI reference that spans it is a
+*M. marinum* genome region at 98.50 %, and the app reports the *M. marinum/ulcerans* group where
+nothing is decidable — GTDB's amplicons, which do span the read, put *M. avium* (the laboratory's
+answer) first at 98.51 % with five other species one mismatch behind. A 134 bp 16S read should not
+yield a species call at all; the minimum length for a call is a question for the laboratory, and
+`just lab-id-hits` now prints each hit's reference span and whether the call rests on it, so cases
+of this shape are visible at a glance.
 
 ## 7. Limits of the comparison
 
@@ -230,8 +305,8 @@ naming the same organism from different vocabularies.
 - **A sample's reads may be older or newer than its entry**, and repeat cultures share a lab
   number.
 - **`app_discordant` is not counted as either side being wrong**: the app deliberately reports no
-  identification when the reads of one sample contradict each other, and the 41 such samples need a
-  person to look at them. Three of them are the *M. farcinogenes* case of section 6.4.
+  identification when the reads of one sample contradict each other, and the 36 such samples need a
+  person to look at them.
 
 ## 8. Files
 

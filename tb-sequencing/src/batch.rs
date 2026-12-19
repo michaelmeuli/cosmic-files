@@ -490,10 +490,13 @@ impl std::fmt::Display for PoorRead {
 /// 77: the *M. tuberculosis* complex is no longer differentiated by pncA in the sample summary
 ///     (GenoType MTBC does it, handbook 32.43502), and the rpoB/hsp65 species call prefers a
 ///     clearly longer reference of practically the same identity ([`prefer_long_reference`]).
+/// 78: a tied 16S species in no species group counts as a taxon of its own, so a tie between a
+///     group and an ungrouped species reads "Mycobacterium sp." instead of naming the group
+///     ([`mycobacterial_call`]).
 ///
 /// Changes to the embedded reference data (FASTAs, ntm-db `variants.csv`, the WHO catalogue)
 /// don't need a bump: [`REF_FINGERPRINT`] covers them. Bump for changes to the calls' code.
-pub(crate) const ANALYSIS_VERSION: u32 = 77;
+pub(crate) const ANALYSIS_VERSION: u32 = 78;
 
 /// Hash of the reference data the analysis embeds, computed by `build.rs`
 /// (`reference_fingerprint`). Part of the disk-cache key next to [`ANALYSIS_VERSION`], so a
@@ -980,10 +983,13 @@ const FALLBACK_ONLY_GROUPS: &[&str] = &["Mycobacterium avium", "Mycobacterium fo
 /// ([`FALLBACK_ONLY_GROUPS`]), that species is named, e.g. "Mycobacterium colombiense": these
 /// complex labels are only the fallback for a tie between different species. Otherwise, since 16S does not separate the members of a complex, if any of them
 /// belongs to a species group ([`species_group`], `species_groups.tsv`), the call is
-/// the group alone, e.g. "M. kansasii complex", and tied species in no group are left out. A tie
-/// that spans several groups reads "Mycobacterium sp.". Ties without any group are joined by
-/// epithet as in [`join_epithets`]. Hits in [`UNGROUPED_16S_ACCESSIONS`] count as having no
-/// group (but as a species of their own, so a tie with them stays a tie).
+/// the group alone, e.g. "M. kansasii complex". A tied species in no group counts as a taxon of
+/// its own ([`species_key`]), so a tie that spans several groups, or one group and an ungrouped
+/// species, reads "Mycobacterium sp." rather than naming the one group: NCBI leaves many species
+/// directly under the genus, and dropping them made a tie look decided. Ties without any group
+/// are joined by epithet as in [`join_epithets`]. Two kinds of hit are left out of the tie
+/// altogether, since neither is a named species of its own: those in
+/// [`UNGROUPED_16S_ACCESSIONS`], and GTDB placeholders ([`super::is_placeholder_species`]).
 fn mycobacterial_call(ties: &[&SeqIdHit]) -> Option<String> {
     let mut keys: Vec<Option<String>> = ties.iter().map(|hit| species_key(hit)).collect();
     keys.dedup();
@@ -996,18 +1002,28 @@ fn mycobacterial_call(ties: &[&SeqIdHit]) -> Option<String> {
         return Some(key.clone());
     }
     let mut groups: Vec<&str> = Vec::new();
-    for label in ties
-        .iter()
-        .filter(|hit| !UNGROUPED_16S_ACCESSIONS.contains(&hit.accession.as_str()))
-        .filter_map(|hit| species_group(&hit.description))
-    {
-        if !groups.contains(&label) {
-            groups.push(label);
+    let mut ungrouped: Vec<Option<String>> = Vec::new();
+    for hit in ties.iter().filter(|hit| {
+        !UNGROUPED_16S_ACCESSIONS.contains(&hit.accession.as_str())
+            && !super::is_placeholder_species(&hit.description)
+    }) {
+        match species_group(&hit.description) {
+            Some(label) => {
+                if !groups.contains(&label) {
+                    groups.push(label);
+                }
+            }
+            None => {
+                let key = species_key(hit);
+                if !ungrouped.contains(&key) {
+                    ungrouped.push(key);
+                }
+            }
         }
     }
-    match groups.as_slice() {
-        [] => join_epithets(ties),
-        [group] => Some((*group).to_string()),
+    match (groups.as_slice(), ungrouped.is_empty()) {
+        ([], _) => join_epithets(ties),
+        ([group], true) => Some((*group).to_string()),
         _ => Some("Mycobacterium sp.".to_string()),
     }
 }
@@ -2526,7 +2542,8 @@ mod tests {
         assert_eq!(
             call(&[
                 spanned("Mycobacterium tuberculosis", 100.0, 170),
-                spanned("Mycobacterium canettii", 100.0, 165),
+                // NCBI's spelling of taxid 78331, as the group table carries it.
+                spanned("Mycobacterium canetti", 100.0, 165),
                 // Truncated references don't join the tie.
                 spanned("Mycobacterium intracellulare", 100.0, 90),
                 spanned("Mycobacterium kansasii", 99.0, 170),
@@ -3161,10 +3178,18 @@ mod tests {
         assert_eq!(
             call_16s(&[
                 ("Mycobacterium kansasii", 99.0),
-                ("Mycobacterium szulgai", 99.0),
                 ("Mycobacterium persicum", 99.0),
             ]),
             Some("M. kansasii complex".to_string())
+        );
+        // M. szulgai is in no group, so it stays in the tie and the complex is not named.
+        assert_eq!(
+            call_16s(&[
+                ("Mycobacterium kansasii", 99.0),
+                ("Mycobacterium szulgai", 99.0),
+                ("Mycobacterium persicum", 99.0),
+            ]),
+            Some("Mycobacterium sp.".to_string())
         );
         // An unnamed GTDB species tied with a complex member is left out.
         assert_eq!(
@@ -3183,12 +3208,13 @@ mod tests {
             ]),
             Some("Mycobacterium sp.".to_string())
         );
+        // Both are MAC members (M. vulneris by the curated override of NCBI's subgenus).
         assert_eq!(
             call_16s(&[
                 ("Mycobacterium vulneris", 100.0),
                 ("Mycobacterium colombiense", 100.0),
             ]),
-            Some("Mycobacterium sp.".to_string())
+            Some("M. avium complex (MAC)".to_string())
         );
         // GTDB's M. europaeum_A, read as "europaeum", adds no simiae complex.
         let colombiense = hit("Mycobacterium colombiense", 99.1);
