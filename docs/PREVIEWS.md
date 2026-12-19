@@ -81,10 +81,17 @@ The heading of each pane is the lab's protocol number (without revision). In spe
 appear in separate **NCBI database** and **GTDB database** sections; a source without hits is
 left out. A species call whose best hit is below 96 % reads `no match >= 96%`, also after **Show
 alignments below 96% identity**. The NTM rpoB pane shows this for a source with no cached hit.
-Shorter alignments than 100 reference bases don't count for the call; if every hit is that short, it
-reads `no alignment >= 100 bp`. For 16S, 16S 3′ end, rrs Mtb, rrl, rrl Mtb, pncA and erm(41),
+Shorter alignments than 100 reference bases don't count for the call, 400 in the 16S pane
+(`MIN_SPECIES_SPAN_16S`); if every hit is that short, it reads `no alignment >= 100 bp`
+(`>= 400 bp` for 16S). For 16S, 16S 3′ end, rrs Mtb, rrl, rrl Mtb, pncA and erm(41),
 hits covering less than 80 % of the longest hit's length don't count either, so the call can
 name a hit further down the list than a shorter one with higher identity.
+
+The rrs Mtb read names no species of its own: like the rrl panes, its pane shows the sample's
+16S call, and its species column in the CSV report reads `not used for identification`
+(`NO_SPECIES_ASSAY`). Its 212 bp #289/#261 product lies in a stretch the *M. tuberculosis*
+complex shares with the *M. kansasii* complex and others, so the read is scored for resistance
+only.
 
 ## 4. What each pane shows
 

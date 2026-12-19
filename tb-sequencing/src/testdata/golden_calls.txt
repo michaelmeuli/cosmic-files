@@ -111,18 +111,18 @@
 
 [rrs #289/#261, H37Rv 1324-1535, wild type]
   gene = rrs Mtb
-  species = Mycobacterium sp.
+  species = not used for identification
   identity_pct = 100.0
-  species_gtdb = Mycobacterium sp.
+  species_gtdb = not used for identification
   identity_gtdb_pct = 100.0
   rrs_mtb_species_validated = true
 
 [rrs #289/#261, H37Rv 1324-1535, A1401G]
   gene = rrs Mtb
   overall_susceptible = resistant
-  species = Mycobacterium sp.
+  species = not used for identification
   identity_pct = 99.5
-  species_gtdb = Mycobacterium sp.
+  species_gtdb = not used for identification
   identity_gtdb_pct = 99.5
   rrs_mtb_snp_calls = A1401G (amikacin, capreomycin, kanamycin, E.coli: A1408G)
   rrs_mtb_susceptible = resistant

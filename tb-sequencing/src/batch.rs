@@ -493,10 +493,13 @@ impl std::fmt::Display for PoorRead {
 /// 78: a tied 16S species in no species group counts as a taxon of its own, so a tie between a
 ///     group and an ungrouped species reads "Mycobacterium sp." instead of naming the group
 ///     ([`mycobacterial_call`]).
+/// 79: *M. tuberculosis* complex rrs reads (#289/#261) name no species ([`NO_SPECIES_ASSAY`],
+///     [`identifying_assay`]), and a 16S species call needs an alignment of 400 bases
+///     ([`MIN_SPECIES_SPAN_16S`]), not 100.
 ///
 /// Changes to the embedded reference data (FASTAs, ntm-db `variants.csv`, the WHO catalogue)
 /// don't need a bump: [`REF_FINGERPRINT`] covers them. Bump for changes to the calls' code.
-pub(crate) const ANALYSIS_VERSION: u32 = 78;
+pub(crate) const ANALYSIS_VERSION: u32 = 79;
 
 /// Hash of the reference data the analysis embeds, computed by `build.rs`
 /// (`reference_fingerprint`). Part of the disk-cache key next to [`ANALYSIS_VERSION`], so a
@@ -552,45 +555,77 @@ impl SampleSusceptibilityRecord {
 pub const NO_SPECIES_MATCH: &str = "no match >= 96%";
 
 /// Fewest reference bases ([`SeqIdHit::ref_span`]) a hit's alignment must cover to count for a
-/// species call. Identity is matches / reference span, so a hit covering only a short stretch
-/// of the read can reach 100 % and outrank the full-length matches. Equal to the shortest
-/// reportable read (`MIN_REPORT_READ_LEN`) and below the shortest amplicon reference (Xpert,
-/// 146 bp).
+/// species call, for every gene but 16S ([`MIN_SPECIES_SPAN_16S`]). Identity is matches /
+/// reference span, so a hit covering only a short stretch of the read can reach 100 % and
+/// outrank the full-length matches. Equal to the shortest reportable read
+/// (`MIN_REPORT_READ_LEN`) and below the shortest amplicon reference (Xpert, 146 bp).
 pub(crate) const MIN_SPECIES_SPAN: usize = 100;
 
-/// Species call of a source with hits, none of them spanning [`MIN_SPECIES_SPAN`]. ASCII, for
-/// the PDF's built-in font.
-pub(crate) const NO_SPECIES_SPAN: &str = "no alignment >= 100 bp";
+/// Fewest reference bases a 16S hit's alignment must cover to count for a species call
+/// ([`min_species_span`]). The 5'-part 16S assay (Mbak283f/Mbak264r, handbook 32.43304,
+/// sequenced with Mbak14) is read out over 400 bases and more; of the reads of the laboratory
+/// comparison (`docs/LAB_COMPARISON.md`) only 9 of 2,323 fell below this, where 500 bp would
+/// have silenced a sixth of them. A floor under the routine read, not a diagnostic threshold:
+/// a shorter 16S read names no species rather than the wrong one.
+pub(crate) const MIN_SPECIES_SPAN_16S: usize = 400;
+
+/// Fewest reference bases a hit of a `gene` read must span to count for its species call:
+/// [`MIN_SPECIES_SPAN_16S`] for the 5'-part 16S, [`MIN_SPECIES_SPAN`] for every other gene.
+/// The 16S 3'-end and Mtb rrs assays read out much shorter products and are judged by their own
+/// rules ([`species_from_16s3end`], [`identifying_assay`]).
+pub(crate) fn min_species_span(gene: Option<Ab1Gene>) -> usize {
+    match gene {
+        Some(Ab1Gene::Rrs16S) => MIN_SPECIES_SPAN_16S,
+        _ => MIN_SPECIES_SPAN,
+    }
+}
+
+/// Start of the species call of a source with hits, none of them spanning
+/// [`min_species_span`]; the call itself is [`no_species_span`]. ASCII, for the PDF's built-in
+/// font.
+pub(crate) const NO_SPECIES_SPAN_PREFIX: &str = "no alignment >= ";
+
+/// Species call of a source with hits, none of them spanning `minimum` reference bases.
+pub(crate) fn no_species_span(minimum: usize) -> String {
+    format!("{NO_SPECIES_SPAN_PREFIX}{minimum} bp")
+}
+
+/// Species call of a read whose assay doesn't identify ([`identifying_assay`]). ASCII, for the
+/// PDF's built-in font.
+pub const NO_SPECIES_ASSAY: &str = "not used for identification";
 
 /// A species call as the preview and the PDFs show it in `lang`: the markers
-/// [`NO_SPECIES_MATCH`] and [`NO_SPECIES_SPAN`] translated, species names as they are. The
-/// records and the CSV keep the English markers.
+/// [`NO_SPECIES_MATCH`], [`no_species_span`] and [`NO_SPECIES_ASSAY`] translated, species names
+/// as they are. The records and the CSV keep the English markers.
 pub fn species_label(species: &str, lang: Lang) -> String {
+    if let Some(minimum) = species
+        .strip_prefix(NO_SPECIES_SPAN_PREFIX)
+        .and_then(|rest| rest.strip_suffix(" bp"))
+    {
+        return fl_in!(lang, "call-no-species-span", minimum = minimum.to_string());
+    }
     match species {
         NO_SPECIES_MATCH => fl_in!(
             lang,
             "call-no-species-match",
             minimum = format!("{MIN_SEQ_ID_IDENTITY:.0}")
         ),
-        NO_SPECIES_SPAN => fl_in!(
-            lang,
-            "call-no-species-span",
-            minimum = MIN_SPECIES_SPAN.to_string()
-        ),
+        NO_SPECIES_ASSAY => fl_in!(lang, "call-no-species-assay"),
         _ => species.to_string(),
     }
 }
 
 /// The hits of one source that count for the species call of a `gene` read, in their existing
-/// (identity) order: those spanning at least [`MIN_SPECIES_SPAN`] reference bases, and for the
+/// (identity) order: those spanning at least [`min_species_span`] reference bases, and for the
 /// genes of [`needs_covering_hits`] only those that also cover the read ([`covering_hits`]).
 /// For the other genes (rpoB, hsp65), [`prefer_long_reference`] puts a clearly longer reference
 /// of practically the same identity first.
 pub(crate) fn species_hits<'a>(gene: Option<Ab1Gene>, hits: &[&'a SeqIdHit]) -> Vec<&'a SeqIdHit> {
+    let minimum = min_species_span(gene);
     let long: Vec<&SeqIdHit> = hits
         .iter()
         .copied()
-        .filter(|hit| hit.ref_span() >= MIN_SPECIES_SPAN)
+        .filter(|hit| hit.ref_span() >= minimum)
         .collect();
     if needs_covering_hits(gene) {
         covering_hits(&long)
@@ -659,8 +694,23 @@ fn needs_covering_hits(gene: Option<Ab1Gene>) -> bool {
     )
 }
 
+/// `true` for the genes whose assay identifies the organism. `false` for the *M. tuberculosis*
+/// complex rrs assay (#289/#261, handbook 32.43613, amikacin/capreomycin): its 212 bp product
+/// sits in a conserved stretch that the complex shares with the *M. kansasii* complex and
+/// others (`h37rv_amplicon_does_not_separate_species_groups`), so a read of it names no species
+/// ([`NO_SPECIES_ASSAY`]). It is a resistance assay of the handbook's *Spezielle
+/// Untersuchungen*, like pncA (32.43616), and in the laboratory comparison
+/// (`docs/LAB_COMPARISON.md`) its calls contradicted the laboratory 13 times and identified no
+/// sample the other genes didn't. The 16S 3'-end assay (Bact-1098s/Bact-1525a, 32.43506) does
+/// identify: it is the handbook's own identification protocol and the only read that separates
+/// *M. marinum* from *M. ulcerans* (position 1248), which its calls are already restricted to
+/// ([`species_from_16s3end`]).
+fn identifying_assay(gene: Option<Ab1Gene>) -> bool {
+    gene != Some(Ab1Gene::RrsMtb)
+}
+
 /// Identity of the hit a source's species call is named from: the best one of
-/// [`species_hits`], else (the call is [`NO_SPECIES_SPAN`]) the best one, so the record
+/// [`species_hits`], else (the call is [`no_species_span`]) the best one, so the record
 /// stays listed with the identity the preview shows.
 fn species_identity(gene: Option<Ab1Gene>, hits: &[&SeqIdHit]) -> Option<f32> {
     species_hits(gene, hits)
@@ -671,15 +721,19 @@ fn species_identity(gene: Option<Ab1Gene>, hits: &[&SeqIdHit]) -> Option<f32> {
 
 /// Species call for `gene` from the hits of one reference source (sorted by identity, best
 /// first), counting only the hits of [`species_hits`]. `None` without hits,
-/// [`NO_SPECIES_SPAN`] if none spans [`MIN_SPECIES_SPAN`], [`NO_SPECIES_MATCH`] if the best
+/// [`NO_SPECIES_ASSAY`] for a gene that doesn't identify ([`identifying_assay`]),
+/// [`no_species_span`] if none spans [`min_species_span`], [`NO_SPECIES_MATCH`] if the best
 /// one that counts is below [`MIN_SEQ_ID_IDENTITY`].
 pub fn species_call(gene: Option<Ab1Gene>, hits: &[&SeqIdHit]) -> Option<String> {
     if hits.is_empty() {
         return None;
     }
+    if !identifying_assay(gene) {
+        return Some(NO_SPECIES_ASSAY.to_string());
+    }
     let hits = &species_hits(gene, hits)[..];
     let Some(first) = hits.first() else {
-        return Some(NO_SPECIES_SPAN.to_string());
+        return Some(no_species_span(min_species_span(gene)));
     };
     if first.identity < MIN_SEQ_ID_IDENTITY {
         return Some(NO_SPECIES_MATCH.to_string());
@@ -777,9 +831,10 @@ fn m_intracellulare_call(hits: &[&SeqIdHit]) -> Option<String> {
 
 /// `true` for the genes whose species call (the 16S rule over [`species_hits`]) needs all hits
 /// of the alignment, not only the top [`MAX_HITS_PER_SOURCE`] per source: more species than
-/// that can tie.
+/// that can tie. Not the Mtb rrs read, whose short product ties across whole groups but which
+/// names no species at all ([`identifying_assay`]).
 fn named_from_all_hits(gene: Option<Ab1Gene>) -> bool {
-    matches!(gene, Some(Ab1Gene::RrsMtb | Ab1Gene::Rrl | Ab1Gene::RrlMtb))
+    matches!(gene, Some(Ab1Gene::Rrl | Ab1Gene::RrlMtb))
 }
 
 /// Hits behind the record's GTDB species call (`species_gtdb`, `identity_gtdb`). erm(41) has
@@ -2394,14 +2449,15 @@ mod tests {
             aligned_ref: vec![b'A'; span],
             ..hit(description, identity)
         };
-        let short = spanned("Mycobacterium gordonae", 100.0, MIN_SPECIES_SPAN - 1);
-        let long = spanned("Mycobacterium kansasii", 99.0, MIN_SPECIES_SPAN);
         for gene in [
             Ab1Gene::RpoB(RpoBRegion::Ntm),
             Ab1Gene::Rrs16S,
             Ab1Gene::Hsp65,
             Ab1Gene::Rrl,
         ] {
+            let minimum = min_species_span(Some(gene));
+            let short = spanned("Mycobacterium gordonae", 100.0, minimum - 1);
+            let long = spanned("Mycobacterium kansasii", 99.0, minimum);
             // A short perfect hit is passed over for the best one that spans enough.
             let call = species_call(Some(gene), &[&short, &long]);
             assert!(
@@ -2409,15 +2465,16 @@ mod tests {
                 "{gene:?}: {call:?}"
             );
             assert_eq!(
-                species_call(Some(gene), &[&short]).as_deref(),
-                Some(NO_SPECIES_SPAN),
+                species_call(Some(gene), &[&short]),
+                Some(no_species_span(minimum)),
                 "{gene:?}"
             );
+            assert_eq!(species_identity(Some(gene), &[&short, &long]), Some(99.0));
+            assert_eq!(species_identity(Some(gene), &[&short]), Some(100.0));
         }
-        let hsp65 = Some(Ab1Gene::Hsp65);
-        assert_eq!(species_identity(hsp65, &[&short, &long]), Some(99.0));
-        assert_eq!(species_identity(hsp65, &[&short]), Some(100.0));
-        assert!(NO_SPECIES_SPAN.contains(&format!("{MIN_SPECIES_SPAN} bp")));
+        // The 5'-part 16S assay is read out far past the generic minimum.
+        assert_eq!(min_species_span(Some(Ab1Gene::Rrs16S)), 400);
+        assert_eq!(min_species_span(Some(Ab1Gene::Hsp65)), MIN_SPECIES_SPAN);
     }
 
     #[test]
@@ -2426,8 +2483,9 @@ mod tests {
             aligned_ref: vec![b'A'; span],
             ..hit(description, identity)
         };
-        // Covers 300 of the 800 bases the full-length reference covers.
-        let partial = spanned("Mycobacterium gordonae", 100.0, 300);
+        // Covers 500 of the 800 bases the full-length reference covers, and so is dropped by
+        // the coverage rule, not by the span minimum (400 for 16S, 100 for the rest).
+        let partial = spanned("Mycobacterium gordonae", 100.0, 500);
         let full = spanned("Mycobacterium kansasii", 99.0, 800);
         // Just within and just outside the share of the longest span (80 % of 800 = 640).
         let nearly = spanned("Mycobacterium gordonae", 100.0, 640);
@@ -2438,7 +2496,6 @@ mod tests {
             Ab1Gene::Erm41,
             Ab1Gene::Rrs16S,
             Ab1Gene::Rrs3End,
-            Ab1Gene::RrsMtb,
             Ab1Gene::Rrl,
             Ab1Gene::RrlMtb,
             Ab1Gene::PncA,
@@ -2537,8 +2594,10 @@ mod tests {
                 Some("Mycobacterium malmoense/szulgai")
             );
         }
+        // Mtb rrl, whose product is likewise short enough for a partial reference to outscore
+        // the full-length ones.
         let call = |hits: &[SeqIdHit]| {
-            species_call(Some(Ab1Gene::RrsMtb), &hits.iter().collect::<Vec<_>>())
+            species_call(Some(Ab1Gene::RrlMtb), &hits.iter().collect::<Vec<_>>())
         };
         assert_eq!(
             call(&[
@@ -2627,18 +2686,49 @@ mod tests {
     }
 
     /// The #289/#261 product of *M. tuberculosis* is identical to that of *M. kansasii* complex
-    /// and other species, so the tie spans several groups.
+    /// and other species, so the tie spans several groups: the read names no species at all
+    /// ([`identifying_assay`]), and would name only the genus if it did.
     #[test]
     fn h37rv_amplicon_does_not_separate_species_groups() {
         let h37rv = super::super::parse_fasta_seq(super::super::REF_RRS_H37RV);
         let hits = identify_sequence_rrs_mtb(&h37rv.to_ascii_uppercase()[1323..1535]);
         for source in RefSource::ALL {
+            let of_source = hits_from(&hits, source);
             assert_eq!(
-                species_call(Some(Ab1Gene::RrsMtb), &hits_from(&hits, source)).as_deref(),
+                species_call(Some(Ab1Gene::RrsMtb), &of_source).as_deref(),
+                Some(NO_SPECIES_ASSAY),
+                "{source:?}"
+            );
+            assert_eq!(
+                species_from_16s_hits(&species_hits(Some(Ab1Gene::RrsMtb), &of_source)).as_deref(),
                 Some("Mycobacterium sp."),
                 "{source:?}"
             );
         }
+    }
+
+    /// The Mtb rrs assay (#289/#261) is a resistance assay and identifies nothing, whatever its
+    /// hits say; every other gene names what it matches.
+    #[test]
+    fn mtb_rrs_reads_name_no_species() {
+        let perfect = SeqIdHit {
+            aligned_ref: vec![b'A'; 200],
+            ..hit("Mycobacterium tuberculosis", 100.0)
+        };
+        assert_eq!(
+            species_call(Some(Ab1Gene::RrsMtb), &[&perfect]).as_deref(),
+            Some(NO_SPECIES_ASSAY)
+        );
+        // Not even a hit list that would otherwise read "no match >= 96%".
+        let weak = hit("Mycobacterium tuberculosis", 50.0);
+        assert_eq!(
+            species_call(Some(Ab1Gene::RrsMtb), &[&weak]).as_deref(),
+            Some(NO_SPECIES_ASSAY)
+        );
+        assert_eq!(species_call(Some(Ab1Gene::RrsMtb), &[]), None);
+        // The 16S 3'-end assay (Bact-1098s/Bact-1525a) does identify: handbook 32.43506.
+        assert!(identifying_assay(Some(Ab1Gene::Rrs3End)));
+        assert!(!identifying_assay(Some(Ab1Gene::RrsMtb)));
     }
 
     #[test]
@@ -2882,7 +2972,6 @@ mod tests {
             Ab1Gene::Rrs16S,
             Ab1Gene::Rrl,
             Ab1Gene::RrlMtb,
-            Ab1Gene::RrsMtb,
         ] {
             let call = |hits: &[(&str, f32)]| {
                 let hits: Vec<SeqIdHit> = hits.iter().map(|&(d, i)| hit(d, i)).collect();
@@ -3484,8 +3573,16 @@ mod tests {
             NO_SPECIES_MATCH
         );
         assert_eq!(
-            species_label(NO_SPECIES_SPAN, Lang::english()),
-            NO_SPECIES_SPAN
+            species_label(&no_species_span(400), Lang::english()),
+            "no alignment >= 400 bp"
+        );
+        assert_eq!(
+            species_label(&no_species_span(400), de),
+            "kein Alignment >= 400 bp"
+        );
+        assert_eq!(
+            species_label(NO_SPECIES_ASSAY, de),
+            "nicht zur Identifikation verwendet"
         );
     }
 

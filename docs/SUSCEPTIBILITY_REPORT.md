@@ -94,7 +94,8 @@ What each gene can report:
 | rrl (NTM) | species complex | `S`, `R`, empty |
 | 16S, 5′ part | species complex | `R`, empty |
 | 16S 3′ end | *M. marinum*, *M. ulcerans* or `not diagnostic (top: …)` | `R`, empty |
-| rrs Mtb, rrl Mtb | species complex | `R`, empty |
+| rrs Mtb | `not used for identification` | `R`, empty |
+| rrl Mtb | species complex | `R`, empty |
 | pncA | best hit | `S`, `R`, empty |
 | rpoB, Mtb regions | best hit (*M. abscessus* by subspecies) | `S`, `R`, empty |
 | rpoB (NTM) | best hit (*M. abscessus* by subspecies) | always empty |
@@ -102,7 +103,12 @@ What each gene can report:
 
 For every gene, a species column reads `no match >= 96%` if the best hit of that source is below
 96 % identity. Hits whose alignment covers fewer than 100 reference bases don't count for the species
-or its identity; if no hit of the source covers 100, the column reads `no alignment >= 100 bp`. It is empty if the source has no references for the target.
+or its identity, fewer than 400 for a 5'-part 16S read; if no hit of the source covers that, the column reads
+`no alignment >= 100 bp` (`>= 400 bp` for 16S). It is empty if the source has no references for the target.
+
+The rrs Mtb columns (#289/#261, handbook 32.43613, amikacin/capreomycin) read `not used for identification`: the
+212 bp product does not separate the *M. tuberculosis* complex from other groups, so the read is scored for
+resistance only.
 
 ## 5. What the CSV shows
 
@@ -174,7 +180,9 @@ applied each time the report is written.
 | Constant | Value | File | Effect | Bump |
 |---|---|---|---|---|
 | `TIE_IDENTITY` | 0 | [batch.rs](../tb-sequencing/src/batch.rs) | Hits this close to the best one count as tied and are named together. | yes |
-| `MIN_SPECIES_SPAN` | 100 | [batch.rs](../tb-sequencing/src/batch.rs) | Reference bases a hit's alignment must cover to count for a species name (every gene). The text `NO_SPECIES_SPAN` repeats the value. | yes |
+| `MIN_SPECIES_SPAN` | 100 | [batch.rs](../tb-sequencing/src/batch.rs) | Reference bases a hit's alignment must cover to count for a species name (every gene but the 5′-part 16S). `no_species_span` repeats the value. | yes |
+| `MIN_SPECIES_SPAN_16S` | 400 | [batch.rs](../tb-sequencing/src/batch.rs) | The same for a 5′-part 16S read (`min_species_span`). | yes |
+| `NO_SPECIES_ASSAY` | `not used for identification` | [batch.rs](../tb-sequencing/src/batch.rs) | Species columns of a read whose assay doesn't identify (`identifying_assay`): rrs Mtb. | yes |
 | `MIN_SPECIES_SPAN_SHARE` | 0.80 | [batch.rs](../tb-sequencing/src/batch.rs) | Reference span a hit needs to count for a 16S, 16S 3′-end, rrs Mtb, rrl, rrl Mtb, pncA or erm(41) species name. | yes |
 | `UNGROUPED_16S_ACCESSIONS` | `GCF_003284975.1` | [batch.rs](../tb-sequencing/src/batch.rs) | References that give no complex name. | yes |
 | `MIN_RRS3END_SPECIES_IDENTITY` | 99 | [lib.rs](../tb-sequencing/src/lib.rs) | Identity needed to name a 16S 3′-end read without a 16S read of the sample. Redone after every scan. | no |

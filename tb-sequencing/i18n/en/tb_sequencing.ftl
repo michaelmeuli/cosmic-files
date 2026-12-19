@@ -137,6 +137,7 @@ call-poor-low-quality = mean quality {$quality} (minimum {$minimum})
 call-poor-read-warning = POOR READ: {$reason}.
 call-no-species-match = no match >= {$minimum}%
 call-no-species-span = no alignment >= {$minimum} bp
+call-no-species-assay = not used for identification
 call-undetermined = undetermined
 call-position-undetermined = Position {$position} undetermined
 call-erm41-position-mixed-t = Position 28 mixed, includes T
