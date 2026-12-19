@@ -3,7 +3,7 @@
 The sample summary names one species per lab number from the reads of a run
 ([REPORTS.md](REPORTS.md#7-sample-summary)). This page describes the test that compares those
 names with the laboratory's own results, what it found on 1,746 samples of the strain collection
-(95.7 % concordant), and what was changed because of it.
+(96.4 % concordant), and what was changed because of it.
 
 The test is **report only**: a disagreement never fails it. It aligns thousands of reads, so it
 is ignored by default.
@@ -74,7 +74,8 @@ specific, where a refining read resolves a subspecies.
 
 ## 4. What the app does not decide
 
-Two tasks of the laboratory are outside the app, so the test must not count them as errors.
+Three things are outside what the sequenced genes can decide, so the test must not count them as
+errors.
 
 - **Differentiating the *M. tuberculosis* complex.** The laboratory uses GenoType MTBC
   (*gyrB* polymorphisms, reverse hybridisation; handbook 32.43502). None of the sequenced genes
@@ -88,6 +89,11 @@ Two tasks of the laboratory are outside the app, so the test must not count them
   from *M. tuberculosis*, which produced 12 contradictions with the laboratory's own complex
   names. pncA now follows the same rule as every other gene
   (`read_call`, `ANALYSIS_VERSION` 77).
+- **The *M. tuberculosis* complex *rrs* assay.** #289/#261 is sequenced for amikacin and
+  capreomycin resistance (handbook 32.43613); its 212 bp product does not separate the complex from
+  the *M. kansasii* complex, so the read names no species at all
+  (`NO_SPECIES_ASSAY`, `ANALYSIS_VERSION` 79, section 6.8). The 16S 3′-end assay
+  (Bact-1098s/1525a, 32.43506) *is* an identification protocol and keeps its call.
 
 ## 5. Results
 
@@ -96,6 +102,32 @@ Two tasks of the laboratory are outside the app, so the test must not count them
 in the export. One scan of the whole folder takes about seven hours in release mode.
 
 ### 5.1 After the changes of section 6
+
+| Outcome | Samples | % |
+|---|---:|---:|
+| `match` | 1,073 | 61.5 |
+| `app_less_specific` | 379 | 21.7 |
+| `mtbc_not_differentiated` | 159 | 9.1 |
+| `app_more_specific` | 73 | 4.2 |
+| **Concordant** | **1,684** | **96.4** |
+| `app_discordant` | 22 | 1.3 |
+| `mismatch` | 21 | 1.2 |
+| `app_no_call` | 19 | 1.1 |
+| `overlap` | 0 | 0.0 |
+
+`app_less_specific` is the largest non-identical outcome and is where the method's real limit sits:
+the app reports a complex label where the laboratory reports a species. 158 of the 379 are
+*M. avium* complex, 128 the *M. gordonae* complex, 42 *M. simiae*, 19 *M. kansasii*, nine the
+*M. marinum/ulcerans* group, six *M. chelonae/abscessus*, and 15 are the bare genus
+(section 6.6). In each the 16S read cannot separate the members (section 6.2),
+and the laboratory's name comes from a method the app does not run. A read of the refining gene —
+NTM rpoB or hsp65 — resolves them, and the pipeline already uses it when it is there; these
+samples were sequenced for 16S only.
+
+### 5.2 Before the two assay rules of section 6.8
+
+Everything up to section 6.7 was in place; the *M. tuberculosis* complex *rrs* assay still named a
+species, and a 16S call still needed only 100 aligned bases:
 
 | Outcome | Samples | % |
 |---|---:|---:|
@@ -109,15 +141,7 @@ in the export. One scan of the whole folder takes about seven hours in release m
 | `app_no_call` | 16 | 0.9 |
 | `overlap` | 0 | 0.0 |
 
-`app_less_specific` is the largest non-identical outcome and is where the method's real limit sits:
-the app reports a complex label where the laboratory reports a species. About 150 of the 372 are
-*M. avium* complex, about 130 the *M. gordonae* complex, 42 *M. simiae*, 19 *M. kansasii*, and 18
-are the bare genus (section 6.6). In each the 16S read cannot separate the members (section 6.2),
-and the laboratory's name comes from a method the app does not run. A read of the refining gene —
-NTM rpoB or hsp65 — resolves them, and the pipeline already uses it when it is there; these
-samples were sequenced for 16S only.
-
-### 5.2 Before the tie rule of section 6.6
+### 5.3 Before the tie rule of section 6.6
 
 The reference and group changes of sections 6.1 to 6.4 were in place, the tie rule of 6.6 was not:
 
@@ -133,7 +157,7 @@ The reference and group changes of sections 6.1 to 6.4 were in place, the tie ru
 | `app_no_call` | 16 | 0.9 |
 | `overlap` | 2 | 0.1 |
 
-### 5.3 Before all of them
+### 5.4 Before all of them
 
 The same 1,746 samples, with the reference data and rules as they stood before section 6:
 
@@ -148,19 +172,29 @@ The same 1,746 samples, with the reference data and rules as they stood before s
 | `app_no_call` | 16 | 0.9 |
 | `overlap` | 9 | 0.5 |
 
-Concordance rose from 91.6 % to 95.7 % and the contradictions fell from 84 to 23. The tables are
-not read column by column: `match` is *lower* in 5.1 than in 5.3, because 159 complex samples moved
+Concordance rose from 91.6 % to 96.4 % and the contradictions fell from 84 to 21. The tables are
+not read column by column: `match` is *lower* in 5.1 than in 5.4, because 159 complex samples moved
 to `mtbc_not_differentiated` (section 4) and about 130 *M. gordonae* samples moved to
 `app_less_specific` once the group was introduced (section 6.2). Both moves are deliberate: the
-app now says less than before, and what it says is right. The same holds for the last step, 5.2 to
-5.1: it adds five samples to `app_less_specific` and takes five away from `app_discordant`, so a
+app now says less than before, and what it says is right. The same holds for the step 5.3 to
+5.2: it adds five samples to `app_less_specific` and takes five away from `app_discordant`, so a
 rule that makes the app *less* specific on one read lets the sample as a whole be decided by
 another (section 6.6).
+
+The last step, 5.2 to 5.1, is the clearest case of the same principle. Taking the species call away
+from one assay and raising the length a 16S call needs (section 6.8) silenced about sixty reads,
+and **not one sample lost a correct identification**: `app_discordant` fell from 36 to 22 and
+`mismatch` from 23 to 21, while `match` and `app_less_specific` each gained seven. Samples whose
+reads had contradicted one another are now decided by the reads that do identify, and no
+`app_discordant` flag mentions the *rrs* assay any more, where thirteen did before. Three samples
+moved to `app_no_call`, where the app says nothing instead of something unfounded.
+
 ## 6. The contradictions, and what came of them
 
 Every group of contradictions was examined by submitting the Q20-trimmed read to NCBI BLAST
 (`blastn`, `core_nt`) and comparing its ranking with the app's own hit list (`just lab-id-hits`).
-Four causes accounted for almost all of them.
+Four causes accounted for almost all of them, and a fifth — reads from an assay that cannot name a
+species (section 6.8) — for most of the rest.
 
 ### 6.1 The *M. tuberculosis* complex (12 samples)
 
@@ -263,37 +297,68 @@ had been unable to report at all because their 16S read insisted on the *M. fort
 
 ### 6.7 The rest
 
-The 23 contradictions that remain are single samples, almost all between distant species
+The 21 contradictions that remain are single samples, almost all between distant species
 (*M. tuberculosis* against *M. avium*, *M. abscessus* against *M. kansasii*). These are not
 analysis errors: a read and a laboratory result that far apart point to a mix-up, a contamination
 or a transcription error on either side, and each needs the sample's history. They stay in the
 report, listed by `KEIM` → app identification, for review with the laboratory. Three groups are
 worth naming:
 
-- **Six consecutive 2026 lab numbers** (…567, …572, …575, …578, …579, …587) where both sides see
-  the same organisms attached to different numbers: in five of the six the app's call equals the
-  laboratory's call for the *next* sequenced number. The hit lists are unambiguous (…572
+- **A run of 2026 lab numbers** (…567, …572, …575, …579, …587; a sixth, …578, left this group with
+  the rules of section 6.8 and now agrees with the laboratory) where both sides see the same
+  organisms attached to neighbouring numbers: in each the app's call is the laboratory's call for
+  an *adjacent* sequenced number. The hit lists are unambiguous (…572
   *M. fortuitum* 98.98 %, the next species 0.45 % behind; …575 and …579 *M. avium* 99.00 % with no
   *M. intracellulare* in the top eight), so this looks like an off-by-one on a plate rather than a
   sequence being misread. It needs the laboratory's plate sheet, not a code change.
 - **Two *M. jacuzzii* samples read *M. wolinskyi***, and single samples where the two names are in
-  one complex (colombiense/intracellulare, septicum/neoaurum-bacteremicum,
-  chelonae/abscessus-massiliense). These are the expected residue of naming a complex member from
+  one complex (septicum/neoaurum-bacteremicum, chelonae/abscessus-massiliense). These are the
+  expected residue of naming a complex member from
   one gene.
 - ***M. syngnathidarum*** and ***M. jacuzzii*** have no NCBI subgenus at all (taxids 1908205 and
   344984 sit directly under the genus), so like *M. farcinogenes* they share no taxon with a
   *M. fortuitum* complex 16S call. Whether the curated part of the table should place them is a
   laboratory decision.
 
-One sample shows a limit of the reference pool rather than of the rules. `2023500014` has seven
-*rrs* reads of which six are poor; the seventh leaves 134 usable bases. Every separate NCBI 16S
-record stops inside such a read and is dropped, so the only NCBI reference that spans it is a
-*M. marinum* genome region at 98.50 %, and the app reports the *M. marinum/ulcerans* group where
-nothing is decidable — GTDB's amplicons, which do span the read, put *M. avium* (the laboratory's
-answer) first at 98.51 % with five other species one mismatch behind. A 134 bp 16S read should not
-yield a species call at all; the minimum length for a call is a question for the laboratory, and
-`just lab-id-hits` now prints each hit's reference span and whether the call rests on it, so cases
-of this shape are visible at a glance.
+One sample showed a limit of the reference pool rather than of the rules, and led to the change of
+section 6.8. `2023500014` has seven *rrs* reads of which six are poor; the seventh leaves 134
+usable bases. Every separate NCBI 16S record stops inside such a read and is dropped, so the only
+NCBI reference that spanned it was a *M. marinum* genome region at 98.50 %, and the app reported
+the *M. marinum/ulcerans* group where nothing is decidable — GTDB's amplicons, which do span the
+read, put *M. avium* (the laboratory's answer) first at 98.51 % with five other species one
+mismatch behind. A 134 bp 16S read should not yield a species call at all. `just lab-id-hits` now
+prints each hit's reference span and whether the call rests on it, so cases of this shape are
+visible at a glance.
+
+### 6.8 Reads that may not name a species (about 60 reads)
+
+The remaining discordances were not disagreements about a sequence but about what an assay is for.
+
+- **The *M. tuberculosis* complex *rrs* assay** (primers #289 and #261, handbook 32.43613,
+  *Spezielle Untersuchungen*) is a resistance test for amikacin and capreomycin. Its 212 bp product
+  lies in a stretch of 16S that the complex shares with the *M. kansasii* complex and others, so
+  the read cannot name a species — and when it was allowed to try, it contradicted the sample's own
+  identification reads. Thirteen of the 36 `app_discordant` samples were exactly that: an *rrs*
+  read pulling against a 16S or hsp65 read that had already decided the sample. The read now
+  reports `not used for identification` (`NO_SPECIES_ASSAY`, `batch::identifying_assay`) and
+  contributes no taxon to the sample summary. The MTBC sanity check of its *resistance* calls is
+  untouched: `species_validated` reads the hits' descriptions, not the species call.
+- **A minimum length for a 16S call.** The 5′-part assay (Mbak283f/Mbak264r, handbook 32.43304,
+  sequenced with Mbak14) is read out over 400 bases and more, so a call that rests on less than
+  that is resting on the conserved core. A 16S species call now needs an alignment of 400 reference
+  bases (`MIN_SPECIES_SPAN_16S`) instead of the 100 every other gene uses; shorter reads report
+  `no alignment >= 400 bp`. Of the 2,323 16S reads in this comparison only nine fall below the
+  floor, where a 500 bp floor would have silenced a sixth of them — 400 is set just under the
+  routine Mbak14 read, not at the middle of the distribution.
+
+Neither rule cost a single correct identification (section 5, 5.2 → 5.1). Together they took the
+species call away from fifty *rrs* reads and nine short 16S reads: `app_discordant` fell from 36 to
+22, no remaining discordance mentions the *rrs* assay, and `2023500014` — the 134 bp read above —
+now reports no
+identification instead of a group it could not support. The 16S 3′-end assay (Bact-1098s/1525a,
+32.43506) was examined in the same pass and **keeps** its call: it is the handbook's own
+identification protocol, and silencing it would have moved eleven *M. marinum* samples, all of
+which the laboratory confirms, from `match` to `app_less_specific`.
 
 ## 7. Limits of the comparison
 
@@ -305,8 +370,10 @@ of this shape are visible at a glance.
 - **A sample's reads may be older or newer than its entry**, and repeat cultures share a lab
   number.
 - **`app_discordant` is not counted as either side being wrong**: the app deliberately reports no
-  identification when the reads of one sample contradict each other, and the 36 such samples need a
-  person to look at them.
+  identification when the reads of one sample contradict each other, and the 22 such samples need a
+  person to look at them. Eighteen of the 22 are two 16S reads of one culture naming different
+  organisms, which is a question for the laboratory rather than for the analysis; the other four
+  are a gene pair disagreeing (16S against rpoB, hsp65 or pncA, and one rpoB against rpoB).
 
 ## 8. Files
 
