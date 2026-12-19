@@ -641,8 +641,9 @@ fn prefer_long_reference(mut hits: Vec<&SeqIdHit>) -> Vec<&SeqIdHit> {
 /// pncA ≥ 500 bp, the three erm(41) references) or amplicons of the read's own primers, so a
 /// hit that covers much less than the others is a truncated or off-target reference. Not
 /// hsp65 and rpoB: many species have only partial NCBI records there (most hsp65 records are
-/// the ~401 bp Telenti fragment, shorter than a good TB11/TB12 read), which the rule would
-/// drop in favour of a neighbouring species with a full-length record.
+/// the ~401 bp Telenti fragment, paper `telenti-1993-hsp65-pra`, shorter than a good
+/// TB11/TB12 read), which the rule would drop in favour of a neighbouring species with a
+/// full-length record.
 fn needs_covering_hits(gene: Option<Ab1Gene>) -> bool {
     matches!(
         gene,

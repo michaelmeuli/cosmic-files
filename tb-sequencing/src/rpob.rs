@@ -794,8 +794,9 @@ pub fn call_rpob_rif(query: &[u8]) -> Vec<RpobSnpCall> {
 }
 
 /// The NCBI rpoB references of *M. abscessus* and *M. chelonae* in the NTM pool: the complete
-/// cds of the type strains (Adékambi et al. 2003, 2004, 2006). Each names its taxon in a
-/// way [`super::abscessus_subspecies_desc`] reads.
+/// cds of the type strains (Adékambi et al. 2003, 2004, 2006; papers `adekambi-2003-rpob-rgm`,
+/// `adekambi-2004-rgm-phylogeny`, `adekambi-2006-bolletii`). Each names its taxon in a way
+/// [`super::abscessus_subspecies_desc`] reads.
 pub(crate) const ABSCESSUS_CHELONAE_RPOB_PANEL: &[(&str, &str)] = &[
     ("AY147163.1", "M. chelonae CIP 104535T"),
     ("AY147164.1", "M. abscessus subsp. abscessus CIP 104536T"),

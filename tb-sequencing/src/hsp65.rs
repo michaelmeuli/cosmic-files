@@ -21,9 +21,9 @@ static HSP65_REFS: LazyLock<RefPool> =
 /// Trim hsp65 amplification primers from a sequencing read.
 ///
 /// Unlike [`trim_start_end`](super::trim_start_end), which takes a single primer per boundary,
-/// hsp65 amplification uses two alternative primer pairs (Telenti and Patel sets), so each
-/// boundary is defined by a *set* of candidates — the earliest match wins for the start and the
-/// latest for the end.
+/// hsp65 amplification uses two alternative primer pairs (the Telenti TB11/TB12 set, paper
+/// `telenti-1993-hsp65-pra`, and the Patel set), so each boundary is defined by a *set* of
+/// candidates — the earliest match wins for the start and the latest for the end.
 pub fn trim_hsp65_primers(seq: &[u8]) -> Vec<u8> {
     const FWD_START: &[&[u8]] = &[b"ATGGTGTGTCCATCGCCAAG", b"GAGGACCCGTACGAGAAGATCGGCGCTGA"];
     const FWD_END: &[&[u8]] = &[b"GAGCTCACCGAGGGTATGCG", b"CGCTGTCCACCCTGGTCGTC"];

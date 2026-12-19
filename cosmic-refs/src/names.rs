@@ -1,12 +1,14 @@
 //! Canonical species names: the genus as GTDB writes it (cosmic-seq `names.py`).
 //!
-//! GTDB keeps one genus *Mycobacterium*; NCBI uses the 2018 split genera (Gupta et al.), and NCBI
+//! GTDB keeps one genus *Mycobacterium*; NCBI uses the 2018 split genera (Gupta et al. 2018,
+//! paper `gupta-2018-mycobacterium-genera` in cosmic-files `docs/PAPERS.md`), and NCBI
 //! deflines also write `[Mycobacterium] chelonae` for taxa not yet moved. The generator
 //! ([`canonical_species`], species-groups step) and cosmic-files ([`canonical_binomial`], its
 //! species-group lookup and species calls) share [`MYCOBACTERIUM_SYNONYMS`] and
 //! [`canonical_genus`].
 
-/// Genera split from *Mycobacterium* in 2018 (Gupta et al.), treated as *Mycobacterium*.
+/// Genera split from *Mycobacterium* in 2018 (Gupta et al. 2018, paper
+/// `gupta-2018-mycobacterium-genera`), treated as *Mycobacterium*.
 pub const MYCOBACTERIUM_SYNONYMS: &[&str] = &[
     "Mycobacteroides",
     "Mycolicibacterium",

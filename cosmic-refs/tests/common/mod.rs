@@ -23,7 +23,8 @@ pub const GORDONAE_COMPLEX: &str = "Mycobacterium gordonae complex";
 
 /// Species whose curated row overrides the NCBI placement (`override` in the note). NCBI puts
 /// *M. vulneris* in subgenus *Mycolicibacterium*, which would label it "M. fortuitum complex",
-/// but it was described as a member of the *M. avium* complex (van Ingen et al. 2009).
+/// but it was described as a member of the *M. avium* complex (van Ingen et al. 2009, paper
+/// `vaningen-2009-vulneris` in cosmic-files `docs/PAPERS.md`).
 pub const OVERRIDDEN_SPECIES: [&str; 1] = ["Mycobacterium vulneris"];
 
 /// Rows of `species_groups.tsv` that differ from the golden run, in either file: the added

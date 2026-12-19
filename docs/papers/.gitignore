@@ -1,0 +1,5 @@
+# The PDFs of the papers listed in docs/PAPERS.md are never committed: this repository is
+# public, and most of them are under publisher copyright. Keep this folder local.
+*
+!.gitignore
+!README.md
