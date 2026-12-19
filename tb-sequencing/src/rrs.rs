@@ -25,9 +25,10 @@ use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, HashSet};
 use std::sync::LazyLock;
 
-/// The base observed at 16S position 403 (numbering of Soetaert et al. 2016; H37Rv rrs nt 455),
-/// read between [`RRS403_ANCHOR_L`] and [`RRS403_ANCHOR_R`]. It separates
-/// *M. intracellulare* subsp. *chimaera* (T403) from subsp. *intracellulare* (C403), but names
+/// The base observed at 16S position 403 (numbering of Soetaert et al. 2016, paper
+/// `soetaert-2016-chimaera`; H37Rv rrs nt 455), read between [`RRS403_ANCHOR_L`] and
+/// [`RRS403_ANCHOR_R`]. It separates *M. intracellulare* subsp. *chimaera* (T403) from
+/// subsp. *intracellulare* (C403), but names
 /// neither on its own: other *M. avium* complex species carry T or C too, so the species call
 /// also needs the top hit (`batch::m_intracellulare_call`). [`Display`](std::fmt::Display)
 /// gives the base only.

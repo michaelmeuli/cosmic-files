@@ -286,9 +286,10 @@ output    = "hsp65/hsp65_h37rv.fasta"
 # Neither the NCBI type-material fetches nor ntm-db have full-length genes for these seven
 # species. From 7be1103 (2026-07-19) to 3683c5f (2026-11-18) they were cut from the type-strain
 # RefSeq genomes committed in res/sequences/kansasii-complex/ (Tagini et al. 2019, Jagielski et
-# al. 2020); that folder was dropped once the GTDB amplicons covered species ID. These entries
-# fetch the same regions (coordinates and strand of that GFF extraction) so the NCBI source
-# keeps a full-length reference next to the amplicons. strand 2 = reverse complement.
+# al. 2020; papers tagini-2019-kansasii-species and jagielski-2019-kansasii-complex in
+# docs/PAPERS.md); that folder was dropped once the GTDB amplicons covered species ID. These
+# entries fetch the same regions (coordinates and strand of that GFF extraction) so the NCBI
+# source keeps a full-length reference next to the amplicons. strand 2 = reverse complement.
 
 # M. kansasii ATCC 12478
 [[append]]

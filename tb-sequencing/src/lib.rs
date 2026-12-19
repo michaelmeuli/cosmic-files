@@ -176,7 +176,8 @@ const RRS3END_ANCHOR_L: &[u8] = b"ACATGCTACAATGGCCGGT";
 const RRS3END_ANCHOR_R: &[u8] = b"CAAAGGGCTGCGATGCCGCG";
 
 /// Flanks 16S position 403 on the left. Position 403 is the numbering of Soetaert et al. 2016
-/// (J Med Microbiol 65:1307); in H37Rv rrs (`res/sequences/rrs/rrs_h37rv.fasta`) it is nt 455.
+/// (J Med Microbiol 65:1307; paper `soetaert-2016-chimaera`, see `docs/PAPERS.md`); in
+/// H37Rv rrs (`res/sequences/rrs/rrs_h37rv.fasta`) it is nt 455.
 /// The base between the two anchors is the only 16S difference between
 /// *M. intracellulare* subsp. *intracellulare* (C, ATCC 13950) and subsp. *chimaera* (T, type
 /// strain genomes GCF_002219285.1, GCF_001938095.1, GCF_025822785.1, GCF_002101575.1).
@@ -282,9 +283,10 @@ const REF_AMPLICON_ERM41: &str = include_str!("../../res/sequences/references/er
 const REF_SPECIES_GROUPS: &str =
     include_str!("../../res/sequences/references/tables/species_groups.tsv");
 
-// Genera split from *Mycobacterium* in 2018 (Gupta et al.): NCBI uses them, GTDB (and therefore
-// the amplicon references and `species_groups.tsv`) does not, and NCBI deflines mix both
-// spellings, so names are compared as GTDB writes them. Shared with the generator.
+// Genera split from *Mycobacterium* in 2018 (Gupta et al. 2018, paper
+// `gupta-2018-mycobacterium-genera`): NCBI uses them, GTDB (and therefore the amplicon
+// references and `species_groups.tsv`) does not, and NCBI deflines mix both spellings, so
+// names are compared as GTDB writes them. Shared with the generator.
 use cosmic_refs::names::{MYCOBACTERIUM_SYNONYMS, canonical_binomial};
 
 /// Display label of the group of each species, keyed by [`canonical_binomial`].

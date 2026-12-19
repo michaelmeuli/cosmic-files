@@ -1,6 +1,6 @@
 group	label	species	taxid	note
 Mycobacterium avium complex (MAC)	M. avium complex (MAC)			label of the NCBI group
-Mycobacterium avium complex (MAC)	M. avium complex (MAC)	Mycobacterium vulneris		override: NCBI puts taxid 547163 in subgenus Mycolicibacterium, but it was described as a MAC species (van Ingen et al. 2009, IJSEM 59:2277, "Proposal to elevate Mycobacterium avium complex ITS sequevar MAC-Q to Mycobacterium vulneris sp. nov.")
+Mycobacterium avium complex (MAC)	M. avium complex (MAC)	Mycobacterium vulneris		override: NCBI puts taxid 547163 in subgenus Mycolicibacterium, but it was described as a MAC species (van Ingen et al. 2009, IJSEM 59:2277, "Proposal to elevate Mycobacterium avium complex ITS sequevar MAC-Q to Mycobacterium vulneris sp. nov."; paper vaningen-2009-vulneris in docs/PAPERS.md)
 Mycobacterium simiae complex	M. simiae complex			label of the NCBI group
 Mycobacterium tuberculosis complex	M. tuberculosis complex			label of the NCBI group
 Mycobacterium ulcerans group	M. marinum/ulcerans group			label of the NCBI group; 16S does not separate marinum from ulcerans
@@ -12,11 +12,11 @@ Mycobacterium kansasii complex	M. kansasii complex	Mycobacterium attenuatum		kan
 Mycobacterium kansasii complex	M. kansasii complex	Mycobacterium ostraviense		kansasii subtype IV
 Mycobacterium kansasii complex	M. kansasii complex	Mycobacterium gastri		16S identical to M. kansasii
 Mycobacterium gordonae complex	M. gordonae complex	Mycobacterium gordonae		not an NCBI group; the 16S of the complex differs by at most 1-2 nt (validation against the lab: a read 100% identical to M. camsae was 1 nt from M. gordonae), and the lab reports the complex
-Mycobacterium gordonae complex	M. gordonae complex	Mycobacterium paragordonae		Kim et al. 2014; 16S near-identical to M. gordonae
-Mycobacterium gordonae complex	M. gordonae complex	Mycobacterium vicinigordonae		Zhang et al. 2017
+Mycobacterium gordonae complex	M. gordonae complex	Mycobacterium paragordonae		Kim et al. 2014 (paper kim-2014-paragordonae); 16S near-identical to M. gordonae
+Mycobacterium gordonae complex	M. gordonae complex	Mycobacterium vicinigordonae		Zhang et al. 2017 (check: the valid description is Liu et al. 2021, paper liu-2021-vicinigordonae)
 Mycobacterium gordonae complex	M. gordonae complex	Mycobacterium camsae		2023; 16S 1 nt from M. gordonae
 Mycobacterium gordonae complex	M. gordonae complex	Mycobacterium pumcae		2023; 16S near-identical to M. gordonae
-Mycobacteroides	M. chelonae/abscessus complex		670516	NCBI genus Mycobacteroides (Gupta et al. 2018) = M. chelonae-abscessus complex; NCBI has no group node for it
+Mycobacteroides	M. chelonae/abscessus complex		670516	NCBI genus Mycobacteroides (Gupta et al. 2018, paper gupta-2018-mycobacterium-genera) = M. chelonae-abscessus complex; NCBI has no group node for it
 Corynebacterium	Corynebacterium		1716	NCBI genus Corynebacterium (family Corynebacteriaceae); the 16S call is the genus
 Nocardia	Nocardia		1817	NCBI genus Nocardia (family Nocardiaceae); the 16S call is the genus
 Mycobacterium (subgen. Mycolicibacterium)	M. fortuitum complex		1866885	NCBI subgenus Mycolicibacterium (common name "Mycobacterium fortuitum complex"); all its species get the label
