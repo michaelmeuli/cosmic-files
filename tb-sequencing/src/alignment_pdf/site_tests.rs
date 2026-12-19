@@ -370,10 +370,11 @@ fn mtb_rrl_flags_g2814t() {
 #[test]
 fn ntm_rrl_flags_ecoli_2058() {
     // A full-length ntm-db entry, whose positions the catalogue counts on.
-    let (_, _, _, reference) = rrl::RRL_REFS
+    let reference = &rrl::RRL_REFS
         .iter()
-        .find(|(_, acc, desc, _)| acc.contains(':') && desc.contains("abscessus"))
-        .expect("ntm-db M. abscessus rrl");
+        .find(|e| e.accession.contains(':') && e.description.contains("abscessus"))
+        .expect("ntm-db M. abscessus rrl")
+        .sequence;
     let wild_type = identify_sequence_rrl_ntm(reference);
     let index = model::build(Ab1Gene::Rrl, "sample", &wild_type, None, None)
         .unwrap()
@@ -708,8 +709,8 @@ fn short_m_avium_16s_reference_is_extended_to_the_primers() {
     use super::model::locate_primer;
     let pool = |refs: &super::super::RefPool| -> Vec<u8> {
         refs.iter()
-            .find(|(_, acc, _, _)| acc.starts_with("CP000479.1:"))
-            .map(|(_, _, _, seq)| seq.to_ascii_uppercase())
+            .find(|e| e.accession.starts_with("CP000479.1:"))
+            .map(|e| e.sequence.to_ascii_uppercase())
             .expect("ntm-db M. avium rrs")
     };
     let binds = |seq: &[u8], name: &str| {

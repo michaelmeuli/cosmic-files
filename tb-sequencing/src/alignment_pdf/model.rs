@@ -666,8 +666,8 @@ fn ungapped(seq: &[u8]) -> Vec<u8> {
 /// The sequence of `accession` in a reference pool.
 fn pool_sequence(pool: &RefPool, accession: &str) -> Option<Vec<u8>> {
     pool.iter()
-        .find(|(_, acc, _, _)| acc == accession)
-        .map(|(_, _, _, seq)| seq.clone())
+        .find(|e| e.accession == accession)
+        .map(|e| e.sequence.clone())
 }
 
 /// The full-length reference the catalogue calls of an NTM rrl/rrs read refer to.
@@ -760,17 +760,18 @@ pub(super) fn with_amplicon_overhang(
         .filter(|h| h.source == RefSource::Gtdb && species_of(h) == species)
         .map(|h| h.accession.as_str())
         .collect();
-    let amplicons = pool.iter().filter(|(source, _, desc, _)| {
-        *source == RefSource::Gtdb
-            && canonical_binomial(desc).unwrap_or_else(|| desc.clone()) == species
+    let amplicons = pool.iter().filter(|e| {
+        e.source == RefSource::Gtdb
+            && canonical_binomial(&e.description).unwrap_or_else(|| e.description.clone())
+                == species
     });
     // The read's own genomes, else every genome of the species.
     let (own, other): (Vec<_>, Vec<_>) =
-        amplicons.partition(|(_, acc, _, _)| hit_accessions.contains(&acc.as_str()));
+        amplicons.partition(|e| hit_accessions.contains(&e.accession.as_str()));
     let candidates = if own.is_empty() { other } else { own };
     let (mut left, mut right) = (Vec::new(), Vec::new());
-    for (_, _, _, amplicon) in candidates {
-        let (l, r) = amplicon_overhang(&gene, amplicon);
+    for entry in candidates {
+        let (l, r) = amplicon_overhang(&gene, &entry.sequence);
         if l.len() > left.len() {
             left = l;
         }

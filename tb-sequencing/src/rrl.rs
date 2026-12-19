@@ -9,7 +9,7 @@
 //! per-species `variants.csv`, combined in [`is_susceptible_rrl`].
 
 use super::{
-    Ab1Channels, GappedAlignment, RefPool, ResistanceEvidence, SeqIdHit, align_to_ref,
+    Ab1Channels, GappedAlignment, RefEntry, RefPool, ResistanceEvidence, SeqIdHit, align_to_ref,
     base_at_ref_pos, iupac_bases, mixed_resistance_warning_in, mixed_with_susceptible, ref_pool,
     trim_alignment_ends,
 };
@@ -698,47 +698,54 @@ pub fn identify_sequence_rrl_ntm(query: &[u8]) -> Vec<SeqIdHit> {
 
     let mut hits: Vec<SeqIdHit> = RRL_REFS
         .iter()
-        .map(|(source, accession, description, refseq)| {
-            let fwd = align_to_ref(query, refseq);
-            let rev = align_to_ref(&rc, refseq);
-            let (ga, is_reverse) = if rev.identity > fwd.identity {
-                (rev, true)
-            } else {
-                (fwd, false)
-            };
-            let ga = trim_alignment_ends(ga);
-            let rrl_snp_calls = if accession.contains(':') {
-                RRL_RESISTANCE_SNPS
-                    .get(description.as_str())
-                    .map(|snps| call_rrl_snps(snps, &ga))
-                    .unwrap_or_default()
-            } else {
-                vec![]
-            };
-            SeqIdHit {
-                accession: accession.clone(),
-                description: description.clone(),
-                source: *source,
-                identity: ga.identity,
-                is_reverse,
-                rrl_snp_calls,
-                rrs_snp_calls: vec![],
-                rrs_snp_calls_3end: vec![],
-                rrs_mtb_snp_calls: vec![],
-                rrl_mtb_snp_calls: vec![],
-                erm41_snp_calls: vec![],
-                pnca_snp_calls: vec![],
-                rpob_snp_calls: vec![],
-                aligned_query: ga.gapped_query,
-                aligned_ref: ga.gapped_ref,
-                ref_start: ga.ref_start,
-                erm41_position_28_opt: None,
-                rrs3end_position_1248_opt: None,
-                rrs_position_403_opt: None,
-                rrl_position_2058_2059_opt,
-                rrl_hidden_peak_opt: None,
-            }
-        })
+        .map(
+            |RefEntry {
+                 source,
+                 accession,
+                 description,
+                 sequence: refseq,
+             }| {
+                let fwd = align_to_ref(query, refseq);
+                let rev = align_to_ref(&rc, refseq);
+                let (ga, is_reverse) = if rev.identity > fwd.identity {
+                    (rev, true)
+                } else {
+                    (fwd, false)
+                };
+                let ga = trim_alignment_ends(ga);
+                let rrl_snp_calls = if accession.contains(':') {
+                    RRL_RESISTANCE_SNPS
+                        .get(description.as_str())
+                        .map(|snps| call_rrl_snps(snps, &ga))
+                        .unwrap_or_default()
+                } else {
+                    vec![]
+                };
+                SeqIdHit {
+                    accession: accession.clone(),
+                    description: description.clone(),
+                    source: *source,
+                    identity: ga.identity,
+                    is_reverse,
+                    rrl_snp_calls,
+                    rrs_snp_calls: vec![],
+                    rrs_snp_calls_3end: vec![],
+                    rrs_mtb_snp_calls: vec![],
+                    rrl_mtb_snp_calls: vec![],
+                    erm41_snp_calls: vec![],
+                    pnca_snp_calls: vec![],
+                    rpob_snp_calls: vec![],
+                    aligned_query: ga.gapped_query,
+                    aligned_ref: ga.gapped_ref,
+                    ref_start: ga.ref_start,
+                    erm41_position_28_opt: None,
+                    rrs3end_position_1248_opt: None,
+                    rrs_position_403_opt: None,
+                    rrl_position_2058_2059_opt,
+                    rrl_hidden_peak_opt: None,
+                }
+            },
+        )
         .collect();
 
     super::sort_hits_by_identity(&mut hits);

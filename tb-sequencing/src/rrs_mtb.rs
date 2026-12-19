@@ -11,8 +11,8 @@
 use super::pnca::MutationRow;
 use super::tb_data::confidence_rank;
 use super::{
-    REF_AMPLICON_RRS_MTB, REF_MYCO_RRS, REF_RRS_H37RV, RefPool, ResistanceEvidence, SeqIdHit,
-    align_to_ref, base_at_ref_pos, canonical_binomial, iupac_bases, listed_alt,
+    REF_AMPLICON_RRS_MTB, REF_MYCO_RRS, REF_RRS_H37RV, RefEntry, RefPool, ResistanceEvidence,
+    SeqIdHit, align_to_ref, base_at_ref_pos, canonical_binomial, iupac_bases, listed_alt,
     mixed_resistance_warning_in, mixed_with_susceptible, parse_fasta_seq, ref_pool,
     reverse_complement, sort_hits_by_identity, trim_alignment_ends,
 };
@@ -478,39 +478,46 @@ pub fn identify_sequence_rrs_mtb(query: &[u8]) -> Vec<SeqIdHit> {
     let rc = reverse_complement(query);
     let mut hits: Vec<SeqIdHit> = RRS_MTB_REFS
         .iter()
-        .map(|(source, accession, description, refseq)| {
-            let fwd = align_to_ref(query, refseq);
-            let rev = align_to_ref(&rc, refseq);
-            let (ga, is_reverse) = if rev.identity > fwd.identity {
-                (rev, true)
-            } else {
-                (fwd, false)
-            };
-            let ga = trim_alignment_ends(ga);
-            SeqIdHit {
-                accession: accession.clone(),
-                description: description.clone(),
-                source: *source,
-                identity: ga.identity,
-                is_reverse,
-                rrl_snp_calls: vec![],
-                rrs_snp_calls: vec![],
-                rrs_snp_calls_3end: vec![],
-                rrs_mtb_snp_calls: vec![],
-                rrl_mtb_snp_calls: vec![],
-                erm41_snp_calls: vec![],
-                pnca_snp_calls: vec![],
-                rpob_snp_calls: vec![],
-                aligned_query: ga.gapped_query,
-                aligned_ref: ga.gapped_ref,
-                ref_start: ga.ref_start,
-                erm41_position_28_opt: None,
-                rrs3end_position_1248_opt: None,
-                rrs_position_403_opt: None,
-                rrl_position_2058_2059_opt: None,
-                rrl_hidden_peak_opt: None,
-            }
-        })
+        .map(
+            |RefEntry {
+                 source,
+                 accession,
+                 description,
+                 sequence: refseq,
+             }| {
+                let fwd = align_to_ref(query, refseq);
+                let rev = align_to_ref(&rc, refseq);
+                let (ga, is_reverse) = if rev.identity > fwd.identity {
+                    (rev, true)
+                } else {
+                    (fwd, false)
+                };
+                let ga = trim_alignment_ends(ga);
+                SeqIdHit {
+                    accession: accession.clone(),
+                    description: description.clone(),
+                    source: *source,
+                    identity: ga.identity,
+                    is_reverse,
+                    rrl_snp_calls: vec![],
+                    rrs_snp_calls: vec![],
+                    rrs_snp_calls_3end: vec![],
+                    rrs_mtb_snp_calls: vec![],
+                    rrl_mtb_snp_calls: vec![],
+                    erm41_snp_calls: vec![],
+                    pnca_snp_calls: vec![],
+                    rpob_snp_calls: vec![],
+                    aligned_query: ga.gapped_query,
+                    aligned_ref: ga.gapped_ref,
+                    ref_start: ga.ref_start,
+                    erm41_position_28_opt: None,
+                    rrs3end_position_1248_opt: None,
+                    rrs_position_403_opt: None,
+                    rrl_position_2058_2059_opt: None,
+                    rrl_hidden_peak_opt: None,
+                }
+            },
+        )
         .collect();
     sort_hits_by_identity(&mut hits);
     if let Some(top) = hits.first_mut() {

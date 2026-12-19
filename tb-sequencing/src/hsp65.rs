@@ -8,7 +8,7 @@
 
 use super::reverse_complement;
 use super::{
-    REF_AMPLICON_HSP65, REF_MYCO_HSP65, RefPool, SeqIdHit, align_to_ref, ref_pool,
+    REF_AMPLICON_HSP65, REF_MYCO_HSP65, RefEntry, RefPool, SeqIdHit, align_to_ref, ref_pool,
     trim_alignment_ends,
 };
 use std::sync::LazyLock;
@@ -46,39 +46,46 @@ pub fn identify_sequence_hsp65(query: &[u8]) -> Vec<SeqIdHit> {
 
     let mut hits: Vec<SeqIdHit> = HSP65_REFS
         .iter()
-        .map(|(source, accession, description, refseq)| {
-            let fwd = align_to_ref(query, refseq);
-            let rev = align_to_ref(&rc, refseq);
-            let (ga, is_reverse) = if rev.identity > fwd.identity {
-                (rev, true)
-            } else {
-                (fwd, false)
-            };
-            let ga = trim_alignment_ends(ga);
-            SeqIdHit {
-                accession: accession.clone(),
-                description: description.clone(),
-                source: *source,
-                identity: ga.identity,
-                is_reverse,
-                rrl_snp_calls: vec![],
-                rrs_snp_calls: vec![],
-                rrs_snp_calls_3end: vec![],
-                rrs_mtb_snp_calls: vec![],
-                rrl_mtb_snp_calls: vec![],
-                erm41_snp_calls: vec![],
-                pnca_snp_calls: vec![],
-                rpob_snp_calls: vec![],
-                aligned_query: ga.gapped_query,
-                aligned_ref: ga.gapped_ref,
-                ref_start: ga.ref_start,
-                erm41_position_28_opt: None,
-                rrs3end_position_1248_opt: None,
-                rrs_position_403_opt: None,
-                rrl_position_2058_2059_opt: None,
-                rrl_hidden_peak_opt: None,
-            }
-        })
+        .map(
+            |RefEntry {
+                 source,
+                 accession,
+                 description,
+                 sequence: refseq,
+             }| {
+                let fwd = align_to_ref(query, refseq);
+                let rev = align_to_ref(&rc, refseq);
+                let (ga, is_reverse) = if rev.identity > fwd.identity {
+                    (rev, true)
+                } else {
+                    (fwd, false)
+                };
+                let ga = trim_alignment_ends(ga);
+                SeqIdHit {
+                    accession: accession.clone(),
+                    description: description.clone(),
+                    source: *source,
+                    identity: ga.identity,
+                    is_reverse,
+                    rrl_snp_calls: vec![],
+                    rrs_snp_calls: vec![],
+                    rrs_snp_calls_3end: vec![],
+                    rrs_mtb_snp_calls: vec![],
+                    rrl_mtb_snp_calls: vec![],
+                    erm41_snp_calls: vec![],
+                    pnca_snp_calls: vec![],
+                    rpob_snp_calls: vec![],
+                    aligned_query: ga.gapped_query,
+                    aligned_ref: ga.gapped_ref,
+                    ref_start: ga.ref_start,
+                    erm41_position_28_opt: None,
+                    rrs3end_position_1248_opt: None,
+                    rrs_position_403_opt: None,
+                    rrl_position_2058_2059_opt: None,
+                    rrl_hidden_peak_opt: None,
+                }
+            },
+        )
         .collect();
 
     super::sort_hits_by_identity(&mut hits);
@@ -93,11 +100,12 @@ mod tests {
     /// The pool holds both amplicon files, each species/sequence once.
     #[test]
     fn pool_includes_tb12w_only_genomes_without_duplicates() {
-        let (_, _, _, only_tb12w) = HSP65_REFS
+        let only_tb12w = HSP65_REFS
             .iter()
-            .find(|(_, _, desc, _)| desc == "Corynebacterium mastitidis")
-            .cloned()
-            .expect("TB-12w-only genome missing");
+            .find(|e| e.description == "Corynebacterium mastitidis")
+            .expect("TB-12w-only genome missing")
+            .sequence
+            .clone();
         let hits = identify_sequence_hsp65(&only_tb12w);
         assert!(
             hits.iter()
@@ -107,7 +115,7 @@ mod tests {
         // Dedup is per source: the same sequence may be in both the NCBI and the GTDB pool.
         let unique: std::collections::HashSet<_> = HSP65_REFS
             .iter()
-            .map(|(source, _, desc, seq)| (source.label(), desc, seq))
+            .map(|e| (e.source.label(), &e.description, &e.sequence))
             .collect();
         assert_eq!(unique.len(), HSP65_REFS.len());
     }
@@ -158,13 +166,12 @@ mod tests {
     /// hit of *M. kansasii*.
     #[test]
     fn ncbi_kansasii_identified_as_kansasii() {
-        let (_, _, _, kansasii) = HSP65_REFS
+        let kansasii = HSP65_REFS
             .iter()
-            .find(|(source, _, desc, _)| {
-                *source == RefSource::Ncbi && desc == "Mycobacterium kansasii"
-            })
-            .cloned()
-            .expect("no NCBI M. kansasii hsp65 reference");
+            .find(|e| e.source == RefSource::Ncbi && e.description == "Mycobacterium kansasii")
+            .expect("no NCBI M. kansasii hsp65 reference")
+            .sequence
+            .clone();
 
         for read in [kansasii.clone(), reverse_complement(&kansasii)] {
             let hits = identify_sequence_hsp65(&read);
@@ -185,11 +192,12 @@ mod tests {
     /// identified as *M. gastri*.
     #[test]
     fn gastri_amplicon_identified_as_gastri() {
-        let (_, _, _, gastri) = HSP65_REFS
+        let gastri = HSP65_REFS
             .iter()
-            .find(|(_, acc, desc, _)| acc.starts_with("GCF_002102175") && desc.contains("gastri"))
-            .cloned()
-            .expect("M. gastri TB11/TB12 amplicon missing");
+            .find(|e| e.accession.starts_with("GCF_002102175") && e.description.contains("gastri"))
+            .expect("M. gastri TB11/TB12 amplicon missing")
+            .sequence
+            .clone();
 
         for read in [gastri.clone(), reverse_complement(&gastri)] {
             let hits = identify_sequence_hsp65(&read);
@@ -265,18 +273,18 @@ mod tests {
     /// into `CP000479`).
     #[test]
     fn accessions_are_kept_as_written() {
-        let (_, accession, _, extract) = HSP65_REFS
+        let entry = HSP65_REFS
             .iter()
-            .find(|(source, acc, _, _)| *source == RefSource::Ncbi && acc.contains(".1:"))
-            .cloned()
+            .find(|e| e.source == RefSource::Ncbi && e.accession.contains(".1:"))
             .expect("an ntm-db groEL2 extract");
-        let hits = identify_sequence_hsp65(&extract);
+        let (accession, extract) = (&entry.accession, &entry.sequence);
+        let hits = identify_sequence_hsp65(extract);
         assert!(
-            hits.iter().any(|h| h.accession == accession),
+            hits.iter().any(|h| &h.accession == accession),
             "{accession} missing"
         );
         let pool: std::collections::HashSet<&str> =
-            HSP65_REFS.iter().map(|(_, a, _, _)| a.as_str()).collect();
+            HSP65_REFS.iter().map(|e| e.accession.as_str()).collect();
         assert!(hits.iter().all(|h| pool.contains(h.accession.as_str())));
         assert!(
             hits.iter()
@@ -287,13 +295,12 @@ mod tests {
     /// Ties on identity go to the longer aligned reference.
     #[test]
     fn identity_ties_prefer_the_longer_reference() {
-        let (_, _, _, kansasii) = HSP65_REFS
+        let kansasii = HSP65_REFS
             .iter()
-            .find(|(source, _, desc, _)| {
-                *source == RefSource::Ncbi && desc == "Mycobacterium kansasii"
-            })
-            .cloned()
-            .expect("no NCBI M. kansasii hsp65 reference");
+            .find(|e| e.source == RefSource::Ncbi && e.description == "Mycobacterium kansasii")
+            .expect("no NCBI M. kansasii hsp65 reference")
+            .sequence
+            .clone();
         let hits = identify_sequence_hsp65(&kansasii);
         let span = |h: &SeqIdHit| h.aligned_ref.iter().filter(|&&b| b != b'-').count();
         for pair in hits.windows(2) {

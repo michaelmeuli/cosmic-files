@@ -20,9 +20,9 @@ use super::pnca::{
 use super::tb_data::confidence_rank;
 use super::{
     GappedAlignment, REF_AMPLICON_RPOB, REF_AMPLICON_RPOB_5PRIME, REF_AMPLICON_RPOB_RRDR,
-    REF_AMPLICON_RPOB_XPERT, REF_MYCO_RPOB, REF_RPOB_H37RV, RefPool, ResistanceEvidence, SeqIdHit,
-    align_to_ref, mixed_resistance_warning_in, parse_fasta_seq, ref_pool, reverse_complement,
-    sort_hits_by_identity, trim_alignment_ends,
+    REF_AMPLICON_RPOB_XPERT, REF_MYCO_RPOB, REF_RPOB_H37RV, RefEntry, RefPool, ResistanceEvidence,
+    SeqIdHit, align_to_ref, mixed_resistance_warning_in, parse_fasta_seq, ref_pool,
+    reverse_complement, sort_hits_by_identity, trim_alignment_ends,
 };
 use crate::fl_in;
 use crate::localize::Lang;
@@ -828,7 +828,7 @@ static RPOB_REFS_NTM: LazyLock<RefPool> = LazyLock::new(|| {
     let mut pool = ref_pool(&[REF_MYCO_RPOB], &[REF_AMPLICON_RPOB], |seq| {
         seq.len() >= super::MIN_RPOB_REF_LEN
     });
-    pool.retain(|(source, acc, desc, _)| !is_off_panel_abscessus_chelonae(*source, acc, desc));
+    pool.retain(|e| !is_off_panel_abscessus_chelonae(e.source, &e.accession, &e.description));
     pool
 });
 
@@ -863,39 +863,46 @@ pub fn identify_sequence_rpob(query: &[u8], region: RpoBRegion) -> Vec<SeqIdHit>
     let rc = reverse_complement(query);
     let mut hits: Vec<SeqIdHit> = refs_for(region)
         .iter()
-        .map(|(source, accession, description, refseq)| {
-            let fwd = align_to_ref(query, refseq);
-            let rev = align_to_ref(&rc, refseq);
-            let (ga, is_reverse) = if rev.identity > fwd.identity {
-                (rev, true)
-            } else {
-                (fwd, false)
-            };
-            let ga = trim_alignment_ends(ga);
-            SeqIdHit {
-                accession: accession.clone(),
-                description: description.clone(),
-                source: *source,
-                identity: ga.identity,
-                is_reverse,
-                rrl_snp_calls: vec![],
-                rrs_snp_calls: vec![],
-                rrs_snp_calls_3end: vec![],
-                rrs_mtb_snp_calls: vec![],
-                rrl_mtb_snp_calls: vec![],
-                erm41_snp_calls: vec![],
-                pnca_snp_calls: vec![],
-                rpob_snp_calls: vec![],
-                aligned_query: ga.gapped_query,
-                aligned_ref: ga.gapped_ref,
-                ref_start: ga.ref_start,
-                erm41_position_28_opt: None,
-                rrs3end_position_1248_opt: None,
-                rrs_position_403_opt: None,
-                rrl_position_2058_2059_opt: None,
-                rrl_hidden_peak_opt: None,
-            }
-        })
+        .map(
+            |RefEntry {
+                 source,
+                 accession,
+                 description,
+                 sequence: refseq,
+             }| {
+                let fwd = align_to_ref(query, refseq);
+                let rev = align_to_ref(&rc, refseq);
+                let (ga, is_reverse) = if rev.identity > fwd.identity {
+                    (rev, true)
+                } else {
+                    (fwd, false)
+                };
+                let ga = trim_alignment_ends(ga);
+                SeqIdHit {
+                    accession: accession.clone(),
+                    description: description.clone(),
+                    source: *source,
+                    identity: ga.identity,
+                    is_reverse,
+                    rrl_snp_calls: vec![],
+                    rrs_snp_calls: vec![],
+                    rrs_snp_calls_3end: vec![],
+                    rrs_mtb_snp_calls: vec![],
+                    rrl_mtb_snp_calls: vec![],
+                    erm41_snp_calls: vec![],
+                    pnca_snp_calls: vec![],
+                    rpob_snp_calls: vec![],
+                    aligned_query: ga.gapped_query,
+                    aligned_ref: ga.gapped_ref,
+                    ref_start: ga.ref_start,
+                    erm41_position_28_opt: None,
+                    rrs3end_position_1248_opt: None,
+                    rrs_position_403_opt: None,
+                    rrl_position_2058_2059_opt: None,
+                    rrl_hidden_peak_opt: None,
+                }
+            },
+        )
         .collect();
     sort_hits_by_identity(&mut hits);
     if region.is_mtb()
@@ -919,7 +926,7 @@ mod tests {
             assert!(
                 RPOB_REFS_NTM
                     .iter()
-                    .any(|(source, a, _, _)| *source == RefSource::Ncbi && a == acc),
+                    .any(|e| e.source == RefSource::Ncbi && e.accession == *acc),
                 "{acc} ({species}) missing from myco_rpob.fasta: check the rpoB SLEN cap in \
                  build.rs and delete res/sequences/myco_rpob.fasta to re-download"
             );
@@ -932,13 +939,13 @@ mod tests {
     fn ntm_pool_abscessus_chelonae_are_the_panel() {
         let ncbi: Vec<(&str, &str)> = RPOB_REFS_NTM
             .iter()
-            .filter(|(source, _, desc, _)| {
-                *source == RefSource::Ncbi
-                    && crate::catalogue_species(desc).is_some_and(|s| {
+            .filter(|e| {
+                e.source == RefSource::Ncbi
+                    && crate::catalogue_species(&e.description).is_some_and(|s| {
                         s == "Mycobacterium abscessus" || s == "Mycobacterium chelonae"
                     })
             })
-            .map(|(_, acc, desc, _)| (acc.as_str(), desc.as_str()))
+            .map(|e| (e.accession.as_str(), e.description.as_str()))
             .collect();
         let mut accs: Vec<&str> = ncbi.iter().map(|(acc, _)| *acc).collect();
         accs.sort_unstable();
@@ -972,7 +979,7 @@ mod tests {
             assert!(
                 RPOB_REFS_NTM
                     .iter()
-                    .any(|(s, _, desc, _)| *s == source && desc.contains(species)),
+                    .any(|e| e.source == source && e.description.contains(species)),
                 "{species} ({source:?}) left the NTM pool"
             );
         }
@@ -998,10 +1005,10 @@ mod tests {
             "NZ_BAAAII010000002.1",
         ] {
             assert!(
-                RPOB_REFS_NTM.iter().any(|(source, a, desc, _)| {
-                    *source == RefSource::Ncbi
-                        && a.starts_with(acc)
-                        && desc.starts_with("Tsukamurella ")
+                RPOB_REFS_NTM.iter().any(|e| {
+                    e.source == RefSource::Ncbi
+                        && e.accession.starts_with(acc)
+                        && e.description.starts_with("Tsukamurella ")
                 }),
                 "{acc} missing from myco_rpob.fasta: check its [[append]] entry in sequences.toml"
             );
@@ -1020,7 +1027,7 @@ mod tests {
             assert!(!refs.is_empty(), "{region:?} has no references");
             assert!(
                 refs.iter()
-                    .any(|(_, _, desc, _)| desc.starts_with("Mycobacterium tuberculosis")),
+                    .any(|e| e.description.starts_with("Mycobacterium tuberculosis")),
                 "{region:?} has no M. tuberculosis reference"
             );
         }
@@ -1028,10 +1035,11 @@ mod tests {
 
     #[test]
     fn mtb_xpert_read_identifies_tuberculosis() {
-        let (_, _, _, mtb) = RPOB_REFS_XPERT
+        let mtb = &RPOB_REFS_XPERT
             .iter()
-            .find(|(_, _, desc, _)| desc.starts_with("Mycobacterium tuberculosis"))
-            .expect("Mtb Xpert reference");
+            .find(|e| e.description.starts_with("Mycobacterium tuberculosis"))
+            .expect("Mtb Xpert reference")
+            .sequence;
         let hits = identify_sequence_rpob(&reverse_complement(mtb), RpoBRegion::MtbXpert);
         // MTBC members can share the amplicon exactly, so look among all top-identity ties.
         let top = hits[0].identity;
@@ -1229,10 +1237,11 @@ mod tests {
         assert_eq!(calls.is_susceptible, Some(true));
 
         // An NTM TR1/TR2b amplicon is still called, but flagged.
-        let (_, _, _, avium) = RPOB_REFS_RRDR
+        let avium = &RPOB_REFS_RRDR
             .iter()
-            .find(|(_, _, desc, _)| desc == "Mycobacterium avium")
-            .expect("M. avium RRDR reference");
+            .find(|e| e.description == "Mycobacterium avium")
+            .expect("M. avium RRDR reference")
+            .sequence;
         let hits = identify_sequence_rpob(avium, RpoBRegion::MtbRrdr);
         assert!(!rpob_susceptibility_calls(&hits[0]).species_validated);
 
