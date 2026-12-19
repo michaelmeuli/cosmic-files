@@ -16,9 +16,9 @@
 use super::rrs_mtb::is_mtbc;
 use super::tb_data::confidence_rank;
 use super::{
-    GappedAlignment, REF_AMPLICON_PNCA, REF_PNCA, RefPool, RefSource, ResistanceEvidence, SeqIdHit,
-    align_to_ref, base_at_ref_pos, iupac_bases, mixed_resistance_warning_in, parse_multi_fasta,
-    ref_pool, reverse_complement, trim_alignment_ends,
+    GappedAlignment, REF_AMPLICON_PNCA, REF_PNCA, RefEntry, RefPool, RefSource, ResistanceEvidence,
+    SeqIdHit, align_to_ref, base_at_ref_pos, iupac_bases, mixed_resistance_warning_in,
+    parse_multi_fasta, ref_pool, reverse_complement, trim_alignment_ends,
 };
 use crate::fl_in;
 use crate::localize::Lang;
@@ -1171,7 +1171,7 @@ static PNCA_REFS: LazyLock<RefPool> = LazyLock::new(|| {
     let mut pool = ref_pool(&[REF_PNCA], &[REF_AMPLICON_PNCA], |seq| {
         seq.len() >= super::MIN_PNCA_REF_LEN
     });
-    pool.retain(|(source, _, description, _)| *source == RefSource::Ncbi || is_mtbc(description));
+    pool.retain(|e| e.source == RefSource::Ncbi || is_mtbc(&e.description));
     pool
 });
 
@@ -1195,49 +1195,56 @@ pub fn identify_sequence_pnca(query: &[u8]) -> Vec<SeqIdHit> {
 
     let mut hits: Vec<SeqIdHit> = PNCA_REFS
         .iter()
-        .map(|(source, accession, description, refseq)| {
-            let fwd = align_to_ref(query, refseq);
-            let rev = align_to_ref(&rc, refseq);
-            let (ga, is_reverse) = if rev.identity > fwd.identity {
-                (rev, true)
-            } else {
-                (fwd, false)
-            };
-            let ga = trim_alignment_ends(ga);
+        .map(
+            |RefEntry {
+                 source,
+                 accession,
+                 description,
+                 sequence: refseq,
+             }| {
+                let fwd = align_to_ref(query, refseq);
+                let rev = align_to_ref(&rc, refseq);
+                let (ga, is_reverse) = if rev.identity > fwd.identity {
+                    (rev, true)
+                } else {
+                    (fwd, false)
+                };
+                let ga = trim_alignment_ends(ga);
 
-            let mut pnca_snp_calls = Vec::new();
-            if *source == RefSource::Ncbi {
-                pnca_snp_calls.extend(call_pnca_nt_snps(nt_map, &ga));
-                pnca_snp_calls.extend(call_pnca_aa_snps(aa_map, &ga));
-                pnca_snp_calls.extend(call_pnca_indels(refseq, &ga));
-                pnca_snp_calls.extend(call_pnca_unlisted(&PNCA_H37RV, nt_map, aa_map, &ga));
-                pnca_snp_calls.sort_by_key(|c| c.ref_pos);
-            }
+                let mut pnca_snp_calls = Vec::new();
+                if *source == RefSource::Ncbi {
+                    pnca_snp_calls.extend(call_pnca_nt_snps(nt_map, &ga));
+                    pnca_snp_calls.extend(call_pnca_aa_snps(aa_map, &ga));
+                    pnca_snp_calls.extend(call_pnca_indels(refseq, &ga));
+                    pnca_snp_calls.extend(call_pnca_unlisted(&PNCA_H37RV, nt_map, aa_map, &ga));
+                    pnca_snp_calls.sort_by_key(|c| c.ref_pos);
+                }
 
-            SeqIdHit {
-                accession: accession.clone(),
-                description: description.clone(),
-                source: *source,
-                identity: ga.identity,
-                is_reverse,
-                rrl_snp_calls: vec![],
-                rrs_snp_calls: vec![],
-                rrs_snp_calls_3end: vec![],
-                rrs_mtb_snp_calls: vec![],
-                rrl_mtb_snp_calls: vec![],
-                erm41_snp_calls: vec![],
-                pnca_snp_calls,
-                rpob_snp_calls: vec![],
-                aligned_query: ga.gapped_query,
-                aligned_ref: ga.gapped_ref,
-                ref_start: ga.ref_start,
-                erm41_position_28_opt: None,
-                rrs3end_position_1248_opt: None,
-                rrs_position_403_opt: None,
-                rrl_position_2058_2059_opt: None,
-                rrl_hidden_peak_opt: None,
-            }
-        })
+                SeqIdHit {
+                    accession: accession.clone(),
+                    description: description.clone(),
+                    source: *source,
+                    identity: ga.identity,
+                    is_reverse,
+                    rrl_snp_calls: vec![],
+                    rrs_snp_calls: vec![],
+                    rrs_snp_calls_3end: vec![],
+                    rrs_mtb_snp_calls: vec![],
+                    rrl_mtb_snp_calls: vec![],
+                    erm41_snp_calls: vec![],
+                    pnca_snp_calls,
+                    rpob_snp_calls: vec![],
+                    aligned_query: ga.gapped_query,
+                    aligned_ref: ga.gapped_ref,
+                    ref_start: ga.ref_start,
+                    erm41_position_28_opt: None,
+                    rrs3end_position_1248_opt: None,
+                    rrs_position_403_opt: None,
+                    rrl_position_2058_2059_opt: None,
+                    rrl_hidden_peak_opt: None,
+                }
+            },
+        )
         .collect();
 
     // Stable, so equally good references keep the pool order (H37Rv first among NCBI ties).

@@ -9,9 +9,9 @@
 
 use super::rrs::{RrsSnpCall, is_susceptible_rrs, rrs_mixed_warning, rrs_snp_calls_for};
 use super::{
-    REF_AMPLICON_RRS3END, REF_MYCO_RRS, RRS3END_ANCHOR_L, RRS3END_ANCHOR_R, RefPool, SeqIdHit,
-    align_to_ref, find_base_between_anchors, ref_pool, reverse_complement, site_display_window,
-    trim_alignment_ends,
+    REF_AMPLICON_RRS3END, REF_MYCO_RRS, RRS3END_ANCHOR_L, RRS3END_ANCHOR_R, RefEntry, RefPool,
+    SeqIdHit, align_to_ref, find_base_between_anchors, ref_pool, reverse_complement,
+    site_display_window, trim_alignment_ends,
 };
 use crate::fl_in;
 use crate::localize::Lang;
@@ -169,40 +169,47 @@ pub fn identify_sequence_16s3end(query: &[u8]) -> Vec<SeqIdHit> {
 
     let mut hits: Vec<SeqIdHit> = RRS_REFS
         .iter()
-        .map(|(source, accession, description, refseq)| {
-            let fwd = align_to_ref(query, refseq);
-            let rev = align_to_ref(&rc, refseq);
-            let (ga, is_reverse) = if rev.identity > fwd.identity {
-                (rev, true)
-            } else {
-                (fwd, false)
-            };
-            let ga = trim_alignment_ends(ga);
-            let rrs_snp_calls_3end = rrs_snp_calls_for(accession, description, &ga);
-            SeqIdHit {
-                accession: accession.clone(),
-                description: description.clone(),
-                source: *source,
-                identity: ga.identity,
-                is_reverse,
-                rrl_snp_calls: vec![],
-                rrs_snp_calls: vec![],
-                rrs_snp_calls_3end,
-                rrs_mtb_snp_calls: vec![],
-                rrl_mtb_snp_calls: vec![],
-                erm41_snp_calls: vec![],
-                pnca_snp_calls: vec![],
-                rpob_snp_calls: vec![],
-                aligned_query: ga.gapped_query,
-                aligned_ref: ga.gapped_ref,
-                ref_start: ga.ref_start,
-                erm41_position_28_opt: None,
-                rrs3end_position_1248_opt,
-                rrs_position_403_opt: None,
-                rrl_position_2058_2059_opt: None,
-                rrl_hidden_peak_opt: None,
-            }
-        })
+        .map(
+            |RefEntry {
+                 source,
+                 accession,
+                 description,
+                 sequence: refseq,
+             }| {
+                let fwd = align_to_ref(query, refseq);
+                let rev = align_to_ref(&rc, refseq);
+                let (ga, is_reverse) = if rev.identity > fwd.identity {
+                    (rev, true)
+                } else {
+                    (fwd, false)
+                };
+                let ga = trim_alignment_ends(ga);
+                let rrs_snp_calls_3end = rrs_snp_calls_for(accession, description, &ga);
+                SeqIdHit {
+                    accession: accession.clone(),
+                    description: description.clone(),
+                    source: *source,
+                    identity: ga.identity,
+                    is_reverse,
+                    rrl_snp_calls: vec![],
+                    rrs_snp_calls: vec![],
+                    rrs_snp_calls_3end,
+                    rrs_mtb_snp_calls: vec![],
+                    rrl_mtb_snp_calls: vec![],
+                    erm41_snp_calls: vec![],
+                    pnca_snp_calls: vec![],
+                    rpob_snp_calls: vec![],
+                    aligned_query: ga.gapped_query,
+                    aligned_ref: ga.gapped_ref,
+                    ref_start: ga.ref_start,
+                    erm41_position_28_opt: None,
+                    rrs3end_position_1248_opt,
+                    rrs_position_403_opt: None,
+                    rrl_position_2058_2059_opt: None,
+                    rrl_hidden_peak_opt: None,
+                }
+            },
+        )
         .collect();
     super::sort_hits_by_identity(&mut hits);
     hits
@@ -343,8 +350,8 @@ mod tests {
     fn resistance_snps_are_called_on_the_3_end() {
         let (accession, refseq) = RRS_REFS
             .iter()
-            .find(|(_, acc, desc, _)| acc.contains(':') && desc == "Mycobacterium abscessus")
-            .map(|(_, acc, _, seq)| (acc.clone(), seq.clone()))
+            .find(|e| e.accession.contains(':') && e.description == "Mycobacterium abscessus")
+            .map(|e| (e.accession.clone(), e.sequence.clone()))
             .expect("an ntm-db M. abscessus rrs reference");
         let start = 1100.min(refseq.len());
         let wild = refseq[start..].to_vec();

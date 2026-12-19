@@ -946,8 +946,21 @@ impl RefSource {
     }
 }
 
-/// A reference pool: `(source, accession, description, sequence)` per entry.
-pub(crate) type RefPool = Vec<(RefSource, String, String, Vec<u8>)>;
+/// One reference sequence in a pool, with the source it belongs to.
+#[derive(Clone, Debug)]
+pub(crate) struct RefEntry {
+    /// Reference source the entry belongs to.
+    pub source: RefSource,
+    /// Accession as the FASTA header writes it, e.g. `NR_074334.2` or `CU458896:1462398-1463901`.
+    pub accession: String,
+    /// Genus and species, e.g. "Mycobacterium abscessus".
+    pub description: String,
+    /// The reference bases.
+    pub sequence: Vec<u8>,
+}
+
+/// A reference pool: the NCBI and GTDB entries of one target, in that order.
+pub(crate) type RefPool = Vec<RefEntry>;
 
 /// `true` if a hit description names no species: NCBI's "Genus sp." (followed by a strain in
 /// the defline) or GTDB's numbered placeholder, e.g. "Mycobacterium sp001672975".
@@ -970,11 +983,14 @@ pub(crate) fn ref_pool(ncbi: &[&str], gtdb: &[&str], keep: impl Fn(&[u8]) -> boo
     for (source, fastas) in [(RefSource::Ncbi, ncbi), (RefSource::Gtdb, gtdb)] {
         let mut entries: Vec<_> = fastas.iter().flat_map(|f| parse_multi_fasta(f)).collect();
         entries.retain(|(_, desc, seq)| !is_placeholder_species(desc) && keep(seq));
-        pool.extend(
-            dedup_substring_same_desc(entries)
-                .into_iter()
-                .map(|(acc, desc, seq)| (source, acc, desc, seq)),
-        );
+        pool.extend(dedup_substring_same_desc(entries).into_iter().map(
+            |(accession, description, sequence)| RefEntry {
+                source,
+                accession,
+                description,
+                sequence,
+            },
+        ));
     }
     pool
 }
@@ -2872,7 +2888,7 @@ mod tests {
         let pool = super::ref_pool(&[ncbi], &[gtdb], |_| true);
         let got: Vec<(super::RefSource, &str)> = pool
             .iter()
-            .map(|(s, acc, _, _)| (*s, acc.as_str()))
+            .map(|e| (e.source, e.accession.as_str()))
             .collect();
         // NC_2.1 is a substring of NC_1.1 (same source, same species) and is dropped; the GTDB
         // amplicon is a substring of both but belongs to the other source and survives.
@@ -2900,7 +2916,7 @@ mod tests {
             ">NC_1.1 Mycobacterium sp. MM-1 16S\nAACC\n>NC_2.1 Mycobacterium sphagni a\nGGTT\n";
         let gtdb = ">GCF_1.1|amp|1 Mycobacterium sp001672975 [length=4]\nCCGG\n";
         let pool = super::ref_pool(&[ncbi], &[gtdb], |_| true);
-        let got: Vec<&str> = pool.iter().map(|(_, acc, _, _)| acc.as_str()).collect();
+        let got: Vec<&str> = pool.iter().map(|e| e.accession.as_str()).collect();
         assert_eq!(got, ["NC_2.1"]);
     }
 

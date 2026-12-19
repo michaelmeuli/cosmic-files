@@ -14,8 +14,8 @@
 //! (`batch::m_intracellulare_call`).
 
 use super::{
-    GappedAlignment, REF_AMPLICON_RRS, REF_MYCO_RRS, RRS403_ANCHOR_L, RRS403_ANCHOR_R, RefPool,
-    ResistanceEvidence, SeqIdHit, align_to_ref, base_at_ref_pos, ecoli_prefix,
+    GappedAlignment, REF_AMPLICON_RRS, REF_MYCO_RRS, RRS403_ANCHOR_L, RRS403_ANCHOR_R, RefEntry,
+    RefPool, ResistanceEvidence, SeqIdHit, align_to_ref, base_at_ref_pos, ecoli_prefix,
     find_base_between_anchors, iupac_bases, mixed_resistance_warning_in, mixed_with_susceptible,
     ref_pool, reverse_complement, site_display_window, trim_alignment_ends,
 };
@@ -254,10 +254,11 @@ fn catalogue_fits(snps: &RrsSnpMap, refseq: &[u8]) -> bool {
 static RRS_SNP_REFS: LazyLock<HashSet<String>> = LazyLock::new(|| {
     RRS_REFS
         .iter()
-        .filter(|(_, accession, _, _)| accession.contains(':'))
-        .filter_map(|(_, accession, description, refseq)| {
+        .filter(|e| e.accession.contains(':'))
+        .filter_map(|e| {
+            let (accession, description) = (&e.accession, &e.description);
             let snps = RRS_RESISTANCE_SNPS.get(description.as_str())?;
-            if catalogue_fits(snps, refseq) {
+            if catalogue_fits(snps, &e.sequence) {
                 Some(accession.clone())
             } else {
                 log::warn!(
@@ -498,40 +499,47 @@ pub fn identify_sequence_16s(query: &[u8]) -> Vec<SeqIdHit> {
     let rrs_position_403_opt = RrsPosition403::from_single_read(query);
     let mut hits: Vec<SeqIdHit> = RRS_REFS
         .iter()
-        .map(|(source, accession, description, refseq)| {
-            let fwd = align_to_ref(query, refseq);
-            let rev = align_to_ref(&rc, refseq);
-            let (ga, is_reverse) = if rev.identity > fwd.identity {
-                (rev, true)
-            } else {
-                (fwd, false)
-            };
-            let ga = trim_alignment_ends(ga);
-            let rrs_snp_calls = rrs_snp_calls_for(accession, description, &ga);
-            SeqIdHit {
-                accession: accession.clone(),
-                description: description.clone(),
-                source: *source,
-                identity: ga.identity,
-                is_reverse,
-                rrl_snp_calls: vec![],
-                rrs_snp_calls,
-                rrs_snp_calls_3end: vec![],
-                rrs_mtb_snp_calls: vec![],
-                rrl_mtb_snp_calls: vec![],
-                erm41_snp_calls: vec![],
-                pnca_snp_calls: vec![],
-                rpob_snp_calls: vec![],
-                aligned_query: ga.gapped_query,
-                aligned_ref: ga.gapped_ref,
-                ref_start: ga.ref_start,
-                erm41_position_28_opt: None,
-                rrs3end_position_1248_opt: None,
-                rrs_position_403_opt,
-                rrl_position_2058_2059_opt: None,
-                rrl_hidden_peak_opt: None,
-            }
-        })
+        .map(
+            |RefEntry {
+                 source,
+                 accession,
+                 description,
+                 sequence: refseq,
+             }| {
+                let fwd = align_to_ref(query, refseq);
+                let rev = align_to_ref(&rc, refseq);
+                let (ga, is_reverse) = if rev.identity > fwd.identity {
+                    (rev, true)
+                } else {
+                    (fwd, false)
+                };
+                let ga = trim_alignment_ends(ga);
+                let rrs_snp_calls = rrs_snp_calls_for(accession, description, &ga);
+                SeqIdHit {
+                    accession: accession.clone(),
+                    description: description.clone(),
+                    source: *source,
+                    identity: ga.identity,
+                    is_reverse,
+                    rrl_snp_calls: vec![],
+                    rrs_snp_calls,
+                    rrs_snp_calls_3end: vec![],
+                    rrs_mtb_snp_calls: vec![],
+                    rrl_mtb_snp_calls: vec![],
+                    erm41_snp_calls: vec![],
+                    pnca_snp_calls: vec![],
+                    rpob_snp_calls: vec![],
+                    aligned_query: ga.gapped_query,
+                    aligned_ref: ga.gapped_ref,
+                    ref_start: ga.ref_start,
+                    erm41_position_28_opt: None,
+                    rrs3end_position_1248_opt: None,
+                    rrs_position_403_opt,
+                    rrl_position_2058_2059_opt: None,
+                    rrl_hidden_peak_opt: None,
+                }
+            },
+        )
         .collect();
     super::sort_hits_by_identity(&mut hits);
     hits
@@ -558,10 +566,11 @@ mod tests {
     #[test]
     fn chimaera_reads_get_intracellulare_catalogue_calls() {
         for acc in ["AJ548480.2", "NR_117228.1"] {
-            let (_, _, desc, read) = RRS_REFS
+            let entry = RRS_REFS
                 .iter()
-                .find(|(_, a, _, _)| a == acc)
+                .find(|e| e.accession == *acc)
                 .unwrap_or_else(|| panic!("{acc} not in the rrs pool"));
+            let (desc, read) = (&entry.description, &entry.sequence);
             let hits = identify_sequence_16s(read);
             let top = hits
                 .iter()
@@ -654,13 +663,13 @@ mod tests {
         use crate::{DESC_SUBSP_CHIMAERA, RefSource, ab1_filename::Ab1Gene, hits_from};
         let amplicon = RRS_REFS
             .iter()
-            .find(|(source, acc, desc, seq)| {
-                *source == RefSource::Gtdb
-                    && acc.starts_with("GCF_000277125.1")
-                    && desc == "Mycobacterium intracellulare"
-                    && RrsPosition403::from_single_read(seq).is_some()
+            .find(|e| {
+                e.source == RefSource::Gtdb
+                    && e.accession.starts_with("GCF_000277125.1")
+                    && e.description == "Mycobacterium intracellulare"
+                    && RrsPosition403::from_single_read(&e.sequence).is_some()
             })
-            .map(|(_, _, _, seq)| seq.to_ascii_uppercase())
+            .map(|e| e.sequence.to_ascii_uppercase())
             .expect("a GTDB M. intracellulare 16S amplicon spanning position 403");
         let (pos, is_reverse) =
             find_base_between_anchors(&amplicon, RRS403_ANCHOR_L, RRS403_ANCHOR_R).unwrap();
@@ -754,10 +763,10 @@ mod tests {
     fn mixed_basecall_is_resistant_on_both_strands() {
         let (accession, refseq) = RRS_REFS
             .iter()
-            .find(|(_, acc, desc, _)| {
-                desc == "Mycobacterium abscessus" && RRS_SNP_REFS.contains(acc)
+            .find(|e| {
+                e.description == "Mycobacterium abscessus" && RRS_SNP_REFS.contains(&e.accession)
             })
-            .map(|(_, acc, _, seq)| (acc.clone(), seq.clone()))
+            .map(|e| (e.accession.clone(), e.sequence.clone()))
             .expect("an ntm-db M. abscessus rrs reference");
         let snps = &RRS_RESISTANCE_SNPS["Mycobacterium abscessus"];
         let (&pos, (wt, alts)) = snps.iter().next().expect("a catalogue site");
@@ -837,7 +846,7 @@ mod tests {
             assert!(
                 RRS_REFS
                     .iter()
-                    .any(|(_, acc, desc, _)| desc == species && RRS_SNP_REFS.contains(acc)),
+                    .any(|e| e.description == *species && RRS_SNP_REFS.contains(&e.accession)),
                 "{species}: no reference in the catalogue's coordinate frame"
             );
         }
