@@ -14,10 +14,11 @@
 //! (`batch::m_intracellulare_call`).
 
 use super::{
-    GappedAlignment, REF_AMPLICON_RRS, REF_MYCO_RRS, RRS403_ANCHOR_L, RRS403_ANCHOR_R, RefEntry,
-    RefPool, ResistanceEvidence, SeqIdHit, align_to_ref, base_at_ref_pos, ecoli_prefix,
-    find_base_between_anchors, iupac_bases, mixed_resistance_warning_in, mixed_with_susceptible,
-    ref_pool, reverse_complement, site_display_window, trim_alignment_ends,
+    GappedAlignment, REF_AMPLICON_RRS, REF_MYCO_RRS, REF_NTMDB_RRS, RRS403_ANCHOR_L,
+    RRS403_ANCHOR_R, RefEntry, RefOrigin, RefPool, ResistanceEvidence, SeqIdHit, align_to_ref,
+    base_at_ref_pos, ecoli_prefix, find_base_between_anchors, iupac_bases,
+    mixed_resistance_warning_in, mixed_with_susceptible, ref_pool, reverse_complement,
+    site_display_window, trim_alignment_ends,
 };
 use crate::fl_in;
 use crate::localize::Lang;
@@ -234,8 +235,14 @@ static RRS_RESISTANCE_SNPS: LazyLock<BTreeMap<&'static str, RrsSnpMap>> = LazyLo
 });
 
 /// Parsed and substring-deduplicated rrs reference sequences, initialised once.
-pub(super) static RRS_REFS: LazyLock<RefPool> =
-    LazyLock::new(|| ref_pool(&[REF_MYCO_RRS], &[REF_AMPLICON_RRS], |_| true));
+pub(super) static RRS_REFS: LazyLock<RefPool> = LazyLock::new(|| {
+    ref_pool(
+        &[REF_MYCO_RRS],
+        &[REF_NTMDB_RRS],
+        &[REF_AMPLICON_RRS],
+        |_| true,
+    )
+});
 
 /// `true` when `refseq` carries every catalogue wild-type base at its position, i.e. the
 /// reference is in the catalogue's coordinate frame.
@@ -246,15 +253,15 @@ fn catalogue_fits(snps: &RrsSnpMap, refseq: &[u8]) -> bool {
             .all(|(&pos, (wt, _))| refseq.get(pos).is_some_and(|b| b.eq_ignore_ascii_case(wt)))
 }
 
-/// Accessions of the references the resistance SNPs are called on: full-gene entries
-/// (accession `acc:start-stop`, as ntm-db extracts are written) of a catalogue species whose
-/// sequence carries every catalogue wild-type base at its position. A same-species extract in
-/// another coordinate frame (e.g. a `sequences.toml` genome slice with flanking sequence) is
-/// left out with a warning instead of having positions applied to the wrong bases.
+/// Accessions of the references the resistance SNPs are called on: the ntm-db full genes
+/// ([`RefOrigin::NtmDb`]), whose coordinates the catalogue counts on, of a catalogue species
+/// whose sequence carries every catalogue wild-type base at its position. One in another
+/// coordinate frame is left out with a warning instead of having positions applied to the
+/// wrong bases.
 static RRS_SNP_REFS: LazyLock<HashSet<String>> = LazyLock::new(|| {
     RRS_REFS
         .iter()
-        .filter(|e| e.accession.contains(':'))
+        .filter(|e| e.origin == RefOrigin::NtmDb)
         .filter_map(|e| {
             let (accession, description) = (&e.accession, &e.description);
             let snps = RRS_RESISTANCE_SNPS.get(description.as_str())?;
@@ -501,7 +508,7 @@ pub fn identify_sequence_16s(query: &[u8]) -> Vec<SeqIdHit> {
         .iter()
         .map(
             |RefEntry {
-                 source,
+                 origin,
                  accession,
                  description,
                  sequence: refseq,
@@ -518,7 +525,7 @@ pub fn identify_sequence_16s(query: &[u8]) -> Vec<SeqIdHit> {
                 SeqIdHit {
                     accession: accession.clone(),
                     description: description.clone(),
-                    source: *source,
+                    source: origin.source(),
                     identity: ga.identity,
                     is_reverse,
                     rrl_snp_calls: vec![],
@@ -664,7 +671,7 @@ mod tests {
         let amplicon = RRS_REFS
             .iter()
             .find(|e| {
-                e.source == RefSource::Gtdb
+                e.source() == RefSource::Gtdb
                     && e.accession.starts_with("GCF_000277125.1")
                     && e.description == "Mycobacterium intracellulare"
                     && RrsPosition403::from_single_read(&e.sequence).is_some()

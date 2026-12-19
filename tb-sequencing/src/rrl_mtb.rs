@@ -13,8 +13,8 @@
 use super::pnca::MutationRow;
 use super::tb_data::confidence_rank;
 use super::{
-    GappedAlignment, REF_AMPLICON_RRL_MTB, REF_MYCO_RRL, REF_RRL_H37RV, RefEntry, RefPool,
-    ResistanceEvidence, SeqIdHit, align_to_ref, base_at_ref_pos, iupac_bases, listed_alt,
+    GappedAlignment, REF_AMPLICON_RRL_MTB, REF_MYCO_RRL, REF_NTMDB_RRL, REF_RRL_H37RV, RefEntry,
+    RefPool, ResistanceEvidence, SeqIdHit, align_to_ref, base_at_ref_pos, iupac_bases, listed_alt,
     mixed_resistance_warning_in, mixed_with_susceptible, parse_fasta_seq, ref_pool,
     reverse_complement, sort_hits_by_identity, trim_alignment_ends,
 };
@@ -622,8 +622,14 @@ pub fn call_rrl_mtb(query: &[u8]) -> Vec<RrlMtbSnpCall> {
 }
 
 /// NCBI 23S references plus the GTDB SP1 F / SP2 R mod amplicons.
-static RRL_MTB_REFS: LazyLock<RefPool> =
-    LazyLock::new(|| ref_pool(&[REF_MYCO_RRL], &[REF_AMPLICON_RRL_MTB], |_| true));
+static RRL_MTB_REFS: LazyLock<RefPool> = LazyLock::new(|| {
+    ref_pool(
+        &[REF_MYCO_RRL],
+        &[REF_NTMDB_RRL],
+        &[REF_AMPLICON_RRL_MTB],
+        |_| true,
+    )
+});
 
 /// Align an SP1 F / SP2 R mod read against the 23S references and return all hits sorted by
 /// identity, with the resistance calls ([`call_rrl_mtb`]) on the top hit.
@@ -633,7 +639,7 @@ pub fn identify_sequence_rrl_mtb(query: &[u8]) -> Vec<SeqIdHit> {
         .iter()
         .map(
             |RefEntry {
-                 source,
+                 origin,
                  accession,
                  description,
                  sequence: refseq,
@@ -649,7 +655,7 @@ pub fn identify_sequence_rrl_mtb(query: &[u8]) -> Vec<SeqIdHit> {
                 SeqIdHit {
                     accession: accession.clone(),
                     description: description.clone(),
-                    source: *source,
+                    source: origin.source(),
                     identity: ga.identity,
                     is_reverse,
                     rrl_snp_calls: vec![],

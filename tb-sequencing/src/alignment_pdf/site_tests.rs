@@ -372,7 +372,7 @@ fn ntm_rrl_flags_ecoli_2058() {
     // A full-length ntm-db entry, whose positions the catalogue counts on.
     let reference = &rrl::RRL_REFS
         .iter()
-        .find(|e| e.accession.contains(':') && e.description.contains("abscessus"))
+        .find(|e| e.origin == crate::RefOrigin::NtmDb && e.description.contains("abscessus"))
         .expect("ntm-db M. abscessus rrl")
         .sequence;
     let wild_type = identify_sequence_rrl_ntm(reference);

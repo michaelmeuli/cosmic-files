@@ -9,9 +9,9 @@
 
 use super::rrs::{RrsSnpCall, is_susceptible_rrs, rrs_mixed_warning, rrs_snp_calls_for};
 use super::{
-    REF_AMPLICON_RRS3END, REF_MYCO_RRS, RRS3END_ANCHOR_L, RRS3END_ANCHOR_R, RefEntry, RefPool,
-    SeqIdHit, align_to_ref, find_base_between_anchors, ref_pool, reverse_complement,
-    site_display_window, trim_alignment_ends,
+    REF_AMPLICON_RRS3END, REF_MYCO_RRS, REF_NTMDB_RRS, RRS3END_ANCHOR_L, RRS3END_ANCHOR_R,
+    RefEntry, RefPool, SeqIdHit, align_to_ref, find_base_between_anchors, ref_pool,
+    reverse_complement, site_display_window, trim_alignment_ends,
 };
 use crate::fl_in;
 use crate::localize::Lang;
@@ -93,8 +93,14 @@ impl Rrs3EndPosition1248 {
 }
 
 /// Parsed and substring-deduplicated rrs reference sequences, initialised once.
-pub(super) static RRS_REFS: LazyLock<RefPool> =
-    LazyLock::new(|| ref_pool(&[REF_MYCO_RRS], &[REF_AMPLICON_RRS3END], |_| true));
+pub(super) static RRS_REFS: LazyLock<RefPool> = LazyLock::new(|| {
+    ref_pool(
+        &[REF_MYCO_RRS],
+        &[REF_NTMDB_RRS],
+        &[REF_AMPLICON_RRS3END],
+        |_| true,
+    )
+});
 
 /// A resistance SNP call on the 16S 3' end: the same type as [`rrs`](super::rrs)'s, so tags,
 /// mixed basecalls and deletions are handled the same way.
@@ -171,7 +177,7 @@ pub fn identify_sequence_16s3end(query: &[u8]) -> Vec<SeqIdHit> {
         .iter()
         .map(
             |RefEntry {
-                 source,
+                 origin,
                  accession,
                  description,
                  sequence: refseq,
@@ -188,7 +194,7 @@ pub fn identify_sequence_16s3end(query: &[u8]) -> Vec<SeqIdHit> {
                 SeqIdHit {
                     accession: accession.clone(),
                     description: description.clone(),
-                    source: *source,
+                    source: origin.source(),
                     identity: ga.identity,
                     is_reverse,
                     rrl_snp_calls: vec![],
@@ -350,7 +356,9 @@ mod tests {
     fn resistance_snps_are_called_on_the_3_end() {
         let (accession, refseq) = RRS_REFS
             .iter()
-            .find(|e| e.accession.contains(':') && e.description == "Mycobacterium abscessus")
+            .find(|e| {
+                e.origin == crate::RefOrigin::NtmDb && e.description == "Mycobacterium abscessus"
+            })
             .map(|e| (e.accession.clone(), e.sequence.clone()))
             .expect("an ntm-db M. abscessus rrs reference");
         let start = 1100.min(refseq.len());

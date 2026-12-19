@@ -107,7 +107,7 @@ organised by mechanism rather than by species.
 |---|---|---|---|
 | NCBI bulk type-material queries | `tb-sequencing/build.rs`, `MYCO_TARGETS` | full-length genes whose species names are anchored to a type strain | coverage: a species reaches the pool only if a record exists, is annotated with the searched gene term, falls in the length window **and is marked as sequence from type material** |
 | GTDB in-silico amplicons | the `cosmic-refs` crate, `just refs amplicons` | even coverage: one representative genome per GTDB species of Mycobacteriaceae (r232, 1,801 genomes), with the laboratory's own primer pairs run on each in silico | length: the product is only the stretch between the primers, and its positions are relative to the amplicon |
-| ntm-db genes cut from annotated genomes | `tb-sequencing/build.rs`, `extract_species_gff_sequences` | the full-length entries the ntm-db SNP catalogues' positions refer to | only the species ntm-db covers |
+| ntm-db genes cut from annotated genomes | `tb-sequencing/build.rs`, `extract_species_gff_sequences`, into `res/sequences/ntmdb_*.fasta` | the full-length entries the ntm-db SNP catalogues' positions refer to | only the species ntm-db covers |
 
 One query per gene over `Mycobacteriales[Organism]`, restricted by `[Gene Name]` or `[Title]`, a
 length window and `type_material[Filter]`, is what makes the NCBI pool trustworthy as to *names*: a
@@ -122,7 +122,7 @@ only.
 
 The two sources are kept apart end to end (`RefSource`, `truncate_per_source`): each gets its own
 species call and identity, so a short amplicon can never displace the NCBI call, and where the two
-disagree both are shown ([REFERENCES.md](REFERENCES.md#1-two-sources)). That is why a gap in one
+disagree both are shown ([REFERENCES.md](REFERENCES.md#1-three-feeds-two-sources)). That is why a gap in one
 source shows up in the report instead of being silently filled by the other — and why in section 7.1
 the two sources disagreeing was the signal.
 

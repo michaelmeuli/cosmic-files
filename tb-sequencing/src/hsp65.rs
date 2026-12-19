@@ -8,15 +8,21 @@
 
 use super::reverse_complement;
 use super::{
-    REF_AMPLICON_HSP65, REF_MYCO_HSP65, RefEntry, RefPool, SeqIdHit, align_to_ref, ref_pool,
-    trim_alignment_ends,
+    REF_AMPLICON_HSP65, REF_MYCO_HSP65, REF_NTMDB_HSP65, RefEntry, RefPool, SeqIdHit, align_to_ref,
+    ref_pool, trim_alignment_ends,
 };
 use std::sync::LazyLock;
 
 /// Parsed and substring-deduplicated hsp65 reference sequences (NCBI and GTDB), initialised
 /// once.
-static HSP65_REFS: LazyLock<RefPool> =
-    LazyLock::new(|| ref_pool(&[REF_MYCO_HSP65], &[REF_AMPLICON_HSP65], |_| true));
+static HSP65_REFS: LazyLock<RefPool> = LazyLock::new(|| {
+    ref_pool(
+        &[REF_MYCO_HSP65],
+        &[REF_NTMDB_HSP65],
+        &[REF_AMPLICON_HSP65],
+        |_| true,
+    )
+});
 
 /// Trim hsp65 amplification primers from a sequencing read.
 ///
@@ -48,7 +54,7 @@ pub fn identify_sequence_hsp65(query: &[u8]) -> Vec<SeqIdHit> {
         .iter()
         .map(
             |RefEntry {
-                 source,
+                 origin,
                  accession,
                  description,
                  sequence: refseq,
@@ -64,7 +70,7 @@ pub fn identify_sequence_hsp65(query: &[u8]) -> Vec<SeqIdHit> {
                 SeqIdHit {
                     accession: accession.clone(),
                     description: description.clone(),
-                    source: *source,
+                    source: origin.source(),
                     identity: ga.identity,
                     is_reverse,
                     rrl_snp_calls: vec![],
@@ -115,7 +121,7 @@ mod tests {
         // Dedup is per source: the same sequence may be in both the NCBI and the GTDB pool.
         let unique: std::collections::HashSet<_> = HSP65_REFS
             .iter()
-            .map(|e| (e.source.label(), &e.description, &e.sequence))
+            .map(|e| (e.source().label(), &e.description, &e.sequence))
             .collect();
         assert_eq!(unique.len(), HSP65_REFS.len());
     }
@@ -168,7 +174,7 @@ mod tests {
     fn ncbi_kansasii_identified_as_kansasii() {
         let kansasii = HSP65_REFS
             .iter()
-            .find(|e| e.source == RefSource::Ncbi && e.description == "Mycobacterium kansasii")
+            .find(|e| e.source() == RefSource::Ncbi && e.description == "Mycobacterium kansasii")
             .expect("no NCBI M. kansasii hsp65 reference")
             .sequence
             .clone();
@@ -275,7 +281,7 @@ mod tests {
     fn accessions_are_kept_as_written() {
         let entry = HSP65_REFS
             .iter()
-            .find(|e| e.source == RefSource::Ncbi && e.accession.contains(".1:"))
+            .find(|e| e.source() == RefSource::Ncbi && e.accession.contains(".1:"))
             .expect("an ntm-db groEL2 extract");
         let (accession, extract) = (&entry.accession, &entry.sequence);
         let hits = identify_sequence_hsp65(extract);
@@ -297,7 +303,7 @@ mod tests {
     fn identity_ties_prefer_the_longer_reference() {
         let kansasii = HSP65_REFS
             .iter()
-            .find(|e| e.source == RefSource::Ncbi && e.description == "Mycobacterium kansasii")
+            .find(|e| e.source() == RefSource::Ncbi && e.description == "Mycobacterium kansasii")
             .expect("no NCBI M. kansasii hsp65 reference")
             .sequence
             .clone();

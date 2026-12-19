@@ -7,17 +7,32 @@ For background on the NCBI databases and type material, see [NCBI.md](NCBI.md). 
 constants that embed these files, see
 [SEQUENCING_CONSTANTS.md](SEQUENCING_CONSTANTS.md#6-embedded-reference-data).
 
-## 1. Two sources
+## 1. Three feeds, two sources
 
-Every hit is tagged with its source (`RefSource::Ncbi` or `RefSource::Gtdb`). The two sources are
-never merged. Each is deduplicated, ranked, cut to its top 10 (plus the hits the calls need,
-`truncate_per_source`) and turned into its own species
-call.
+The references come from three feeds, and every pool entry is tagged with the one it came from
+(`RefOrigin::Ncbi`, `RefOrigin::NtmDb`, `RefOrigin::Gtdb`), one file per feed and gene:
+
+| Feed | Files | What it is |
+|---|---|---|
+| `RefOrigin::Ncbi` | `res/sequences/myco_*.fasta`, the gene folders | NCBI `type_material` fetches and the `sequences.toml` records and genome slices |
+| `RefOrigin::NtmDb` | `res/sequences/ntmdb_*.fasta` | full genes cut out of the ntm-db genomes at build time |
+| `RefOrigin::Gtdb` | `res/sequences/references/` | the `cosmic-refs` in-silico amplicons of the GTDB species representatives |
+
+The analysis **reports two sources**, not three: every hit is tagged `RefSource::Ncbi` or
+`RefSource::Gtdb`, and the ntm-db entries count towards the NCBI one (`RefOrigin::source`). They
+are ordinary identification references — for hsp65 and rpoB they carry no resistance calls at
+all — so keeping them in the NCBI pool is what gives those genes their full-length references.
+The feed is tracked because its *coordinate frame* is: the ntm-db `variants.csv` catalogues
+number their positions in those full genes, so only `RefOrigin::NtmDb` entries carry the rrl, rrs
+and 16S 3'-end resistance calls (`rrl.rs`, `rrs.rs::RRS_SNP_REFS`).
+
+The two sources are never merged. Each is deduplicated, ranked, cut to its top 10 (plus the hits
+the calls need, `truncate_per_source`) and turned into its own species call.
 
 | | NCBI | GTDB |
 |---|---|---|
-| Content | Gene sequences from NCBI records and ntm-db genomes | In-silico PCR amplicons of GTDB species-representative genomes |
-| Files | `res/sequences/myco_*.fasta`, `erm41/`, `pnca/`, `rpob/`, `rrs/`, `rrl/`, `hsp65/` | `res/sequences/references/` |
+| Content | Gene sequences from NCBI records and ntm-db genomes (the first two feeds) | In-silico PCR amplicons of GTDB species-representative genomes |
+| Files | `res/sequences/myco_*.fasta`, `ntmdb_*.fasta`, `erm41/`, `pnca/`, `rpob/`, `rrs/`, `rrl/`, `hsp65/` | `res/sequences/references/` |
 | In git | yes (committed; `tb-sequencing/build.rs` downloads a file only when it is missing or empty) | yes (committed) |
 | Updated by | `tb-sequencing/build.rs` | the `cosmic-refs` crate (`just refs`), run by hand |
 | Length | Mostly longer, partly full genes | Short, only the region between the primers |
@@ -26,8 +41,9 @@ call.
 
 ### Why both are needed
 
-- **Resistance calls need NCBI.** Catalogue positions refer to full-length ntm-db sequences
-  (their accession contains `:`). GTDB amplicons are too short and numbered differently.
+- **Resistance calls need the ntm-db feed.** Catalogue positions are coordinates in its
+  full-length sequences (`RefOrigin::NtmDb`). GTDB amplicons are too short and numbered
+  differently.
 - **Some species have few NCBI references.** For *M. persicum*, *M. pseudokansasii*,
   *M. ostraviense*, *M. innocens* and *M. attenuatum*, neither the NCBI type-material queries nor
   ntm-db has references. Their full-length hsp65, rrl and rrs (and those of *M. kansasii* and
@@ -42,22 +58,23 @@ call.
 
 | Target | NCBI | GTDB amplicon files |
 |---|---|---|
-| 16S (5′ part) | `myco_rrs.fasta` | `16S_IMMF_IMMR2`, `16S_Mbak283f_Mbak259r`, `16S_Mbak283f_Mbak264r` |
-| 16S 3′ end | `myco_rrs.fasta` | `16S_Bact1098s_Bact1525a` |
-| rrs, Mtb complex (#289/#261) | `myco_rrs.fasta`; calls on the H37Rv rrs reference (`rrs/`) | `rrs_289_261` |
-| rrl (23S), NTM | `myco_rrl.fasta` | `23S_MCLR19F_MCLR21R` |
-| rrl, Mtb complex (SP1/SP2) | `myco_rrl.fasta`; calls on the H37Rv rrl reference (`rrl/`) | `23S_SP1F_SP2Rmod` |
-| rpoB, NTM region | `myco_rpob.fasta` (entries ≥ 400 bp) | `rpoB_2573f_3337r` (entries ≥ 400 bp) |
+| 16S (5′ part) | `myco_rrs.fasta` + `ntmdb_rrs.fasta` | `16S_IMMF_IMMR2`, `16S_Mbak283f_Mbak259r`, `16S_Mbak283f_Mbak264r` |
+| 16S 3′ end | `myco_rrs.fasta` + `ntmdb_rrs.fasta` | `16S_Bact1098s_Bact1525a` |
+| rrs, Mtb complex (#289/#261) | `myco_rrs.fasta` + `ntmdb_rrs.fasta`; calls on the H37Rv rrs reference (`rrs/`) | `rrs_289_261` |
+| rrl (23S), NTM | `myco_rrl.fasta` + `ntmdb_rrl.fasta` | `23S_MCLR19F_MCLR21R` |
+| rrl, Mtb complex (SP1/SP2) | `myco_rrl.fasta` + `ntmdb_rrl.fasta`; calls on the H37Rv rrl reference (`rrl/`) | `23S_SP1F_SP2Rmod` |
+| rpoB, NTM region | `myco_rpob.fasta` + `ntmdb_rpob.fasta` (entries ≥ 400 bp) | `rpoB_2573f_3337r` (entries ≥ 400 bp) |
 | rpoB, Mtb RRDR | none; calls on the H37Rv rpoB CDS (`rpob/`) | `rpoB_TR1_TR2b` |
 | rpoB, Mtb 5′ region | none; calls on the H37Rv rpoB CDS | `rpoB_Tb176f_Tb176r` |
 | rpoB, Mtb Xpert region | none; calls on the H37Rv rpoB CDS | `rpoB_Xpert_F1_R`, `_F2_R`, `_F2_R2` |
-| hsp65 | `myco_hsp65.fasta` (type material + ntm-db groEL2) | `hsp65_TB11_TB12`, `hsp65_TB11_TB12w` |
+| hsp65 | `myco_hsp65.fasta` + `ntmdb_hsp65.fasta` (type material + ntm-db groEL2) | `hsp65_TB11_TB12`, `hsp65_TB11_TB12w` |
 | erm(41) | three subspecies references (*abscessus*, *bolletii*, *massiliense*) | none; the GTDB call repeats the NCBI call from the same three references |
 | pncA | H37Rv, *M. bovis*, *M. canettii* (CDS + 50 bp promoter, ≥ 500 bp) | `pncA_Ber`, *M. tuberculosis* complex entries only (species call; no resistance calls) |
 
 `references/` holds many more amplicon files than these (embB, gyrA, katG, …). Only the files
 named in a `REF_AMPLICON_*` constant in [lib.rs](../tb-sequencing/src/lib.rs) are used.
-`myco_erm41.fasta` is generated but not used, and neither are the erm41 amplicon files
+`myco_erm41.fasta` and `ntmdb_erm41.fasta` are generated but not used, and neither are the erm41
+amplicon files
 (`erm41_f_r`, `erm41_f2_r2`, `erm41prom_for_rev`).
 
 ### Filters applied when a pool is built
@@ -67,13 +84,15 @@ named in a `REF_AMPLICON_*` constant in [lib.rs](../tb-sequencing/src/lib.rs) ar
 - **Placeholder species are left out** of both sources: GTDB `sp<digits>` names and NCBI
   "Genus sp." records (`is_placeholder_species`).
 - **Duplicates are removed per source**: a reference that is a substring of another with the
-  same species name is dropped (`dedup_substring_same_desc`). An entry is never dropped because
-  of an entry in the other source.
+  same species name is dropped (`dedup_substring_same_desc`). The NCBI and ntm-db feeds are
+  deduplicated as one list, since they are one source; an entry is never dropped because of an
+  entry in the other source.
 - **Length limits** apply to the NCBI rpoB NTM pool (≥ 400 bp) and to pncA (≥ 500 bp).
 
 ## 3. How the NCBI references are built
 
-[tb-sequencing/build.rs](../tb-sequencing/build.rs) assembles `myco_*.fasta` in three steps:
+[tb-sequencing/build.rs](../tb-sequencing/build.rs) assembles the first two feeds in three steps.
+Steps 1 and 2 write `myco_*.fasta` and the gene folders, step 3 the `ntmdb_*.fasta`:
 
 1. **Bulk queries** per gene over `Mycobacteriales[Organism]`. The rpoB, hsp65, 16S and 23S
    queries are limited to type material and by sequence length.
@@ -85,8 +104,8 @@ named in a `REF_AMPLICON_*` constant in [lib.rs](../tb-sequencing/src/lib.rs) ar
    the *Nocardia canadensis* (WB46) and *N. asteroides* (NBRC 15531) type strains to
    `myco_rrs.fasta`: they sit in genome records too long for the bulk query.
 3. **ntm-db genomes**: genes are cut out of the genomes in the `res/sequences/ntm-db` git
-   submodule, using their GFF annotation, and appended to the pooled files. For hsp65, groEL1 is
-   left out (`is_hsp65_paralog2`).
+   submodule, using their GFF annotation, and written to `ntmdb_<gene>.fasta`, one file per gene
+   (`extract_species_gff_sequences`). For hsp65, groEL1 is left out (`is_hsp65_paralog2`).
 
 The queries and the pitfalls are described in detail in [NCBI.md](NCBI.md#4-how-the-ncbi-references-are-fetched).
 Things to know:
@@ -100,8 +119,8 @@ Things to know:
   re-analyses cached AB1 files (see [CACHE.md](CACHE.md)).
 - A bulk batch that fails or returns no FASTA is retried, then stops the build, so no partial
   file is written. A failed single entry from `sequences.toml` only prints a warning.
-- The build fails if `myco_rrl.fasta` or `myco_rrs.fasta` lacks an ntm-db entry for
-  *M. abscessus*, *M. avium* or *M. intracellulare*.
+- The build fails if `ntmdb_rrl.fasta` or `ntmdb_rrs.fasta` lacks an entry for *M. abscessus*,
+  *M. avium* or *M. intracellulare* (`check_ntmdb_integrity`).
 - **CI never downloads.** With `CI` set (as on GitHub Actions) and without `REFETCH_SEQUENCES`,
   a fetch step that would download a missing file panics instead (`guard_ncbi_fetch`): there the
   committed files *are* the reference set, so a missing one means a broken checkout, and a
@@ -115,10 +134,10 @@ Three checks, all run by `cargo test`:
 |---|---|---|
 | `references_lock_is_current` | SHA-256 and entry count of every embedded reference file against `res/sequences/references.lock` | `just references-lock` |
 | `golden_calls_are_current` | the calls for a fixed set of reads against `tb-sequencing/src/testdata/golden_calls.txt` | `just golden-calls` |
-| `check_rrl_integrity` / `check_rrs_integrity` (in `tb-sequencing/build.rs`) | that the SNP catalogues' species have a full-length reference | — (fix the references) |
+| `check_ntmdb_integrity` (in `tb-sequencing/build.rs`) | that the SNP catalogues' species have a full-length ntm-db reference | — (fix the references) |
 
 - **The lock** ([`references_lock`](../tb-sequencing/build.rs)) covers every file the analysis embeds: the
-  pooled `myco_*.fasta`, the gene folders, the `cosmic-refs` bundle (without `primers.tsv` and
+  pooled `myco_*.fasta`, the `ntmdb_*.fasta`, the gene folders, the `cosmic-refs` bundle (without `primers.tsv` and
   `MANIFEST.txt`, which the analysis does not read), the ntm-db `variants.csv` files and
   `tbprofiler/mutations.csv`. Whatever changes a reference — a `cosmic-refs export`, a refetch, an
   ntm-db submodule bump, a file silently restored by a fetch step — shows up as one readable

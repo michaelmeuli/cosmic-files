@@ -39,8 +39,8 @@ When you change a value, also update [SEQUENCING_CONSTANTS.md](SEQUENCING_CONSTA
 
 1. Make sure `NCBI_API_KEY` is set and the ntm-db submodule is checked out.
 2. Run `just refetch-sequences` (a build with `REFETCH_SEQUENCES=1`): it deletes every
-   `res/sequences/myco_*.fasta` and `sequences.toml` `[[genome]]` output, downloads them again
-   and re-adds the `[[append]]` and ntm-db entries. To refresh a single file, delete it and
+   `res/sequences/myco_*.fasta`, every `ntmdb_*.fasta` and every `sequences.toml` `[[genome]]`
+   output, downloads them again and re-adds the `[[append]]` and ntm-db entries. To refresh a single file, delete it and
    rebuild instead; files are otherwise downloaded only when missing or empty.
 3. Read the warnings. A failed bulk download stops the build (`git restore res/sequences`
    recovers); a failed single entry from `sequences.toml` only prints a

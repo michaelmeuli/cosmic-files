@@ -1168,10 +1168,10 @@ fn call_pnca_indels(reference: &[u8], ga: &GappedAlignment) -> Vec<PncaSnpCall> 
 /// pncA-Ber amplicons. The other entries of that file (off-target products of other genera) are
 /// left out: the assay and its catalogue apply to the complex only.
 static PNCA_REFS: LazyLock<RefPool> = LazyLock::new(|| {
-    let mut pool = ref_pool(&[REF_PNCA], &[REF_AMPLICON_PNCA], |seq| {
+    let mut pool = ref_pool(&[REF_PNCA], &[], &[REF_AMPLICON_PNCA], |seq| {
         seq.len() >= super::MIN_PNCA_REF_LEN
     });
-    pool.retain(|e| e.source == RefSource::Ncbi || is_mtbc(&e.description));
+    pool.retain(|e| e.source() == RefSource::Ncbi || is_mtbc(&e.description));
     pool
 });
 
@@ -1197,7 +1197,7 @@ pub fn identify_sequence_pnca(query: &[u8]) -> Vec<SeqIdHit> {
         .iter()
         .map(
             |RefEntry {
-                 source,
+                 origin,
                  accession,
                  description,
                  sequence: refseq,
@@ -1212,7 +1212,7 @@ pub fn identify_sequence_pnca(query: &[u8]) -> Vec<SeqIdHit> {
                 let ga = trim_alignment_ends(ga);
 
                 let mut pnca_snp_calls = Vec::new();
-                if *source == RefSource::Ncbi {
+                if origin.source() == RefSource::Ncbi {
                     pnca_snp_calls.extend(call_pnca_nt_snps(nt_map, &ga));
                     pnca_snp_calls.extend(call_pnca_aa_snps(aa_map, &ga));
                     pnca_snp_calls.extend(call_pnca_indels(refseq, &ga));
@@ -1223,7 +1223,7 @@ pub fn identify_sequence_pnca(query: &[u8]) -> Vec<SeqIdHit> {
                 SeqIdHit {
                     accession: accession.clone(),
                     description: description.clone(),
-                    source: *source,
+                    source: origin.source(),
                     identity: ga.identity,
                     is_reverse,
                     rrl_snp_calls: vec![],

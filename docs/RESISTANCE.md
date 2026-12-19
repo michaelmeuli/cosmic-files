@@ -17,8 +17,9 @@ susceptible verdict.
 - **Catalogue calls** read every catalogued position through the alignment (`base_at_ref_pos`).
   A position outside the aligned region, or on a gap, gives no call.
 
-The rrl, rrs and 16S 3′-end catalogue calls are made only on ntm-db full-gene references
-(accession contains `:`), whose coordinates the catalogue uses. The Mtb modules (rrs Mtb,
+The rrl, rrs and 16S 3′-end catalogue calls are made only on the ntm-db full-gene references
+(`RefOrigin::NtmDb`, the `res/sequences/ntmdb_*.fasta` feed), whose coordinates the catalogue
+uses. The Mtb modules (rrs Mtb,
 rrl Mtb, rpoB, pncA) align the read to an H37Rv reference and use its numbering.
 
 ## 2. Per gene
