@@ -201,6 +201,8 @@ In each the 16S read cannot separate the members, and the laboratory's name come
 app does not run. A read of the refining gene — NTM rpoB or hsp65 — resolves them, and the pipeline
 already uses it when it is there; these samples were sequenced for 16S only.
 
+The 21 `mismatch` samples are listed one by one, with their lab numbers, in section 7.9.
+
 Counting those samples as concordant is a statement about the scope of the method, not about its
 accuracy. The honest reading of the table is row by row.
 
@@ -383,35 +385,102 @@ silencing it would have silenced eleven *M. marinum* identifications the laborat
 
 ### 7.9 What no reference change explains
 
-The 21 contradictions that remain are single samples, almost all between distant species
-(*M. tuberculosis* against *M. avium*, *M. abscessus* against *M. kansasii*). No reference or ranking
-change explains a gap that wide: a read and a laboratory result that far apart point to a mix-up, a
-contamination or a transcription error on either side, and each needs the sample's history. They stay
-in the report, listed by `KEIM` → app identification, for review with the laboratory. Three groups are
-worth naming:
+Twenty-one samples are left where the two sides name organisms that share no taxon and no reference
+or ranking change closes the gap. Almost all are between distant species (*M. tuberculosis* against
+*M. avium*, *M. abscessus* against *M. kansasii*): a read and a laboratory result that far apart
+point to a mix-up, a contamination or a transcription error on either side, and each needs the
+sample's history. They stay in the report, listed by `KEIM` → app identification, for review with
+the laboratory.
 
-- **A run of 2026 lab numbers** (…567, …572, …575, …579, …587) where both sides see the same organisms
-  attached to neighbouring numbers: in each the app's call is the laboratory's call for an *adjacent*
-  sequenced number. The hit lists are unambiguous (…572 *M. fortuitum* 98.98 %, the next species
-  0.45 % behind; …575 and …579 *M. avium* 99.00 % with no *M. intracellulare* in the top eight), so
-  this looks like an off-by-one on a plate rather than a sequence being misread. It needs the
-  laboratory's plate sheet, not a code change.
-- **Two *M. jacuzzii* samples read *M. wolinskyi***, and single samples where the two names are in one
-  complex (septicum/neoaurum-bacteremicum, chelonae/abscessus-massiliense). These are the expected
-  residue of naming a complex member from one gene.
-- ***M. syngnathidarum*** and ***M. jacuzzii*** have no NCBI subgenus at all (taxids 1908205 and
-  344984 sit directly under the genus), so like *M. farcinogenes* they share no taxon with a
-  *M. fortuitum* complex 16S call. Whether the curated part of the table should place them is a
-  laboratory decision.
+The whole list, from the version 79 run (the `mismatch` rows of `lab_comparison.tsv`):
 
-One sample shows a limit of the reference pool rather than of the rules. `2023500014` has seven *rrs*
-reads of which six are poor; the seventh leaves 134 usable bases. Every separate NCBI 16S record stops
-inside such a read and is dropped by the covering rule, so the only NCBI reference that spans it is a
-*M. marinum* genome region at 98.50 %, where GTDB's amplicons, which do span the read, put *M. avium*
-(the laboratory's answer) first at 98.51 % with five other species one mismatch behind. A 134 bp 16S
-read should not yield a species call at all, and under the floor of section 7.8 it does not.
-`just lab-id-hits` prints each hit's reference span and whether the call rests on it, so cases of this
-shape are visible at a glance.
+| `TNR` | Laboratory (`KEIM`) | App identification | Called from | Reads |
+|---|---|---|---|---:|
+| 2023333227 | *M. tuberculosis* | *M. abscessus* subsp. *abscessus* | erm(41), rpoB | 12 (10 with no call) |
+| 2023336023 | *M. jacuzzii* | *M. wolinskyi* | 16S | 4 |
+| 2023337570 | *M. tuberculosis* | *M. chelonae/abscessus* complex | 16S, direct detection | 1 |
+| 2023339046 | *M. bacteremicum/neoaurum* | *M. septicum* | 16S, rpoB | 4 |
+| 2023339611 | *M. tuberculosis* complex | *M. chubuense* | 16S, direct detection | 1 |
+| 2023500011 | *M. monacense* | *M. chelonae/abscessus* complex | 16S | 1 |
+| 2023500181 | *M. jacuzzii* | *M. wolinskyi* | 16S | 1 |
+| 2023500360 | *M. tuberculosis* | *M. colombiense* | 16S, hsp65, rpoB | 3 |
+| 2023500377 | *M. fortuitum* complex | *M. farcinogenes* | 16S, rpoB | 3 (1 with no call) |
+| 2023500408 | *M. fortuitum* complex | *M. syngnathidarum* | 16S | 1 |
+| 2024336004 | *M. fortuitum* | *M. intracellulare* subsp. *chimaera* | 16S | 1 |
+| 2025500165 | *M. gordonae* | *M. avium* | rrl | 1 |
+| 2026333589 | *M. tuberculosis* subsp. *bovis* (BCG) | *M. chelonae/abscessus* complex | 16S | 1 |
+| 2026336222 | *M. tuberculosis* | *M. avium* | 16S | 1 |
+| 2026339199 | *M. abscessus* subsp. *abscessus* | MAC (culture), *M. chelonae/abscessus* complex (direct) | 16S | 2 |
+| 2026500314 | *M. abscessus* subsp. *massiliense* | *M. chelonae* | 16S, rpoB | 4 (2 with no call) |
+| 2026500567 | *M. colombiense* | *M. fortuitum* | 16S | 1 |
+| 2026500572 | *M. intracellulare* subsp. *intracellulare* | *M. fortuitum* | 16S | 1 |
+| 2026500575 | *M. fortuitum* | *M. avium* | 16S | 1 |
+| 2026500579 | *M. intracellulare* subsp. *intracellulare* | *M. avium* | 16S | 1 |
+| 2026500587 | *M. abscessus* subsp. *abscessus* | *M. kansasii* | hsp65 | 1 |
+
+Fourteen of the twenty-one rest on a **single read** and sixteen on a single gene, so for most of
+them one repeat sequencing settles the question. That is the practical reading of the table: a
+worklist, not a list of defects in the method. Four groups are worth naming.
+
+**A run of 2026 lab numbers.** In five neighbouring numbers both sides see the same organisms
+attached to different numbers: the app's call for each is the laboratory's call for an *adjacent
+sequenced* number.
+
+| `TNR` | Laboratory | App | The app's name is the laboratory's name for |
+|---|---|---|---|
+| 2026500567 | *M. colombiense* | *M. fortuitum* | 2026500569 (*M. fortuitum* complex), the next sequenced number |
+| 2026500572 | *M. intracellulare* | *M. fortuitum* | 2026500569 before it and 2026500575 after it |
+| 2026500575 | *M. fortuitum* | *M. avium* | 2026500578 (*M. avium*), the next sequenced number |
+| 2026500579 | *M. intracellulare* | *M. avium* | 2026500578 (*M. avium*), the number before it |
+| 2026500587 | *M. abscessus* subsp. *abscessus* | *M. kansasii* | 2026500585 (*M. kansasii*), the number before it |
+
+The hit lists are unambiguous — …572 *M. fortuitum* 98.98 %, the next species 0.45 % behind; …575
+and …579 *M. avium* 99.00 % with no *M. intracellulare* in the top eight — so this is not a sequence
+being misread. The displacement does not run in one direction, which is what a transposition on a
+plate looks like rather than a systematic offset. It needs the laboratory's plate sheet, not a code
+change.
+
+**The laboratory reports the *M. tuberculosis* complex and the app an NTM.** Six samples, and the
+ones that cannot be a naming or a ranking question: no part of the reference pool places an MTBC
+sequence near any of these species.
+
+- **2023500360** is the strongest of the twenty-one. Three independent genes of the same culture —
+  16S, hsp65 and rpoB — all name *M. colombiense* against a laboratory *M. tuberculosis*. Three
+  genes do not agree on a wrong answer.
+- **2023333227** has an **erm(41)** read. erm(41) exists in the *M. abscessus* complex and not in
+  the *M. tuberculosis* complex, so a true MTBC sample cannot produce that read at all; its rpoB
+  read agrees with it. Ten of its twelve reads give no call, so the sample has little else to go on.
+- **2026333589** (BCG), **2026336222**, **2023339611** and **2023337570** each rest on one 16S read,
+  two of them from a direct-detection unit with no culture reads beside it
+  ([REPORTS.md](REPORTS.md#7-sample-summary)). A repeat is the cheapest next step.
+
+**Two names in one complex, or one genus apart.** The expected residue of naming a complex member
+from a single gene:
+
+- **2023500181** and **2023336023**: laboratory *M. jacuzzii*, app *M. wolinskyi*, twice.
+- **2023339046**: *M. bacteremicum/neoaurum* against *M. septicum*.
+- **2026500314**: *M. abscessus* subsp. *massiliense* against *M. chelonae*, neighbouring species of
+  the chelonae-abscessus complex, called here from 16S and rpoB together.
+- **2026339199** is the only one of the twenty-one whose own two units also disagree: the culture
+  reads give MAC, the direct detection the *M. chelonae/abscessus* complex, and the sample carries
+  the flag that says so. Neither is the laboratory's *M. abscessus*.
+
+**Species the taxonomy does not place.** *M. syngnathidarum* and *M. jacuzzii* have no NCBI subgenus
+at all (taxids 1908205 and 344984 sit directly under the genus), so like *M. farcinogenes* they
+share no taxon with a *M. fortuitum* complex 16S call — which is why 2023500377 and 2023500408 count
+as contradictions rather than as a less specific answer. Whether the curated part of the table
+should place them is a laboratory decision, within the limits of section 5.2.
+
+**A sample that now makes no call.** `2023500014` (laboratory *M. avium*) used to contradict the
+laboratory and is now `app_no_call`. All seven of its reads are *rrs* #289/#261, the
+*M. tuberculosis* complex resistance assay, which names no species at all since section 7.8; six of the
+seven are poor reads in any case, and the seventh leaves 134 usable bases. Before that rule it did
+produce a species, and the way it did shows a limit of the reference pool rather than of the rules:
+every separate NCBI 16S record stops inside such a short read and is dropped by the covering rule,
+so the only NCBI reference spanning it was a *M. marinum* genome region at 98.50 %, where GTDB's
+amplicons, which do span the read, put *M. avium* (the laboratory's answer) first at 98.51 % with
+five other species one mismatch behind. `just lab-id-hits` prints each hit's reference span and
+whether the call rests on it, so cases of this shape are visible at a glance.
 
 ## 8. Limits of the comparison
 
