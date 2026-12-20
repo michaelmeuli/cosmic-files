@@ -282,10 +282,13 @@ re-adopt the farcinogenes–senegalense clade is a question for the laboratory, 
 decide from the reads.
 
 The counter-example is *'M. jacuzzii'* (taxid 344984), reported as *M. wolinskyi* in two samples
-(section 7.9). It is in neither source either, and the reason is the name: it was never validly
-published, so there is no type strain, no type-material record and no genome. The only candidate is
-`DQ137412.1`, a 1,388 bp 16S of the outbreak isolate the name comes from (Sheba Medical Center, 2005,
-unpublished). It was tried as an `[[append]]` row and not kept:
+(section 7.9). It is in neither source either, and the reason is the name. It was proposed for an
+outbreak of wound infections after breast implants at the Sheba Medical Center in 2003, whose
+isolates resembled *M. wolinskyi* biochemically but differed in 16S, hsp65, rpoB, sodA and recA
+(Rahav et al. 2006, [doi:10.1086/507535](https://doi.org/10.1086/507535)). The name was never
+validly published ([LPSN](https://lpsn.dsmz.de/species/mycobacterium-jacuzzii)), so there is no
+type strain, no type-material record and no genome. The only candidate is `DQ137412.1`, the
+outbreak isolate's 1,388 bp 16S. It was tried as an `[[append]]` row and not kept:
 
 | `TNR` | Laboratory | Without the record | With it (*'M. jacuzzii'* vs *M. wolinskyi*) |
 |---|---|---|---|
@@ -303,10 +306,25 @@ from; a deposited genome could go into `cosmic-refs/data/extra_genomes.tsv`, and
 (rpoB or hsp65, both of which the outbreak isolate has records for: `DQ137416`, `DQ137415`) is the
 better place to separate the two if the laboratory sequences one.
 
-For 2023336023 the institute's own immense pipeline also names *M. wolinskyi*. That contradiction is
-therefore between the strain collection's `KEIM` and the laboratory's pipeline as much as between
-the collection and the app: the app agrees with the pipeline, and the collection's name is the one
-without a sequence behind it.
+Whole-genome sequencing would not confirm the name either. The laboratory does not sequence NTM
+genomes routinely, but if it did, the institute's NGS pipeline
+[IMMense](https://gitlab.uzh.ch/appliedmicrobiologyresearch/immense) would name the species in four
+steps, none of which can return *'M. jacuzzii'*:
+
+| Step | Database (`conf/profiles/imm.config`) | Why not *'M. jacuzzii'* | What it reports instead |
+|---|---|---|---|
+| GTDB-Tk `classify_wf` | GTDB release 226 | GTDB species are genome clusters; the name has no genome | *M. wolinskyi* if the assembly is within 95 % ANI of the type-strain representative `GCF_002101965.1`, else the genus only |
+| 16S blastn | NCBI `16S_ribosomal_RNA`, 2026-01-23 | No RefSeq 16S record (BioProject PRJNA33175 has none; it has two of *M. wolinskyi*) | One type-strain record, kept by `-max_target_seqs 1`, which is not guaranteed to be the best hit |
+| rMLST | PubMLST rMLST, 2022-05-27 | Profiles come from genomes | The species of the nearest ribosomal sequence type |
+| MetaPhlAn 4 | `mpa_vJun23_CHOCOPhlAnSGB_202307` | Genome bins come from genomes | The nearest genome bin, or none |
+
+So IMMense would report *M. wolinskyi* or the genus alone, whatever the organism is. Which one
+depends on the genome-wide ANI to the *M. wolinskyi* type strain, which nobody has measured, and the
+16S reads cannot predict it: 99.09 % and 98.98 % both lie above the 98.65 % that corresponds to the
+95 % ANI species boundary (Kim et al. 2014,
+[doi:10.1099/ijs.0.059774-0](https://doi.org/10.1099/ijs.0.059774-0)). The app and IMMense are in
+the same position for the same reason: neither has a reference of the name. The paper's subsection
+"A name that no genome-based method can return" gives the full argument and references.
 
 ### 7.3 A partial reference outscoring a full-length one
 
