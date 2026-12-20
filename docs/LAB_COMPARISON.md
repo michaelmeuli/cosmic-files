@@ -281,6 +281,28 @@ the export itself calls the M. fortuitum group. Whether the curated part of the 
 re-adopt the farcinogenes–senegalense clade is a question for the laboratory, not something to
 decide from the reads.
 
+The counter-example is *'M. jacuzzii'* (taxid 344984), reported as *M. wolinskyi* in two samples
+(section 7.9). It is in neither source either, and the reason is the name: it was never validly
+published, so there is no type strain, no type-material record and no genome. The only candidate is
+`DQ137412.1`, a 1,388 bp 16S of the outbreak isolate the name comes from (Sheba Medical Center, 2005,
+unpublished). It was tried as an `[[append]]` row and not kept:
+
+| `TNR` | Laboratory | Without the record | With it (*'M. jacuzzii'* vs *M. wolinskyi*) |
+|---|---|---|---|
+| 2023336023 (4 reads) | *M. jacuzzii* | *M. wolinskyi* | *M. jacuzzii*, 99.09 % vs 98.98 % |
+| 2023500181 | *M. jacuzzii* | *M. wolinskyi* | *M. jacuzzii*, 99.10 % vs 98.99 % |
+| 2026500043 | *M. wolinskyi* | *M. wolinskyi* | *M. jacuzzii*, 99.21 % vs 99.09 % |
+| 2024500382 | *M. wolinskyi* | *M. wolinskyi* | *M. wolinskyi*, unchanged |
+
+Every call turns on one base in about 880, with eight or more mismatches against the winner. A
+Mbak14 read cannot separate the two, and the record only decides which way a read tips: it fixed
+the two *M. jacuzzii* samples and broke a confirmed *M. wolinskyi* one. That new contradiction would
+have been a full `mismatch`, not a less specific answer, because *'M. jacuzzii'* has no NCBI subgenus
+and shares no taxon with *M. wolinskyi*. GTDB cannot help, since it has nothing to cut an amplicon
+from; a deposited genome could go into `cosmic-refs/data/extra_genomes.tsv`, and a refining gene
+(rpoB or hsp65, both of which the outbreak isolate has records for: `DQ137416`, `DQ137415`) is the
+better place to separate the two if the laboratory sequences one.
+
 ### 7.3 A partial reference outscoring a full-length one
 
 Two *M. septicum* samples were reported as *M. nivoides*, 16S **and** rpoB agreeing on it — a result
@@ -466,7 +488,9 @@ sequence near any of these species.
 **Two names in one complex, or one genus apart.** The expected residue of naming a complex member
 from a single gene:
 
-- **2023500181** and **2023336023**: laboratory *M. jacuzzii*, app *M. wolinskyi*, twice.
+- **2023500181** and **2023336023**: laboratory *M. jacuzzii*, app *M. wolinskyi*, twice. 16S
+  separates the two by one base, so adding the *M. jacuzzii* record moves as many correct calls as
+  wrong ones (section 7.2).
 - **2023339046**: *M. bacteremicum/neoaurum* against *M. septicum*.
 - **2026500314**: *M. abscessus* subsp. *massiliense* against *M. chelonae*, neighbouring species of
   the chelonae-abscessus complex, called here from 16S and rpoB together.
