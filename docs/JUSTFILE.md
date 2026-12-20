@@ -1,0 +1,161 @@
+# The justfile and the tests
+
+What each recipe in the [`justfile`](../justfile) does, and which tests exist across the
+workspace and how to run them. For how the sequencing tests are written and what they cover in
+detail, see [SEQUENCING_TESTING.md](SEQUENCING_TESTING.md).
+
+Install [`just`](https://github.com/casey/just) (`cargo install just`, `winget install
+Casey.Just`) and run `just --list` for the recipes with their one-line comments. On Windows,
+recipes run under PowerShell (`set windows-shell` at the top of the justfile); the recipes marked
+*Unix* below use shell syntax PowerShell does not have.
+
+Every build and test needs `NCBI_API_KEY` set and the ntm-db submodule checked out
+(`git submodule update --init`); see [SEQUENCING_TESTING.md](SEQUENCING_TESTING.md#1-prerequisites).
+
+## 1. Recipes
+
+Arguments after the recipe name (`*args`) are passed on to cargo, e.g.
+`just test -- pnca` or `just build-debug --features wgpu`.
+
+### Build and run
+
+| Recipe | Does | Notes |
+|---|---|---|
+| `just` / `just build-release` | `cargo build --release` of the app, the applet and the thumbnailer | Default recipe |
+| `just build-debug` | The same with the debug profile | |
+| `just build-vendored` | Release build from `vendor.tar`, offline | Needs `just vendor` first; *Unix* |
+| `just run` | Release build, then runs `tb-explorer` with `RUST_LOG=cosmic_files=debug` and full backtraces | *Unix*; on Windows set `$env:RUST_LOG` and run `target\release\tb-explorer.exe` ([LOGGING.md](LOGGING.md)) |
+| `just dev` | `cargo fmt`, then `just run` | *Unix* |
+| `just clean` | `cargo clean` | |
+
+### Lint and format
+
+| Recipe | Does |
+|---|---|
+| `just check` | `cargo clippy -p cosmic-files -p tb-sequencing --all-features` with `clippy::pedantic` warnings |
+| `just check-json` | The same with `--message-format=json` (for editors) |
+| `cargo fmt` | Formatting (no recipe; `just dev` runs it) |
+
+CI does not run clippy or `cargo fmt --check` for the app and `tb-sequencing`, so run them before
+committing. `cosmic-refs` is linted in CI with `-D warnings`.
+
+### Tests
+
+| Recipe | Runs |
+|---|---|
+| `just test` | `cargo test -p cosmic-files -p tb-sequencing`: every non-ignored test of the app and the analysis crate |
+| `just golden-calls` | Rewrites `tb-sequencing/src/testdata/golden_calls.txt` (`UPDATE_GOLDEN_CALLS=1`, release build) |
+| `just lab-id-test` | Ignored test `lab_identification_matches_keim`: sample summary vs the lab's identifications, report only ([LAB_COMPARISON.md](LAB_COMPARISON.md)) |
+| `just lab-id-fasta` | Ignored test `write_mismatch_fasta`: the contradicting samples' reads as one FASTA for NCBI BLAST |
+| `just lab-id-hits "<file>;<file>"` | Ignored test `print_read_hits`: the hit list per source for single reads |
+| `just tbdb-check` | Ignored `tbprofiler_live*` tests: over SSH, the cluster's TB-Profiler uses the pinned tbdb ([TBPROFILER.md](TBPROFILER.md)) |
+
+`just test` does **not** include `cosmic-refs`; run `cargo test -p cosmic-refs` for it.
+
+The lab-comparison recipes read their inputs from environment variables:
+
+| Variable | Meaning | Default |
+|---|---|---|
+| `TB_LAB_ID_TEST_DIR` | Folder with the lab's CSV export and a `sequences/` folder of reads | `D:\cosmic-myc\id-test` |
+| `TB_LAB_ID_TEST_OUT` | Where `lab_comparison.tsv`, the disk cache and `mismatch_reads.fasta` go | `target/lab-id-test` |
+| `TB_LAB_ID_READS` | Set by `just lab-id-hits` from its argument | |
+
+The first `lab-id-test` run analyses every read and can take hours; later runs use the disk cache
+in `TB_LAB_ID_TEST_OUT`.
+
+### Reference data
+
+These change committed data. Review `git diff` after each and commit the result with the change
+that caused it ([MAINTENANCE.md](MAINTENANCE.md), [REFERENCES.md](REFERENCES.md)).
+
+| Recipe | Does |
+|---|---|
+| `just refetch-sequences` | Rebuilds with `REFETCH_SEQUENCES=1`: deletes and downloads again every `res/sequences/myco_*.fasta` and the `sequences.toml` `[[genome]]` outputs |
+| `just references-lock` | Rebuilds with `UPDATE_REFERENCES_LOCK=1`: rewrites `res/sequences/references.lock` (checksums and entry counts of the embedded references) |
+| `just golden-calls` | Rewrites the golden calls snapshot (see above); bump `ANALYSIS_VERSION` if calls moved |
+| `just refs [subcommand] [args]` | Runs the `cosmic-refs` CLI: `check`, `update-gtdb`, `species-groups`, `amplicons` (downloads ~1,800 genomes), `export`, or `all` (default). Use `--dry-run` with `export` and `update-gtdb` first |
+| `just tbdb-pin <commit>` | Pins the WHO catalogue to a tbdb commit: runs the `tbdbpin` example (downloads `mutations.csv`, rewrites `tbprofiler/tbdb.toml`), then `tbassocwr` (`filtered_mutations.csv`) |
+
+Usual order after a reference change: `just refs export` (or `just refetch-sequences`) → review →
+`just references-lock` → `just golden-calls` → `just test`.
+
+### Profiling (Linux)
+
+| Recipe | Does |
+|---|---|
+| `just flamegraph` | `cargo flamegraph` of the release binary, opens `flamegraph.svg` (needs `cargo-flamegraph`) |
+| `just heaptrack` | Heap profile with `cargo heaptrack` and the `release-with-debug` profile, opens `heaptrack_gui` |
+
+### Packaging (Linux)
+
+| Recipe | Does |
+|---|---|
+| `just install` | Installs the binaries, desktop file, metainfo, thumbnailer and icons under `rootdir`/`prefix` (default `/usr`) |
+| `just install-applet` | Installs only the applet |
+| `just uninstall` | Removes the installed binaries and thumbnailer file |
+| `just vendor` / `just vendor-extract` | Packs the dependencies into `vendor.tar` / unpacks them |
+| `just clean-vendor` / `just clean-dist` | Removes the vendored files / that plus `cargo clean` |
+
+Windows releases are built by the `release-windows.yml` workflow, not by a recipe
+([RELEASE.md](RELEASE.md)).
+
+## 2. The tests
+
+### By crate
+
+| Crate | Command | What is tested |
+|---|---|---|
+| `tb-sequencing` | `cargo test -p tb-sequencing` | The AB1 analysis: parsing, alignment, species and resistance calls per gene, reports, caches, alignment PDFs, the golden calls and the references lock. No GUI build. Table per file in [SEQUENCING_TESTING.md §3](SEQUENCING_TESTING.md#3-how-the-tests-are-organised) |
+| `cosmic-files` (app) | `cargo test -p cosmic-files` | File manager: `tab.rs` (sorting, selection, locations), `mime_app.rs`, `config.rs`, `localize.rs`, `thumbnailer.rs`, `app.rs`, `russh/`; sequencing side: `item/sequencing.rs` (preview), `sequencing/microsynth.rs`, `email_notify.rs`, `ntfy_notify.rs` |
+| `cosmic-refs` | `cargo test -p cosmic-refs` | The reference generator, offline: input files (`tests/data.rs`), species groups, export; outputs compared byte for byte with `cosmic-refs/tests/golden/`. `--all-features` also builds the `fetch`/`cli` code |
+
+Filter by name: `cargo test -p tb-sequencing -- pnca`, `cargo test -p cosmic-files -- sequencing`.
+List without running: append `-- --list`.
+
+A plain `cargo test` at the root tests only the app package; use `just test` or `-p`.
+
+### Ignored tests (run by name)
+
+These need real servers, credentials or the lab's files and are skipped by default. **Never run
+`cargo test -- --ignored` without a name filter**: it would include the test that sends a real
+email.
+
+| Test | Crate | How to run | Needs |
+|---|---|---|---|
+| `lab_identification_matches_keim` | tb-sequencing | `just lab-id-test` | `TB_LAB_ID_TEST_DIR` |
+| `write_mismatch_fasta` | tb-sequencing | `just lab-id-fasta` | A finished `lab_comparison.tsv` |
+| `print_read_hits` | tb-sequencing | `just lab-id-hits "<file>"` | The lab's reads |
+| `export_real_files` | tb-sequencing | `cargo test -p tb-sequencing -- export_real_files --ignored --nocapture` | `ALIGNMENT_AB1_DIR`, `ALIGNMENT_AB1_FILTER`, `ALIGNMENT_OUT_DIR` |
+| `tbprofiler_live_container_db`, `tbprofiler_live_results_db` | app | `just tbdb-check` | `TB_SSH_HOST`, `TB_SCRIPT`, `TB_OUT_DIR`, SSH access |
+| `smtp_login_with_saved_config` | app | `cargo test -p cosmic-files -- smtp_login --ignored --nocapture` | Saved email settings, SMTP password in keyring |
+| `smtp_send_test_email` | app | `cargo test -p cosmic-files -- smtp_send_test_email --ignored --nocapture` | Same; **sends a real email** |
+| `microsynth_live` | app | `cargo test -p cosmic-files -- microsynth_live --ignored --nocapture` | `MICROSYNTH_USER`, password in keyring, network |
+| `selected_genomes_match_golden` | cosmic-refs | `cargo test -p cosmic-refs --features fetch -- --ignored` | Network (downloads 8 genomes from NCBI) |
+
+Details and the PowerShell forms are in
+[SEQUENCING_TESTING.md §6](SEQUENCING_TESTING.md#6-live-tests-opt-in).
+
+### Snapshots that fail on purpose
+
+Two tests fail when committed reference data change, so that every such change is reviewed:
+
+| Test | Snapshot | Rewrite with |
+|---|---|---|
+| `references_lock_is_current` | `res/sequences/references.lock` | `just references-lock` |
+| golden calls (`golden_calls.rs`) | `tb-sequencing/src/testdata/golden_calls.txt` | `just golden-calls` |
+
+Rewrite only after checking that the change is intended.
+
+### Manual checks
+
+- [TESTING.md](../TESTING.md): the file manager's manual QA checklist.
+- Synthetic reads for checking the preview panes by eye:
+  [SEQUENCING_TESTING.md §7](SEQUENCING_TESTING.md#7-manual-preview-check-with-synthetic-reads).
+
+### CI
+
+[ci.yml](../.github/workflows/ci.yml) runs the app's tests with no default features, default
+features and all features, plus `cargo test -p tb-sequencing`, on Ubuntu; and fmt, clippy and the
+offline tests of `cosmic-refs` on Windows. No ignored test runs in CI.
+[docs.yml](../.github/workflows/docs.yml) publishes `cargo doc`. See
+[SEQUENCING_TESTING.md §8](SEQUENCING_TESTING.md#8-continuous-integration).
