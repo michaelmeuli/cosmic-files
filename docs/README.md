@@ -4,7 +4,7 @@ This fork of the COSMIC file manager analyses the lab's mycobacterial Sanger rea
 files). The code is in [`tb-sequencing/src/`](../tb-sequencing/src/), and the preview panes are in
 [`src/item/sequencing.rs`](../src/item/sequencing.rs) and appear on the **Sequence analysis** page
 (View → Show sequence analysis). The pages here are about that module, except
-[RELEASE.md](RELEASE.md) and [LOGGING.md](LOGGING.md), which cover the whole app, and
+[RELEASE.md](RELEASE.md), [LOGGING.md](LOGGING.md) and [JUSTFILE.md](JUSTFILE.md), which cover the whole app, and
 [SSH.md](SSH.md), which covers remote servers and TB-Profiler jobs.
 
 ## Where to start
@@ -24,6 +24,7 @@ files). The code is in [`tb-sequencing/src/`](../tb-sequencing/src/), and the pr
 | Change a primer, primer pair or species group, or regenerate the GTDB references | [REFERENCES.md](REFERENCES.md#4-how-the-gtdb-references-are-built) (`cosmic-refs`) |
 | Know why a short reference can't win a species call by high identity | [SHORT_REFERENCES.md](SHORT_REFERENCES.md) |
 | Change the code | [SEQUENCING_INTERNALS.md](SEQUENCING_INTERNALS.md), then [MAINTENANCE.md](MAINTENANCE.md) |
+| Find a `just` recipe, or which tests exist and how to run them | [JUSTFILE.md](JUSTFILE.md) |
 | Run or write tests | [SEQUENCING_TESTING.md](SEQUENCING_TESTING.md) |
 | See how the identifications compare with the laboratory's own results | [LAB_COMPARISON.md](LAB_COMPARISON.md) |
 | Browse a server over SSH, or run TB-Profiler on a Slurm cluster | [SSH.md](SSH.md) |
@@ -78,6 +79,8 @@ files). The code is in [`tb-sequencing/src/`](../tb-sequencing/src/), and the pr
   changed calls).
 - [SEQUENCING_TESTING.md](SEQUENCING_TESTING.md): the automated tests, the live tests, the manual
   preview check with synthetic reads and CI.
+- [JUSTFILE.md](JUSTFILE.md): every `just` recipe, and all tests of the workspace (per crate,
+  the ignored ones, the snapshots) with the command that runs them.
 - [RELEASE.md](RELEASE.md): releasing and running the app on Windows: API key, GitHub setup and
   workflows, tagging a release, automatic start.
 - [LOGGING.md](LOGGING.md): log levels, `RUST_LOG`, writing the log to a file, and the limits of
