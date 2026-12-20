@@ -192,7 +192,7 @@ can silently change calls.
 | `ANALYSIS_VERSION` | see the code | [batch.rs](../tb-sequencing/src/batch.rs) | Version of the analysis stored with cached records (see §1). |
 | `MIN_REPORT_READ_LEN` | 100 | [batch.rs](../tb-sequencing/src/batch.rs) | Fewer bases after quality trimming make a read poor: no species, verdict or calls in the reports. |
 | `MIN_REPORT_MEAN_QUALITY` | 20.0 | [batch.rs](../tb-sequencing/src/batch.rs) | A lower mean quality of the trimmed read makes it poor. |
-| `SCHEMA_VERSION` | 1 | [disk_cache.rs](../tb-sequencing/src/disk_cache.rs) | SQLite table layout. A database with another `user_version` is recreated. |
+| `SCHEMA_VERSION` | 2 | [disk_cache.rs](../tb-sequencing/src/disk_cache.rs) | SQLite table layout. A database with another `user_version` is recreated. |
 | `FLUSH_EVERY_ROWS` | 20 | [disk_cache.rs](../tb-sequencing/src/disk_cache.rs) | Buffered scan rows that trigger a write. |
 | `FLUSH_AFTER` | 5 s | [disk_cache.rs](../tb-sequencing/src/disk_cache.rs) | A row arriving this long after the last write attempt triggers a write. |
 | *(literal)* busy timeout | 5 s | [disk_cache.rs](../tb-sequencing/src/disk_cache.rs) | How long SQLite waits for a lock. |
@@ -252,10 +252,11 @@ Millimetres unless stated. These affect appearance only, except the alignment-ca
 | `PDF_LINE_H` | 3.5 (between the wrapped lines of one row) |
 | `PDF_COL_X` | 0, 60, 75, 125, 175, 193 (offsets from the left margin) |
 | `PDF_TABLE_W` | 277 |
-| `PDF_COL_HEADERS` | 6 column titles |
+| `pdf_col_headers()` | the six `report-col-*` texts, in the app language |
 | `PDF_COL_CHARS` | 42, 10, 33, 33, 12, 60 (characters per line before a cell wraps) |
 
-`PDF_COL_X`, `PDF_COL_HEADERS` and `PDF_COL_CHARS` must have the same number of entries.
+`PDF_COL_X`, `PDF_COL_CHARS` and the array `pdf_col_headers()` returns must have the same
+number of entries.
 
 ### *M. kansasii* complex alignment ([kansasii_align_pdf.rs](../tb-sequencing/src/kansasii_align_pdf.rs))
 

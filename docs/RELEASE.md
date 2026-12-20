@@ -163,7 +163,7 @@ has to be started on your PC.
 | Workflow (file) | Triggered by | What it does |
 |---|---|---|
 | **Release Windows** ([`release-windows.yml`](../.github/workflows/release-windows.yml)) | Pushing a tag `tbprofiler-v*` | Builds the Windows `.exe` and publishes the release |
-| **Cargo Build & Test** ([`ci.yml`](../.github/workflows/ci.yml)) | Push to `tbprofiler` or `master`; pull requests | Runs `cargo test` on Ubuntu with no, default and all features, plus `cargo test -p tb-sequencing` |
+| **Cargo Build & Test** ([`ci.yml`](../.github/workflows/ci.yml)) | Push to `tbprofiler` or `master`; pull requests | Two jobs: on Ubuntu `cargo test` with no, default and all features, plus `cargo test -p tb-sequencing`; on Windows the `cosmic-refs` generator's format check, clippy and offline tests |
 | **Deploy cargo doc to GitHub Pages** ([`docs.yml`](../.github/workflows/docs.yml)) | Push to `tbprofiler`; manual start | Builds the code documentation and publishes it |
 | **Validate .desktop files** ([`validate-desktop-files.yml`](../.github/workflows/validate-desktop-files.yml)) | Push to `master`; pull requests | Checks the Linux `.desktop` files |
 
@@ -175,7 +175,7 @@ So in daily work:
 | `git push origin tbprofiler` | Cargo Build & Test, documentation |
 | `git push origin tbprofiler-v0.2.0` | Release Windows |
 | Push to another branch without a pull request | nothing |
-| Open or update a pull request | Cargo Build & Test, Require Checklist, Validate .desktop files |
+| Open or update a pull request | Cargo Build & Test, Validate .desktop files |
 
 - **Tests don't block a release.** Pushing a tag starts the release even if the tests of that
   commit failed. Check them first (step 3 of [Make a release](#steps)).
