@@ -303,6 +303,11 @@ from; a deposited genome could go into `cosmic-refs/data/extra_genomes.tsv`, and
 (rpoB or hsp65, both of which the outbreak isolate has records for: `DQ137416`, `DQ137415`) is the
 better place to separate the two if the laboratory sequences one.
 
+For 2023336023 the institute's own immense pipeline also names *M. wolinskyi*. That contradiction is
+therefore between the strain collection's `KEIM` and the laboratory's pipeline as much as between
+the collection and the app: the app agrees with the pipeline, and the collection's name is the one
+without a sequence behind it.
+
 ### 7.3 A partial reference outscoring a full-length one
 
 Two *M. septicum* samples were reported as *M. nivoides*, 16S **and** rpoB agreeing on it — a result
