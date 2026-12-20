@@ -63,19 +63,20 @@ Both sides are taxon sets, so the comparison is their intersection (`meet`):
 | `mtbc_not_differentiated` | the app says *M. tuberculosis* complex, the laboratory a member of it — **counted as correct**, see section 4 |
 | `app_more_specific` | the app names part of what the laboratory names (laboratory *M. intracellulare*, app subsp. *chimaera*) |
 | `app_less_specific` | the laboratory names part of what the app names (laboratory *M. avium*, app MAC) |
+| `mtbc_contaminated` | a culture for MTBC resistance testing with another organism in it: the app names the complex and flags the other organism (status `contaminated`), the laboratory names a member of the complex — **counted as correct**, see section 4 |
 | `overlap` | taxa in common, neither inside the other |
 | `mismatch` | no taxon in common |
 | `app_discordant` | the app found the sample's reads contradicting each other and named nothing |
 | `app_no_call` | no read of the sample gave a call |
 | `lab_unparsed` | section 2 |
 
-**Concordant** is the sum of the first four rows: the app and the laboratory do not contradict each
+**Concordant** is the sum of the first five rows: the app and the laboratory do not contradict each
 other. The app is deliberately allowed to be less specific — 16S alone names a complex — and more
 specific, where a refining read resolves a subspecies.
 
 ## 4. What the sequenced genes cannot decide
 
-Three things are outside what the sequenced genes can decide, so the test must not count them as
+Four things are outside what the sequenced genes can decide, so the test must not count them as
 errors.
 
 - **Differentiating the *M. tuberculosis* complex.** The laboratory uses GenoType MTBC
@@ -93,6 +94,14 @@ errors.
   the *M. kansasii* complex and others, so the read names no species at all
   (`NO_SPECIES_ASSAY`, section 7.8). The 16S 3′-end assay (Bact-1098s/1525a, 32.43506)
   *is* an identification protocol and keeps its call.
+- **Cultures for MTBC resistance testing.** A file named ` INH LC<n>` or ` RMP LC<n>` is a read of
+  an MGIT culture grown for isoniazid or rifampicin susceptibility testing of the complex
+  (`mtbc_dst_drug`), so the sample is the complex by how the culture was set up, whatever its 16S
+  read shows. Another organism in such a sample is a contamination of the culture, not a second
+  identification: the summary names the complex with status `contaminated` and flags each other
+  read ([REPORTS.md](REPORTS.md#7-sample-summary)). The laboratory often lists the contaminant as a
+  second `KEIM` of the same number, so the outcome is `mtbc_contaminated` whenever the laboratory
+  names any member of the complex; a laboratory naming only the other organism is a `mismatch`.
 
 ## 5. How the reference data is produced and curated
 

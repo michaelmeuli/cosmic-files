@@ -238,6 +238,18 @@ are combined by intersecting these sets:
    this app, and pncA is sequenced for pyrazinamide resistance only (32.43616). An identified
    complex always lists "differentiation (GenoType MTBC)" as the next step.
 
+**Cultures for MTBC resistance testing.** A drug token directly before the culture tag
+(`2023500404 INH LC14_Mbak14`, `RMP LC15`; `ab1_filename::mtbc_dst_drug`, INH and RMP) marks an
+MGIT culture grown for isoniazid or rifampicin susceptibility testing of the *M. tuberculosis*
+complex, so the sample is the complex by how the culture was set up. Every read of such a sample
+whose call shares no taxon with the complex, drug-tagged or not, is a **contamination**: it is
+kept out of the combination above, so it cannot make the sample discordant, and gets a flag of its
+own ("… in a culture for MTBC resistance testing (INH, RMP): contamination"). The sample is
+identified as the *M. tuberculosis* complex, with status **contaminated** if there was such a read
+and **identified** otherwise; the tag decides even when no read is left with a call. A drug
+elsewhere in the name (`katG ab INH 0.1`) is not this tag, and a pncA read alone does not make a
+sample the complex.
+
 A discordant sample gets flags and no identification: the app never picks a winner. Direct
 detection identifies the sample only when there is no culture read with a call. Otherwise it is
 compared with the culture and flagged if it differs.
@@ -251,7 +263,7 @@ the Genus+ control strain of the culture LightCycler run. For an identification 
 algorithm's refining read, it lists the next step: rpoB (and erm(41) for *M. abscessus*), hsp65 +
 photochromogenicity, 16S 3′ end + photochromogenicity, or GenoType MTBC.
 
-**Columns** (CSV): `sample_id`, `status` (`identified`, `discordant`, `no call`),
+**Columns** (CSV): `sample_id`, `status` (`identified`, `discordant`, `contaminated`, `no call`),
 `identification`, `level` (subspecies, species, complex, genus), `cultures` and
 `direct_detection` (genes and call of each unit), `flags`, `pending`, `notes`, `reads`,
 `reads_without_call` (poor reads and reads without a species call), `files`. The PDF shows the

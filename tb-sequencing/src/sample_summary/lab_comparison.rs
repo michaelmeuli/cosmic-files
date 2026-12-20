@@ -33,6 +33,11 @@ enum Outcome {
     AppMoreSpecific,
     /// The lab names a part of what the app names (e.g. the app's complex for the lab's species).
     AppLessSpecific,
+    /// The sample is a culture for resistance testing of the *M. tuberculosis* complex with
+    /// another organism in it ([`SampleStatus::Contaminated`]): the app names the complex and
+    /// flags the other organism, and the lab names a member of the complex (often next to the
+    /// other organism, as a second `KEIM`). Counted as correct.
+    MtbcContaminated,
     /// Some taxa shared, neither contains the other.
     Overlap,
     /// No taxon shared.
@@ -50,6 +55,7 @@ impl Outcome {
             Self::MtbcNotDifferentiated => "mtbc_not_differentiated",
             Self::AppMoreSpecific => "app_more_specific",
             Self::AppLessSpecific => "app_less_specific",
+            Self::MtbcContaminated => "mtbc_contaminated",
             Self::Overlap => "overlap",
             Self::Mismatch => "mismatch",
             Self::AppDiscordant => "app_discordant",
@@ -65,6 +71,7 @@ impl Outcome {
                 | Self::MtbcNotDifferentiated
                 | Self::AppMoreSpecific
                 | Self::AppLessSpecific
+                | Self::MtbcContaminated
         )
     }
 
@@ -74,6 +81,7 @@ impl Outcome {
             Self::MtbcNotDifferentiated => {
                 "correct, not differentiated: GenoType MTBC (32.43502) separates the complex"
             }
+            Self::MtbcContaminated => "correct: MTBC resistance culture, contamination flagged",
             _ => "",
         }
     }
@@ -129,6 +137,12 @@ fn lab_call(keim: &str) -> Option<Call> {
 fn is_mtbc(call: &[Taxon]) -> bool {
     let mtbc = species_group("Mycobacterium tuberculosis");
     mtbc.is_some() && call.iter().all(|t| t.group() == mtbc)
+}
+
+/// `true` if any taxon of the call is in the *M. tuberculosis* complex.
+fn has_mtbc(call: &[Taxon]) -> bool {
+    let mtbc = species_group("Mycobacterium tuberculosis");
+    mtbc.is_some() && call.iter().any(|t| t.group() == mtbc)
 }
 
 /// How the app's call relates to the lab's. The app widens every *M. tuberculosis* complex read
@@ -282,6 +296,11 @@ fn lab_identification_matches_keim() {
         let outcome = match (&lab_taxa, summary.status, &app) {
             (None, ..) => Outcome::LabUnparsed,
             (_, SampleStatus::Discordant, _) => Outcome::AppDiscordant,
+            // A lab that names only the other organism contradicts the complex.
+            (Some(lab), SampleStatus::Contaminated, _) if has_mtbc(lab) => {
+                Outcome::MtbcContaminated
+            }
+            (Some(_), SampleStatus::Contaminated, _) => Outcome::Mismatch,
             (Some(lab), SampleStatus::Identified, Some(app)) => compare(app, lab),
             _ => Outcome::AppNoCall,
         };
@@ -336,7 +355,7 @@ fn lab_identification_matches_keim() {
         );
     }
     println!(
-        "{:<25} {concordant:>8} {:>6.1}  (the four rows above)",
+        "{:<25} {concordant:>8} {:>6.1}  (match through mtbc_contaminated)",
         "concordant",
         percent(concordant, compared)
     );
@@ -611,4 +630,15 @@ fn lab_call_compares_specificity() {
     assert_eq!(compare(&lab, &lab), Outcome::Match);
     let app = parse_call("Mycobacterium gordonae").unwrap();
     assert_eq!(compare(&app, &lab), Outcome::Mismatch);
+}
+
+#[test]
+fn lab_calls_with_a_complex_member() {
+    // 2023500404: the lab lists both organisms of the contaminated resistance culture.
+    let mut lab = lab_call("Mycobacterium tuberculosis").unwrap();
+    lab.extend(lab_call("Mycobacterium intracellulare").unwrap());
+    assert!(has_mtbc(&normalized(lab)));
+    assert!(has_mtbc(&lab_call("Mycobacterium bovis BCG").unwrap()));
+    assert!(!has_mtbc(&lab_call("Mycobacterium avium - Komplex").unwrap()));
+    assert!(Outcome::MtbcContaminated.is_concordant());
 }

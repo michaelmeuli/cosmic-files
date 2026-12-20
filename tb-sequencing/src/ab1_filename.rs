@@ -162,13 +162,7 @@ pub fn ab1_origin(name: &str) -> (Ab1Origin, bool) {
     let lab = find_lab_number(stem);
     let marker = marker_part(stem, lab.map(|(_, span)| span));
     let toks = tokens(&marker);
-    // `prefix` alone or followed by digits only (`lc`, `lc12`, `rep1`).
-    let tagged = |prefix: &str| {
-        toks.iter().any(|t| {
-            t.strip_prefix(prefix)
-                .is_some_and(|rest| rest.bytes().all(|c| c.is_ascii_digit()))
-        })
-    };
+    let tagged = |prefix: &str| toks.iter().any(|t| is_tag(t, prefix));
     let repeat = tagged("rep") || tagged("wdh");
     let origin = if tagged("lc") {
         Ab1Origin::Culture
@@ -178,6 +172,41 @@ pub fn ab1_origin(name: &str) -> (Ab1Origin, bool) {
         Ab1Origin::Untagged
     };
     (origin, repeat)
+}
+
+/// `true` if `token` is `prefix` alone or followed by digits only (`lc`, `lc12`, `rep1`).
+fn is_tag(token: &str, prefix: &str) -> bool {
+    token
+        .strip_prefix(prefix)
+        .is_some_and(|rest| rest.bytes().all(|c| c.is_ascii_digit()))
+}
+
+/// The drugs whose MGIT cultures for resistance testing of the *M. tuberculosis* complex are
+/// sequenced, as the lowercase token of the file name and as reports write it. Add a drug here
+/// when its cultures are named the same way.
+const MTBC_DST_DRUGS: [(&str, &str); 2] = [("inh", "INH"), ("rmp", "RMP")];
+
+/// The drug of a read from an MGIT culture grown for resistance testing of the
+/// *M. tuberculosis* complex: a drug token directly before the culture tag
+/// (`2023500404 INH LC14_Mbak14`, `RMP LC15`). Such a culture is the complex by how it was set
+/// up, so another organism in it is a contamination. A drug elsewhere in the name
+/// (`katG ab INH 0.1`) is not this.
+pub fn mtbc_dst_drug(name: &str) -> Option<&'static str> {
+    let stem = Path::new(name)
+        .file_stem()
+        .and_then(|s| s.to_str())
+        .unwrap_or(name);
+    let lab = find_lab_number(stem);
+    let marker = marker_part(stem, lab.map(|(_, span)| span));
+    tokens(&marker).windows(2).find_map(|pair| {
+        if !is_tag(&pair[1], "lc") {
+            return None;
+        }
+        MTBC_DST_DRUGS
+            .iter()
+            .find(|(token, _)| pair[0] == *token)
+            .map(|&(_, written)| written)
+    })
 }
 
 /// `true` if `b[start..start + len]` is a run of ASCII digits not embedded in a longer digit run.
@@ -722,6 +751,28 @@ mod tests {
         ];
         for (name, origin, repeat) in cases {
             assert_eq!(ab1_origin(name), (origin, repeat), "{name}");
+        }
+    }
+
+    #[test]
+    fn mtbc_dst_drugs() {
+        let cases = [
+            ("2023500391 INH LC12_Mbak14.ab1", Some("INH")),
+            ("2023500391 RMP LC13_Mbak14.ab1", Some("RMP")),
+            ("2023500404 INH LC14_Mbak14.ab1", Some("INH")),
+            ("2023500404 RMP LC15_Mbak14.ab1", Some("RMP")),
+            ("2026336222 INH LC1_Mbak14.ab1", Some("INH")),
+            // A drug not before the culture tag, a species abbreviation, plain reads.
+            ("2023500058 katG ab INH 0.1_katG_core_for.ab1", None),
+            ("2023316197 recA Sm_2.1a.ab1", None),
+            ("2023500404 LC3_Mbak14.ab1", None),
+            ("2023500404 pncA-forward_pncA-forward.ab1", None),
+        ];
+        for (name, drug) in cases {
+            assert_eq!(mtbc_dst_drug(name), drug, "{name}");
+            if drug.is_some() {
+                assert_eq!(ab1_origin(name), (Ab1Origin::Culture, false), "{name}");
+            }
         }
     }
 

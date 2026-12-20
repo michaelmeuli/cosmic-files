@@ -48,7 +48,7 @@ use cosmic_refs::names::{canonical_binomial, canonical_genus};
 use crate::fl_in;
 use crate::localize::Lang;
 
-use super::ab1_filename::{Ab1Gene, Ab1Origin, RpoBRegion, ab1_origin};
+use super::ab1_filename::{Ab1Gene, Ab1Origin, RpoBRegion, ab1_origin, mtbc_dst_drug};
 use super::batch::{
     NO_SPECIES_ASSAY, NO_SPECIES_MATCH, NO_SPECIES_SPAN_PREFIX, SampleSusceptibilityRecord,
     within_report_age,
@@ -561,6 +561,10 @@ pub enum SampleStatus {
     /// Reads contradict each other: a mixed culture, several cultures, contamination or a
     /// failed read. Never resolved by the app.
     Discordant,
+    /// A culture grown for resistance testing of the *M. tuberculosis* complex
+    /// ([`mtbc_dst_drug`]) whose reads also show another organism: identified as the complex,
+    /// each other organism flagged as a contamination.
+    Contaminated,
     /// No read gives a call.
     NoCall,
 }
@@ -571,6 +575,7 @@ impl SampleStatus {
         match self {
             Self::Identified => "identified",
             Self::Discordant => "discordant",
+            Self::Contaminated => "contaminated",
             Self::NoCall => "no call",
         }
     }
@@ -580,6 +585,7 @@ impl SampleStatus {
         match self {
             Self::Identified => fl_in!(lang, "summary-status-identified"),
             Self::Discordant => fl_in!(lang, "summary-status-discordant"),
+            Self::Contaminated => fl_in!(lang, "summary-status-contaminated"),
             Self::NoCall => fl_in!(lang, "summary-status-no-call"),
         }
     }
@@ -627,7 +633,7 @@ impl Level {
 pub struct SampleSummary {
     pub sample_id: String,
     pub status: SampleStatus,
-    /// Only for [`SampleStatus::Identified`].
+    /// Only for [`SampleStatus::Identified`] and [`SampleStatus::Contaminated`].
     pub identification: Option<String>,
     pub level: Option<Level>,
     /// The culture unit: genes and call.
@@ -713,6 +719,21 @@ fn summarize_sample(
     let mut culture: ByGene = BTreeMap::new();
     let mut direct: ByGene = BTreeMap::new();
     let mut genes_called: HashSet<Ab1Gene> = HashSet::new();
+
+    // A culture grown for resistance testing of the M. tuberculosis complex makes the sample the
+    // complex; a read of it that shares no taxon with the complex is a contamination, kept out of
+    // the units so that it can't make the sample discordant.
+    let dst_drugs: BTreeSet<&str> = records
+        .iter()
+        .filter(|r| gene_of(r).is_some())
+        .filter_map(|r| mtbc_dst_drug(&r.file_name))
+        .collect();
+    let mtbc: Option<Call> = (!dst_drugs.is_empty())
+        .then(|| species_group("Mycobacterium tuberculosis"))
+        .flatten()
+        .map(|label| normalized(group_taxa(label)));
+    let mut contaminants: Vec<(&SampleSusceptibilityRecord, Call)> = Vec::new();
+
     for &record in records {
         let Some(gene) = gene_of(record) else {
             continue;
@@ -723,6 +744,12 @@ fn summarize_sample(
             summary.reads_without_call += 1;
             continue;
         };
+        if let Some(mtbc) = &mtbc
+            && meet(&call, mtbc, false).is_empty()
+        {
+            contaminants.push((record, call));
+            continue;
+        }
         genes_called.insert(gene);
         let unit = match ab1_origin(&record.file_name).0 {
             Ab1Origin::Direct => &mut direct,
@@ -770,6 +797,30 @@ fn summarize_sample(
             UnitKind::Culture => summary.cultures.push(r.describe(lang)),
             UnitKind::Direct => summary.direct.push(r.describe(lang)),
         }
+    }
+
+    // The resistance-testing culture names the complex, whatever else its reads show.
+    if let Some(mtbc) = &mtbc {
+        let drugs = dst_drugs.iter().copied().collect::<Vec<_>>().join(", ");
+        contaminants.sort_by(|a, b| a.0.file_name.cmp(&b.0.file_name));
+        for (record, call) in &contaminants {
+            summary.flags.push(fl_in!(
+                lang,
+                "summary-flag-mtbc-contamination",
+                file = record.file_name.as_str(),
+                call = call_name(call),
+                drugs = drugs.as_str()
+            ));
+        }
+        summary.status = if contaminants.is_empty() {
+            SampleStatus::Identified
+        } else {
+            SampleStatus::Contaminated
+        };
+        summary.identification = Some(call_name(mtbc));
+        summary.level = Some(call_level(mtbc));
+        summary.pending = pending_steps(&summary, mtbc, &genes_called, lang);
+        return summary;
     }
 
     let from_culture = culture
@@ -1348,6 +1399,98 @@ mod tests {
             s.identification.as_deref(),
             Some("Mycobacterium canariasense")
         );
+    }
+
+    /// The contamination flags of a summary.
+    fn contamination_flags(s: &SampleSummary) -> Vec<&String> {
+        s.flags
+            .iter()
+            .filter(|f| f.contains("MTBC resistance testing"))
+            .collect()
+    }
+
+    #[test]
+    fn mtbc_resistance_culture_with_another_organism_is_contaminated() {
+        // 2026336222: the only read, of the INH culture, names M. avium.
+        let s = one(&[rec("2026336222 INH LC1_Mbak14.ab1", "Mycobacterium avium")]);
+        assert_eq!(s.status, SampleStatus::Contaminated, "{s:?}");
+        assert_eq!(s.identification.as_deref(), Some("M. tuberculosis complex"));
+        assert_eq!(s.level, Some(Level::Complex));
+        let flags = contamination_flags(&s);
+        assert_eq!(flags.len(), 1, "{s:?}");
+        assert!(
+            flags[0].contains("INH LC1") && flags[0].contains("Mycobacterium avium"),
+            "{s:?}"
+        );
+        assert!(s.pending.iter().any(|p| p.contains("GenoType MTBC")), "{s:?}");
+
+        // 2023500404: MAC in the INH culture and a plain culture, the RMP read poor, pncA MTBC.
+        let mut poor = rec("2023500404 RMP LC15_Mbak14.ab1", "");
+        poor.poor_read = Some(crate::PoorRead::LowQuality { mean: 12.0 });
+        let s = one(&[
+            rec("2023500404 INH LC14_Mbak14.ab1", "M. avium complex (MAC)"),
+            rec("2023500404 LC3_Mbak14.ab1", "M. avium complex (MAC)"),
+            poor,
+            rec(
+                "2023500404 pncA-forward_pncA-forward.ab1",
+                "Mycobacterium tuberculosis",
+            ),
+        ]);
+        assert_eq!(s.status, SampleStatus::Contaminated, "{s:?}");
+        assert_eq!(s.identification.as_deref(), Some("M. tuberculosis complex"));
+        let flags = contamination_flags(&s);
+        assert_eq!(flags.len(), 2, "{s:?}");
+        assert!(flags.iter().all(|f| f.contains("(INH, RMP)")), "{s:?}");
+        assert!(!s.flags.iter().any(|f| f.contains("disagree")), "{s:?}");
+
+        // 2023500391: plain cultures disagree (LC2 MAC, LC4 MTBC); the tag decides.
+        let s = one(&[
+            rec("2023500391 INH LC12_Mbak14.ab1", ""),
+            rec("2023500391 RMP LC13_Mbak14.ab1", "M. avium complex (MAC)"),
+            rec("2023500391 LC2_Mbak14.ab1", "M. avium complex (MAC)"),
+            rec("2023500391 LC4_Mbak14.ab1", "Mycobacterium tuberculosis"),
+            rec(
+                "2023500391 pncA for_pncA-forward.ab1",
+                "Mycobacterium tuberculosis",
+            ),
+        ]);
+        assert_eq!(s.status, SampleStatus::Contaminated, "{s:?}");
+        assert_eq!(s.identification.as_deref(), Some("M. tuberculosis complex"));
+        let flags = contamination_flags(&s);
+        assert_eq!(flags.len(), 2, "{s:?}");
+        assert!(
+            flags.iter().any(|f| f.contains("RMP LC13")) && flags.iter().any(|f| f.contains("LC2_")),
+            "{s:?}"
+        );
+    }
+
+    #[test]
+    fn mtbc_resistance_culture_without_another_organism_is_identified() {
+        let s = one(&[rec(
+            "2026336222 INH LC1_Mbak14.ab1",
+            "Mycobacterium tuberculosis",
+        )]);
+        assert_eq!(s.status, SampleStatus::Identified, "{s:?}");
+        assert_eq!(s.identification.as_deref(), Some("M. tuberculosis complex"));
+        assert!(contamination_flags(&s).is_empty(), "{s:?}");
+        // A genus-level read is no contamination.
+        let s = one(&[rec("2026336222 RMP LC2_Mbak14.ab1", "Mycobacterium sp.")]);
+        assert_eq!(s.status, SampleStatus::Identified, "{s:?}");
+        assert!(contamination_flags(&s).is_empty(), "{s:?}");
+    }
+
+    #[test]
+    fn without_the_resistance_tag_the_same_reads_stay_discordant() {
+        let s = one(&[
+            rec("2023500404 LC14_Mbak14.ab1", "M. avium complex (MAC)"),
+            rec(
+                "2023500404 pncA-forward_pncA-forward.ab1",
+                "Mycobacterium tuberculosis",
+            ),
+        ]);
+        assert_eq!(s.status, SampleStatus::Discordant, "{s:?}");
+        assert!(s.identification.is_none());
+        assert!(contamination_flags(&s).is_empty(), "{s:?}");
     }
 
     #[test]
