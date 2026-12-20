@@ -218,7 +218,7 @@ All in [lib.rs](../tb-sequencing/src/lib.rs); no bump.
 | `PDF_ROW_H`, `PDF_LINE_H` | 5.5, 3.5 mm | Row spacing; line spacing within a wrapped row |
 | `PDF_COL_X` | 0, 60, 75, 125, 175, 193 mm | Left edge of each column |
 | `PDF_COL_CHARS` | 42, 10, 33, 33, 12, 60 | Characters before a cell wraps |
-| `PDF_COL_HEADERS` | six titles | Column titles |
+| `pdf_col_headers()` | six `report-col-*` texts | Column titles, in the app language |
 | `PDF_TABLE_W` | 277 mm | Length of the separator lines |
 | `PDF_FIRST_HIGHLIGHT_COL` | 4 | First column drawn red in a warned row |
 | literals in `build_report_pdf_inner` | 10, 7.5, 7 pt | Font size of title, header, rows |
