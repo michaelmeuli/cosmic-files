@@ -452,7 +452,8 @@ or ranking change closes the gap. Almost all are between distant species (*M. tu
 *M. avium*, *M. abscessus* against *M. kansasii*): a read and a laboratory result that far apart
 point to a mix-up, a contamination or a transcription error on either side, and each needs the
 sample's history. They stay in the report, listed by `KEIM` → app identification, for review with
-the laboratory.
+the laboratory. [LAB_MISMATCHES.md](LAB_MISMATCHES.md) is the checklist for that review, one
+checkbox and reason per sample.
 
 The whole list, from the version 79 run (the `mismatch` rows of `lab_comparison.tsv`):
 
@@ -566,6 +567,7 @@ whether the call rests on it, so cases of this shape are visible at a glance.
 
 | | |
 |---|---|
+| The mismatches, to check by hand | [LAB_MISMATCHES.md](LAB_MISMATCHES.md) |
 | The test and the `KEIM` reader | [`tb-sequencing/src/sample_summary/lab_comparison.rs`](../tb-sequencing/src/sample_summary/lab_comparison.rs) |
 | The algorithm it tests | [`tb-sequencing/src/sample_summary.rs`](../tb-sequencing/src/sample_summary.rs), [REPORTS.md](REPORTS.md#7-sample-summary) |
 | How the references are built | [REFERENCES.md](REFERENCES.md), [NCBI.md](NCBI.md) |
