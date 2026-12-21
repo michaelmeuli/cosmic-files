@@ -1,7 +1,7 @@
 //! rpoB species identification and *M. tuberculosis* rifampicin-resistance calls.
 //!
-//! The lab sequences four non-overlapping rpoB regions (see kansasii-docs
-//! [`SANGER_RPOB.md`](https://github.com/michaelmeuli/kansasii-docs/blob/master/docs/SANGER_RPOB.md)),
+//! The lab sequences four non-overlapping rpoB regions (see `docs/FILENAME_PARSING.md`, rpoB
+//! regions),
 //! so each [`RpoBRegion`] is aligned only against references for that region for species ID.
 //!
 //! For the three Mtb regions the read is additionally aligned to the H37Rv rpoB CDS and called

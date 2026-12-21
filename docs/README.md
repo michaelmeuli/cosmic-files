@@ -67,11 +67,10 @@ files). The code is in [`tb-sequencing/src/`](../tb-sequencing/src/), and the pr
 - [NCBI.md](NCBI.md): background on the NCBI databases, type material and the build-time
   download.
 - [FILENAME_PARSING.md](FILENAME_PARSING.md): how a file name gives the sample ID and the gene.
-- [PRIMERS.md](PRIMERS.md): reviewed copy of kansasii-docs' primer page: the primers the
-  *M. kansasii* Sanger reads used, with read counts, sequences, positions on the H37Rv 16S, the
-  16S amplicons, the lab protocol that documents each one, and how this repo uses them. The
-  primer table of all Sanger assays is the frozen
-  [`tb-refs/data/PRIMERS.md`](../tb-refs/data/PRIMERS.md).
+- [PRIMERS.md](PRIMERS.md): the primers of the routine Sanger reads: sequences, positions on the
+  H37Rv 16S, the 16S amplicons, the handbook chapter of each, how often each name occurs in the
+  lab-comparison reads, and how the app reads primer names. The primer table of all Sanger assays
+  is the frozen [`tb-refs/data/PRIMERS.md`](../tb-refs/data/PRIMERS.md).
 
 **Developers**
 
