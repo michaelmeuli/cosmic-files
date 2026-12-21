@@ -25,7 +25,7 @@ call and shows why.
   - `2023333227_rpoBS_3337r_2023-02-10_15-05-06_D08.ab1` · rpoB · poor read: no part reaches Phred 20
   - `2023333227_rpoB_2573f_Wdh_2023-02-14_14-58-26_B02.ab1` · rpoB · *M. abscessus* subsp. *abscessus* 99.63 %
   - `2023333227_rpoB_F_2023-02-08_21-12-46_E03.ab1` · rpoB · poor read: no part reaches Phred 20
-- [ ] **2023336023** — reason: contamination · lab *M. jacuzzii*, app *M. wolinskyi* (16S)
+- [ ] **2023336023** — reason: no reference — *'M. jacuzzii'* is not validly published and has no genome or type strain; adding its 16S record (DQ137412) would also turn a confirmed *M. wolinskyi* sample, so the app reports *M. wolinskyi* ([LAB_COMPARISON.md §7.2](LAB_COMPARISON.md#72-a-species-in-neither-source-and-which-record-to-add)) · lab *M. jacuzzii*, app *M. wolinskyi* (16S)
   - `2023336023 LC19 trocken_Mbak14.ab1` · 16S · *M. wolinskyi* 98.98 %
   - `2023336023 LC20 schleimig_Mbak14.ab1` · 16S · *M. wolinskyi* 98.98 %
   - `2023336023 LC2_Mbak14.ab1` · 16S · *M. wolinskyi* 98.86 %
@@ -41,7 +41,7 @@ call and shows why.
   - `2023339611 MTB B11_Mbak14.ab1` · 16S (direct detection) · *M. chubuense* 97.47 %
 - [ ] **2023500011** — reason: contamination · lab *M. monacense*, app *M. chelonae/abscessus* complex (16S)
   - `2023500011 LC11_Mbak14.ab1` · 16S · *M. chelonae/abscessus* complex 99.21 %
-- [ ] **2023500181** — reason: contamination · lab *M. jacuzzii*, app *M. wolinskyi* (16S)
+- [ ] **2023500181** — reason: no reference — *'M. jacuzzii'* is not validly published and has no genome or type strain; adding its 16S record (DQ137412) would also turn a confirmed *M. wolinskyi* sample, so the app reports *M. wolinskyi* ([LAB_COMPARISON.md §7.2](LAB_COMPARISON.md#72-a-species-in-neither-source-and-which-record-to-add)) · lab *M. jacuzzii*, app *M. wolinskyi* (16S)
   - `2023500181 LC9_Mbak14.ab1` · 16S · *M. wolinskyi* 98.99 %
 - [ ] **2023500360** — reason: contamination · lab *M. tuberculosis*, app *M. colombiense* (16S, hsp65, rpoB)
   - `2023500360 LC7_Mbak14.ab1` · 16S · *M. avium* complex (MAC) 99.22 %
