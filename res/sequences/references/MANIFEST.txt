@@ -1,9 +1,9 @@
-tool:    cosmic-refs 0.1.0
-commit:  f38d3ce6b16e326a9cd57dff29e73e68e79eacdf (modified)
-date:    2026-12-18T18:55:24Z
-command: cosmic-refs export --fasta res/sequences/references
+tool:    tb-refs 0.1.0
+commit:  6fe547ce7c71be6ff1a5a9063661601cd097dfe1 (clean)
+date:    2026-12-21T18:55:55Z
+command: tb-refs export
 inputs:
-  cosmic-refs/data/primers.tsv
-  cosmic-refs/data/amplicons.tsv
-  res/sequences/references
-  cosmic-refs/work/species_groups/species_groups.tsv
+  tb-refs/data/primers.tsv
+  tb-refs/data/amplicons.tsv
+  tb-refs/work/references/fasta
+  tb-refs/work/species_groups/species_groups.tsv
