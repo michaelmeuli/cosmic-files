@@ -3,7 +3,7 @@
 
 use crate::scan::has_recents;
 use crate::trash::TrashItem;
-use cosmic::app::{self, Core, Task, context_drawer};
+use cosmic::app::{self, Core, Task};
 use cosmic::core::Auto;
 use cosmic::cosmic_config::{self, ConfigSet};
 use cosmic::iced::clipboard::dnd::DndAction;
@@ -36,7 +36,7 @@ use cosmic::widget::dnd_destination::DragId;
 use cosmic::widget::menu::action::MenuAction;
 use cosmic::widget::menu::key_bind::KeyBind;
 use cosmic::widget::segmented_button::{self, Entity, ReorderEvent};
-use cosmic::widget::{self, icon, settings, space};
+use cosmic::widget::{self, ContextDrawer, icon, settings, space};
 use cosmic::{Application, ApplicationExt, Element, cosmic_theme, executor, surface, theme};
 use mime_guess::Mime;
 use notify_debouncer_full::notify::{self, RecommendedWatcher};
@@ -3395,8 +3395,9 @@ impl Application for App {
         core.window.context_is_overlay = false;
         match flags.mode {
             Mode::App => {
-                core.window.show_context =
-                    flags.config.show_details || flags.config.show_sequence_analysis;
+                core.set_show_context(
+                    flags.config.show_details || flags.config.show_sequence_analysis,
+                );
             }
             Mode::Desktop => {
                 core.window.content_container = false;
@@ -3633,12 +3634,10 @@ impl Application for App {
         (app, Task::batch(commands))
     }
 
-    fn nav_bar(&self) -> Option<Element<'_, cosmic::Action<Self::Message>>> {
-        if !self.core.nav_bar_active() {
-            return None;
-        }
-
-        let nav_model = self.nav_model()?;
+    fn nav_bar(&self) -> Element<'_, cosmic::Action<Self::Message>> {
+        let Some(nav_model) = self.nav_model() else {
+            return cosmic::widget::space::horizontal().into();
+        };
 
         #[cfg_attr(not(feature = "wayland"), allow(unused_mut))]
         let mut nav = cosmic::widget::nav_bar(nav_model, |entity| {
@@ -3665,15 +3664,7 @@ impl Application for App {
                 .on_surface_action(|action| cosmic::Action::Surface(action.flatten()))
         }
 
-        let mut nav = nav.into_container();
-
-        if !self.core.is_condensed() {
-            nav = nav.max_width(280);
-        }
-
-        Some(Element::from(
-            nav.width(Length::Shrink).height(Length::Fill),
-        ))
+        nav.into()
     }
 
     fn nav_context_menu(&self) -> Option<Vec<widget::menu::Tree<cosmic::Action<Self::Message>>>> {
@@ -3944,7 +3935,7 @@ impl Application for App {
     }
 
     fn on_context_drawer(&mut self) -> Task<Self::Message> {
-        let show_context = self.core.window.show_context;
+        let show_context = self.core.show_context();
         match self.context_page {
             // Persist state of preview page
             ContextPage::Preview(..) if show_context != self.config.show_details => {
@@ -3980,7 +3971,7 @@ impl Application for App {
         // Why: It'd be weird to close everything all at once
         // Usually, the Escape key (for example) closes menus and panes one by one instead
         // of closing everything on one press
-        if self.core.window.show_context {
+        if self.core.show_context() {
             self.set_show_context(false);
             return Task::batch([
                 cosmic::task::message(cosmic::action::app(Message::SetShowDetails(false))),
@@ -5884,7 +5875,7 @@ impl Application for App {
                     Mode::App => {
                         let show_details = !self.config.show_details;
                         self.context_page = ContextPage::Preview(None, PreviewKind::Selected);
-                        self.core.window.show_context = show_details;
+                        self.set_show_context(show_details);
                         // The preview replaces the sequence analysis page
                         return Task::batch([
                             cosmic::task::message(Message::SetShowDetails(show_details)),
@@ -6562,14 +6553,14 @@ impl Application for App {
                     || (was_preview && is_preview)
                     || (was_sequence && is_sequence)
                 {
-                    self.set_show_context(!self.core.window.show_context);
+                    self.toggle_show_context();
                 } else {
                     self.set_show_context(true);
                 }
                 self.context_page = context_page;
                 // Preview and sequence analysis status is preserved across restarts; switching
                 // to another page hides them
-                let show_context = self.core.window.show_context;
+                let show_context = self.core.show_context();
                 let mut tasks = Vec::with_capacity(2);
                 if is_preview || was_preview {
                     tasks.push(cosmic::task::message(cosmic::action::app(
@@ -7912,18 +7903,13 @@ impl Application for App {
         Task::none()
     }
 
-    fn context_drawer(&self) -> Option<context_drawer::ContextDrawer<'_, Message>> {
-        if !self.core.window.show_context {
-            return None;
-        }
-
-        Some(match &self.context_page {
-            ContextPage::About => context_drawer::about(
-                &self.about,
-                |url| Message::LaunchUrl(url.to_string()),
+    fn context_drawer(&self) -> ContextDrawer<'_, Message> {
+        match &self.context_page {
+            ContextPage::About => widget::context_drawer(
+                widget::about(&self.about, |url| Message::LaunchUrl(url.to_string())),
                 Message::ToggleContextPage(ContextPage::About),
             ),
-            ContextPage::EditHistory => context_drawer::context_drawer(
+            ContextPage::EditHistory => widget::context_drawer(
                 self.edit_history(),
                 Message::ToggleContextPage(ContextPage::EditHistory),
             )
@@ -7939,7 +7925,7 @@ impl Application for App {
                         .on_submit(|_| Message::NetworkDriveSubmit);
                     widget::button::standard(fl!("connect")).on_press(Message::NetworkDriveSubmit)
                 };
-                context_drawer::context_drawer(
+                widget::context_drawer(
                     self.network_drive(),
                     Message::ToggleContextPage(ContextPage::NetworkDrive),
                 )
@@ -7961,7 +7947,7 @@ impl Application for App {
                         .on_submit(|_| Message::RemoteDriveSubmit);
                     widget::button::standard(fl!("connect")).on_press(Message::RemoteDriveSubmit)
                 };
-                context_drawer::context_drawer(
+                widget::context_drawer(
                     self.remote_drive(),
                     Message::ToggleContextPage(ContextPage::RemoteDrive),
                 )
@@ -7974,7 +7960,7 @@ impl Application for App {
             }
             ContextPage::Preview(entity_opt, kind) => {
                 let entity = entity_opt.unwrap_or_else(|| self.tab_model.active());
-                context_drawer::context_drawer(
+                widget::context_drawer(
                     self.preview(entity_opt, kind, true, false)
                         .map(move |x| Message::TabMessage(Some(entity), x)),
                     Message::ToggleContextPage(ContextPage::Preview(Some(entity), kind.clone())),
@@ -7983,7 +7969,7 @@ impl Application for App {
             }
             ContextPage::SequenceAnalysis(entity_opt) => {
                 let entity = entity_opt.unwrap_or_else(|| self.tab_model.active());
-                context_drawer::context_drawer(
+                widget::context_drawer(
                     self.preview(entity_opt, &PreviewKind::Selected, true, true)
                         .map(move |x| Message::TabMessage(Some(entity), x)),
                     Message::ToggleContextPage(ContextPage::SequenceAnalysis(Some(entity))),
@@ -7991,17 +7977,17 @@ impl Application for App {
                 .title(fl!("sequence-analysis"))
                 .actions(self.preview_drawer_actions(entity))
             }
-            ContextPage::Settings => context_drawer::context_drawer(
+            ContextPage::Settings => widget::context_drawer(
                 self.settings(),
                 Message::ToggleContextPage(ContextPage::Settings),
             )
             .title(fl!("settings")),
-            ContextPage::TBSettings => context_drawer::context_drawer(
+            ContextPage::TBSettings => widget::context_drawer(
                 self.tb_settings(),
                 Message::ToggleContextPage(ContextPage::TBSettings),
             )
             .title(fl!("tb-profiler-settings")),
-        })
+        }
     }
 
     fn dialog(&self) -> Option<Element<'_, Message>> {
@@ -9872,7 +9858,7 @@ impl Application for App {
         let mut selected_previews = Vec::new();
         match self.mode {
             Mode::App => {
-                if self.core.window.show_context
+                if self.core.show_context()
                     && let ContextPage::Preview(entity_opt, PreviewKind::Selected)
                     | ContextPage::SequenceAnalysis(entity_opt) = self.context_page
                 {
