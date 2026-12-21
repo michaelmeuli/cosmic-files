@@ -8,8 +8,8 @@ use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 
 use common::divergent_species_row;
-use cosmic_refs::Inputs;
-use cosmic_refs::export::{Export, Manifest, embedded_references, export};
+use tb_refs::Inputs;
+use tb_refs::export::{Export, Manifest, embedded_references, export};
 
 fn crate_dir() -> &'static Path {
     Path::new(env!("CARGO_MANIFEST_DIR"))
@@ -24,7 +24,7 @@ struct TempDir(PathBuf);
 
 impl TempDir {
     fn new(name: &str) -> Self {
-        let dir = std::env::temp_dir().join(format!("cosmic-refs-{name}-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("tb-refs-{name}-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         Self(dir)
@@ -64,7 +64,7 @@ fn text(path: &Path) -> String {
 fn golden_export(
     out: &Path,
     embedded: BTreeSet<String>,
-) -> cosmic_refs::Result<cosmic_refs::export::Report> {
+) -> tb_refs::Result<tb_refs::export::Report> {
     let inputs = Inputs::load(&Inputs::default_dir()).unwrap();
     export(
         &inputs,
@@ -82,13 +82,13 @@ fn golden_export(
 #[test]
 fn golden_export_reproduces_the_bundle() {
     let out = TempDir::new("export");
-    let embedded: std::collections::BTreeSet<String> = cosmic_refs::export::EMBEDDING_SOURCES
+    let embedded: std::collections::BTreeSet<String> = tb_refs::export::EMBEDDING_SOURCES
         .iter()
         .flat_map(|dir| embedded_references(&crate_dir().join("..").join(dir)).unwrap())
         .collect();
     assert!(
-        embedded.contains(cosmic_refs::bundle::SPECIES_GROUPS_PATH)
-            && embedded.contains(cosmic_refs::bundle::PRIMERS_PATH)
+        embedded.contains(tb_refs::bundle::SPECIES_GROUPS_PATH)
+            && embedded.contains(tb_refs::bundle::PRIMERS_PATH)
     );
     let report = golden_export(&out.0, embedded).unwrap();
     assert_eq!(report.removed, 0);
@@ -98,7 +98,7 @@ fn golden_export_reproduces_the_bundle() {
             continue;
         }
         let (ours, committed) = (text(&out.0.join(&name)), text(&bundle().join(&name)));
-        if name == cosmic_refs::bundle::SPECIES_GROUPS_PATH {
+        if name == tb_refs::bundle::SPECIES_GROUPS_PATH {
             // The committed table carries the corrections of the golden run; the rest matches.
             let rows = |tsv: &str| {
                 tsv.lines()

@@ -224,7 +224,7 @@ requests, in two jobs:
 | Job | Runner | Steps |
 |---|---|---|
 | `cosmic-files - latest` | Ubuntu | Checks out the submodules, then `cargo test` with no default features, with default features and with all features, then `cargo test -p tb-sequencing` (a path dependency, which the three commands above do not test) |
-| `cosmic-refs - windows` | Windows | `cargo fmt --check -p cosmic-refs`, `cargo clippy -p cosmic-refs --all-features --all-targets -- -D warnings`, then `cargo test -p cosmic-refs` with default and with all features. No submodules, and the generator's network tests (`--ignored`) are not run. |
+| `tb-refs - windows` | Windows | `cargo fmt --check -p tb-refs`, `cargo clippy -p tb-refs --all-features --all-targets -- -D warnings`, then `cargo test -p tb-refs` with default and with all features. No submodules, and the generator's network tests (`--ignored`) are not run. |
 
 - The repository secret `NCBI_API_KEY` must be set: `tb-sequencing/build.rs` requires it even when every
   reference file is committed. Pull requests from forks do not receive secrets, so their build
@@ -234,7 +234,7 @@ requests, in two jobs:
   (`tb-sequencing/build.rs::guard_ncbi_fetch`), so CI can never build against whatever NCBI serves that day;
   restore the file or refetch it locally.
 - For the app and `tb-sequencing`, `just check` (clippy) and `cargo fmt` are local steps that the
-  workflow does not run; only `cosmic-refs` is linted and format-checked in CI.
+  workflow does not run; only `tb-refs` is linted and format-checked in CI.
 
 ## 9. Not covered
 

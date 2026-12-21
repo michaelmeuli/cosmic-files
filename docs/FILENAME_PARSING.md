@@ -10,8 +10,8 @@ The naming conventions behind the rules are described in kansasii-docs
 [`SANGER_LABNUMBERS.md`](https://github.com/michaelmeuli/kansasii-docs/blob/master/docs/SANGER_LABNUMBERS.md)
 and [`SANGER_RPOB.md`](https://github.com/michaelmeuli/kansasii-docs/blob/master/docs/SANGER_RPOB.md),
 and primer names in the lab's primer table
-[`cosmic-refs/data/primers.tsv`](../cosmic-refs/data/primers.tsv) (described in the frozen
-[`PRIMERS.md`](../cosmic-refs/data/PRIMERS.md)).
+[`tb-refs/data/primers.tsv`](../tb-refs/data/primers.tsv) (described in the frozen
+[`PRIMERS.md`](../tb-refs/data/PRIMERS.md)).
 
 ## Overview
 

@@ -2,7 +2,7 @@
 
 Do the preview panes make sense for the reads the lab produces? This page compares the file-name
 parser and the reference pools with the cosmic-seq `PRIMERS.md` (generated 2026-11-24; frozen copy
-in [`cosmic-refs/data/PRIMERS.md`](../cosmic-refs/data/PRIMERS.md)).
+in [`tb-refs/data/PRIMERS.md`](../tb-refs/data/PRIMERS.md)).
 
 How the previews work is described in [PREVIEWS.md](PREVIEWS.md). This page is a dated review;
 its "earlier behaviour" descriptions are kept for the record and no longer describe the program.
@@ -48,7 +48,7 @@ closed without a code change.
 | erm(41) promoter | erm(41) | none | Only about 115 of the 400 bp are coding sequence. It includes position 28, but the promoter itself is not analysed. |
 | CME-1Y / CME-2 (erm39) | none | none | Correctly excluded |
 | pncA-Ber | pncA | none; three NCBI references | Fits |
-| ITS, embB, ethA, ethR, inhA, katG, gyrA, thyA, rpsL, rplC, atpE, Rv0678, tlyA, ddn, eis, panD, gidB, rpsA, folC | none | not used | No analysis; the standard file preview appears. `cosmic-refs` already provides amplicon files for them. |
+| ITS, embB, ethA, ethR, inhA, katG, gyrA, thyA, rpsL, rplC, atpE, Rv0678, tlyA, ddn, eis, panD, gidB, rpsA, folC | none | not used | No analysis; the standard file preview appears. `tb-refs` already provides amplicon files for them. |
 
 ## 3. Findings
 
@@ -208,12 +208,12 @@ read is not expected to match them well.
 **Not tested:** the program did not align any read against these entries for this check, and no
 real read was used. The comparison used shared 16-base stretches and ungapped matching.
 
-**If wanted later:** the entries come from the in-silico PCR of `cosmic-refs`, where a limit on the product length of the
+**If wanted later:** the entries come from the in-silico PCR of `tb-refs`, where a limit on the product length of the
 in-silico PCR would remove most of them. Do not edit the exported file by hand.
 
 ## 4. What is left
 
 1. Findings 1 to 8 are fixed. None of the fixes has been checked with real reads yet.
-2. Finding 9 is closed; the odd-length entries can be removed in `cosmic-refs` if wanted.
+2. Finding 9 is closed; the odd-length entries can be removed in `tb-refs` if wanted.
 
 Changes to calls require a higher `ANALYSIS_VERSION`, so that cached results are recomputed.

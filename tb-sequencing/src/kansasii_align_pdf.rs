@@ -225,8 +225,7 @@ fn align_record(rec: &SampleSusceptibilityRecord) -> Option<ReadAlignment> {
         }
         let (diffs, compared) = diff(&read, &cols);
         let species = epithet(&hit.description);
-        let accession =
-            cosmic_refs::bundle::record_accession(&hit.accession).unwrap_or(&hit.accession);
+        let accession = tb_refs::bundle::record_accession(&hit.accession).unwrap_or(&hit.accession);
         let row = RefRow {
             label: format!("M. {species} {accession}"),
             species,

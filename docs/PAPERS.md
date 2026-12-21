@@ -10,7 +10,7 @@ embedded WHO catalogue. This page is only about the literature.
 
 The lab's own protocols (`32.43…` and `NZM …`, e.g. "32.43604-2-Mtb-Komplex 23S CLR-LIN-Seq.
 Linezolid.doc") are not papers and are not listed here. Each primer row in
-[`cosmic-refs/data/primers.tsv`](../cosmic-refs/data/primers.tsv) names the protocol it comes
+[`tb-refs/data/primers.tsv`](../tb-refs/data/primers.tsv) names the protocol it comes
 from in its `protocol` and `source_file` columns; those documents live in the lab's
 *Arbeitshandbuch*, not in this repository.
 
@@ -66,10 +66,10 @@ for this folder stays "no PDFs in git" with no case-by-case judgement.
 
 | Key | Citation | Used for |
 |---|---|---|
-| `gupta-2018-mycobacterium-genera` | Gupta RS, Lo B, Son J. Phylogenomics and comparative genomic studies robustly support division of the genus *Mycobacterium* into an emended genus *Mycobacterium* and four novel genera. *Front Microbiol* 2018;9:67. [doi](https://doi.org/10.3389/fmicb.2018.00067) (correction: *Front Microbiol* 2019;10:714, [doi](https://doi.org/10.3389/fmicb.2019.00714)) | The split genera NCBI uses (*Mycobacteroides*, *Mycolicibacterium*, *Mycolicibacter*, *Mycolicibacillus*), which `MYCOBACTERIUM_SYNONYMS` maps back onto GTDB's single *Mycobacterium*: [`cosmic-refs/src/names.rs`](../cosmic-refs/src/names.rs), [`lib.rs`](../tb-sequencing/src/lib.rs). |
+| `gupta-2018-mycobacterium-genera` | Gupta RS, Lo B, Son J. Phylogenomics and comparative genomic studies robustly support division of the genus *Mycobacterium* into an emended genus *Mycobacterium* and four novel genera. *Front Microbiol* 2018;9:67. [doi](https://doi.org/10.3389/fmicb.2018.00067) (correction: *Front Microbiol* 2019;10:714, [doi](https://doi.org/10.3389/fmicb.2019.00714)) | The split genera NCBI uses (*Mycobacteroides*, *Mycolicibacterium*, *Mycolicibacter*, *Mycolicibacillus*), which `MYCOBACTERIUM_SYNONYMS` maps back onto GTDB's single *Mycobacterium*: [`tb-refs/src/names.rs`](../tb-refs/src/names.rs), [`lib.rs`](../tb-sequencing/src/lib.rs). |
 | `tortoli-2016-abscessus-subspecies` | Tortoli E, Kohl TA, Brown-Elliott BA, et al. Emended description of *Mycobacterium abscessus*, *Mycobacterium abscessus* subsp. *abscessus* and *Mycobacterium abscessus* subsp. *bolletii* and designation of *Mycobacterium abscessus* subsp. *massiliense* comb. nov. *Int J Syst Evol Microbiol* 2016;66(11):4471–9. [doi](https://doi.org/10.1099/ijsem.0.001376) | The three *M. abscessus* subspecies and their erm(41) phenotypes — the names `DESC_ABSCESSUS`/`DESC_BOLLETII`/`DESC_MASSILIENSE` print and the reason *massiliense* is always macrolide-susceptible. |
-| `vaningen-2018-mac-definition` | van Ingen J, Turenne CY, Tortoli E, Wallace RJ Jr, Brown-Elliott BA. A definition of the *Mycobacterium avium* complex for taxonomical and clinical purposes, a review. *Int J Syst Evol Microbiol* 2018;68(11):3666–77. [doi](https://doi.org/10.1099/ijsem.0.003026) | Which species the MAC label covers in [`cosmic-refs/data/species_groups.tsv`](../cosmic-refs/data/species_groups.tsv), and the identity thresholds per target that make 16S too coarse for a species name inside the complex. |
-| `vaningen-2009-vulneris` | van Ingen J, Boeree MJ, Kösters K, et al. Proposal to elevate *Mycobacterium avium* complex ITS sequevar MAC-Q to *Mycobacterium vulneris* sp. nov. *Int J Syst Evol Microbiol* 2009;59:2277–82. [doi](https://doi.org/10.1099/ijs.0.008854-0) | The `override` row that keeps *M. vulneris* in the MAC group although NCBI files it under subgenus *Mycolicibacterium* ([`species_groups.tsv`](../cosmic-refs/data/species_groups.tsv), [LAB_COMPARISON.md](LAB_COMPARISON.md)). |
+| `vaningen-2018-mac-definition` | van Ingen J, Turenne CY, Tortoli E, Wallace RJ Jr, Brown-Elliott BA. A definition of the *Mycobacterium avium* complex for taxonomical and clinical purposes, a review. *Int J Syst Evol Microbiol* 2018;68(11):3666–77. [doi](https://doi.org/10.1099/ijsem.0.003026) | Which species the MAC label covers in [`tb-refs/data/species_groups.tsv`](../tb-refs/data/species_groups.tsv), and the identity thresholds per target that make 16S too coarse for a species name inside the complex. |
+| `vaningen-2009-vulneris` | van Ingen J, Boeree MJ, Kösters K, et al. Proposal to elevate *Mycobacterium avium* complex ITS sequevar MAC-Q to *Mycobacterium vulneris* sp. nov. *Int J Syst Evol Microbiol* 2009;59:2277–82. [doi](https://doi.org/10.1099/ijs.0.008854-0) | The `override` row that keeps *M. vulneris* in the MAC group although NCBI files it under subgenus *Mycolicibacterium* ([`species_groups.tsv`](../tb-refs/data/species_groups.tsv), [LAB_COMPARISON.md](LAB_COMPARISON.md)). |
 | `amrine-2014-vulneris-genome` | Amrine KCH, et al. Genome sequence of *Mycobacterium vulneris*. *Genome Announc* 2014. [doi](https://doi.org/10.1128/genomeA.00370-14) | Second source for the same override: the genome announcement also treats the species as MAC. |
 | `tagini-2019-kansasii-species` | Tagini F, Aeby S, Bertelli C, Droz S, Casanova C, Prod'hom G, Jaton K, Greub G. Phylogenomics reveal that *Mycobacterium kansasii* subtypes are species-level lineages. Description of *Mycobacterium pseudokansasii* sp. nov., *Mycobacterium innocens* sp. nov. and *Mycobacterium attenuatum* sp. nov. *Int J Syst Evol Microbiol* 2019;69(6):1696–1704. [doi](https://doi.org/10.1099/ijsem.0.003378) | Three of the five *M. kansasii*-complex species whose hsp65/rrl/rrs references are cut from type-strain genomes through [`sequences.toml`](../res/sequences/sequences.toml) `[[append]]` entries. |
 | `jagielski-2019-kansasii-complex` | Jagielski T, Borówka P, Bakuła Z, et al. Genomic insights into the *Mycobacterium kansasii* complex: an update. *Front Microbiol* 2019;10:2918. [doi](https://doi.org/10.3389/fmicb.2019.02918) | *M. ostraviense* sp. nov., the complex as a whole (including *M. gastri*), and the finding that no single marker gene separates all its species — the reason the kansasii complex is a curated group label in `species_groups.tsv` and why [`kansasii_align_pdf.rs`](../tb-sequencing/src/kansasii_align_pdf.rs) shows the whole complex side by side. |
@@ -81,7 +81,7 @@ for this folder stays "no PDFs in git" with no case-by-case judgement.
 | Key | Citation | Used for |
 |---|---|---|
 | `phelan-2019-tbprofiler` | Phelan JE, O'Sullivan DM, Machado D, et al. Integrating informatics tools and portable sequencing technology for rapid detection of resistance to anti-tuberculous drugs. *Genome Med* 2019;11:41. [doi](https://doi.org/10.1186/s13073-019-0650-x) | TB-Profiler, which the cluster runs on WGS data ([SSH.md](SSH.md)) and whose tbdb catalogue this app pins and embeds ([TBPROFILER.md](TBPROFILER.md)); `tb_data.rs` parses its `*.results.json`. |
-| `chaumeil-2022-gtdbtk` | Chaumeil PA, Mussig AJ, Hugenholtz P, Parks DH. GTDB-Tk v2: memory friendly classification with the genome taxonomy database. *Bioinformatics* 2022;38(23):5315–6. [doi](https://doi.org/10.1093/bioinformatics/btac672) | The Genome Taxonomy Database whose representative genomes `cosmic-refs` turns into the GTDB amplicon references ([REFERENCES.md](REFERENCES.md) §4). The GTDB database paper itself is still to be added (§7). |
+| `chaumeil-2022-gtdbtk` | Chaumeil PA, Mussig AJ, Hugenholtz P, Parks DH. GTDB-Tk v2: memory friendly classification with the genome taxonomy database. *Bioinformatics* 2022;38(23):5315–6. [doi](https://doi.org/10.1093/bioinformatics/btac672) | The Genome Taxonomy Database whose representative genomes `tb-refs` turns into the GTDB amplicon references ([REFERENCES.md](REFERENCES.md) §4). The GTDB database paper itself is still to be added (§7). |
 | `koster-2016-rust-bio` | Köster J. Rust-Bio: a fast and safe bioinformatics library. *Bioinformatics* 2016;32(3):444–6. [doi](https://doi.org/10.1093/bioinformatics/btv573) | `pairwise::Aligner`, the semiglobal alignment behind every hit (`align_to_ref` in [`lib.rs`](../tb-sequencing/src/lib.rs)). |
 | `ewing-1998-phred-errors` | Ewing B, Green P. Base-calling of automated sequencer traces using phred. II. Error probabilities. *Genome Res* 1998;8(3):186–94. [PubMed](https://pubmed.ncbi.nlm.nih.gov/9521922/) | The Phred scale the AB1 quality values are on, which the Q20 trimming and the poor-read check use ([SEQUENCING_CONSTANTS.md](SEQUENCING_CONSTANTS.md), `batch::poor_read_reason`). |
 
@@ -94,7 +94,7 @@ and [tbdb](https://github.com/jodyphelan/tbdb) (the WHO catalogue as TB-Profiler
 
 Citations stay short in the source and carry the key, so every mention resolves to an entry
 above: ``(Soetaert et al. 2016, paper `soetaert-2016-chimaera`)``. In files outside this crate
-tree — the `cosmic-refs` sources and the curated data tables — the key is followed by
+tree — the `tb-refs` sources and the curated data tables — the key is followed by
 `in docs/PAPERS.md`, since the reader may not have this page in view. When you add a mention,
 add the paper here too, with the same key.
 
@@ -102,11 +102,11 @@ add the paper here too, with the same key.
 |---|---|
 | `soetaert-2016-chimaera` | [`rrs.rs`](../tb-sequencing/src/rrs.rs) (`RrsPosition403`), [`lib.rs`](../tb-sequencing/src/lib.rs) (`RRS403_ANCHOR_L`); docs: [SEQUENCING_CONSTANTS.md](SEQUENCING_CONSTANTS.md), [AB1_REPORT_CALLS.md](AB1_REPORT_CALLS.md) |
 | `adekambi-2003-rpob-rgm`, `adekambi-2004-rgm-phylogeny`, `adekambi-2006-bolletii` | [`rpob.rs`](../tb-sequencing/src/rpob.rs) (`ABSCESSUS_CHELONAE_RPOB_PANEL`) |
-| `gupta-2018-mycobacterium-genera` | [`cosmic-refs/src/names.rs`](../cosmic-refs/src/names.rs), [`lib.rs`](../tb-sequencing/src/lib.rs) (`MYCOBACTERIUM_SYNONYMS` import), [`species_groups.tsv`](../cosmic-refs/data/species_groups.tsv) |
+| `gupta-2018-mycobacterium-genera` | [`tb-refs/src/names.rs`](../tb-refs/src/names.rs), [`lib.rs`](../tb-sequencing/src/lib.rs) (`MYCOBACTERIUM_SYNONYMS` import), [`species_groups.tsv`](../tb-refs/data/species_groups.tsv) |
 | `telenti-1993-hsp65-pra` | [`hsp65.rs`](../tb-sequencing/src/hsp65.rs) (`trim_hsp65_primers`), [`batch.rs`](../tb-sequencing/src/batch.rs) (`needs_covering_hits`) |
-| `vaningen-2009-vulneris` | [`species_groups.tsv`](../cosmic-refs/data/species_groups.tsv), [`cosmic-refs/tests/common/mod.rs`](../cosmic-refs/tests/common/mod.rs); docs: [LAB_COMPARISON.md](LAB_COMPARISON.md) |
+| `vaningen-2009-vulneris` | [`species_groups.tsv`](../tb-refs/data/species_groups.tsv), [`tb-refs/tests/common/mod.rs`](../tb-refs/tests/common/mod.rs); docs: [LAB_COMPARISON.md](LAB_COMPARISON.md) |
 | `amrine-2014-vulneris-genome` | docs: [LAB_COMPARISON.md](LAB_COMPARISON.md) |
-| `kim-2014-paragordonae`, `liu-2021-vicinigordonae` | [`species_groups.tsv`](../cosmic-refs/data/species_groups.tsv) |
+| `kim-2014-paragordonae`, `liu-2021-vicinigordonae` | [`species_groups.tsv`](../tb-refs/data/species_groups.tsv) |
 | `tagini-2019-kansasii-species`, `jagielski-2019-kansasii-complex` | [`sequences.toml`](../res/sequences/sequences.toml) |
 
 The remaining entries back a design decision rather than one line of code and have no inline

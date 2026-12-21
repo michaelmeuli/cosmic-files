@@ -6,7 +6,7 @@ mod common;
 use std::path::{Path, PathBuf};
 
 use common::{GORDONAE_COMPLEX, MTBC_VARIANTS, OVERRIDDEN_SPECIES, divergent_species_row};
-use cosmic_refs::species_groups::{MYCOBACTERIACEAE_TAXID, RawDir, build, load_curated};
+use tb_refs::species_groups::{MYCOBACTERIACEAE_TAXID, RawDir, build, load_curated};
 
 fn golden() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/golden/species_groups")
@@ -126,7 +126,7 @@ fn golden_raw_answers_round_trip() {
             let path = entry.unwrap().path();
             if path.extension().is_some_and(|e| e == "json") {
                 let text = read(&path);
-                let again = cosmic_refs::ncbi::python_json(&text, "golden").unwrap();
+                let again = tb_refs::ncbi::python_json(&text, "golden").unwrap();
                 assert!(again == text, "{}", path.display());
                 files += 1;
             }

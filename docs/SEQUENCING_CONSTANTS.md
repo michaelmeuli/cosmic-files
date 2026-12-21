@@ -144,7 +144,7 @@ rebuild. Paths are relative to `res/sequences/`.
 | `REF_PNCA` | `pnca/pnca_h37rv`, `pnca_bovis_AF2122_97`, `pnca_canettii_CIPT_140010059` (`.fasta`) | CDS + 50 bp promoter |
 | `REF_RPOB_H37RV` | `rpob/rpob_h37rv.fasta` | H37Rv Rv0667 CDS (3519 bp), coordinate system for rifampicin calls |
 | `REF_HSP65_H37RV` | `hsp65/hsp65_h37rv.fasta` | H37Rv groEL2, via `sequences.toml`; numbering of the hsp65 alignment PDFs only, not in the species pool (defined in [alignment_pdf/model.rs](../tb-sequencing/src/alignment_pdf/model.rs)) |
-| `REF_AMPLICON_HSP65` | `references/hsp65_TB11_TB12`, `hsp65_TB11_TB12w` (`.fasta`) | GTDB (`cosmic-refs`) |
+| `REF_AMPLICON_HSP65` | `references/hsp65_TB11_TB12`, `hsp65_TB11_TB12w` (`.fasta`) | GTDB (`tb-refs`) |
 | `REF_AMPLICON_RPOB` | `references/rpoB_2573f_3337r.fasta` | GTDB |
 | `REF_AMPLICON_RPOB_RRDR` | `references/rpoB_TR1_TR2b.fasta` | GTDB |
 | `REF_AMPLICON_RPOB_5PRIME` | `references/rpoB_Tb176f_Tb176r.fasta` | GTDB |
@@ -159,7 +159,7 @@ rebuild. Paths are relative to `res/sequences/`.
 | `REF_AMPLICON_PNCA` | `references/pncA_Ber.fasta` | GTDB; only the *M. tuberculosis* complex entries are used |
 | `REF_SPECIES_GROUPS` | `references/tables/species_groups.tsv` | species → complex label |
 
-The `references/` folder is written by the `cosmic-refs` crate (`just refs export`); do not edit
+The `references/` folder is written by the `tb-refs` crate (`just refs export`); do not edit
 or copy files there by hand. A file in that folder is used only if a `REF_*` constant embeds it.
 
 The resistance catalogues (`res/sequences/ntm-db/db/<species>/variants.csv`,
@@ -173,7 +173,7 @@ without a named constant.
 | `DESC_ABSCESSUS` | `M. abscessus subsp. abscessus` | [lib.rs](../tb-sequencing/src/lib.rs) | Description of erm(41) hits. |
 | `DESC_BOLLETII` | `M. abscessus subsp. bolletii` | [lib.rs](../tb-sequencing/src/lib.rs) | Same. |
 | `DESC_MASSILIENSE` | `M. abscessus subsp. massiliense` | [lib.rs](../tb-sequencing/src/lib.rs) | Same. A top hit with exactly this description is reported susceptible. |
-| `MYCOBACTERIUM_SYNONYMS` | `Mycobacteroides`, `Mycolicibacterium`, `Mycolicibacter`, `Mycolicibacillus` | [names.rs](../cosmic-refs/src/names.rs) | Genera read as *Mycobacterium* in the species-group lookup. Shared with the reference generator (`cosmic_refs::names`). |
+| `MYCOBACTERIUM_SYNONYMS` | `Mycobacteroides`, `Mycolicibacterium`, `Mycolicibacter`, `Mycolicibacillus` | [names.rs](../tb-refs/src/names.rs) | Genera read as *Mycobacterium* in the species-group lookup. Shared with the reference generator (`tb_refs::names`). |
 | `UNGROUPED_16S_ACCESSIONS` | `GCF_003284975.1` | [batch.rs](../tb-sequencing/src/batch.rs) | References whose group-named species calls (16S, rrl) get no species group (GTDB *M. europaeum_A*, see [REFERENCES.md](REFERENCES.md#species-groups-16s-and-rrl)). |
 | `M_INTRACELLULARE` | `Mycobacterium intracellulare` | [lib.rs](../tb-sequencing/src/lib.rs) | NCBI taxid 1767 (*M. intracellulare* and its subspecies, also as *chimaera*, *yongonense*; mapped like `M_AVIUM`): the 16S position-403 call (`m_intracellulare_call` in [batch.rs](../tb-sequencing/src/batch.rs)). |
 | `M_AVIUM` | `Mycobacterium avium` | [lib.rs](../tb-sequencing/src/lib.rs) | NCBI taxid 1764 (*M. avium* and its subspecies, also under their former species names *hominissuis*, *paratuberculosis*, *silvaticum*, which `ncbi_species` maps by the `ncbi_name` column of `species_groups.tsv`): when every tied top hit is one of them, the species call is "Mycobacterium avium" (all genes but the 16S 3′ end; for rpoB only when several hits tie, see `mac_rpob_call` in [batch.rs](../tb-sequencing/src/batch.rs)). |

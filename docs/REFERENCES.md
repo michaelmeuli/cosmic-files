@@ -16,7 +16,7 @@ The references come from three feeds, and every pool entry is tagged with the on
 |---|---|---|
 | `RefOrigin::Ncbi` | `res/sequences/myco_*.fasta`, the gene folders | NCBI `type_material` fetches and the `sequences.toml` records and genome slices |
 | `RefOrigin::NtmDb` | `res/sequences/ntmdb_*.fasta` | full genes cut out of the ntm-db genomes at build time |
-| `RefOrigin::Gtdb` | `res/sequences/references/` | the `cosmic-refs` in-silico amplicons of the GTDB species representatives |
+| `RefOrigin::Gtdb` | `res/sequences/references/` | the `tb-refs` in-silico amplicons of the GTDB species representatives |
 
 The analysis **reports two sources**, not three: every hit is tagged `RefSource::Ncbi` or
 `RefSource::Gtdb`, and the ntm-db entries count towards the NCBI one (`RefOrigin::source`). They
@@ -34,7 +34,7 @@ the calls need, `truncate_per_source`) and turned into its own species call.
 | Content | Gene sequences from NCBI records and ntm-db genomes (the first two feeds) | In-silico PCR amplicons of GTDB species-representative genomes |
 | Files | `res/sequences/myco_*.fasta`, `ntmdb_*.fasta`, `erm41/`, `pnca/`, `rpob/`, `rrs/`, `rrl/`, `hsp65/` | `res/sequences/references/` |
 | In git | yes (committed; `tb-sequencing/build.rs` downloads a file only when it is missing or empty) | yes (committed) |
-| Updated by | `tb-sequencing/build.rs` | the `cosmic-refs` crate (`just refs`), run by hand |
+| Updated by | `tb-sequencing/build.rs` | the `tb-refs` crate (`just refs`), run by hand |
 | Length | Mostly longer, partly full genes | Short, only the region between the primers |
 | Used for | Species calls and resistance calls | Species calls |
 | Taxonomy | Names as in the record; split genera such as *Mycobacteroides* occur | GTDB names; *Mycobacterium* includes *Mycobacteroides* and *Mycolicibacterium* |
@@ -137,9 +137,9 @@ Three checks, all run by `cargo test`:
 | `check_ntmdb_integrity` (in `tb-sequencing/build.rs`) | that the SNP catalogues' species have a full-length ntm-db reference | — (fix the references) |
 
 - **The lock** ([`references_lock`](../tb-sequencing/build.rs)) covers every file the analysis embeds: the
-  pooled `myco_*.fasta`, the `ntmdb_*.fasta`, the gene folders, the `cosmic-refs` bundle (without `primers.tsv` and
+  pooled `myco_*.fasta`, the `ntmdb_*.fasta`, the gene folders, the `tb-refs` bundle (without `primers.tsv` and
   `MANIFEST.txt`, which the analysis does not read), the ntm-db `variants.csv` files and
-  `tbprofiler/mutations.csv`. Whatever changes a reference — a `cosmic-refs export`, a refetch, an
+  `tbprofiler/mutations.csv`. Whatever changes a reference — a `tb-refs export`, a refetch, an
   ntm-db submodule bump, a file silently restored by a fetch step — shows up as one readable
   line in review. Checksums ignore `\r`, so CRLF checkouts match.
 - **The golden snapshot** ([`golden_calls.rs`](../tb-sequencing/src/golden_calls.rs)) is what the
@@ -155,9 +155,9 @@ the old ones (`REF_FINGERPRINT` covers reference-only changes, see [CACHE.md](CA
 
 ## 4. How the GTDB references are built
 
-The workspace crate `cosmic-refs` (library and command-line tool, in `cosmic-refs/`) builds them.
+The workspace crate `tb-refs` (library and command-line tool, in `tb-refs/`) builds them.
 It replaced the Python pipeline cosmic-seq and reproduces its last run byte for byte (golden
-outputs in `cosmic-refs/tests/golden/`). It:
+outputs in `tb-refs/tests/golden/`). It:
 
 1. takes one representative genome per GTDB species of the family Mycobacteriaceae (release
    r232; 1,800 genomes, 850 of them *Mycobacterium*), plus the genomes of `extra_genomes.tsv`
@@ -171,14 +171,14 @@ outputs in `cosmic-refs/tests/golden/`). It:
 3. writes one FASTA file per amplicon, with headers
    `>accession|amplicon|N species [length=.. mismatches=f+r copies=..]`;
 4. writes `species_groups.tsv`, which maps species to complex names (section 5), from the NCBI
-   taxonomy and the curated `cosmic-refs/data/species_groups.tsv`.
+   taxonomy and the curated `tb-refs/data/species_groups.tsv`.
 
 A GTDB species representative is chosen mainly by assembly quality. It is often, but not
 always, the type strain.
 
 ### Inputs
 
-Everything the tool reads is in `cosmic-refs/data/` (described in its `README.md`), and that is
+Everything the tool reads is in `tb-refs/data/` (described in its `README.md`), and that is
 where changes are made:
 
 | File | Edit it to |
@@ -197,18 +197,18 @@ dry run of the export:
 ```powershell
 just refs all                 # species-groups, amplicons, export
 # or step by step:
-just refs species-groups      # NCBI taxonomy -> cosmic-refs/work/species_groups/
-just refs amplicons           # ~1,800 genome downloads -> cosmic-refs/work/references/
+just refs species-groups      # NCBI taxonomy -> tb-refs/work/species_groups/
+just refs amplicons           # ~1,800 genome downloads -> tb-refs/work/references/
 just refs export --dry-run    # what would change in res/sequences/references/
 just refs export
 ```
 
 `amplicons` takes about 10 minutes with an NCBI API key (set `NCBI_API_KEY`; without one NCBI
 allows fewer requests per second) and under 300 MB of memory. Finished genomes are cached in the
-user cache directory (`cosmic-refs/per_genome.jsonl`; `--fresh` ignores it), so an interrupted
+user cache directory (`tb-refs/per_genome.jsonl`; `--fresh` ignores it), so an interrupted
 run resumes; if a download keeps failing, nothing is written and a rerun fetches only the
 missing genomes. `--accession ACC` and `--limit N` run part of the genomes for a test (not for
-an export). Requests to NCBI carry no personal data (User-Agent `cosmic-refs/<version>`).
+an export). Requests to NCBI carry no personal data (User-Agent `tb-refs/<version>`).
 
 The export mirrors its source FASTAs, reports changed record counts, checks headers, primers
 and primer ends, and refuses to drop a file that a `REF_*` constant embeds. Then rebuild, run
@@ -220,24 +220,24 @@ don't count, so an export that changes only them re-analyses nothing.
 ### Command reference
 
 `just refs <command> [options]` runs
-`cargo run --release -p cosmic-refs --features cli,fetch -- <command> [options]`;
+`cargo run --release -p tb-refs --features cli,fetch -- <command> [options]`;
 `just refs --help` prints the same list. Paths are relative to the repository root.
 
 | Command | What it does | Writes |
 |---|---|---|
-| `check` | Reads and checks every input of `cosmic-refs/data/`, and prints counts | nothing |
-| `update-gtdb` | Downloads `bac120_metadata_r<N>.tsv.gz` of a GTDB release (kept in `WORK/gtdb/`), keeps the species representatives whose `gtdb_taxonomy` is in `f__Mycobacteriaceae`, and prints what changes (added, removed, renamed genomes). Not part of `all` | `cosmic-refs/data/mycobacteriaceae_representatives.tsv` |
+| `check` | Reads and checks every input of `tb-refs/data/`, and prints counts | nothing |
+| `update-gtdb` | Downloads `bac120_metadata_r<N>.tsv.gz` of a GTDB release (kept in `WORK/gtdb/`), keeps the species representatives whose `gtdb_taxonomy` is in `f__Mycobacteriaceae`, and prints what changes (added, removed, renamed genomes). Not part of `all` | `tb-refs/data/mycobacteriaceae_representatives.tsv` |
 | `species-groups` | Species → complex table from the NCBI taxonomy and the curated `species_groups.tsv` | `WORK/species_groups/species_groups.tsv`, `groups.tsv`, NCBI answers in `raw/` |
 | `amplicons` | Downloads the genomes and runs the in-silico PCR | `WORK/references/fasta/*.fasta`, `amplicons.tsv`, `coverage.tsv`, `missing_genomes.tsv` |
 | `export` | Copies the results into the bundle the app embeds, with all checks | `res/sequences/references/` |
 | `all` | `species-groups`, then `amplicons`, then `export` | all of the above |
 
-`WORK` is `cosmic-refs/work/` (not committed).
+`WORK` is `tb-refs/work/` (not committed).
 
 | Option | Command | Meaning |
 |---|---|---|
-| `--data DIR` | all | Inputs (default `cosmic-refs/data/`). |
-| `--work DIR` | all | Intermediate outputs (default `cosmic-refs/work/`). |
+| `--data DIR` | all | Inputs (default `tb-refs/data/`). |
+| `--work DIR` | all | Intermediate outputs (default `tb-refs/work/`). |
 | `--release N` | `update-gtdb` | GTDB release, e.g. `232`. Needed unless `--metadata` is given. |
 | `--metadata FILE` | `update-gtdb` | Read this `bac120_metadata_r<N>.tsv` or `.tsv.gz` instead of downloading it. |
 | `--whole-line` | `update-gtdb` | Take every row that names `f__Mycobacteriaceae` in any column, as cosmic-seq step 01 did with `grep`. That also takes genomes of other GTDB families whose NCBI or Greengenes taxonomy names the family: for r232, 12 genomes (e.g. *Inquilinus*, an alphaproteobacterium), which were in the references until 2026-12-15. Only for reproducing the cosmic-seq table. |
@@ -246,7 +246,7 @@ don't count, so an export that changes only them re-analyses nothing.
 | `--accession ACC[,ACC]` | `amplicons` | Only these genomes (repeatable). For tests: the output then covers only them, so don't export it. Not allowed with `all`. |
 | `--limit N` | `amplicons` | Only the first N genomes; same caveats as `--accession`. |
 | `--jobs N` | `amplicons` | Genomes processed in parallel (default: one per CPU core). NCBI's rate limit applies to all of them together. |
-| `--cache FILE` | `amplicons` | Cache of finished genomes (default `<user cache dir>/cosmic-refs/per_genome.jsonl`, on Windows under `%LOCALAPPDATA%`). A cached genome is redone only when primers, pairs, fallbacks or limits change. |
+| `--cache FILE` | `amplicons` | Cache of finished genomes (default `<user cache dir>/tb-refs/per_genome.jsonl`, on Windows under `%LOCALAPPDATA%`). A cached genome is redone only when primers, pairs, fallbacks or limits change. |
 | `--no-cache` | `amplicons` | No cache: every genome is downloaded and computed. |
 | `--fresh` | `amplicons` | Ignore the cache and overwrite it. |
 | `--retry-unavailable` | `amplicons` | Also try the genomes listed in `unavailable_accessions.txt` (see below). |
@@ -264,13 +264,13 @@ Behaviour worth knowing:
   again and only the missing genomes are fetched.
 - **`unavailable_accessions.txt`.** Genomes listed there are skipped and appear in
   `missing_genomes.tsv`. A full run (no `--accession` or `--limit`) **changes this file in
-  `cosmic-refs/data/`**: it adds genomes NCBI has no FASTA for, and with `--retry-unavailable` it
+  `tb-refs/data/`**: it adds genomes NCBI has no FASTA for, and with `--retry-unavailable` it
   also removes listed genomes that now have one. Review and commit the change like any input.
 - **NCBI.** Set `NCBI_API_KEY` for about 10 requests per second instead of 3. Requests carry no
-  personal data (User-Agent `cosmic-refs/<version>`).
+  personal data (User-Agent `tb-refs/<version>`).
 
-Tests: `cargo test -p cosmic-refs` (offline; CI runs it on Windows) and
-`cargo test -p cosmic-refs --features fetch -- --ignored` (downloads 8 genomes and compares them
+Tests: `cargo test -p tb-refs` (offline; CI runs it on Windows) and
+`cargo test -p tb-refs --features fetch -- --ignored` (downloads 8 genomes and compares them
 with the golden cosmic-seq run).
 
 ### Crate layout
@@ -282,7 +282,7 @@ The library has no network code by default; the app depends on it that way, for 
 |---|---|
 | `lib.rs` | Error type, module list, re-exports of the table types |
 | `main.rs` | The command-line tool (feature `cli`): commands and options above |
-| `tables.rs` | Reads and validates the inputs of `cosmic-refs/data/` (primers, primer pairs, GTDB representatives, extra genomes, unavailable accessions) |
+| `tables.rs` | Reads and validates the inputs of `tb-refs/data/` (primers, primer pairs, GTDB representatives, extra genomes, unavailable accessions) |
 | `tsv.rs` | Tab-separated tables as cosmic-seq read and wrote them (BOM and CRLF accepted, field counts checked, atomic writes) |
 | `fasta.rs` | FASTA reading and writing |
 | `iupac.rs` | IUPAC codes, reverse complement, primer clean-up |
@@ -348,7 +348,7 @@ species, see the start of this section.) Examples of labels:
 
 | Group | Label | Defined by |
 |---|---|---|
-| *M. kansasii* complex | "M. kansasii complex" | curated list in `cosmic-refs/data/species_groups.tsv` |
+| *M. kansasii* complex | "M. kansasii complex" | curated list in `tb-refs/data/species_groups.tsv` |
 | *M. chelonae* / *M. abscessus* | "M. chelonae/abscessus complex" | NCBI genus *Mycobacteroides* (taxid 670516) |
 | *M. fortuitum* complex | "M. fortuitum complex" | NCBI subgenus *Mycolicibacterium* (taxid 1866885) |
 | other complexes | e.g. "M. avium complex (MAC)" | NCBI species groups |
@@ -379,7 +379,7 @@ Rules:
 - GCF_003284975.1 (GTDB's *M. europaeum_A*) counts as ungrouped (`UNGROUPED_16S_ACCESSIONS`):
   the stripped suffix would put it in the simiae complex although its 16S matches MAC.
 
-Groups are edited in `cosmic-refs/data/species_groups.tsv` (the curated input), not in the bundle.
+Groups are edited in `tb-refs/data/species_groups.tsv` (the curated input), not in the bundle.
 
 ### Which hit carries the resistance calls
 

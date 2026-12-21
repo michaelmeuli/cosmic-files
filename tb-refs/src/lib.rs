@@ -1,9 +1,9 @@
 //! Builds the GTDB amplicon references that cosmic-files embeds (`res/sequences/references/`):
 //! in-silico PCR of the lab's primer pairs on the GTDB *Mycobacteriaceae* species representatives,
 //! the NCBI species groups and the export bundle. A port of the Python pipeline cosmic-seq
-//! (master `c5fed3c`), which it replaces; see `docs/COSMIC_REFS_PLAN.md`.
+//! (master `c5fed3c`), which it replaces; see `docs/TB_REFS_PLAN.md`.
 //!
-//! The inputs are in `cosmic-refs/data/` ([`Inputs::load`]). The default features have no network
+//! The inputs are in `tb-refs/data/` ([`Inputs::load`]). The default features have no network
 //! access, so that the app can share this crate's code (species names, primer table).
 
 pub mod amplicons;

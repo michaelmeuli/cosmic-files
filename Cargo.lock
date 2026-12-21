@@ -1665,7 +1665,6 @@ dependencies = [
  "compio",
  "cosmic-client-toolkit",
  "cosmic-mime-apps",
- "cosmic-refs",
  "csv",
  "dirs 7.0.0",
  "fastrand",
@@ -1719,6 +1718,7 @@ dependencies = [
  "slotmap",
  "ssh2-config",
  "tar",
+ "tb-refs",
  "tb-sequencing",
  "tempfile",
  "test-log",
@@ -1812,22 +1812,6 @@ dependencies = [
  "wayland-protocols-wlr",
  "wayland-scanner",
  "wayland-server",
-]
-
-[[package]]
-name = "cosmic-refs"
-version = "0.1.0"
-dependencies = [
- "dirs 7.0.0",
- "flate2",
- "memchr",
- "ordermap",
- "rayon",
- "serde",
- "serde_json",
- "thiserror 2.0.21",
- "ureq",
- "zip",
 ]
 
 [[package]]
@@ -9294,12 +9278,27 @@ dependencies = [
 ]
 
 [[package]]
+name = "tb-refs"
+version = "0.1.0"
+dependencies = [
+ "dirs 7.0.0",
+ "flate2",
+ "memchr",
+ "ordermap",
+ "rayon",
+ "serde",
+ "serde_json",
+ "thiserror 2.0.21",
+ "ureq",
+ "zip",
+]
+
+[[package]]
 name = "tb-sequencing"
 version = "0.1.0"
 dependencies = [
  "anyhow",
  "bio",
- "cosmic-refs",
  "csv",
  "dirs 7.0.0",
  "i18n-embed",
@@ -9316,6 +9315,7 @@ dependencies = [
  "serde",
  "serde_json",
  "sha2 0.11.1",
+ "tb-refs",
  "tempfile",
  "toml 0.8.23",
  "ureq",

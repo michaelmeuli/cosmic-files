@@ -1,7 +1,7 @@
 //! What one read's alignment PDF shows: the gene's coordinate reference, the sequences
 //! aligned to it, the gene's annotation and its relevant sites.
 
-use cosmic_refs::bundle::compact_primer_name;
+use tb_refs::bundle::compact_primer_name;
 
 use super::super::ab1_filename::{Ab1Gene, Primer, RpoBRegion, amplicon_primers};
 use super::super::erm41::{self, Erm41Position28};

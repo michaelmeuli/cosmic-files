@@ -40,7 +40,7 @@ jobs:
       - name: Build docs
         env:
           NCBI_API_KEY: ${{ secrets.NCBI_API_KEY }}
-        run: cargo doc --no-deps --document-private-items -p cosmic-files -p tb-sequencing -p cosmic-refs
+        run: cargo doc --no-deps --document-private-items -p cosmic-files -p tb-sequencing -p tb-refs
 
       - name: Add redirect index.html
         run: |

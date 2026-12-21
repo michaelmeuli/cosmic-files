@@ -95,7 +95,7 @@ Both headers name the sequencing primer, read from the file name (`primer_from_f
 [ab1_filename.rs](../tb-sequencing/src/ab1_filename.rs)): a known primer by its lab name and
 direction, e.g. "TB-12w (reverse)", otherwise the text after the last `_` as written. A
 direction the name doesn't give comes from the lab's primer table
-(`res/sequences/references/tables/primers.tsv`, exported by `cosmic-refs` from `cosmic-refs/data/primers.tsv`).
+(`res/sequences/references/tables/primers.tsv`, exported by `tb-refs` from `tb-refs/data/primers.tsv`).
 
 The alignment PDF also shows where that primer binds. Its sequence from `primers.tsv` is
 looked up on the coordinate reference, on either strand, allowing a fifth of its bases to
@@ -110,8 +110,8 @@ there is none: the primer isn't in `primers.tsv`, or it doesn't bind the referen
 Every gene's PDF also shows the whole PCR product the read comes from, both primers drawn the
 same way (`model::locate_amplicon`, `Model::amplicon`), and the alignment window always spans
 it, whether the read reaches the primers or not. The primer pairs come from the bundle's
-`tables/amplicons.tsv` (`name`, `forward`, `reverse`, exported by `cosmic-refs` from
-`cosmic-refs/data/amplicons.tsv`; drawing only, so not part of `REF_FINGERPRINT`); the
+`tables/amplicons.tsv` (`name`, `forward`, `reverse`, exported by `tb-refs` from
+`tb-refs/data/amplicons.tsv`; drawing only, so not part of `REF_FINGERPRINT`); the
 candidates of a gene are the amplicons its `REF_AMPLICON_*` references come from
 (`model::amplicon_names`, plus erm41f/r and the erm(41) promoter pair). A candidate counts when
 both primers bind the reference facing each other, at most 2,000 bases apart, and overlapping
