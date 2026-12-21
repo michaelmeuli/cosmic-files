@@ -3,7 +3,7 @@
 The sample summary names one species per lab number from the reads of a run
 ([REPORTS.md](REPORTS.md#7-sample-summary)). This page describes the test that compares those
 names with the laboratory's own results, what it found on 1,746 samples of the strain collection
-(96.4 % concordant), and what the comparison shows about the reference data a species call rests
+(96.6 % concordant), and what the comparison shows about the reference data a species call rests
 on.
 
 The test is **report only**: a disagreement never fails it. It aligns thousands of reads, so it
@@ -188,7 +188,14 @@ golden calls showed that nothing else moved.
 
 10,305 AB1 files, of which 3,700 are reads of a gene the app analyses; the rest are other assays
 (DPO, FungiQuant, ITS, gyrA) and are skipped. 2,438 samples had a usable read, 1,746 of them were
-in the export. One scan of the whole folder takes about seven hours in release mode.
+in the export. One scan of the whole folder takes five to seven hours in release mode (19,717 s on
+the last run).
+
+The three `mtbc_contaminated` samples are cultures for MTBC resistance testing with a 16S read of
+another organism (section 4): 2026336222 (*M. avium* in INH LC1), and 2023500391 and 2023500404
+(MAC in their INH/RMP cultures). The laboratory names *M. tuberculosis* for all three, beside
+*M. intracellulare* for the last two. Before the resistance-testing tag was read, the first was a
+`mismatch` and the other two `app_discordant`.
 
 | Outcome | Samples | % |
 |---|---:|---:|
@@ -196,9 +203,10 @@ in the export. One scan of the whole folder takes about seven hours in release m
 | `app_less_specific` | 379 | 21.7 |
 | `mtbc_not_differentiated` | 159 | 9.1 |
 | `app_more_specific` | 73 | 4.2 |
-| **Concordant** | **1,684** | **96.4** |
-| `app_discordant` | 22 | 1.3 |
-| `mismatch` | 21 | 1.2 |
+| `mtbc_contaminated` | 3 | 0.2 |
+| **Concordant** | **1,687** | **96.6** |
+| `mismatch` | 20 | 1.1 |
+| `app_discordant` | 20 | 1.1 |
 | `app_no_call` | 19 | 1.1 |
 | `overlap` | 0 | 0.0 |
 
@@ -210,7 +218,7 @@ In each the 16S read cannot separate the members, and the laboratory's name come
 app does not run. A read of the refining gene — NTM rpoB or hsp65 — resolves them, and the pipeline
 already uses it when it is there; these samples were sequenced for 16S only.
 
-The 21 `mismatch` samples are listed one by one, with their lab numbers, in section 7.9.
+The 20 `mismatch` samples are listed one by one, with their lab numbers, in section 7.9.
 
 Counting those samples as concordant is a statement about the scope of the method, not about its
 accuracy. The honest reading of the table is row by row.
@@ -439,7 +447,7 @@ silencing it would have silenced eleven *M. marinum* identifications the laborat
 
 ### 7.9 What no reference change explains
 
-Twenty-one samples are left where the two sides name organisms that share no taxon and no reference
+Twenty samples are left where the two sides name organisms that share no taxon and no reference
 or ranking change closes the gap. Almost all are between distant species (*M. tuberculosis* against
 *M. avium*, *M. abscessus* against *M. kansasii*): a read and a laboratory result that far apart
 point to a mix-up, a contamination or a transcription error on either side, and each needs the
@@ -463,7 +471,6 @@ The whole list, from the version 79 run (the `mismatch` rows of `lab_comparison.
 | 2024336004 | *M. fortuitum* | *M. intracellulare* subsp. *chimaera* | 16S | 1 |
 | 2025500165 | *M. gordonae* | *M. avium* | rrl | 1 |
 | 2026333589 | *M. tuberculosis* subsp. *bovis* (BCG) | *M. chelonae/abscessus* complex | 16S | 1 |
-| 2026336222 | *M. tuberculosis* | *M. avium* | 16S | 1 |
 | 2026339199 | *M. abscessus* subsp. *abscessus* | MAC (culture), *M. chelonae/abscessus* complex (direct) | 16S | 2 |
 | 2026500314 | *M. abscessus* subsp. *massiliense* | *M. chelonae* | 16S, rpoB | 4 (2 with no call) |
 | 2026500567 | *M. colombiense* | *M. fortuitum* | 16S | 1 |
@@ -472,7 +479,7 @@ The whole list, from the version 79 run (the `mismatch` rows of `lab_comparison.
 | 2026500579 | *M. intracellulare* subsp. *intracellulare* | *M. avium* | 16S | 1 |
 | 2026500587 | *M. abscessus* subsp. *abscessus* | *M. kansasii* | hsp65 | 1 |
 
-Fourteen of the twenty-one rest on a **single read** and sixteen on a single gene, so for most of
+Thirteen of the twenty rest on a **single read** and fifteen on a single gene, so for most of
 them one repeat sequencing settles the question. That is the practical reading of the table: a
 worklist, not a list of defects in the method. Four groups are worth naming.
 
@@ -494,17 +501,17 @@ being misread. The displacement does not run in one direction, which is what a t
 plate looks like rather than a systematic offset. It needs the laboratory's plate sheet, not a code
 change.
 
-**The laboratory reports the *M. tuberculosis* complex and the app an NTM.** Six samples, and the
+**The laboratory reports the *M. tuberculosis* complex and the app an NTM.** Five samples, and the
 ones that cannot be a naming or a ranking question: no part of the reference pool places an MTBC
 sequence near any of these species.
 
-- **2023500360** is the strongest of the twenty-one. Three independent genes of the same culture —
+- **2023500360** is the strongest of the twenty. Three independent genes of the same culture —
   16S, hsp65 and rpoB — all name *M. colombiense* against a laboratory *M. tuberculosis*. Three
   genes do not agree on a wrong answer.
 - **2023333227** has an **erm(41)** read. erm(41) exists in the *M. abscessus* complex and not in
   the *M. tuberculosis* complex, so a true MTBC sample cannot produce that read at all; its rpoB
   read agrees with it. Ten of its twelve reads give no call, so the sample has little else to go on.
-- **2026333589** (BCG), **2026336222**, **2023339611** and **2023337570** each rest on one 16S read,
+- **2026333589** (BCG), **2023339611** and **2023337570** each rest on one 16S read,
   two of them from a direct-detection unit with no culture reads beside it
   ([REPORTS.md](REPORTS.md#7-sample-summary)). A repeat is the cheapest next step.
 
@@ -517,7 +524,7 @@ from a single gene:
 - **2023339046**: *M. bacteremicum/neoaurum* against *M. septicum*.
 - **2026500314**: *M. abscessus* subsp. *massiliense* against *M. chelonae*, neighbouring species of
   the chelonae-abscessus complex, called here from 16S and rpoB together.
-- **2026339199** is the only one of the twenty-one whose own two units also disagree: the culture
+- **2026339199** is the only one of the twenty whose own two units also disagree: the culture
   reads give MAC, the direct detection the *M. chelonae/abscessus* complex, and the sample carries
   the flag that says so. Neither is the laboratory's *M. abscessus*.
 
@@ -550,10 +557,10 @@ whether the call rests on it, so cases of this shape are visible at a glance.
 - **A sample's reads may be older or newer than its entry**, and repeat cultures share a lab
   number.
 - **`app_discordant` is not counted as either side being wrong**: the app deliberately reports no
-  identification when the reads of one sample contradict each other, and the 22 such samples need a
-  person to look at them. Eighteen of the 22 are two 16S reads of one culture naming different
+  identification when the reads of one sample contradict each other, and the 20 such samples need a
+  person to look at them. Sixteen of the 20 are two 16S reads of one culture naming different
   organisms, which is a question for the laboratory rather than for the analysis; the other four
-  are a gene pair disagreeing (16S against rpoB, hsp65 or pncA, and one rpoB against rpoB).
+  are a gene pair disagreeing (16S against rpoB twice, 16S against hsp65, and one rpoB against rpoB).
 
 ## 9. Files
 
