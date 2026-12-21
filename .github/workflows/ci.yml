@@ -27,6 +27,9 @@ jobs:
       - run: cargo test --verbose --all-features
       # The AB1 analysis crate (a path dependency: the commands above test only the app).
       - run: cargo test -p tb-sequencing --verbose
+      # Fork-only crate: formatting is checked for it alone, never for the upstream code.
+      # Last, so a formatting slip does not hide test results.
+      - run: cargo fmt --check -p tb-sequencing
 
   tb-refs:
     # The reference generator is run by hand on Windows: its offline tests and lints run there.
