@@ -1,62 +1,51 @@
-# Primers: what the *M. kansasii* Sanger reads used vs. what the lab protocols document
+# Primers of the routine Sanger reads
 
-Reviewed copy of kansasii-docs
-[`docs/PRIMERS.md`](https://github.com/michaelmeuli/kansasii-docs/blob/master/docs/PRIMERS.md)
-(commit `6fb2c41`, 2026-11-16). Sections 1–4 are the original text. The last section,
-[Use in this repository](#use-in-this-repository), replaces the original's "Use in the code",
-which describes the kansasii-docs Python code.
+The primers the routine mycobacterial Sanger reads are sequenced with: sequence, binding site on the
+*M. tuberculosis* H37Rv 16S, the 16S amplicons, the handbook chapter that documents each one, how
+often each appears in the lab-comparison reads, and how the app reads primer names.
 
-**Review (2026-12-21).** The table was checked against this repo's data:
+The sequences are those of the lab's molecular handbook. They are recorded, with chapter and source
+file, in the primer table [`tb-refs/data/primers.tsv`](../tb-refs/data/primers.tsv) (columns `protocol`
+and `source_file`), the single source the app and `tb-refs` read. The full table of all 115 primers and
+59 pairs of the lab's Sanger assays is the frozen [`tb-refs/data/PRIMERS.md`](../tb-refs/data/PRIMERS.md);
+this page covers the primers of the identification reads.
 
-- Every primer and probe sequence below matches the lab's primer table,
-  [`tb-refs/data/primers.tsv`](../tb-refs/data/primers.tsv).
-- Every H37Rv 16S position was found again on
-  [`res/sequences/rrs/rrs_h37rv.fasta`](../res/sequences/rrs/rrs_h37rv.fasta)
-  (NC_000962.3:1471846–1473382, 1537 bp). That includes the reverse primers on the opposite strand
-  and the IUPAC codes in Mbak14 (`R`) and Bact-1525a (`R`).
-- The amplicon lengths and the 11 nt overlap of IMM R2 and Mbak259r follow from those positions.
+## Primers
 
-The read counts and the protocol contents could not be re-checked here: the 680 reads and the
-protocols are kept with kansasii-docs, not in this repo.
+Positions are on the H37Rv 16S rDNA,
+[`res/sequences/rrs/rrs_h37rv.fasta`](../res/sequences/rrs/rrs_h37rv.fasta) (NC_000962.3:1471846–1473382,
+1537 bp), the sequence printed in handbook chapter 32.43303. Every 16S primer matches it exactly, IUPAC codes
+(`R` in Mbak14 and Bact-1525a) included; reverse primers bind the opposite strand. Primers of other targets
+have no position ("–").
 
-This page covers the primers of the *M. kansasii* reads only. The table of all 115 primers and 59
-pairs of the lab's Sanger assays is the frozen [`tb-refs/data/PRIMERS.md`](../tb-refs/data/PRIMERS.md).
-
----
-
-Checked 2026-11-16 against the 13 files in `data/protocols/` (of kansasii-docs).
-
-**Conclusion:** every primer used for the kansasii Sanger reads has its sequence written in a lab protocol.
-Chapter 32.43304 gives the sequences of Mbak14 and Mbak259r, chapter 32.43325 those of IMM F and IMM R2.
-
-## Primers used for the kansasii reads
-
-Counts are the 680 `.ab1` files in `data/sanger/seq_kansasii`, assigned by the primer named in the file name.
-Positions are on the *M. tuberculosis* H37Rv 16S rDNA (1537 bp) printed in 32.43303; every 16S primer matches
-that sequence exactly. Primers of other targets have no position ("–").
+Reads are the `.ab1` files of the lab-comparison set (`D:\cosmic-myc\id-test\sequences`, 10,305 files,
+2023–2026; [LAB_COMPARISON.md](LAB_COMPARISON.md)) that name the primer, as `primer_from_filename` reads it.
 
 | Primer | Target | Reads | Sequence 5'→3' | H37Rv 16S position | Protocol |
-|---|---|---|---|---|---|
-| TB-11 | hsp65, forward | 212 | ACCAACGATGGTGTGTCCAT | – | 32.43505 |
-| TB-12w | hsp65, reverse (routine) | 99 | CTTGTCGAASCGCATACCCT | – | 32.43505 |
-| TB-12 | hsp65, reverse (fallback) | 40 | CTTGTCGAACCGCATACCCT | – | 32.43505 |
-| Mbak14 | 16S, sequencing primer | 75 named + 169 label only | GRGRTACTCGAGTGGCGAAC | 86–105, forward | 32.43304 |
-| Mbak259r | 16S, reamplification and repeat sequencing | 10 | TTTCACGAACAACGCGACAA | 581–600, reverse | 32.43304 |
+|---|---|---:|---|---|---|
+| TB-11 | hsp65, forward | 78 + 3 as `11` | ACCAACGATGGTGTGTCCAT | – | 32.43505 |
+| TB-12w | hsp65, reverse (routine) | 24 | CTTGTCGAASCGCATACCCT | – | 32.43505 |
+| TB-12 | hsp65, reverse (fallback) | 6 + 2 as `12` | CTTGTCGAACCGCATACCCT | – | 32.43505 |
+| Mbak14 | 16S, sequencing primer | 2,431 named + 190 label only | GRGRTACTCGAGTGGCGAAC | 86–105, forward | 32.43304 |
+| Mbak259r | 16S, reamplification and repeat sequencing | 23 | TTTCACGAACAACGCGACAA | 581–600, reverse | 32.43304 |
 | Mbak264r | 16S, amplification | 4 | TGCACACAGGCCACAAGGGA | 1018–1037, reverse | 32.43522, 32.43304 |
-| Mbak283f | 16S, amplification | 2 | GAGTTTGATCCTGGCTCAGGA | 12–32, forward | 32.43522, 32.43304 |
-| rpoB-2573f / rpoB-3337r | rpoB | 5 | GGCAAGGTCACCCCGAAGGG / AGCGGCTGCTGGGTGATCATC | – | 32.43504 |
-| Bact-1098s / Bact-1525a | 16S 3' end | 4 | CGCAACGAGCGCAACCC / AAGGAGGTGATCCARCC | 1089–1105, forward / 1518–1534, reverse | 32.43506 |
-| 16-23S-ITS-1f / -2r | 16S-23S spacer | 2 | ACCTCCTTTCTAAGGAGCACC / GATGCTCGCAACCACTATCCA | – | 32.43606 |
-| IMM F | 16S, amplification (direct detection assay) | 2 | TTAACACATGCAAGTCGAACGGAA | 51–74, forward | 32.43325 |
+| Mbak283f | 16S, amplification | 0 | GAGTTTGATCCTGGCTCAGGA | 12–32, forward | 32.43522, 32.43304 |
+| IMM F | 16S, amplification (direct detection assay) | 0 | TTAACACATGCAAGTCGAACGGAA | 51–74, forward | 32.43325 |
+| Bact-1098s / Bact-1525a | 16S 3' end | 37 / 9 | CGCAACGAGCGCAACCC / AAGGAGGTGATCCARCC | 1089–1105, forward / 1518–1534, reverse | 32.43506 |
+| rpoB-2573f / rpoB-3337r | rpoB (NTM species ID) | 286 / 2 | GGCAAGGTCACCCCGAAGGG / AGCGGCTGCTGGGTGATCATC | – | 32.43504 |
+| 16-23S-ITS-1f / -2r | 16S-23S spacer (*M. fortuitum* group) | 0 | ACCTCCTTTCTAAGGAGCACC / GATGCTCGCAACCACTATCCA | – | 32.43606 |
 
-How the counts were made:
+Notes on the counts:
 
-- Bare `11`, `12w` and `12` in hsp65 file names are counted as TB-11, TB-12w and TB-12 (103, 73 and 27 reads).
-  The typo `tbii` (3 reads) is counted as TB-11.
-- 169 16S reads carry only a label (`LC<n>`, `MTB`, `K`) and no primer name. They are assumed to be Mbak14,
-  because 32.43103 and 32.43110 name it as the standard sequencing primer. The file names do not confirm this.
-- Not in the table: 20 hsp65 reads that name both primers or none, 29 reads with only a `ct<n>` label, and 7
-  reads whose names could not be assigned.
+- Mbak14 is the standard sequencing primer of the 16S (handbook 32.43103 and 32.43110). The 190 label-only
+  reads (`LC1`, `MTB A5`, …) name no primer; they are Mbak14 reads, as their sequences show (see
+  [below](#label-only-16s-reads)).
+- Thirteen 16S reads of 2023–2024 name `Mbak15` to `Mbak24` (`2023500323 LC4_Mbak16`,
+  `2023500324 LC5_Mbak17`, … `2023500331 LC10_Mbak24`), primers that do not exist: the number runs with
+  the sample, an auto-filled Mbak14. Four more name `Mbakt14`. All count as 16S, with the primer as
+  written; they are not in the Mbak14 count.
+- Five hsp65 reads name the primer only as `11` or `12` next to the gene (`2024500472 hsp65_11.ab1`).
+- Mbak283f, IMM F and the ITS primers amplify; no read in this set is named after them.
 
 ## 16S amplicons
 
@@ -74,7 +63,7 @@ Mbak259r by 11 nt (590–600).
 ## Other oligos in the protocols
 
 - IMM R2, reverse primer of the direct detection assay (32.43325): `CAGTTAAGCCGTGAGATTTCACGAACA`, position
-  590–616, reverse. No kansasii read is named after it.
+  590–616, reverse. No read is named after it.
 - Probes of both LC480 assays (32.43522 and 32.43325, identical sequences): MTBs
   `FAM-AAAGCGCTTTAGCGGTGTGG-BHQ1` (206–225, forward), Gui610 `LC610-CGACAAACCACCTACGAGCTCTTTACGC-BBQ`
   (559–586, reverse).
@@ -99,7 +88,7 @@ Mbak259r by 11 nt (590–600).
 
 ## Use in this repository
 
-**Sequences.** All primers above are rows of [`tb-refs/data/primers.tsv`](../tb-refs/data/primers.tsv), and
+**Sequences.** The primers above are rows of [`tb-refs/data/primers.tsv`](../tb-refs/data/primers.tsv), and
 their pairs are rows of [`tb-refs/data/amplicons.tsv`](../tb-refs/data/amplicons.tsv). `tb-refs` uses them
 for the in-silico PCR that builds the GTDB amplicon references ([REFERENCES.md](REFERENCES.md#4-how-the-gtdb-references-are-built)).
 The species pools use these amplicons:
@@ -114,45 +103,45 @@ The species pools use these amplicons:
 amplicon's primers from the same table, exported as `res/sequences/references/tables/primers.tsv`
 ([REPORTS.md](REPORTS.md)).
 
-**File names.** `parse_ab1_filename` ([FILENAME_PARSING.md](FILENAME_PARSING.md)) does not read file names the
-way the counts above do. A read gets no analysis when its name gives no gene.
+**File names.** `parse_ab1_filename` ([FILENAME_PARSING.md](FILENAME_PARSING.md#step-4-gene)) gives the
+gene, `primer_from_filename` the primer. A read gets no analysis when its name gives no gene.
 
-| Name in the counts above | In this repo |
-|---|---|
-| Bare `11`, `12w`, `12`, `tbii` | No primer. hsp65 only with a gene word (`hsp65`, `65kDa`) or a `tb11`/`tb12…` token. |
-| 16S label only (`LC<n>`, `MTB`, no primer) | 16S, as Mbak14 reads (rule 11 of [FILENAME_PARSING.md](FILENAME_PARSING.md#step-4-gene)); before 2026-12-21 no gene. |
-| `IMMF` | No gene, as in kansasii-docs. |
-| `Mbak14`, `Mbak259r`, `Mbak264r`, `Mbak283f` | 16S (5' part), primer and direction known, also when joined to the tag (`LC2-Mbak259r`). |
-| `Bact-1098s` / `Bact-1525a` | 16S 3' end. |
-| `rpoB-2573f` / `rpoB-3337r` | NTM rpoB. |
-| `16-23S-ITS-1f` / `-2r` | No gene; the ITS has no analysis. |
+| Name | Gene | Primer |
+|---|---|---|
+| `Mbak14`, `Mbak259r`, `Mbak264r`, `Mbak283f`, also joined to the tag (`LC2-Mbak259r`) | 16S (5' part) | known, with direction |
+| Label only (`LC<n>`, `MTB`, `MTB A5`, no primer) | 16S (rule 11) | none |
+| `TB-11`, `TB-12w`, `TB-12`, or a gene word (`hsp65`, `65kDa`) | hsp65 | known with the `TB` prefix; a bare `11`/`12` is taken as written |
+| `Bact-1098s` / `Bact-1525a` | 16S 3' end | known |
+| `rpoB-2573f` / `rpoB-3337r` | NTM rpoB ([rpoB regions](FILENAME_PARSING.md#rpob-regions)) | known |
+| `IMMF`, `16S` alone, `16-23S-ITS-1f` / `-2r` | none | – |
 
-### Checked against the lab-comparison reads (2026-12-21)
+## Checked against the lab-comparison reads (2026-12-21)
 
-All 10,305 `.ab1` names under `D:\cosmic-myc\id-test\sequences` (2023–2026 folders, the reads
-`just lab-id-test` uses) were run through `parse_ab1_filename`. 3,700 get a gene. The 6,605 without
-one are mostly other assays (eubacterial `DPO-F` and `Bak11w`, `FungiQuant`, *H. pylori*, `parC`,
-`MN23S…`). Within those:
+All 10,305 `.ab1` names of the lab-comparison set were run through `parse_ab1_filename`. 3,891 get a gene.
+The 6,414 without one are mostly other assays (eubacterial `DPO-F` and `Bak11w`, `FungiQuant`,
+*H. pylori*, `parC`, `MN23S…`, fungal `ITS1F`).
 
-- **No bare `11`/`12w`/`12`/`tbii` hsp65 read and no `IMMF` read occurs.** All 116 hsp65 reads name
-  `hsp65`, `65kDa` or `TB-1…`. The first two rows of the table above don't affect this data.
-- **190 reads carry only a label** (`LC<n>`, `MTB`, a well such as `A5`, `rep`, `wdh`), e.g.
-  `2023333980_LC1_2023-03-01_15-06-44_B06.ab1` or `2023342045 LC5.ab1`. Their lab numbers are in the
-  tbc (333–342xxx) and tbe (500xxx) series, and the reads date from 2022 to November 2023. Only 2 are later.
-  Aligned to H37Rv (16S, hsp65 and rpoB, both orientations):
-  - 182 align to the 16S, 167 of them at ≥ 90 % identity;
-  - 166 run forward from H37Rv 16S position 125–139, just after the Mbak14 site (86–105).
-    These are Mbak14 reads, as kansasii-docs assumes;
-  - the other 10 are failed reads (5 bases, or unreadable).
+### Label-only 16S reads
 
-  These 16S reads got no analysis until the parser change of 2026-12-21 (rule 11 of
-  [FILENAME_PARSING.md](FILENAME_PARSING.md#step-4-gene)), which makes them 16S.
-- **One read named its primer and still got no gene:**
-  `2023500040_LC2-Mbak259r_2023-02-09_14-28-00_C06.ab1`. `LC2-Mbak259r` is one token, so no token
-  started with `mbak`. The read is 16S (reverse, 90 % to H37Rv 11–541); rule 4 now looks inside
-  tokens.
+190 reads carry only a label (`LC<n>`, `MTB`, a well such as `A5`, `rep`, `wdh`), e.g.
+`2023333980_LC1_2023-03-01_15-06-44_B06.ab1` or `2023342045 LC5.ab1`. Their lab numbers are in the tbc
+(333–342xxx) and tbe (500xxx) ranges ([lab numbers](FILENAME_PARSING.md#lab-number-structure-and-ranges)),
+and they date from 2022 to November 2023; only 2 are later. Aligned to H37Rv (16S, hsp65 and rpoB, both
+orientations):
+
+- 182 align to the 16S, 167 of them at ≥ 90 % identity;
+- 166 run forward from H37Rv 16S position 125–139, just after the Mbak14 site (86–105): Mbak14 reads;
+- the other 10 are failed reads (5 bases, or unreadable).
+
+Until 2026-12-21 these reads got no gene; rule 11 of [FILENAME_PARSING.md](FILENAME_PARSING.md#step-4-gene)
+makes them 16S. Current names carry the primer (`… LC1_Mbak14.ab1`), so the label-only form is that of
+2022–2023 files.
+
+### Other findings
+
+- `2023500040_LC2-Mbak259r_2023-02-09_14-28-00_C06.ab1` named its primer and still got no gene:
+  `LC2-Mbak259r` is one token, so no token started with `mbak`. The read is 16S (reverse, 90 % to H37Rv
+  11–541); rule 4 now looks inside tokens.
 - `2024333798 16S.ab1` and `2024333998 16S.ab1` name the gene only as `16S`, which is no rule
   (`2024333998` is a failed read).
-
-Current names carry the primer (`… LC1_Mbak14.ab1`), so the label-only form is that of 2022–2023
-files.
+- No hsp65 read names its primer without a gene word or a `TB` prefix, and no read is named `IMMF`.

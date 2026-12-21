@@ -7,7 +7,7 @@ checklist at the end.
 ## Goal
 
 Today `res/sequences/references/` (the GTDB amplicon references, `species_groups.tsv` and `primers.tsv`) is made by the
-Python pipeline [cosmic-seq](https://github.com/michaelmeuli/cosmic-seq) on the cluster. Someone copies it in by hand with
+Python pipeline cosmic-seq on the cluster. Someone copies it in by hand with
 `scripts/sync_cosmic_seq.py`. Replace that with a workspace crate **`tb-refs`** (library + CLI) that makes the bundle
 itself, in pure Rust, on Linux **and Windows**, with no conda, ncbi-datasets-cli, cluster or scp. Then retire cosmic-seq.
 
@@ -48,7 +48,7 @@ The golden **bundle** is `res/sequences/references/` itself: 59 FASTAs + `specie
 `MANIFEST.txt`, identical to the cluster export of 2026-12-14.
 
 The Python sources are the specification. Clone cosmic-seq next to this repo
-(`git clone https://github.com/michaelmeuli/cosmic-seq`, master `c5fed3c`) and read the files named below. For debugging
+(master `c5fed3c`) and read the files named below. For debugging
 side by side, `cosmic_seq/insilico.py` + `tables.py` + `homology.py` need only numpy
 (`uv run --with numpy python ...`); feed them a genome the Rust tool downloaded.
 
@@ -164,7 +164,7 @@ Order of work:
   `ab1_filename.rs` mentions of cosmic-seq `PRIMERS.md`.
 - CI: add a Windows job (`cargo test -p tb-refs`, offline tests only).
 - Tell the user what remains on the cluster side (done there, not locally): cosmic-seq README pointer to cosmic-files +
-  archive, kansasii-docs entry, Claude memory updates on the cluster.
+  archive, Claude memory updates on the cluster.
 
 ## Decisions (defaults until the user says otherwise)
 
@@ -253,6 +253,6 @@ Order of work:
   cosmic-seq's `PRIMERS.md` point to the frozen copy `tb-refs/data/PRIMERS.md`. `ANALYSIS_VERSION` history
   entries keep their cosmic-seq references (they describe the past). docs/SHORT_REFERENCES.md had no cosmic-seq
   mention. CI: job `tb-refs - windows` (fmt, clippy `-D warnings` with all features, offline tests with default
-  and all features). Cluster-side steps (cosmic-seq README pointer + archive, kansasii-docs entry, Claude memory on
+  and all features). Cluster-side steps (cosmic-seq README pointer + archive, Claude memory on
   the cluster) are listed for the user; they are done there, not here.
 

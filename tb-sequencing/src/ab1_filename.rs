@@ -1,11 +1,9 @@
 //! Parsing of routine Sanger (AB1) file names into a sample ID and the gene/amplicon sequenced.
 //!
-//! Naming conventions are documented in kansasii-docs
-//! [`SANGER_LABNUMBERS.md`](https://github.com/michaelmeuli/kansasii-docs/blob/master/docs/SANGER_LABNUMBERS.md)
-//! (lab numbers) and
-//! [`SANGER_RPOB.md`](https://github.com/michaelmeuli/kansasii-docs/blob/master/docs/SANGER_RPOB.md)
-//! (rpoB regions); primer names are those of `tb-refs/data/primers.tsv` (the lab's primer
-//! table; `tb-refs/data/PRIMERS.md` is the frozen description from the handbooks).
+//! Naming conventions (lab numbers, rpoB regions, label-only 16S reads) are documented in
+//! `docs/FILENAME_PARSING.md`; primer names are those of `tb-refs/data/primers.tsv` (the lab's
+//! primer table, described in `docs/PRIMERS.md`; `tb-refs/data/PRIMERS.md` is the frozen
+//! description from the handbooks).
 //!
 //! A name looks like `<lab number><sep><marker/primer part>[_<run date>_<time>_<well>].ab1`, e.g.
 //! `2014500121_clr_mclr_21r_2014-08-04_12-04-17_H05.ab1` or `2025500747 rpoB_rpoB-2573f.ab1`.
@@ -283,7 +281,7 @@ fn find_lab_number(stem: &str) -> Option<(String, Range<usize>)> {
         .map(|i| (format!("{run}{}", &stem[i..i + 6]), i..i + 6))
 }
 
-/// The lowercase marker/primer part of a file stem (SANGER_RPOB.md, parser rule 1): the lab
+/// The lowercase marker/primer part of a file stem (docs/FILENAME_PARSING.md, step 3): the lab
 /// number is blanked out, and `_Peaktraced` plus the run suffix (`_YYYY-MM-DD_hh-mm-ss_A01`,
 /// before 2009 `_YYYY-MM-DD_NN_A01`) are removed.
 fn marker_part(stem: &str, lab_span: Option<Range<usize>>) -> String {
@@ -618,7 +616,7 @@ fn has_xpert_primer(s: &str) -> bool {
     })
 }
 
-/// Classify an rpoB-selected marker part (SANGER_RPOB.md, parser rules 4–5, first match
+/// Classify an rpoB-selected marker part (docs/FILENAME_PARSING.md, rpoB regions; first match
 /// wins). The NTM species-ID region and the three Mtb rifampicin regions each map to their
 /// [`RpoBRegion`]; the *M. abscessus* (MAB) and *M. marinum* (RPO F/R) amplicons and other
 /// genera have no references and return `None`.

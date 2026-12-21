@@ -5,15 +5,13 @@ come from one function, `parse_ab1_filename` in
 [`tb-sequencing/src/ab1_filename.rs`](../tb-sequencing/src/ab1_filename.rs). The batch scan, the disk
 caches and the preview pane all use it, so they cannot disagree about a file's gene.
 
-This document describes the parser, the types it produces and where they are used afterwards.
-The naming conventions behind the rules are described in kansasii-docs
-[`SANGER_LABNUMBERS.md`](https://github.com/michaelmeuli/kansasii-docs/blob/master/docs/SANGER_LABNUMBERS.md)
-and [`SANGER_RPOB.md`](https://github.com/michaelmeuli/kansasii-docs/blob/master/docs/SANGER_RPOB.md),
-the primer names the *M. kansasii* reads carry in [PRIMERS.md](PRIMERS.md) (a reviewed copy from
-kansasii-docs, with the names this parser reads differently),
-and primer names in the lab's primer table
-[`tb-refs/data/primers.tsv`](../tb-refs/data/primers.tsv) (described in the frozen
-[`PRIMERS.md`](../tb-refs/data/PRIMERS.md)).
+This document describes the parser, the types it produces and where they are used afterwards,
+together with the naming conventions behind its rules: how lab numbers are built
+([lab numbers](#lab-number-structure-and-ranges)) and which rpoB region a name stands for
+([rpoB regions](#rpob-regions)). The conventions come from a survey of the lab's routine Sanger
+archive (state 2026-11-19). Primer names are those of the lab's primer table
+[`tb-refs/data/primers.tsv`](../tb-refs/data/primers.tsv); [PRIMERS.md](PRIMERS.md) describes the
+primers of the identification reads and how often each name occurs.
 
 ## Overview
 
@@ -78,6 +76,47 @@ that look like one. The year comes from the run date after `_`, and only the six
 blanked, so `-65kDa` and `-16S` stay in the marker part (`180231-65kDa_2008-…` is an hsp65
 read).
 
+#### Lab-number structure and ranges
+
+```text
+2014 500121 _clr_mclr_21r_2014-08-04_12-04-17_H05.ab1
+^^^^ ^^^^^^  ^^^^^^^^^^^^ ^^^^^^^^^^^^^^^^^^^ ^^^
+year counter marker/primer run date+time     well
+     ^^^ workstation range (first 3 digits of the counter)
+```
+
+- The lab number (TNR) is the **year** (4 digits) and a **counter** (6 digits). The counter starts
+  again every year and rises month by month; its first digits mark the workstation.
+- Before 2011 most files carry a six-digit number without year (`316446k_2010-…`), which is why
+  step 2 reads those only before a run suffix and takes the year from the run date.
+- The separator between number and marker is `_` until about 2022 and a space later
+  (`2025500258 LC1_Mbak14.ab1`).
+
+Known from the lab: **500 = tbe** and **33x/34x = tbc**. The other ranges are read from the data:
+
+| Counter range | Workstation | Years | Most frequent markers |
+|---|---|---|---|
+| 500001–500999 | **tbe** | 2011– | rpoB, pncA, erm41, LC1–LC8 |
+| 333000–343999 | **tbc** | 2016– | MTB, LC1–LC4, rpoB, pncA, erm41 |
+| 176000–185999 | probably tbc before 2016 | 2011–2015 | CT, LC, rpoB, erm41, inhA, katG |
+| 186000–186xxx | separate small counter (resistance genes) | 2007– | ethA, pncA, embB, inhA, rrs, tlyA, atpE, rplC |
+| 316000–316999, overflow 317xxx | unknown (markers K, P) | 2011– | K, P, recA, bak2 |
+| 120xxx–131xxx | bacteriology | 2011– | eub (16S), sn0/sn5, ATL, panf, parC, gyrA |
+| 670xxx | pncA series | 2014–2016 | pncA, inhA |
+| 100xxx, 650xxx | rare | 2013– | JAR, H; V25/V100 |
+
+- **tbe** has at most 999 numbers a year (2024 reached 500978).
+- **tbc** is one counter from about 333000 to 343999, about 10,000 numbers a year of which about
+  450 are sequenced. Until 2015 the same TB markers carry numbers 176xxx–185xxx that rise through
+  the year in the same way; that range stops in 2016 when 333xxx starts.
+- **186** stays at 186001–186210 all year, with its own resistance-gene panel; it is not the end of
+  the 176–185 range.
+- **317** is the overflow of 316 and appears only in 2012–2017, the years 316 passed 999.
+
+The parser does not use the ranges: every 10-digit number is a lab number, whatever its range. They
+explain the names, e.g. why the label-only 16S reads ([PRIMERS.md](PRIMERS.md#label-only-16s-reads))
+all have tbc or tbe numbers.
+
 ### Step 3: marker part
 
 `marker_part` prepares the text that the gene rules see:
@@ -130,6 +169,40 @@ Two points about the order:
 
 ### rpoB regions
 
+The lab sequences several non-overlapping rpoB regions, and a read is aligned only against the
+references of its region. The one distinction that matters most is **NTM species identification
+(rpoB-2573f/3337r)** against **Mtb rifampicin resistance (RRDR, TR1/TR2b)**.
+
+| Region | Purpose | Handbook | Primers | Product (H37Rv) | Tokens in the file name |
+|---|---|---|---|---|---|
+| **NTM: 2573f/3337r** | species ID of NTM | 32.43504 | rpoB-2573f / rpoB-3337r | 761 bp | `2573f` (also `2573_f`, `2573-f`, `2572f`, `2575f`, `573f`, `258f`), `3337r`, `337r`, `MycoR2`; `rpoBs`, `rpoB-S`, `rpoBS`, `rpo_BS`; often only `F`/`R` or nothing |
+| **Mtb: RRDR 81 bp** | rifampicin resistance | 32.43612 | TR1 / TR2b | 411 bp | `TR1`, `TR2b` (also `TR2`, `TR12b`, `TR26`, `TR1F`, `TR2bR`), `81bp`, `81 bp`, `rpoB81`, `81core`, `mut`, `Mutation`, `rpoBc` |
+| Mtb: Xpert region | sequencing of GeneXpert MTB/RIF results | NZM 21 | rpoB-F1, -F2 / rpoB-R, -R2 | 146–192 bp | `rpoB-F1`, `-F2`, `-R2`, `GeneXpert`; a bare `rpoB-R` next to F1/F2 of the same lab number |
+| Mtb: 5′ region | rifampicin, outside the RRDR | 32.43619 | Tb176-f / Tb176-r | 365 bp | `Tb176_f`, `Tb176-r`, `TB176r` (no "rpoB" in the name) |
+| NTM: *M. abscessus* | rpoB of *M. abscessus* | – | MAB F / R | ~360 bp read | `rpoB_MAB_F`, `_MAB_R` (2015 only) |
+| NTM: *M. marinum* | rpoB of *M. marinum* | "10-rpoB für M. marinum" | RPO F / R | ~330 bp read | `M.marinum_RPO_F`, `_RPO_R` (2015 only) |
+| other genus | not mycobacterial | – | rpoB-univ-FW, Strepto F/R, GrpoB1/2 | | `univ`, `Strep`, `Strepto`, `GrpoB` |
+
+- The `S` in `rpoBs` / `rpoB-S` marks the NTM species-ID assay ("Spezies"); it never means the RRDR.
+- "Mtb" names the assay, not the organism: TR1/TR2b is sometimes run on NTM
+  (`M.avium_ATCC_TR1`, tbe numbers 500xxx).
+- The **Xpert region** (protocol NZM 21, released 16.08.2018, outside the accredited handbook): the
+  PCR product of a used Xpert MTB/RIF Ultra cartridge is drawn from its reaction chamber, purified
+  and sequenced with rpoB-F2 and rpoB-R, which gives the exact RRDR mutation behind a shifted melting
+  peak without a culture. It is the same RRDR as TR1/TR2b, shorter and from direct material. All 28
+  files come from three lab numbers sequenced in August 2018 (2018338854, 2018338876, 2018339379);
+  the assay has not been run since.
+- The Mtb rules come before the NTM default because names carry both kinds of token: `rpoB_R_TR2b` and
+  `rpoB 81 r_TR2b` are RRDR reads, not the NTM reverse read.
+- **A name without a primer token is NTM species ID**: 334 of the 336 such reads with a sequence
+  hold no Mtb RRDR, and they are about 730 bp long, as 2573f/3337r reads are.
+
+The rules were checked against the reads. An Mtb RRDR read contains `CACAAGCGCCGACTGTC`,
+`CTGTCGGCGCTGGGG` or `CCGCTGTCGGGGTTGAC` (codons ~516–531, either strand); NTM RRDRs differ. No
+NTM-named read with a primer token holds one of these motifs (0 of 2,077), and 472 of the 541 RRDR
+reads do (the rest are mostly tbe isolates, which are often NTM, repeats and weak reads). The motifs
+only check the rules; the app never overrides a name by the sequence.
+
 A name selected by rule 3 is decided by `rpob_region` and never falls through to later rules,
 even when the result is `None`. Again, the first match wins.
 
@@ -142,8 +215,12 @@ even when the result is `None`. Again, the first match wins.
 | 5 | standalone `81`, `tr` + digit, `core`, `mut` or `rpobc` | `RpoB(MtbRrdr)` |
 | 6 | anything else | `RpoB(Ntm)` |
 
-Known limitation: a bare `rpoB-R` from the August 2018 GeneXpert runs is the Xpert reverse
-primer but is classified as NTM. Telling them apart would need the folder name.
+Known limitations:
+
+- A bare `rpoB-R` from the August 2018 GeneXpert runs is the Xpert reverse primer but is
+  classified as NTM. Telling them apart would need the folder or the other reads of the lab number.
+- `1_rpoB_s_MF` / `1_rpoB_s_MR2` (2009-12-17) contain the RRDR although the name says `rpoB_s`.
+  No rule covers them.
 
 ## Types produced
 
