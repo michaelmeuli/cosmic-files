@@ -2968,11 +2968,7 @@ mod tests {
     #[test]
     fn mac_label_only_for_ties_of_different_species() {
         let mac = Some("M. avium complex (MAC)");
-        for gene in [
-            Ab1Gene::Rrs16S,
-            Ab1Gene::Rrl,
-            Ab1Gene::RrlMtb,
-        ] {
+        for gene in [Ab1Gene::Rrs16S, Ab1Gene::Rrl, Ab1Gene::RrlMtb] {
             let call = |hits: &[(&str, f32)]| {
                 let hits: Vec<SeqIdHit> = hits.iter().map(|&(d, i)| hit(d, i)).collect();
                 species_call(Some(gene), &hits.iter().collect::<Vec<_>>())

@@ -1422,7 +1422,10 @@ mod tests {
             flags[0].contains("INH LC1") && flags[0].contains("Mycobacterium avium"),
             "{s:?}"
         );
-        assert!(s.pending.iter().any(|p| p.contains("GenoType MTBC")), "{s:?}");
+        assert!(
+            s.pending.iter().any(|p| p.contains("GenoType MTBC")),
+            "{s:?}"
+        );
 
         // 2023500404: MAC in the INH culture and a plain culture, the RMP read poor, pncA MTBC.
         let mut poor = rec("2023500404 RMP LC15_Mbak14.ab1", "");
@@ -1459,7 +1462,8 @@ mod tests {
         let flags = contamination_flags(&s);
         assert_eq!(flags.len(), 2, "{s:?}");
         assert!(
-            flags.iter().any(|f| f.contains("RMP LC13")) && flags.iter().any(|f| f.contains("LC2_")),
+            flags.iter().any(|f| f.contains("RMP LC13"))
+                && flags.iter().any(|f| f.contains("LC2_")),
             "{s:?}"
         );
     }

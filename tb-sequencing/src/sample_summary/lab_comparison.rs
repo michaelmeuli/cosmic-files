@@ -224,10 +224,7 @@ fn lab_identification_matches_keim() {
         .expect("data folder")
         .filter_map(Result::ok)
         .map(|e| e.path())
-        .filter(|p| {
-            p.extension()
-                .is_some_and(|e| e.eq_ignore_ascii_case("csv"))
-        })
+        .filter(|p| p.extension().is_some_and(|e| e.eq_ignore_ascii_case("csv")))
         .collect();
     let [csv_path] = &csvs[..] else {
         panic!("expected one *.csv in {}, found {csvs:?}", data.display());
@@ -377,7 +374,11 @@ fn lab_identification_matches_keim() {
         out.join("lab_comparison.tsv").display()
     );
 
-    assert!(compared > 0, "no sample of the reads is in {}", csv_path.display());
+    assert!(
+        compared > 0,
+        "no sample of the reads is in {}",
+        csv_path.display()
+    );
 }
 
 /// Writes the Q20-trimmed reads of the samples whose identification contradicts the lab's
@@ -600,7 +601,11 @@ fn lab_call_reads_species_names() {
         "Mycobacterium sp. (nicht-tuberkulös)",
         "Nichttuberkulöse Mykobakterien nachgewiesen",
     ] {
-        assert_eq!(names(&lab_call(genus).unwrap()), ["Mycobacterium sp."], "{genus}");
+        assert_eq!(
+            names(&lab_call(genus).unwrap()),
+            ["Mycobacterium sp."],
+            "{genus}"
+        );
     }
 }
 
@@ -618,7 +623,11 @@ fn lab_call_compares_specificity() {
         "Mycobacterium microti",
     ] {
         let lab = lab_call(keim).unwrap();
-        assert_eq!(compare(&app, &lab), Outcome::MtbcNotDifferentiated, "{keim}");
+        assert_eq!(
+            compare(&app, &lab),
+            Outcome::MtbcNotDifferentiated,
+            "{keim}"
+        );
         assert!(compare(&app, &lab).is_concordant(), "{keim}");
     }
     let lab = lab_call("Mycobacterium tuberculosis-Komplex").unwrap();
@@ -639,6 +648,8 @@ fn lab_calls_with_a_complex_member() {
     lab.extend(lab_call("Mycobacterium intracellulare").unwrap());
     assert!(has_mtbc(&normalized(lab)));
     assert!(has_mtbc(&lab_call("Mycobacterium bovis BCG").unwrap()));
-    assert!(!has_mtbc(&lab_call("Mycobacterium avium - Komplex").unwrap()));
+    assert!(!has_mtbc(
+        &lab_call("Mycobacterium avium - Komplex").unwrap()
+    ));
     assert!(Outcome::MtbcContaminated.is_concordant());
 }
