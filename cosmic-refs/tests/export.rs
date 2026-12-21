@@ -108,7 +108,10 @@ fn golden_export_reproduces_the_bundle() {
             };
             assert_eq!(rows(&ours), rows(&committed), "{name}");
             assert!(
-                committed.lines().filter(|l| divergent_species_row(l)).count()
+                committed
+                    .lines()
+                    .filter(|l| divergent_species_row(l))
+                    .count()
                     > ours.lines().filter(|l| divergent_species_row(l)).count(),
                 "{name}: the committed table adds the corrected rows"
             );
