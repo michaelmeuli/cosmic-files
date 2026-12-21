@@ -4,8 +4,8 @@
 //! [`SANGER_LABNUMBERS.md`](https://github.com/michaelmeuli/kansasii-docs/blob/master/docs/SANGER_LABNUMBERS.md)
 //! (lab numbers) and
 //! [`SANGER_RPOB.md`](https://github.com/michaelmeuli/kansasii-docs/blob/master/docs/SANGER_RPOB.md)
-//! (rpoB regions); primer names are those of `cosmic-refs/data/primers.tsv` (the lab's primer
-//! table; `cosmic-refs/data/PRIMERS.md` is the frozen description from the handbooks).
+//! (rpoB regions); primer names are those of `tb-refs/data/primers.tsv` (the lab's primer
+//! table; `tb-refs/data/PRIMERS.md` is the frozen description from the handbooks).
 //!
 //! A name looks like `<lab number><sep><marker/primer part>[_<run date>_<time>_<well>].ab1`, e.g.
 //! `2014500121_clr_mclr_21r_2014-08-04_12-04-17_H05.ab1` or `2025500747 rpoB_rpoB-2573f.ab1`.
@@ -306,7 +306,7 @@ pub enum PrimerDirection {
 /// The primer an AB1 read was sequenced with, as far as its file name tells.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Primer {
-    /// The lab's name of a known primer (`cosmic-refs/data/primers.tsv`), or the primer part of the
+    /// The lab's name of a known primer (`tb-refs/data/primers.tsv`), or the primer part of the
     /// file name as written.
     pub name: String,
     pub direction: Option<PrimerDirection>,
@@ -331,7 +331,7 @@ type KnownPrimer = (
     Option<PrimerDirection>,
 );
 
-/// The lab's sequencing primers (`cosmic-refs/data/primers.tsv`).
+/// The lab's sequencing primers (`tb-refs/data/primers.tsv`).
 const KNOWN_PRIMERS: &[KnownPrimer] = {
     use PrimerDirection::{Forward as F, Reverse as R};
     &[
@@ -399,7 +399,7 @@ pub fn primer_from_filename(name: &str) -> Option<Primer> {
 }
 
 /// The lab's primer table (`name`, `sequence` 5'→3', `direction` F/R), exported with the
-/// reference amplicons by `cosmic-refs` from `cosmic-refs/data/primers.tsv`.
+/// reference amplicons by `tb-refs` from `tb-refs/data/primers.tsv`.
 const PRIMERS_TSV: &str = include_str!("../../res/sequences/references/tables/primers.tsv");
 
 /// A row of [`PRIMERS_TSV`]: the sequence (uppercase) and the direction.
@@ -407,12 +407,12 @@ type PrimerEntry = (Vec<u8>, Option<PrimerDirection>);
 
 /// [`PRIMERS_TSV`] by [compacted](compact_primer_name) name: sequence (uppercase) and direction.
 static PRIMER_TABLE: LazyLock<HashMap<String, PrimerEntry>> = LazyLock::new(|| {
-    cosmic_refs::bundle::parse_primers_tsv(PRIMERS_TSV)
+    tb_refs::bundle::parse_primers_tsv(PRIMERS_TSV)
         .into_iter()
         .map(|primer| {
             let direction = primer.direction.map(|direction| match direction {
-                cosmic_refs::Direction::Forward => PrimerDirection::Forward,
-                cosmic_refs::Direction::Reverse => PrimerDirection::Reverse,
+                tb_refs::Direction::Forward => PrimerDirection::Forward,
+                tb_refs::Direction::Reverse => PrimerDirection::Reverse,
             });
             (
                 compact_primer_name(primer.name),
@@ -423,7 +423,7 @@ static PRIMER_TABLE: LazyLock<HashMap<String, PrimerEntry>> = LazyLock::new(|| {
 });
 
 /// The lab's primer pairs (`name`, `forward`, `reverse`), exported with the reference amplicons
-/// by `cosmic-refs` from `cosmic-refs/data/amplicons.tsv`; `name` is the stem of the amplicon's
+/// by `tb-refs` from `tb-refs/data/amplicons.tsv`; `name` is the stem of the amplicon's
 /// FASTA in `res/sequences/references/`.
 const AMPLICONS_TSV: &str = include_str!("../../res/sequences/references/tables/amplicons.tsv");
 
@@ -441,7 +441,7 @@ static AMPLICON_TABLE: LazyLock<Vec<AmpliconPrimers>> = LazyLock::new(|| {
         name: name.to_string(),
         direction: Some(direction),
     };
-    cosmic_refs::bundle::parse_amplicons_tsv(AMPLICONS_TSV)
+    tb_refs::bundle::parse_amplicons_tsv(AMPLICONS_TSV)
         .into_iter()
         .map(|a| AmpliconPrimers {
             name: a.name,
@@ -459,7 +459,7 @@ pub fn amplicon_primers(name: &str) -> Option<&'static AmpliconPrimers> {
 
 // A primer name in lowercase alphanumerics only, so `SP2 R mod`, `sp2rmod` and `SP2-R-mod` are
 // the same name (shared with the generator, which checks the names are unique).
-use cosmic_refs::bundle::compact_primer_name;
+use tb_refs::bundle::compact_primer_name;
 
 impl Primer {
     /// The primer's sequence (5'→3', uppercase, IUPAC codes possible) from the lab's

@@ -37,7 +37,7 @@ Arguments after the recipe name (`*args`) are passed on to cargo, e.g.
 | `cargo fmt` | Formatting (no recipe; `just dev` runs it) |
 
 CI does not run clippy or `cargo fmt --check` for the app and `tb-sequencing`, so run them before
-committing. `cosmic-refs` is linted in CI with `-D warnings`.
+committing. `tb-refs` is linted in CI with `-D warnings`.
 
 ### Tests
 
@@ -50,7 +50,7 @@ committing. `cosmic-refs` is linted in CI with `-D warnings`.
 | `just lab-id-hits "<file>;<file>"` | Ignored test `print_read_hits`: the hit list per source for single reads |
 | `just tbdb-check` | Ignored `tbprofiler_live*` tests: over SSH, the cluster's TB-Profiler uses the pinned tbdb ([TBPROFILER.md](TBPROFILER.md)) |
 
-`just test` does **not** include `cosmic-refs`; run `cargo test -p cosmic-refs` for it.
+`just test` does **not** include `tb-refs`; run `cargo test -p tb-refs` for it.
 
 The lab-comparison recipes read their inputs from environment variables:
 
@@ -73,7 +73,7 @@ that caused it ([MAINTENANCE.md](MAINTENANCE.md), [REFERENCES.md](REFERENCES.md)
 | `just refetch-sequences` | Rebuilds with `REFETCH_SEQUENCES=1`: deletes and downloads again every `res/sequences/myco_*.fasta` and the `sequences.toml` `[[genome]]` outputs |
 | `just references-lock` | Rebuilds with `UPDATE_REFERENCES_LOCK=1`: rewrites `res/sequences/references.lock` (checksums and entry counts of the embedded references) |
 | `just golden-calls` | Rewrites the golden calls snapshot (see above); bump `ANALYSIS_VERSION` if calls moved |
-| `just refs [subcommand] [args]` | Runs the `cosmic-refs` CLI: `check`, `update-gtdb`, `species-groups`, `amplicons` (downloads ~1,800 genomes), `export`, or `all` (default). Use `--dry-run` with `export` and `update-gtdb` first |
+| `just refs [subcommand] [args]` | Runs the `tb-refs` CLI: `check`, `update-gtdb`, `species-groups`, `amplicons` (downloads ~1,800 genomes), `export`, or `all` (default). Use `--dry-run` with `export` and `update-gtdb` first |
 | `just tbdb-pin <commit>` | Pins the WHO catalogue to a tbdb commit: runs the `tbdbpin` example (downloads `mutations.csv`, rewrites `tbprofiler/tbdb.toml`), then `tbassocwr` (`filtered_mutations.csv`) |
 
 Usual order after a reference change: `just refs export` (or `just refetch-sequences`) → review →
@@ -107,7 +107,7 @@ Windows releases are built by the `release-windows.yml` workflow, not by a recip
 |---|---|---|
 | `tb-sequencing` | `cargo test -p tb-sequencing` | The AB1 analysis: parsing, alignment, species and resistance calls per gene, reports, caches, alignment PDFs, the golden calls and the references lock. No GUI build. Table per file in [SEQUENCING_TESTING.md §3](SEQUENCING_TESTING.md#3-how-the-tests-are-organised) |
 | `cosmic-files` (app) | `cargo test -p cosmic-files` | File manager: `tab.rs` (sorting, selection, locations), `mime_app.rs`, `config.rs`, `localize.rs`, `thumbnailer.rs`, `app.rs`, `russh/`; sequencing side: `item/sequencing.rs` (preview), `sequencing/microsynth.rs`, `email_notify.rs`, `ntfy_notify.rs` |
-| `cosmic-refs` | `cargo test -p cosmic-refs` | The reference generator, offline: input files (`tests/data.rs`), species groups, export; outputs compared byte for byte with `cosmic-refs/tests/golden/`. `--all-features` also builds the `fetch`/`cli` code |
+| `tb-refs` | `cargo test -p tb-refs` | The reference generator, offline: input files (`tests/data.rs`), species groups, export; outputs compared byte for byte with `tb-refs/tests/golden/`. `--all-features` also builds the `fetch`/`cli` code |
 
 Filter by name: `cargo test -p tb-sequencing -- pnca`, `cargo test -p cosmic-files -- sequencing`.
 List without running: append `-- --list`.
@@ -130,7 +130,7 @@ email.
 | `smtp_login_with_saved_config` | app | `cargo test -p cosmic-files -- smtp_login --ignored --nocapture` | Saved email settings, SMTP password in keyring |
 | `smtp_send_test_email` | app | `cargo test -p cosmic-files -- smtp_send_test_email --ignored --nocapture` | Same; **sends a real email** |
 | `microsynth_live` | app | `cargo test -p cosmic-files -- microsynth_live --ignored --nocapture` | `MICROSYNTH_USER`, password in keyring, network |
-| `selected_genomes_match_golden` | cosmic-refs | `cargo test -p cosmic-refs --features fetch -- --ignored` | Network (downloads 8 genomes from NCBI) |
+| `selected_genomes_match_golden` | tb-refs | `cargo test -p tb-refs --features fetch -- --ignored` | Network (downloads 8 genomes from NCBI) |
 
 Details and the PowerShell forms are in
 [SEQUENCING_TESTING.md §6](SEQUENCING_TESTING.md#6-live-tests-opt-in).
@@ -156,6 +156,6 @@ Rewrite only after checking that the change is intended.
 
 [ci.yml](../.github/workflows/ci.yml) runs the app's tests with no default features, default
 features and all features, plus `cargo test -p tb-sequencing`, on Ubuntu; and fmt, clippy and the
-offline tests of `cosmic-refs` on Windows. No ignored test runs in CI.
+offline tests of `tb-refs` on Windows. No ignored test runs in CI.
 [docs.yml](../.github/workflows/docs.yml) publishes `cargo doc`. See
 [SEQUENCING_TESTING.md §8](SEQUENCING_TESTING.md#8-continuous-integration).

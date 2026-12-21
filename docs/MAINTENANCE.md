@@ -59,12 +59,12 @@ Background and pitfalls: [NCBI.md](NCBI.md#5-pitfalls).
 4. Rebuild, run the tests, review the diff, commit (`REF_FINGERPRINT` invalidates the cache).
 
 Never edit or copy files in `res/sequences/references/` by hand. Primers, primer pairs and
-species groups are edited in `cosmic-refs/data/`.
+species groups are edited in `tb-refs/data/`.
 
 ## Use another amplicon file for an existing gene
 
 1. Make sure the file is in `references/` (`just refs export` writes it; a new primer pair goes
-   into `cosmic-refs/data/amplicons.tsv` first, see [REFERENCES.md](REFERENCES.md#4-how-the-gtdb-references-are-built)).
+   into `tb-refs/data/amplicons.tsv` first, see [REFERENCES.md](REFERENCES.md#4-how-the-gtdb-references-are-built)).
 2. Add it to the gene's `REF_AMPLICON_*` constant in [lib.rs](../tb-sequencing/src/lib.rs).
 3. Update the tables in [REFERENCES.md](REFERENCES.md#2-which-target-uses-which-references) and
    [SEQUENCING_CONSTANTS.md](SEQUENCING_CONSTANTS.md#6-embedded-reference-data).

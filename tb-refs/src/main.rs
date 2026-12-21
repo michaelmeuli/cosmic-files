@@ -1,18 +1,18 @@
-//! `cosmic-refs`: builds `res/sequences/references/` from `cosmic-refs/data/`.
+//! `tb-refs`: builds `res/sequences/references/` from `tb-refs/data/`.
 //!
-//! See `docs/COSMIC_REFS_PLAN.md` and `cosmic-refs --help`.
+//! See `docs/TB_REFS_PLAN.md` and `tb-refs --help`.
 
 use std::collections::{BTreeSet, HashSet};
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 use std::time::Instant;
 
-use cosmic_refs::amplicons::{self, GenomeSource, LocalGenomes, Run, Settings};
-use cosmic_refs::export::{self, Export, Manifest};
-use cosmic_refs::species_groups::{self, MYCOBACTERIACEAE_TAXID, RawDir, SpeciesGroups};
-use cosmic_refs::{Genome, Inputs, gtdb, tables};
+use tb_refs::amplicons::{self, GenomeSource, LocalGenomes, Run, Settings};
+use tb_refs::export::{self, Export, Manifest};
+use tb_refs::species_groups::{self, MYCOBACTERIACEAE_TAXID, RawDir, SpeciesGroups};
+use tb_refs::{Genome, Inputs, gtdb, tables};
 
-const USAGE: &str = "usage: cosmic-refs <command> [options]
+const USAGE: &str = "usage: tb-refs <command> [options]
 
 commands:
   check           read and check the inputs
@@ -37,7 +37,7 @@ options:
   --accession ACC[,ACC]  amplicons: only these genomes (repeatable; not with `all`)
   --limit N              amplicons: only the first N genomes (not with `all`)
   --jobs N               amplicons: genomes in parallel (default: one per core)
-  --cache FILE           amplicons: finished genomes (default: <user cache dir>/cosmic-refs/per_genome.jsonl)
+  --cache FILE           amplicons: finished genomes (default: <user cache dir>/tb-refs/per_genome.jsonl)
   --no-cache             amplicons: no cache
   --fresh                amplicons: ignore and overwrite the cache
   --retry-unavailable    amplicons: also try the genomes of unavailable_accessions.txt (a full run
@@ -228,7 +228,7 @@ fn run(args: &Args) -> Result<(), String> {
         inputs
             .amplicons
             .values()
-            .filter(|a| a.fallback == cosmic_refs::Fallback::Homology)
+            .filter(|a| a.fallback == tb_refs::Fallback::Homology)
             .count(),
         inputs.genomes.len(),
         inputs.unavailable.len(),
@@ -295,7 +295,7 @@ fn cache_path(args: &Args) -> Result<Option<PathBuf>, String> {
 
 fn default_cache() -> Result<PathBuf, String> {
     dirs::cache_dir()
-        .map(|dir| dir.join("cosmic-refs").join("per_genome.jsonl"))
+        .map(|dir| dir.join("tb-refs").join("per_genome.jsonl"))
         .ok_or_else(|| "no user cache directory: use --cache FILE or --no-cache".to_owned())
 }
 
@@ -434,7 +434,7 @@ fn genome_source(args: &Args) -> Result<Box<dyn GenomeSource>, String> {
 #[cfg(feature = "fetch")]
 #[allow(clippy::unnecessary_wraps)] // Same signature as the version without `fetch`.
 fn ncbi_genomes(args: &Args) -> Result<Box<dyn GenomeSource>, String> {
-    use cosmic_refs::ncbi::{Client, NcbiGenomes};
+    use tb_refs::ncbi::{Client, NcbiGenomes};
     let client = Client::new();
     if let Some(dir) = &args.keep_genomes {
         std::fs::create_dir_all(dir).map_err(|e| format!("{}: {e}", dir.display()))?;
@@ -509,12 +509,12 @@ fn run_update_gtdb(args: &Args) -> Result<(), String> {
 
     // The extra genomes must stay outside the representatives (`combine_genomes`).
     let extra_path = args.data.join(tables::EXTRA_GENOMES_TSV);
-    let extra = cosmic_refs::load_extra_genomes(&extra_path).map_err(|e| e.to_string())?;
+    let extra = tb_refs::load_extra_genomes(&extra_path).map_err(|e| e.to_string())?;
     tables::combine_genomes(genomes.clone(), &extra, &extra_path.display().to_string())
         .map_err(|e| format!("{e}: remove it from {}", tables::EXTRA_GENOMES_TSV))?;
 
     let path = args.data.join(tables::REPRESENTATIVES_TSV);
-    let old = cosmic_refs::load_genomes(&path, None).map_err(|e| e.to_string())?;
+    let old = tb_refs::load_genomes(&path, None).map_err(|e| e.to_string())?;
     let changes = gtdb::Changes::between(&old, &genomes);
     let unchanged_order = changes.is_empty() && old == genomes;
     println!(
@@ -542,7 +542,7 @@ fn run_update_gtdb(args: &Args) -> Result<(), String> {
     );
 
     let unavailable: Vec<String> =
-        cosmic_refs::load_unavailable(&args.data.join(tables::UNAVAILABLE_ACCESSIONS_TXT))
+        tb_refs::load_unavailable(&args.data.join(tables::UNAVAILABLE_ACCESSIONS_TXT))
             .map_err(|e| e.to_string())?;
     let stale = unavailable
         .iter()
@@ -567,7 +567,7 @@ fn run_update_gtdb(args: &Args) -> Result<(), String> {
         gtdb::write(&path, &genomes).map_err(|e| e.to_string())?;
         println!(
             "{} written. Next: `just refs all`, review the diff of res/sequences/references/, \
-             and update the release and counts in cosmic-refs/data/README.md, \
+             and update the release and counts in tb-refs/data/README.md, \
              gtdb::CURRENT_RELEASE and tests/data.rs",
             path.display()
         );
@@ -696,10 +696,10 @@ fn run_export(args: &Args, inputs: &Inputs) -> Result<(), String> {
         })
         .collect();
     let manifest = Manifest {
-        tool: format!("cosmic-refs {}", env!("CARGO_PKG_VERSION")),
+        tool: format!("tb-refs {}", env!("CARGO_PKG_VERSION")),
         commit: git_commit(),
         date: export::utc_timestamp(now),
-        command: format!("cosmic-refs {}", command.join(" ")),
+        command: format!("tb-refs {}", command.join(" ")),
         inputs: vec![
             shown(&args.data.join(tables::PRIMERS_TSV)),
             shown(&args.data.join(tables::AMPLICONS_TSV)),
@@ -737,8 +737,8 @@ fn live_species_groups(
     curated_name: &str,
     family_taxid: u64,
     raw: &Path,
-) -> Result<cosmic_refs::Result<SpeciesGroups>, String> {
-    use cosmic_refs::ncbi::{Client, LiveTaxonomy};
+) -> Result<tb_refs::Result<SpeciesGroups>, String> {
+    use tb_refs::ncbi::{Client, LiveTaxonomy};
     let client = Client::new();
     println!(
         "asking NCBI ({}API key), answers saved to {}",
@@ -757,7 +757,7 @@ fn live_species_groups(
     _: &str,
     _: u64,
     _: &Path,
-) -> Result<cosmic_refs::Result<SpeciesGroups>, String> {
+) -> Result<tb_refs::Result<SpeciesGroups>, String> {
     Err(
         "built without feature `fetch`: use --from-raw DIR or build with --features fetch"
             .to_owned(),

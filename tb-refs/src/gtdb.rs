@@ -244,7 +244,7 @@ pub fn open(path: &std::path::Path) -> Result<Box<dyn BufRead>> {
 /// Downloads the metadata of `release` into `dir` unless it is there already; returns its
 /// path. The file arrives as `<name>.part` and is renamed when complete, so an interrupted
 /// download is not taken for a finished one. No API key or other personal data is sent (the
-/// User-Agent is `cosmic-refs/<version>`).
+/// User-Agent is `tb-refs/<version>`).
 ///
 /// # Errors
 ///

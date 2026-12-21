@@ -115,7 +115,7 @@ organised by mechanism rather than by species.
 | Step | Built by | What it gives | What it cannot give |
 |---|---|---|---|
 | NCBI bulk type-material queries | `tb-sequencing/build.rs`, `MYCO_TARGETS` | full-length genes whose species names are anchored to a type strain | coverage: a species reaches the pool only if a record exists, is annotated with the searched gene term, falls in the length window **and is marked as sequence from type material** |
-| GTDB in-silico amplicons | the `cosmic-refs` crate, `just refs amplicons` | even coverage: one representative genome per GTDB species of Mycobacteriaceae (r232, 1,801 genomes), with the laboratory's own primer pairs run on each in silico | length: the product is only the stretch between the primers, and its positions are relative to the amplicon |
+| GTDB in-silico amplicons | the `tb-refs` crate, `just refs amplicons` | even coverage: one representative genome per GTDB species of Mycobacteriaceae (r232, 1,801 genomes), with the laboratory's own primer pairs run on each in silico | length: the product is only the stretch between the primers, and its positions are relative to the amplicon |
 | ntm-db genes cut from annotated genomes | `tb-sequencing/build.rs`, `extract_species_gff_sequences`, into `res/sequences/ntmdb_*.fasta` | the full-length entries the ntm-db SNP catalogues' positions refer to | only the species ntm-db covers |
 
 One query per gene over `Mycobacteriales[Organism]`, restricted by `[Gene Name]` or `[Title]`, a
@@ -146,16 +146,16 @@ Four things no query produces, each a judgement recorded next to the data it cha
   pool at all, and it is also where *which* record to add has to be decided — a question of length
   and identity, not of taxonomy (section 7.2). The reasoning goes in the comment above the row.
 - **A complex the taxonomy does not have** —
-  [`cosmic-refs/data/species_groups.tsv`](../cosmic-refs/data/species_groups.tsv). The
+  [`tb-refs/data/species_groups.tsv`](../tb-refs/data/species_groups.tsv). The
   `species-groups` step derives species groups and genus and subgenus labels from the NCBI taxonomy
   and merges this curated table into them. Where 16S cannot separate a set of species and the
   laboratory reports the set, a curated group names it: the *M. kansasii* complex and the
   *M. gordonae* complex (section 7.4). NCBI has a node for neither.
 - **An `override` of a placement the species' description contradicts.** The same file can move a
   species out of the group its NCBI parent implies, when it was described as a member of another
-  (*M. vulneris*, section 7.5). `cosmic-refs` demands the word `override` in such a row's note, so
+  (*M. vulneris*, section 7.5). `tb-refs` demands the word `override` in such a row's note, so
   the departure cannot be made silently and the citation travels with it.
-- **Reading NCBI's own rank spellings.** `SUBSPECIES_RANKS` (`cosmic-refs/src/species_groups.rs`)
+- **Reading NCBI's own rank spellings.** `SUBSPECIES_RANKS` (`tb-refs/src/species_groups.rs`)
   lists `SUBSPECIES` *and* `BIOTYPE`, so the *M. tuberculosis* complex members NCBI demoted to
   "variant" nodes are listed under their former species names — the names the laboratory's results
   and older deflines use (section 7.6).
@@ -178,7 +178,7 @@ the calls is bounded. Five mechanisms do that, all checked by `cargo test`:
 | `res/sequences/references.lock` | the SHA-256 and entry count of every embedded reference file, so an export, a refetch, an ntm-db bump or a file a fetch step silently restored shows up as one readable line in review (`just references-lock`) |
 | `tb-sequencing/src/testdata/golden_calls.txt` | the report cells for a fixed set of reads cut from those references, some with a mutation planted where a gene module's own tests verify it. A reference change that moves a species or a resistance call fails with the case and column named (`just golden-calls`) |
 | `REF_FINGERPRINT` | a build-time hash of the embedded data, stored with every cached record, so changed references re-analyse every file instead of leaving old calls in place ([CACHE.md](CACHE.md)) |
-| `cosmic-refs/tests/golden/` | the generator reproduces the last run of its predecessor cosmic-seq byte for byte, except for the rows named and counted in [`cosmic-refs/tests/common/mod.rs`](../cosmic-refs/tests/common/mod.rs): the *M. tuberculosis* complex variants, the *M. gordonae* complex and the *M. vulneris* override. Each curated departure is asserted as such, so any *other* change to the table still fails |
+| `tb-refs/tests/golden/` | the generator reproduces the last run of its predecessor cosmic-seq byte for byte, except for the rows named and counted in [`tb-refs/tests/common/mod.rs`](../tb-refs/tests/common/mod.rs): the *M. tuberculosis* complex variants, the *M. gordonae* complex and the *M. vulneris* override. Each curated departure is asserted as such, so any *other* change to the table still fails |
 | `guard_ncbi_fetch` | with `CI` set and without `REFETCH_SEQUENCES` a missing file panics instead of being downloaded, so the committed files *are* the reference set and no build silently tests against whatever NCBI serves that day |
 
 Each change in section 7 was made under those five: the pool changed, the lock recorded it, and the
@@ -310,7 +310,7 @@ Mbak14 read cannot separate the two, and the record only decides which way a rea
 the two *M. jacuzzii* samples and broke a confirmed *M. wolinskyi* one. That new contradiction would
 have been a full `mismatch`, not a less specific answer, because *'M. jacuzzii'* has no NCBI subgenus
 and shares no taxon with *M. wolinskyi*. GTDB cannot help, since it has nothing to cut an amplicon
-from; a deposited genome could go into `cosmic-refs/data/extra_genomes.tsv`, and a refining gene
+from; a deposited genome could go into `tb-refs/data/extra_genomes.tsv`, and a refining gene
 (rpoB or hsp65, both of which the outbreak isolate has records for: `DQ137416`, `DQ137415`) is the
 better place to separate the two if the laboratory sequences one.
 
@@ -365,7 +365,7 @@ Komplex", "gordonae/paragordonae").
 
 This is a reporting question, not a sequence question, and it is what the curated group layer exists
 for: NCBI has no node for the complex, so no derived table can name it. A curated group in
-[`cosmic-refs/data/species_groups.tsv`](../cosmic-refs/data/species_groups.tsv) — *M. gordonae*,
+[`tb-refs/data/species_groups.tsv`](../tb-refs/data/species_groups.tsv) — *M. gordonae*,
 *M. paragordonae*, *M. vicinigordonae*, *M. camsae*, *M. pumcae* — names it, as the *M. kansasii*
 complex is already named there, each row carrying the description that justifies it. 16S reads of all
 five read "M. gordonae complex". A read that matches *M. gordonae* alone is reported as the complex
@@ -382,7 +382,7 @@ announcement likewise treats it as MAC, [Amrine et al. 2014](https://doi.org/10.
 
 A group table derived from one authority inherits that authority's open questions. The curated
 `override` row is where such a question is answered explicitly: it moves the species into the
-complex, `cosmic-refs` requires the word `override` in the note so the departure cannot be made
+complex, `tb-refs` requires the word `override` in the note so the departure cannot be made
 silently, and the note carries the citation. Both samples are concordant, and two further samples the
 laboratory itself calls *M. vulneris* match as before.
 
@@ -399,7 +399,7 @@ a species in no group.
 complex under their former species names. Those are the names the laboratory's own results and older
 sequence deflines use, so the table has to carry both spellings for either side's name to resolve.
 This is one of the three curated departures from the frozen cosmic-seq output named and asserted in
-[`cosmic-refs/tests/common/mod.rs`](../cosmic-refs/tests/common/mod.rs) (section 5.3); the other two
+[`tb-refs/tests/common/mod.rs`](../tb-refs/tests/common/mod.rs) (section 5.3); the other two
 are the *M. gordonae* complex and the *M. vulneris* override.
 
 ### 7.7 A tie spanning a group and an ungrouped species
@@ -572,5 +572,5 @@ whether the call rests on it, so cases of this shape are visible at a glance.
 | The algorithm it tests | [`tb-sequencing/src/sample_summary.rs`](../tb-sequencing/src/sample_summary.rs), [REPORTS.md](REPORTS.md#7-sample-summary) |
 | How the references are built | [REFERENCES.md](REFERENCES.md), [NCBI.md](NCBI.md) |
 | Reference length and ranking | [SHORT_REFERENCES.md](SHORT_REFERENCES.md) |
-| Species groups | [REFERENCES.md](REFERENCES.md#5-from-hits-to-a-species-name), [`cosmic-refs/data/species_groups.tsv`](../cosmic-refs/data/species_groups.tsv) |
+| Species groups | [REFERENCES.md](REFERENCES.md#5-from-hits-to-a-species-name), [`tb-refs/data/species_groups.tsv`](../tb-refs/data/species_groups.tsv) |
 | Added records | [`res/sequences/sequences.toml`](../res/sequences/sequences.toml) |

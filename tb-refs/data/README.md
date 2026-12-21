@@ -1,6 +1,6 @@
-# cosmic-refs input data
+# tb-refs input data
 
-These inputs are for the `cosmic-refs` crate (planned, see `docs/COSMIC_REFS_PLAN.md`). The crate builds the GTDB amplicon
+These inputs are for the `tb-refs` crate (planned, see `docs/TB_REFS_PLAN.md`). The crate builds the GTDB amplicon
 references in `res/sequences/references/`. Everything here was copied on 2026-12-14 from cosmic-seq master `c5fed3c`
 and its cluster outputs (`output/cosmic-seq/results/`). From now on these files are the source of truth. cosmic-seq is frozen,
 so don't edit the tables there.

@@ -1,4 +1,4 @@
-# Plan: make cosmic-files independent of cosmic-seq (crate `cosmic-refs`)
+# Plan: make cosmic-files independent of cosmic-seq (crate `tb-refs`)
 
 Status 2026-12-14: phase 0 is done (on the S3IT cluster); phases 1–6 are to be done on a local machine with a Rust
 toolchain. This file is for Claude working locally on that machine. Read it before starting, and record progress in the
@@ -8,7 +8,7 @@ checklist at the end.
 
 Today `res/sequences/references/` (the GTDB amplicon references, `species_groups.tsv` and `primers.tsv`) is made by the
 Python pipeline [cosmic-seq](https://github.com/michaelmeuli/cosmic-seq) on the cluster. Someone copies it in by hand with
-`scripts/sync_cosmic_seq.py`. Replace that with a workspace crate **`cosmic-refs`** (library + CLI) that makes the bundle
+`scripts/sync_cosmic_seq.py`. Replace that with a workspace crate **`tb-refs`** (library + CLI) that makes the bundle
 itself, in pure Rust, on Linux **and Windows**, with no conda, ncbi-datasets-cli, cluster or scp. Then retire cosmic-seq.
 
 Not in scope: cosmic-seq branch `full-length` (full genes, SNP pairs); handbook parsing (step 02, see decisions).
@@ -22,17 +22,17 @@ Not in scope: cosmic-seq branch `full-length` (full genes, SNP pairs); handbook 
 - Commit directly on the default branch `tbprofiler`, with no feature branches. Push only when the user asks.
 - `cargo fmt`, `just check` (clippy pedantic) and `just test` must pass. CI tests on Ubuntu; add a Windows job for the crate
   (phase 6).
-- Requests to NCBI must not contain personal data. Use the User-Agent `cosmic-refs/<version>`, and read an optional API key
+- Requests to NCBI must not contain personal data. Use the User-Agent `tb-refs/<version>`, and read an optional API key
   from the env var `NCBI_API_KEY`.
 
 ## What is already in the repo (phase 0)
 
-`cosmic-refs/data/` holds the inputs, copied from cosmic-seq master `c5fed3c`. See its README. From now on they are
+`tb-refs/data/` holds the inputs, copied from cosmic-seq master `c5fed3c`. See its README. From now on they are
 the source of truth, and cosmic-seq is frozen:
 `primers.tsv`, `amplicons.tsv`, `species_groups.tsv` (curated input!), `extra_genomes.tsv`,
 `mycobacteriaceae_representatives.tsv` (GTDB r232, 1,812 rows), `unavailable_accessions.txt` (11), `PRIMERS.md`.
 
-`cosmic-refs/tests/golden/` holds the outputs of the Python pipeline for exactly these inputs:
+`tb-refs/tests/golden/` holds the outputs of the Python pipeline for exactly these inputs:
 
 | Path | Python step | Use |
 |---|---|---|
@@ -58,7 +58,7 @@ The layout as planned before the port. The finished crate also has `bundle.rs` a
 its current module map is in [REFERENCES.md](REFERENCES.md#crate-layout).
 
 ```
-cosmic-refs/
+tb-refs/
   Cargo.toml            workspace member; edition 2024 like the app
   data/                 inputs (above)
   tests/golden/         golden outputs (above)
@@ -73,7 +73,7 @@ cosmic-refs/
     species_groups.rs   NCBI taxonomy -> species_groups.tsv/groups.tsv, incl. --from-raw                 <- 04
     export.rs           write the bundle + all step-05 checks                       <- 05
     ncbi.rs             (feature "fetch") Datasets v2 REST client: genome download, taxonomy
-  src/main.rs           (feature "cli") `cosmic-refs <species-groups|amplicons|export|all> ...`
+  src/main.rs           (feature "cli") `tb-refs <species-groups|amplicons|export|all> ...`
 ```
 
 Features: keep the default library light (no network, no zip), so that the app can depend on it in phase 5. Put
@@ -84,10 +84,10 @@ reuse those versions.
 ## Phases
 
 ### Phase 1: skeleton and tables
-- Create the crate, add it to `[workspace] members`, and add a `just refs` recipe (runs `cargo run -p cosmic-refs --features cli,fetch -- all`).
+- Create the crate, add it to `[workspace] members`, and add a `just refs` recipe (runs `cargo run -p tb-refs --features cli,fetch -- all`).
 - Port `tables.py`, `genomes.py`, `names.py`, plus the TSV reading. Tests: load `data/*` without errors, check the
   validation errors (duplicate primer, wrong direction, unknown primer, bad fallback, extra genome already a representative).
-- **Done when** `cargo test -p cosmic-refs` and clippy pedantic pass, and `cargo build -p cosmic-refs --target x86_64-pc-windows-msvc` works
+- **Done when** `cargo test -p tb-refs` and clippy pedantic pass, and `cargo build -p tb-refs --target x86_64-pc-windows-msvc` works
   (or a Windows machine builds it).
 
 ### Phase 2: species groups (step 04)
@@ -135,7 +135,7 @@ Genomes: no shared genome directory. For each accession, download
 (zip; `ncbi_dataset/data/<acc>/*_genomic.fna`). Read the `.fna` from the zip in memory, compute, and keep only the records.
 - Respect the NCBI rate limits (without a key about 3–5 requests/s, more with `NCBI_API_KEY`). Retry with backoff.
 - Skip `unavailable_accessions.txt` by default (`--retry-unavailable` tries them once more and updates the file).
-- Cache: one JSON line per finished genome in the user cache dir (`dirs::cache_dir()/cosmic-refs/per_genome.jsonl`), keyed by a
+- Cache: one JSON line per finished genome in the user cache dir (`dirs::cache_dir()/tb-refs/per_genome.jsonl`), keyed by a
   hash of the primers, pairings, fallbacks, templates, limits and a `HOMOLOGY_VERSION`, so an interrupted run resumes.
   `--keep-genomes DIR` optionally stores the zips (for debugging).
 - Expect about 1,814 downloads (roughly 3 GB). Report runtime and peak memory to the user.
@@ -143,7 +143,7 @@ Genomes: no shared genome directory. For each accession, download
 Order of work:
 1. Unit tests ported or new: IUPAC primer vs N in the genome, nearest-site pairing in both orientations, ≤ 3 kb limit, `best`
    keeping tied rRNA copies, merging of copies, revcomp of IUPAC.
-2. `cosmic-refs amplicons --accession GCF_000195955.2` (H37Rv) plus a handful of accessions chosen from the golden
+2. `tb-refs amplicons --accession GCF_000195955.2` (H37Rv) plus a handful of accessions chosen from the golden
    `amplicons.tsv`: one with 16S multi-copy merging, one hsp65 with the groEL1 paralog (weaker product dropped), one
    `method=homology` row (for example the *Corynebacterium durum* representative), a `-` strand row, and the two extra genomes. Their rows
    must equal the golden rows. Write this as an `#[ignore]` network test.
@@ -151,7 +151,7 @@ Order of work:
    If a difference comes only from NCBI changes (genome now (un)available), list it for the user and don't paper over it.
 
 ### Phase 5: one code path for app and generator
-- The app (`cosmic-files`) depends on `cosmic-refs` (default features, no network) for: `MYCOBACTERIUM_SYNONYMS` /
+- The app (`cosmic-files`) depends on `tb-refs` (default features, no network) for: `MYCOBACTERIUM_SYNONYMS` /
   `canonical_binomial`-style genus mapping, the reference header format (`ACC|amplicon|n species [...]`), primer-name
   compaction (`[a-z0-9]` lower case) and reading `primers.tsv`/`species_groups.tsv` if useful. Remove the duplicated code
   in `src/sequencing/` and keep behaviour identical (`cargo test -- sequencing` must pass unchanged). Don't bump
@@ -159,10 +159,10 @@ Order of work:
 
 ### Phase 6: docs, CI, retirement
 - CLAUDE.md: replace the "synced from cosmic-seq ... `sync_cosmic_seq.py`" paragraph and "Groups are edited in cosmic-seq"
-  with the crate (`cosmic-refs/data/` is where primers, pairs and groups are edited). Update `src/sequencing/mod.rs`
+  with the crate (`tb-refs/data/` is where primers, pairs and groups are edited). Update `src/sequencing/mod.rs`
   module docs ("# GTDB amplicon references"), `docs/REFERENCES.md`, `docs/SHORT_REFERENCES.md`, README, and
   `ab1_filename.rs` mentions of cosmic-seq `PRIMERS.md`.
-- CI: add a Windows job (`cargo test -p cosmic-refs`, offline tests only).
+- CI: add a Windows job (`cargo test -p tb-refs`, offline tests only).
 - Tell the user what remains on the cluster side (done there, not locally): cosmic-seq README pointer to cosmic-files +
   archive, kansasii-docs entry, Claude memory updates on the cluster.
 
@@ -170,7 +170,7 @@ Order of work:
 
 1. Handbook check (step 02, reads `data/Arbeitshandbücher` .doc/.docx): **not ported**. `primers.tsv` is now edited in
    cosmic-files directly. Ask the user before porting it.
-2. `PRIMERS.md`: frozen copy in `cosmic-refs/data/`. Not regenerated, and step 05's comparison with it is dropped.
+2. `PRIMERS.md`: frozen copy in `tb-refs/data/`. Not regenerated, and step 05's comparison with it is dropped.
 3. Branch `full-length` of cosmic-seq: out of scope.
 4. References stay compiled in (`include_str!`). No "update references" action in the app.
 5. GTDB release stays r232. The `update-gtdb` subcommand (download `bac120_metadata_r<N>.tsv.gz`, filter
@@ -193,7 +193,7 @@ Order of work:
   trait, `RawDir`, curated table, `build`) and `ncbi.rs` (feature `fetch`: throttled ureq client, `LiveTaxonomy`, which
   saves `raw/` in the format of `json.dumps(indent=1, sort_keys=True)`; all 204 golden answers round-trip). The `edges`
   are read in JSON order with their own visitor; serde_json's `preserve_order` stays off, because feature unification
-  would carry it into the app. `cosmic-refs species-groups [--from-raw DIR]` writes `cosmic-refs/work/species_groups/`
+  would carry it into the app. `tb-refs species-groups [--from-raw DIR]` writes `tb-refs/work/species_groups/`
   (gitignored). Test `tests/species_groups.rs`: byte-identical to the golden. Live run of 2026-12-14 (204 requests,
   56 s, with API key): the same 552 species in 9 groups, with identical taxids and NCBI names. Only NCBI's counts grew:
   `ncbi_assemblies` in 32 rows (e.g. M. abscessus 2676 → 2738, M. avium 624 → 655), and the species nodes, placeholders
@@ -207,7 +207,7 @@ Order of work:
   give the same bundle file. `export.rs`: every step-05 check except the `PRIMERS.md` comparison (decision 2), the
   include_str! guard of the sync script, writes only changed files (LF; content compared without `\r`), `--dry-run`.
   `insilico.rs` starts with `encode`/`find_sites` (a full scan, no prefilter) for the binding sites of the unpaired
-  primers; `fasta.rs` reads records. `cosmic-refs export [--fasta DIR] [--species-groups FILE] [--out DIR]` defaults to
+  primers; `fasta.rs` reads records. `tb-refs export [--fasta DIR] [--species-groups FILE] [--out DIR]` defaults to
   `work/references/fasta`, `work/species_groups/species_groups.tsv` and `res/sequences/references/`. New `MANIFEST.txt`:
   tool, commit, UTC date, command, inputs (paths relative to the repository). Test `tests/export.rs`: an export from the
   bundle's FASTAs plus the golden species groups is identical to the committed bundle apart from `MANIFEST.txt`; all PCR
@@ -220,7 +220,7 @@ Order of work:
   records, JSON-lines cache keyed by FNV-1a of primers, pairings, fallbacks, H37Rv templates, limits and
   `HOMOLOGY_VERSION`; rayon over genomes; tables), `ncbi.rs` (`NcbiGenomes`: Datasets zip read in memory, 400/404/410 or
   a zip without `*_genomic.fna` = unavailable, other failures retried; one throttle shared by all threads; connect/read
-  timeouts). `cosmic-refs amplicons [--accession ACC,..] [--limit N] [--jobs N] [--cache FILE | --no-cache] [--fresh]
+  timeouts). `tb-refs amplicons [--accession ACC,..] [--limit N] [--jobs N] [--cache FILE | --no-cache] [--fresh]
   [--retry-unavailable] [--genomes DIR | --keep-genomes DIR]` writes `work/references/`; it writes nothing if a genome
   failed transiently (rerun resumes from the cache), and a full run adds new unavailable genomes to
   `unavailable_accessions.txt` (with `--retry-unavailable` it also drops those that now have a FASTA). `all` runs
@@ -231,7 +231,7 @@ Order of work:
   `amplicons.tsv`, `coverage.tsv`, `missing_genomes.tsv` identical to the golden, all 59 FASTAs identical to
   `res/sequences/references/`, `export --dry-run` changes nothing. No differences caused by NCBI.
 
-- [x] 5 app uses the crate's shared code. Done 2026-12-14: the app depends on `cosmic-refs` (default features: no
+- [x] 5 app uses the crate's shared code. Done 2026-12-14: the app depends on `tb-refs` (default features: no
   network, no zip). New crate module `bundle.rs` holds the formats of the embedded files, writer next to reader:
   `record_id`/`fasta_header` (written by `amplicons.rs`), `record_accession`/`gtdb_epithet` (read by the app's
   `parse_multi_fasta` and `kansasii_align_pdf.rs`), `primers_tsv`/`parse_primers_tsv`/`compact_primer_name` (export;
@@ -244,15 +244,15 @@ Order of work:
   sequencing`: all pass, 4 ignored, no test changed. No `ANALYSIS_VERSION` bump: calls are unchanged.
 
 - [x] 6 docs, Windows CI, cosmic-seq retirement handed back to the cluster side. Done 2026-12-14: CLAUDE.md (the
-  "in progress" note replaced by a description of the crate, `just refs` and `cargo test -p cosmic-refs` under
+  "in progress" note replaced by a description of the crate, `just refs` and `cargo test -p tb-refs` under
   Commands, primer table and generator named instead of cosmic-seq), `src/sequencing/mod.rs` "# GTDB amplicon
-  references" rewritten for `cosmic-refs`, `REF_AMPLICON_*`/`REF_SPECIES_GROUPS`/`RefSource::Gtdb` docs,
+  references" rewritten for `tb-refs`, `REF_AMPLICON_*`/`REF_SPECIES_GROUPS`/`RefSource::Gtdb` docs,
   `ab1_filename.rs`, `hsp65.rs`, `erm41.rs`, `batch.rs` comments; docs/REFERENCES.md section 4 (what the crate does,
   which input to edit for what, the update procedure with runtime, cache and NCBI notes), README.md, docs/README.md,
   FILENAME_PARSING.md, MAINTENANCE.md, NCBI.md, PREVIEW_REVIEW.md, REPORTS.md, SEQUENCING_CONSTANTS.md. Links to
-  cosmic-seq's `PRIMERS.md` point to the frozen copy `cosmic-refs/data/PRIMERS.md`. `ANALYSIS_VERSION` history
+  cosmic-seq's `PRIMERS.md` point to the frozen copy `tb-refs/data/PRIMERS.md`. `ANALYSIS_VERSION` history
   entries keep their cosmic-seq references (they describe the past). docs/SHORT_REFERENCES.md had no cosmic-seq
-  mention. CI: job `cosmic-refs - windows` (fmt, clippy `-D warnings` with all features, offline tests with default
+  mention. CI: job `tb-refs - windows` (fmt, clippy `-D warnings` with all features, offline tests with default
   and all features). Cluster-side steps (cosmic-seq README pointer + archive, kansasii-docs entry, Claude memory on
   the cluster) are listed for the user; they are done there, not here.
 

@@ -43,7 +43,7 @@
 use std::collections::{BTreeMap, BTreeSet, HashSet};
 use std::path::Path;
 
-use cosmic_refs::names::{canonical_binomial, canonical_genus};
+use tb_refs::names::{canonical_binomial, canonical_genus};
 
 use crate::fl_in;
 use crate::localize::Lang;

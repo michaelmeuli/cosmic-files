@@ -1,4 +1,4 @@
-//! The curated input tables of `cosmic-refs/data/` (cosmic-seq `tables.py` and `genomes.py`):
+//! The curated input tables of `tb-refs/data/` (cosmic-seq `tables.py` and `genomes.py`):
 //! `primers.tsv` (one row per primer), `amplicons.tsv` (one row per primer pair), the GTDB
 //! representatives, `extra_genomes.tsv` and `unavailable_accessions.txt`.
 //!
@@ -428,7 +428,7 @@ pub fn load_unavailable(path: &Path) -> Result<Vec<String>> {
     Ok(parse_unavailable(&read(path)?))
 }
 
-/// All inputs of `cosmic-refs/data/` but the curated species groups (read by the species-groups
+/// All inputs of `tb-refs/data/` but the curated species groups (read by the species-groups
 /// step).
 #[derive(Clone, Debug)]
 pub struct Inputs {
@@ -441,7 +441,7 @@ pub struct Inputs {
 }
 
 impl Inputs {
-    /// Reads and checks every table of `dir` (normally `cosmic-refs/data`).
+    /// Reads and checks every table of `dir` (normally `tb-refs/data`).
     ///
     /// # Errors
     ///

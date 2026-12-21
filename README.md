@@ -57,7 +57,7 @@ SSH connections need a key pair; password and keyboard-interactive login are not
 The reference sequences and the mutation catalogues are not written by hand. How each file is
 built, queried and curated is in [docs/NCBI.md](docs/NCBI.md) (the NCBI fetches),
 [docs/REFERENCES.md](docs/REFERENCES.md) (the GTDB amplicons, the species groups and the
-`cosmic-refs` generator) and [docs/TBPROFILER.md](docs/TBPROFILER.md) (the WHO catalogue and how
+`tb-refs` generator) and [docs/TBPROFILER.md](docs/TBPROFILER.md) (the WHO catalogue and how
 it is pinned to the cluster's TB-Profiler). The published work behind every target, numbering
 system and species label is listed in [docs/PAPERS.md](docs/PAPERS.md).
 

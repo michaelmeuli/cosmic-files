@@ -21,7 +21,7 @@ jiff = "0.2"
 jiff-icu = "0.2"
 icu = { version = "2.4.0", features = ["compiled_data"] }
 # Shared with the reference generator: species names, bundle formats (no network: default features).
-cosmic-refs = { path = "cosmic-refs" }
+tb-refs = { path = "tb-refs" }
 # The AB1 analysis (species, resistance calls, reports), re-exported as `crate::sequencing`.
 tb-sequencing = { path = "tb-sequencing" }
 cctk = { git = "https://github.com/pop-os/cosmic-protocols", package = "cosmic-client-toolkit", optional = true }
@@ -228,7 +228,7 @@ tokio = { version = "1", features = ["rt", "macros"] }
 # smithay-clipboard = { path = "../smithay-clipboard" }
 
 [workspace]
-members = ["cosmic-files-applet", "cosmic-files-thumbnailer", "cosmic-refs", "tb-sequencing"]
+members = ["cosmic-files-applet", "cosmic-files-thumbnailer", "tb-refs", "tb-sequencing"]
 
 [workspace.dependencies]
 image = "0.25"

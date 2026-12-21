@@ -419,7 +419,7 @@ pub fn embedded_references(src_dir: &Path) -> Result<BTreeSet<String>> {
 /// Provenance written to `MANIFEST.txt`.
 #[derive(Clone, Debug, Default)]
 pub struct Manifest {
-    /// E.g. "cosmic-refs 0.1.0".
+    /// E.g. "tb-refs 0.1.0".
     pub tool: String,
     /// Git commit of the repository, with "(clean)" or "(modified)".
     pub commit: String,
@@ -930,7 +930,7 @@ G\tL\tMycobacterium b\tcurated\t\t\t
 
     #[test]
     fn finds_embedded_references() {
-        let dir = std::env::temp_dir().join(format!("cosmic-refs-embedded-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("tb-refs-embedded-{}", std::process::id()));
         std::fs::create_dir_all(dir.join("sub")).unwrap();
         std::fs::write(
             dir.join("sub/a.rs"),

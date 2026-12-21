@@ -11,4 +11,4 @@
 /vendor.tar
 /vendor/
 # Work directory of `just refs` (NCBI answers, intermediate tables)
-/cosmic-refs/work/
+/tb-refs/work/

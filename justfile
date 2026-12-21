@@ -92,10 +92,10 @@ golden-calls *args:
 lab-id-test *args:
     cargo test --release -p tb-sequencing {{args}} lab_identification -- --ignored --nocapture
 
-# Rebuilds res/sequences/references/ with the cosmic-refs crate (inputs in cosmic-refs/data/);
+# Rebuilds res/sequences/references/ with the tb-refs crate (inputs in tb-refs/data/);
 # review the diff before committing. `just refs check` only reads and checks the inputs.
 refs subcommand='all' *args:
-    cargo run --release -p cosmic-refs --features cli,fetch -- {{subcommand}} {{args}}
+    cargo run --release -p tb-refs --features cli,fetch -- {{subcommand}} {{args}}
 
 # Runs a clippy check (the app and the AB1 analysis crate)
 check *args:

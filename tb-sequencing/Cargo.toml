@@ -11,7 +11,7 @@ publish = false
 anyhow = "1"
 bio = "1"
 # Species names and the formats of the reference bundle (no network: default features).
-cosmic-refs = { path = "../cosmic-refs" }
+tb-refs = { path = "../tb-refs" }
 csv = "1.4.0"
 dirs = "7.0.0"
 i18n-embed = { version = "0.16", features = ["fluent-system"] }

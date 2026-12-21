@@ -904,7 +904,7 @@ amp\ttarget\tscope\tF1\tR1\t20\tu\tF1\tp\t
 
     #[test]
     fn cache_round_trip_skips_other_keys_and_broken_lines() {
-        let dir = std::env::temp_dir().join(format!("cosmic-refs-cache-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("tb-refs-cache-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         let path = dir.join("cache.jsonl");
         let line = |key: &str, acc: &str, seq: &str| {

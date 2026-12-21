@@ -1,14 +1,14 @@
 //! In-silico PCR of selected genomes, downloaded from NCBI, against the golden cosmic-seq run
 //! (`tests/golden/references/amplicons.tsv`). Network: run with
-//! `cargo test -p cosmic-refs --features fetch -- --ignored`.
+//! `cargo test -p tb-refs --features fetch -- --ignored`.
 #![cfg(feature = "fetch")]
 
 use std::collections::HashSet;
 use std::path::Path;
 
-use cosmic_refs::Inputs;
-use cosmic_refs::amplicons::{self, Run, Settings};
-use cosmic_refs::ncbi::{Client, NcbiGenomes};
+use tb_refs::Inputs;
+use tb_refs::amplicons::{self, Run, Settings};
+use tb_refs::ncbi::{Client, NcbiGenomes};
 
 /// H37Rv; 16S homology on three rRNA copies (*Corynebacterium durum*); homology on the minus
 /// strand (*Nocardia*); a 16S product with four copies; hsp65 on the minus strand next to the

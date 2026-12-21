@@ -21,7 +21,7 @@ files). The code is in [`tb-sequencing/src/`](../tb-sequencing/src/), and the pr
 | Know how a resistance verdict is reached | [RESISTANCE.md](RESISTANCE.md) |
 | Know which references a species call rests on | [REFERENCES.md](REFERENCES.md), [NCBI.md](NCBI.md) |
 | Look up the paper behind a call, a position or a species label | [PAPERS.md](PAPERS.md) |
-| Change a primer, primer pair or species group, or regenerate the GTDB references | [REFERENCES.md](REFERENCES.md#4-how-the-gtdb-references-are-built) (`cosmic-refs`) |
+| Change a primer, primer pair or species group, or regenerate the GTDB references | [REFERENCES.md](REFERENCES.md#4-how-the-gtdb-references-are-built) (`tb-refs`) |
 | Know why a short reference can't win a species call by high identity | [SHORT_REFERENCES.md](SHORT_REFERENCES.md) |
 | Change the code | [SEQUENCING_INTERNALS.md](SEQUENCING_INTERNALS.md), then [MAINTENANCE.md](MAINTENANCE.md) |
 | Find a `just` recipe, or which tests exist and how to run them | [JUSTFILE.md](JUSTFILE.md) |
@@ -58,7 +58,7 @@ files). The code is in [`tb-sequencing/src/`](../tb-sequencing/src/), and the pr
 - [TBPROFILER.md](TBPROFILER.md): the embedded WHO catalogue (`tbprofiler/mutations.csv`), who
   reads it, and how it is pinned to the cluster's TB-Profiler (`tbdb.toml`, `just tbdb-check`).
 - [REFERENCES.md](REFERENCES.md): the two reference sources (NCBI and GTDB), which target uses
-  which, how species are named, and how `cosmic-refs` builds the GTDB references.
+  which, how species are named, and how `tb-refs` builds the GTDB references.
 - [PAPERS.md](PAPERS.md): the published work behind the targets, numbering systems, resistance
   mechanisms and species labels, and where the paper PDFs are kept (not in git).
 - [SHORT_REFERENCES.md](SHORT_REFERENCES.md): why short references reach high identity and

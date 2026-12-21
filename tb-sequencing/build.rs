@@ -933,7 +933,7 @@ fn delete_sequences_for_refetch(seq_dir: &Path) {
 
 /// The reference data the AB1 analysis embeds with `include_str!`, as (path relative to the
 /// workspace root with `/` separators, path), in sorted order: the top-level `res/sequences/*.fasta`,
-/// the gene folders and the cosmic-refs bundle with its `tables/` (without `primers.tsv`,
+/// the gene folders and the tb-refs bundle with its `tables/` (without `primers.tsv`,
 /// `amplicons.tsv` and `MANIFEST.txt`), the ntm-db `variants.csv` files and the WHO catalogue.
 /// Run after the fetch steps, which change these files.
 fn reference_files(root: &Path) -> Vec<(String, PathBuf)> {

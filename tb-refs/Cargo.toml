@@ -1,5 +1,5 @@
 [package]
-name = "cosmic-refs"
+name = "tb-refs"
 version = "0.1.0"
 edition = "2024"
 license = "GPL-3.0-only"
@@ -9,7 +9,7 @@ publish = false
 
 [features]
 default = []
-# Command-line tool (`cosmic-refs <check|update-gtdb|species-groups|amplicons|export|all>`).
+# Command-line tool (`tb-refs <check|update-gtdb|species-groups|amplicons|export|all>`).
 cli = ["dep:dirs"]
 # NCBI Datasets v2 client: genome downloads and taxonomy (network, zip), and the GTDB metadata
 # download (gzip). Off by default so that the app can depend on the library without pulling in
@@ -35,7 +35,7 @@ flate2 = { version = "1.1", optional = true }
 dirs = { version = "7", optional = true }
 
 [[bin]]
-name = "cosmic-refs"
+name = "tb-refs"
 path = "src/main.rs"
 required-features = ["cli"]
 

@@ -28,16 +28,16 @@ jobs:
       # The AB1 analysis crate (a path dependency: the commands above test only the app).
       - run: cargo test -p tb-sequencing --verbose
 
-  cosmic-refs:
+  tb-refs:
     # The reference generator is run by hand on Windows: its offline tests and lints run there.
     # Network tests (`--ignored`) are not run in CI.
-    name: cosmic-refs - windows
+    name: tb-refs - windows
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
       # rust-toolchain.toml pins the toolchain (with clippy and rustfmt).
       - run: rustup toolchain install
-      - run: cargo fmt --check -p cosmic-refs
-      - run: cargo clippy -p cosmic-refs --all-features --all-targets -- -D warnings
-      - run: cargo test -p cosmic-refs --verbose
-      - run: cargo test -p cosmic-refs --verbose --all-features
+      - run: cargo fmt --check -p tb-refs
+      - run: cargo clippy -p tb-refs --all-features --all-targets -- -D warnings
+      - run: cargo test -p tb-refs --verbose
+      - run: cargo test -p tb-refs --verbose --all-features

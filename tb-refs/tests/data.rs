@@ -3,7 +3,7 @@
 
 use std::path::Path;
 
-use cosmic_refs::{Fallback, Inputs};
+use tb_refs::{Fallback, Inputs};
 
 fn inputs() -> Inputs {
     Inputs::load(&Inputs::default_dir()).expect("data/ loads")

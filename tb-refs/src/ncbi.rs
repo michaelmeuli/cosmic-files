@@ -1,6 +1,6 @@
 //! NCBI Datasets v2 REST client (feature `fetch`).
 //!
-//! Requests carry no personal data: the User-Agent is `cosmic-refs/<version>`, and an optional
+//! Requests carry no personal data: the User-Agent is `tb-refs/<version>`, and an optional
 //! API key is read from the environment variable `NCBI_API_KEY` (sent as the `api-key` header).
 //! Requests are spaced to stay within NCBI's rate limits (about 3 per second without a key, 10
 //! with one), also across threads, and failed requests are retried with a growing pause.
@@ -16,7 +16,7 @@ use crate::species_groups::{Edges, Level, Taxonomy, parse_answer};
 use crate::{Error, Result};
 
 pub const API: &str = "https://api.ncbi.nlm.nih.gov/datasets/v2";
-pub const USER_AGENT: &str = concat!("cosmic-refs/", env!("CARGO_PKG_VERSION"));
+pub const USER_AGENT: &str = concat!("tb-refs/", env!("CARGO_PKG_VERSION"));
 /// Attempts per request; attempt `n` that fails waits `5 n` seconds before the next.
 pub const RETRIES: u32 = 3;
 const CONNECT_TIMEOUT: Duration = Duration::from_secs(30);
@@ -390,6 +390,6 @@ mod tests {
 
     #[test]
     fn user_agent_has_no_personal_data() {
-        assert!(USER_AGENT.starts_with("cosmic-refs/"));
+        assert!(USER_AGENT.starts_with("tb-refs/"));
     }
 }
