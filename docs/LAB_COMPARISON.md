@@ -480,6 +480,58 @@ The whole list, from the version 79 run (the `mismatch` rows of `lab_comparison.
 | 2026500579 | *M. intracellulare* subsp. *intracellulare* | *M. avium* | 16S | 1 |
 | 2026500587 | *M. abscessus* subsp. *abscessus* | *M. kansasii* | hsp65 | 1 |
 
+The reads behind them, one row each (`just lab-id-hits`): the read's call with the best NCBI
+identity, the GTDB call where it differs, and for a poor read the reason it has none. "No Q20" is
+"no part of the read reaches Phred 20".
+
+| `TNR` | File | Gene | Result |
+|---|---|---|---|
+| 2023333227 | `2023333227_erm41f2_2023-02-10_16-41-02_G08.ab1` | erm(41) | poor read: no Q20 |
+| 2023333227 | `2023333227_erm41f2_2023-02-16_15-14-29_B07.ab1` | erm(41) | poor read: mean quality 16.4 (minimum 20) |
+| 2023333227 | `2023333227_erm41f2_Wdh_2023-02-14_14-58-26_C02.ab1` | erm(41) | poor read: no Q20 |
+| 2023333227 | `2023333227_erm41f_2023-02-13_13-48-58_B11.ab1` | erm(41) | poor read: no Q20 |
+| 2023333227 | `2023333227_erm41r2_2023-02-10_16-41-02_H08.ab1` | erm(41) | poor read: no Q20 |
+| 2023333227 | `2023333227_erm41r2_2023-02-16_15-14-29_C07.ab1` | erm(41) | *M. abscessus* subsp. *abscessus* 99.41 % |
+| 2023333227 | `2023333227_erm41r2_wdh_2023-02-14_14-58-26_D02.ab1` | erm(41) | poor read: no Q20 |
+| 2023333227 | `2023333227_erm41r_2023-02-13_13-48-58_C11.ab1` | erm(41) | poor read: no Q20 |
+| 2023333227 | `2023333227_rpoBS_2573f_2023-02-10_15-05-06_C08.ab1` | rpoB | poor read: no Q20 |
+| 2023333227 | `2023333227_rpoBS_3337r_2023-02-10_15-05-06_D08.ab1` | rpoB | poor read: no Q20 |
+| 2023333227 | `2023333227_rpoB_2573f_Wdh_2023-02-14_14-58-26_B02.ab1` | rpoB | *M. abscessus* subsp. *abscessus* 99.63 % |
+| 2023333227 | `2023333227_rpoB_F_2023-02-08_21-12-46_E03.ab1` | rpoB | poor read: no Q20 |
+| 2023336023 | `2023336023 LC19 trocken_Mbak14.ab1` | 16S | *M. wolinskyi* 98.98 % |
+| 2023336023 | `2023336023 LC20 schleimig_Mbak14.ab1` | 16S | *M. wolinskyi* 98.98 % |
+| 2023336023 | `2023336023 LC2_Mbak14.ab1` | 16S | *M. wolinskyi* 98.86 % |
+| 2023336023 | `2023336023 LC6_Mbak14.ab1` | 16S | *M. wolinskyi* 98.98 % |
+| 2023337570 | `2023337570 MTB A6_Mbak14.ab1` | 16S, direct | *M. chelonae/abscessus* complex 99.07 % |
+| 2023339046 | `2023339046 LC4 weisslich_Mbak14.ab1` | 16S | *Mycobacterium* sp. 99.22 % (GTDB *M. fortuitum* complex 99.44 %) |
+| 2023339046 | `2023339046 LC5 gelb_Mbak14.ab1` | 16S | *M. neoaurum* 99.10 % |
+| 2023339046 | `2023339046 LC9_Mbak14.ab1` | 16S | *Mycobacterium* sp. 98.75 % (GTDB *M. fortuitum* complex 98.75 %) |
+| 2023339046 | `2023339046 rpoB_rpoB-2573f.ab1` | rpoB | *M. septicum* 98.46 % |
+| 2023339611 | `2023339611 MTB B11_Mbak14.ab1` | 16S, direct | *M. chubuense* 97.47 % |
+| 2023500011 | `2023500011 LC11_Mbak14.ab1` | 16S | *M. chelonae/abscessus* complex 99.21 % |
+| 2023500181 | `2023500181 LC9_Mbak14.ab1` | 16S | *M. wolinskyi* 98.99 % |
+| 2023500360 | `2023500360 LC7_Mbak14.ab1` | 16S | *M. avium* complex (MAC) 99.22 % |
+| 2023500360 | `2023500360 hsp65_Tb-11.ab1` | hsp65 | *M. colombiense* 98.69 % |
+| 2023500360 | `2023500360 rpoB_rpoB-2573f.ab1` | rpoB | *M. colombiense* 98.73 % |
+| 2023500377 | `2023500377 rpoB_rpoB-2573f.ab1` | rpoB | poor read: no Q20 |
+| 2023500377 | `2023500377LC-8_Mbak14.ab1` | 16S | *Mycobacterium* sp. 99.32 % (GTDB *M. houstonense* 99.32 %) |
+| 2023500377 | `2023500377rpoB_rpoB-2573f.ab1` | rpoB | *M. farcinogenes* 98.61 % (GTDB *M. fortuitum* 96.94 %) |
+| 2023500408 | `2023500408 LC6_Mbak14.ab1` | 16S | *M. syngnathidarum* 98.87 % |
+| 2024336004 | `2024336004 LC A1_Mbak14.ab1` | 16S | *M. intracellulare* subsp. *chimaera* 99.10 % |
+| 2025500165 | `2025500165 rrl_MCLR21R.ab1` | rrl | *M. avium* 99.61 % |
+| 2026333589 | `2026333589 LC2_Mbak14.ab1` | 16S | *M. chelonae/abscessus* complex 99.55 % |
+| 2026339199 | `2026339199 LC6_Mbak14.ab1` | 16S | *M. avium* complex (MAC) 99.23 % |
+| 2026339199 | `2026339199 MTB_Mbak14.ab1` | 16S, direct | *M. chelonae/abscessus* complex 98.51 % |
+| 2026500314 | `2026500314 LC10_Mbak14.ab1` | 16S | *M. chelonae/abscessus* complex 99.32 % |
+| 2026500314 | `2026500314 erm41-2_erm41-f2.ab1` | erm(41) | poor read: no Q20 |
+| 2026500314 | `2026500314 erm41-2_erm41-r2.ab1` | erm(41) | poor read: no Q20 |
+| 2026500314 | `2026500314 rpoB-S._2573f.ab1` | rpoB | *M. chelonae* 98.87 % |
+| 2026500567 | `2026500567 LC7_Mbak14.ab1` | 16S | *M. fortuitum* 99.10 % |
+| 2026500572 | `2026500572 LC12_Mbak14.ab1` | 16S | *M. fortuitum* 98.98 % |
+| 2026500575 | `2026500575 LC15_Mbak14.ab1` | 16S | *M. avium* 99.00 % |
+| 2026500579 | `2026500579 LC18_Mbak14.ab1` | 16S | *M. avium* 99.00 % |
+| 2026500587 | `2026500587 hsp65_Tb-11.ab1` | hsp65 | *M. kansasii* 99.48 % (GTDB 99.22 %) |
+
 Thirteen of the twenty rest on a **single read** and fifteen on a single gene, so for most of
 them one repeat sequencing settles the question. That is the practical reading of the table: a
 worklist, not a list of defects in the method. Four groups are worth naming.
@@ -506,9 +558,9 @@ change.
 ones that cannot be a naming or a ranking question: no part of the reference pool places an MTBC
 sequence near any of these species.
 
-- **2023500360** is the strongest of the twenty. Three independent genes of the same culture —
-  16S, hsp65 and rpoB — all name *M. colombiense* against a laboratory *M. tuberculosis*. Three
-  genes do not agree on a wrong answer.
+- **2023500360** is the strongest of the twenty. Three independent genes of the same culture
+  agree against a laboratory *M. tuberculosis*: 16S places it in the *M. avium* complex, and
+  hsp65 and rpoB name *M. colombiense*, a member of it. Three genes do not agree on a wrong answer.
 - **2023333227** has an **erm(41)** read. erm(41) exists in the *M. abscessus* complex and not in
   the *M. tuberculosis* complex, so a true MTBC sample cannot produce that read at all; its rpoB
   read agrees with it. Ten of its twelve reads give no call, so the sample has little else to go on.
