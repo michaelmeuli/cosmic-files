@@ -9,6 +9,8 @@ This document describes the parser, the types it produces and where they are use
 The naming conventions behind the rules are described in kansasii-docs
 [`SANGER_LABNUMBERS.md`](https://github.com/michaelmeuli/kansasii-docs/blob/master/docs/SANGER_LABNUMBERS.md)
 and [`SANGER_RPOB.md`](https://github.com/michaelmeuli/kansasii-docs/blob/master/docs/SANGER_RPOB.md),
+the primer names the *M. kansasii* reads carry in [PRIMERS.md](PRIMERS.md) (a reviewed copy from
+kansasii-docs, with the names this parser reads differently),
 and primer names in the lab's primer table
 [`tb-refs/data/primers.tsv`](../tb-refs/data/primers.tsv) (described in the frozen
 [`PRIMERS.md`](../tb-refs/data/PRIMERS.md)).
@@ -104,14 +106,21 @@ The rules are checked in this order and the first match wins.
 | 1 | token `erm`, `erm41…`, `ermprom…`, or `erm` + `f`/`r` + at most two more characters | `Erm41` |
 | 2 | compact contains `hsp65` or `65kda`, or a token starts with `tb11` / `tb12` | `Hsp65` |
 | 3 | text contains `rpo`, `81bp`, `81 bp`, `tb176` (no digit after), or `tr` + optional space + digit | rpoB, see below |
-| 4 | token starts with `mbak` | `Rrs16S` |
+| 4 | token contains `mbak` (also `LC2-Mbak259r` → `lc2mbak259r`) | `Rrs16S` |
 | 5 | compact contains `1098s` or `1525a` | `Rrs3End` |
 | 6 | `#289` / `#261`, or an `rrs…` token plus a standalone `289` / `261` | `RrsMtb` |
 | 7 | any other `rrs…` token | `Rrs3End` |
 | 8 | token starts with `sp1` / `sp2`, not followed by a further digit | `RrlMtb` |
 | 9 | token starts with `rrl`, `mclr` or `mcrl`, or equals `clr` | `Rrl` |
 | 10 | token starts with `pnca` | `PncA` |
+| 11 | label only: an `LC<n>` or `MTB<n>` tag (also `MTB-A5` → `mtba5`), and nothing else but wells (`a1`–`h12`), `rep<n>`, `wdh<n>`, `v<n>` and `tb` (`is_label_only`) | `Rrs16S` |
 | – | nothing matched | `None` |
+
+Rule 11 covers the 2022–2023 16S reads, whose names carry no primer
+(`2023333980_LC1_2023-03-01_15-06-44_B06.ab1`, `2023342045 LC5.ab1`, `2023342202 MTB A5.ab1`).
+In the lab-comparison reads every readable one of them aligns to the 16S, from just after the
+Mbak14 site ([PRIMERS.md](PRIMERS.md#checked-against-the-lab-comparison-reads-2026-12-21)). A
+label with any other word (`K_Bak11w`, `LC8_FungiQuant-F`) stays `None`.
 
 Two points about the order:
 

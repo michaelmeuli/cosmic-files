@@ -166,7 +166,9 @@ pub fn ab1_origin(name: &str) -> (Ab1Origin, bool) {
     let repeat = tagged("rep") || tagged("wdh");
     let origin = if tagged("lc") {
         Ab1Origin::Culture
-    } else if gene_from_marker(&marker) == Some(Ab1Gene::Rrs16S) && tagged("mtb") {
+    } else if gene_from_marker(&marker) == Some(Ab1Gene::Rrs16S)
+        && toks.iter().any(|t| is_direct_tag(t))
+    {
         Ab1Origin::Direct
     } else {
         Ab1Origin::Untagged
@@ -179,6 +181,20 @@ fn is_tag(token: &str, prefix: &str) -> bool {
     token
         .strip_prefix(prefix)
         .is_some_and(|rest| rest.bytes().all(|c| c.is_ascii_digit()))
+}
+
+/// `true` if `token` is a plate well, `a1` to `h12`.
+fn is_well(token: &str) -> bool {
+    let b = token.as_bytes();
+    matches!(b.first(), Some(b'a'..=b'h'))
+        && (2..=3).contains(&b.len())
+        && b[1..].iter().all(u8::is_ascii_digit)
+}
+
+/// `true` if `token` is a direct-detection tag: `mtb`, `mtb<n>`, or one joined to its well by a
+/// hyphen (`MTB-A5` → `mtba5`).
+fn is_direct_tag(token: &str) -> bool {
+    is_tag(token, "mtb") || token.strip_prefix("mtb").is_some_and(is_well)
 }
 
 /// The drugs whose MGIT cultures for resistance testing of the *M. tuberculosis* complex are
@@ -671,8 +687,9 @@ fn gene_from_marker(m: &str) -> Option<Ab1Gene> {
         return rpob_region(m);
     }
 
-    // 16S 5' part: Mbak283f / Mbak264r / Mbak259r / Mbak14.
-    if any_tok(&|t| t.starts_with("mbak")) {
+    // 16S 5' part: Mbak283f / Mbak264r / Mbak259r / Mbak14, also inside a token, since a
+    // hyphen joins it to the culture tag (`LC2-Mbak259r` → `lc2mbak259r`).
+    if any_tok(&|t| t.contains("mbak")) {
         return Some(Ab1Gene::Rrs16S);
     }
 
@@ -712,7 +729,30 @@ fn gene_from_marker(m: &str) -> Option<Ab1Gene> {
         return Some(Ab1Gene::PncA);
     }
 
+    // A label only (`LC1`, `MTB`, `MTB A5`, `LC3 wdh`), without primer or gene: the 2022–2023
+    // 16S reads, sequenced with Mbak14. In the lab-comparison reads every readable one of them
+    // aligns to the 16S, from just after the Mbak14 site (docs/PRIMERS.md).
+    if is_label_only(&toks) {
+        return Some(Ab1Gene::Rrs16S);
+    }
+
     None
+}
+
+/// `true` if the marker holds a culture (`LC<n>`) or direct-detection (`MTB<n>`, `MTB-A5`) tag
+/// and nothing but such tags, wells (`A5`), repeat marks (`rep`, `wdh`), a version (`v5`) and
+/// `TB`.
+fn is_label_only(toks: &[String]) -> bool {
+    let is_origin_tag = |t: &str| is_tag(t, "lc") || is_direct_tag(t);
+    toks.iter().any(|t| is_origin_tag(t))
+        && toks.iter().all(|t| {
+            is_origin_tag(t)
+                || is_well(t)
+                || is_tag(t, "rep")
+                || is_tag(t, "wdh")
+                || (is_tag(t, "v") && t.len() > 1)
+                || t == "tb"
+        })
 }
 
 #[cfg(test)]
@@ -742,6 +782,11 @@ mod tests {
             ("2026341305 Mtb E12_Mbak14.ab1", Direct, false),
             ("2026341305 LC3_Mbak14 wdh.ab1", Culture, true),
             ("2026341305 A10_Mbak14.ab1", Untagged, false),
+            // Label-only 16S reads of 2022-2023 (no primer in the name).
+            ("2023333980_LC1_2023-03-01_15-06-44_B06.ab1", Culture, false),
+            ("2023342202 MTB A5.ab1", Direct, false),
+            ("2023342202 MTB-A5.ab1", Direct, false),
+            ("2024334669 v5 MTB.ab1", Direct, false),
             ("2026500751 rpoB_rpoB-2573f.ab1", Untagged, false),
             ("2026500751 erm fw_erm41f2.ab1", Untagged, false),
             // "Mtb" in a non-16S name is a region, not direct detection.
@@ -923,7 +968,12 @@ mod tests {
             ("MCRL 21R", Some(Rrl)),
             ("16-23S-ITS-1f", None),
             ("pncA-Ber-fw", Some(PncA)),
-            ("LC3", None),
+            ("LC3", Some(Rrs16S)),
+            ("LC3 wdh", Some(Rrs16S)),
+            ("MTB A5", Some(Rrs16S)),
+            ("K", None),
+            ("A5", None),
+            ("LC3_16S-23S-ITS-1f", None),
         ] {
             check(&format!("{id} {marker}.ab1"), id, gene);
         }
@@ -1087,6 +1137,20 @@ mod tests {
                 Some(Rrs3End),
             ),
             ("2023 335278 MTB A9_Mbak14.ab1", "2023335278", Some(Rrs16S)),
+            // The primer joined to the culture tag by a hyphen.
+            (
+                "2023500040_LC2-Mbak259r_2023-02-09_14-28-00_C06.ab1",
+                "2023500040",
+                Some(Rrs16S),
+            ),
+            // Label only (2022-2023 Mbak14 reads).
+            (
+                "2023333980_LC1_2023-03-01_15-06-44_B06.ab1",
+                "2023333980",
+                Some(Rrs16S),
+            ),
+            ("2023342045 LC5.ab1", "2023342045", Some(Rrs16S)),
+            ("2023342253 MTB E3.ab1", "2023342253", Some(Rrs16S)),
             (
                 "176797_12w_hsp65_2010-03-19_16-38-37_E06.ab1",
                 "2010176797",

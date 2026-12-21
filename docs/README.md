@@ -21,6 +21,7 @@ files). The code is in [`tb-sequencing/src/`](../tb-sequencing/src/), and the pr
 | Know how a resistance verdict is reached | [RESISTANCE.md](RESISTANCE.md) |
 | Know which references a species call rests on | [REFERENCES.md](REFERENCES.md), [NCBI.md](NCBI.md) |
 | Look up the paper behind a call, a position or a species label | [PAPERS.md](PAPERS.md) |
+| Check which primers the lab's Sanger reads used, and which protocol gives each sequence | [PRIMERS.md](PRIMERS.md) |
 | Change a primer, primer pair or species group, or regenerate the GTDB references | [REFERENCES.md](REFERENCES.md#4-how-the-gtdb-references-are-built) (`tb-refs`) |
 | Know why a short reference can't win a species call by high identity | [SHORT_REFERENCES.md](SHORT_REFERENCES.md) |
 | Change the code | [SEQUENCING_INTERNALS.md](SEQUENCING_INTERNALS.md), then [MAINTENANCE.md](MAINTENANCE.md) |
@@ -66,6 +67,11 @@ files). The code is in [`tb-sequencing/src/`](../tb-sequencing/src/), and the pr
 - [NCBI.md](NCBI.md): background on the NCBI databases, type material and the build-time
   download.
 - [FILENAME_PARSING.md](FILENAME_PARSING.md): how a file name gives the sample ID and the gene.
+- [PRIMERS.md](PRIMERS.md): reviewed copy of kansasii-docs' primer page: the primers the
+  *M. kansasii* Sanger reads used, with read counts, sequences, positions on the H37Rv 16S, the
+  16S amplicons, the lab protocol that documents each one, and how this repo uses them. The
+  primer table of all Sanger assays is the frozen
+  [`tb-refs/data/PRIMERS.md`](../tb-refs/data/PRIMERS.md).
 
 **Developers**
 

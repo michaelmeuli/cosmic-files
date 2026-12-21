@@ -1,8 +1,11 @@
 # Lab-comparison mismatches: manual checklist
 
-The 20 samples where the app and the laboratory name organisms that share no taxon: the `mismatch`
-rows of `target/lab-id-test/lab_comparison.tsv`, analysis version 79, run of 2026-12-21. Each is
-described in [LAB_COMPARISON.md §7.9](LAB_COMPARISON.md#79-what-no-reference-change-explains).
+The 18 samples where the app and the laboratory name organisms that share no taxon: the `mismatch`
+rows of `target/lab-id-test/lab_comparison.tsv`, analysis version 79, run of 2026-12-21 (after the
+parser change for label-only 16S reads). Each is described in
+[LAB_COMPARISON.md §7.9](LAB_COMPARISON.md#79-what-no-reference-change-explains). 2023333227 and
+2023500011 left the list with that run: a newly analysed 16S read of another culture agrees with the
+laboratory, so they are `app_discordant` now (§7.9).
 
 Tick a sample once its history is checked: edit this file (on GitHub, the pencil icon) and change
 `[ ]` to `[x]`. The reason defaults to contamination; replace it with what the check found (for
@@ -12,19 +15,6 @@ Under each sample are its reads: file name, gene, and the read's result from `ju
 (species call with the best NCBI identity; the GTDB call where it differs). A poor read gets no
 call and shows why.
 
-- [ ] **2023333227** — reason: contamination · lab *M. tuberculosis*, app *M. abscessus* subsp. *abscessus* (erm(41), rpoB)
-  - `2023333227_erm41f2_2023-02-10_16-41-02_G08.ab1` · erm(41) · poor read: no part reaches Phred 20
-  - `2023333227_erm41f2_2023-02-16_15-14-29_B07.ab1` · erm(41) · poor read: mean quality 16.4 (minimum 20)
-  - `2023333227_erm41f2_Wdh_2023-02-14_14-58-26_C02.ab1` · erm(41) · poor read: no part reaches Phred 20
-  - `2023333227_erm41f_2023-02-13_13-48-58_B11.ab1` · erm(41) · poor read: no part reaches Phred 20
-  - `2023333227_erm41r2_2023-02-10_16-41-02_H08.ab1` · erm(41) · poor read: no part reaches Phred 20
-  - `2023333227_erm41r2_2023-02-16_15-14-29_C07.ab1` · erm(41) · *M. abscessus* subsp. *abscessus* 99.41 %
-  - `2023333227_erm41r2_wdh_2023-02-14_14-58-26_D02.ab1` · erm(41) · poor read: no part reaches Phred 20
-  - `2023333227_erm41r_2023-02-13_13-48-58_C11.ab1` · erm(41) · poor read: no part reaches Phred 20
-  - `2023333227_rpoBS_2573f_2023-02-10_15-05-06_C08.ab1` · rpoB · poor read: no part reaches Phred 20
-  - `2023333227_rpoBS_3337r_2023-02-10_15-05-06_D08.ab1` · rpoB · poor read: no part reaches Phred 20
-  - `2023333227_rpoB_2573f_Wdh_2023-02-14_14-58-26_B02.ab1` · rpoB · *M. abscessus* subsp. *abscessus* 99.63 %
-  - `2023333227_rpoB_F_2023-02-08_21-12-46_E03.ab1` · rpoB · poor read: no part reaches Phred 20
 - [x] **2023336023** — reason: no reference — *'M. jacuzzii'* is not validly published and has no genome or type strain; adding its 16S record (DQ137412) would also turn a confirmed *M. wolinskyi* sample, so the app reports *M. wolinskyi* ([LAB_COMPARISON.md §7.2](LAB_COMPARISON.md#72-a-species-in-neither-source-and-which-record-to-add)) · lab *M. jacuzzii*, app *M. wolinskyi* (16S)
   - `2023336023 LC19 trocken_Mbak14.ab1` · 16S · *M. wolinskyi* 98.98 %
   - `2023336023 LC20 schleimig_Mbak14.ab1` · 16S · *M. wolinskyi* 98.98 %
@@ -39,8 +29,6 @@ call and shows why.
   - `2023339046 rpoB_rpoB-2573f.ab1` · rpoB · *M. septicum* 98.46 %
 - [ ] **2023339611** — reason: contamination · lab *M. tuberculosis* complex, app *M. chubuense* (16S, direct detection)
   - `2023339611 MTB B11_Mbak14.ab1` · 16S (direct detection) · *M. chubuense* 97.47 %
-- [ ] **2023500011** — reason: contamination · lab *M. monacense*, app *M. chelonae/abscessus* complex (16S)
-  - `2023500011 LC11_Mbak14.ab1` · 16S · *M. chelonae/abscessus* complex 99.21 %
 - [ ] **2023500181** — reason: no reference — *'M. jacuzzii'* is not validly published and has no genome or type strain; adding its 16S record (DQ137412) would also turn a confirmed *M. wolinskyi* sample, so the app reports *M. wolinskyi* ([LAB_COMPARISON.md §7.2](LAB_COMPARISON.md#72-a-species-in-neither-source-and-which-record-to-add)) · lab *M. jacuzzii*, app *M. wolinskyi* (16S)
   - `2023500181 LC9_Mbak14.ab1` · 16S · *M. wolinskyi* 98.99 %
 - [ ] **2023500360** — reason: contamination · lab *M. tuberculosis*, app *M. colombiense* (16S, hsp65, rpoB)
