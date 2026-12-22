@@ -20,6 +20,7 @@ samples, TB Lab genes, Show as samples) are described in
 | Resistance alignment PDF directory | `ab1_out_dir_align_resistance` | empty | Where the [alignment PDFs](REPORTS.md#4-alignment-pdfs) of resistance reads go: filled after each scan of the AB1 scan directory with the reads of the last `report_max_age_days` that have none yet; right-click exports from either directory. Empty = no automatic export. |
 | Identification alignment PDF directory | `ab1_out_dir_align_id` | empty | The same for identification reads (hsp65, NTM rpoB, 16S, 16S 3′ end). |
 | … 2 | `ab1_scan_path_2`, `report_max_age_days_2`, `ab1_cache_path_2`, `ab1_out_dir_csv_2`, `ab1_out_dir_pdf_2` | as above | A second scan directory, without Microsynth sync. Its report is sent with the first one's. |
+| IUPAC-aware alignment | `iupac_alignment` | off | Mixed basecalls and the references' ambiguity codes count by how far their bases agree, in the alignment and the identity ([SEQUENCING_INTERNALS.md](SEQUENCING_INTERNALS.md#iupac-aware-alignment-optional)). Off: every ambiguity code is a mismatch. Toggling rescans both directories; each file is re-analysed once in the new mode. |
 
 Missing folders, including their parents, are created when they are used: the scan directory
 before a scan, the cache and report folders before writing. A cache path is a file only with one

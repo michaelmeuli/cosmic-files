@@ -737,6 +737,7 @@ mod tests {
             gapped_ref: refseq[..query.len()].to_vec(),
             gapped_query: query,
             ref_start: 0,
+            iupac: false,
         }
     }
 

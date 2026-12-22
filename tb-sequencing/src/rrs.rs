@@ -802,6 +802,7 @@ mod tests {
             gapped_ref: b"ACGAT".to_vec(),
             gapped_query: b"ACG-T".to_vec(),
             ref_start: 0,
+            iupac: false,
         };
         assert!(call_rrs_snps(&snps, &ga)[0].deleted);
         let short = GappedAlignment {
@@ -809,6 +810,7 @@ mod tests {
             gapped_ref: b"ACG".to_vec(),
             gapped_query: b"ACG".to_vec(),
             ref_start: 0,
+            iupac: false,
         };
         let uncovered = &call_rrs_snps(&snps, &short)[0];
         assert!(!uncovered.deleted && uncovered.query_base.is_none());

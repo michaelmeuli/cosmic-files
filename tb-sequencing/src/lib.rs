@@ -1207,6 +1207,8 @@ fn dedup_substring_same_desc(mut entries: Vec<RefEntry>) -> Vec<RefEntry> {
 
 /// Renders a [`GappedAlignment`] as a human-readable pairwise alignment listing (BLAST-style),
 /// wrapped at 60 columns per line with a `|`/`.`/` ` match line between query and reference.
+/// With [`iupac_alignment`] on, a column whose IUPAC codes agree in part ([`base_agreement`])
+/// gets a `:`.
 fn format_pairwise_alignment(
     accession: &str,
     description: &str,
@@ -1216,6 +1218,7 @@ fn format_pairwise_alignment(
     gapped_ref: &[u8],
     ref_start: usize,
 ) -> String {
+    let iupac = iupac_alignment();
     let match_line: Vec<u8> = gapped_ref
         .iter()
         .zip(gapped_query.iter())
@@ -1224,6 +1227,8 @@ fn format_pairwise_alignment(
                 b' '
             } else if r.eq_ignore_ascii_case(&q) {
                 b'|'
+            } else if iupac && base_agreement(q, r) > 0.0 {
+                b':'
             } else {
                 b'.'
             }
@@ -1274,6 +1279,71 @@ pub struct GappedAlignment {
     pub gapped_ref: Vec<u8>,
     /// 0-based index into the full reference where this alignment starts.
     pub ref_start: usize,
+    /// Aligned IUPAC-aware ([`Scoring::IUPAC`]): ambiguity codes count by [`base_agreement`],
+    /// in the identity too.
+    pub iupac: bool,
+}
+
+/// The IUPAC-aware alignment switch ([`set_iupac_alignment`]), off by default.
+static IUPAC_ALIGNMENT: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+/// Whether [`align_to_ref`] aligns IUPAC-aware ([`Scoring::IUPAC`]).
+#[must_use]
+pub fn iupac_alignment() -> bool {
+    IUPAC_ALIGNMENT.load(std::sync::atomic::Ordering::Relaxed)
+}
+
+/// Switches IUPAC-aware alignment on or off for the whole process (the app's setting). A change
+/// empties [`batch::AB1_SEQ_CACHE`], whose hits were aligned the other way; the disk cache tells
+/// the modes apart itself ([`batch::analysis_fingerprint`]).
+pub fn set_iupac_alignment(on: bool) {
+    if IUPAC_ALIGNMENT.swap(on, std::sync::atomic::Ordering::Relaxed) != on {
+        batch::AB1_SEQ_CACHE
+            .write()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .clear();
+    }
+}
+
+/// How far a read base and a reference base agree, 0 to 1: the Jaccard index of the bases their
+/// IUPAC codes stand for (`|Q ∩ R| / |Q ∪ R|`). A/A = 1, R/A = ½, R/R = 1, K/B = ⅔, disjoint
+/// bases 0; `N` (no bases) agrees with nothing. Plain bases give 1 or 0.
+#[must_use]
+pub fn base_agreement(q: u8, r: u8) -> f32 {
+    let (qs, rs) = (iupac_bases(q), iupac_bases(r));
+    let common = qs.iter().filter(|b| rs.contains(b)).count();
+    if common == 0 {
+        return 0.0;
+    }
+    common as f32 / (qs.len() + rs.len() - common) as f32
+}
+
+/// What an aligned column (`'-'` for a gap) adds to the matches of the identity: 1 for the same
+/// base, else 0, or with `iupac` the [`base_agreement`].
+pub(crate) fn column_match(q: u8, r: u8, iupac: bool) -> f32 {
+    if q == b'-' || r == b'-' {
+        0.0
+    } else if q.eq_ignore_ascii_case(&r) {
+        1.0
+    } else if iupac {
+        base_agreement(q, r)
+    } else {
+        0.0
+    }
+}
+
+/// Percent identity of a gapped alignment: matches ([`column_match`]) / reference span × 100.
+pub(crate) fn gapped_identity(gapped_query: &[u8], gapped_ref: &[u8], iupac: bool) -> f32 {
+    let ref_span = gapped_ref.iter().filter(|&&b| b != b'-').count();
+    if ref_span == 0 {
+        return 0.0;
+    }
+    let matches: f32 = gapped_query
+        .iter()
+        .zip(gapped_ref)
+        .map(|(&q, &r)| column_match(q, r, iupac))
+        .sum();
+    matches / ref_span as f32 * 100.0
 }
 
 /// Align `query` (Sanger read) against `reference` (gene sequence) with a semiglobal alignment
@@ -1282,9 +1352,10 @@ pub struct GappedAlignment {
 ///
 /// Returns a [`GappedAlignment`] with gapped strings for display and SNP calling.
 /// Identity is computed as `matches / reference_span × 100`, which naturally penalises
-/// deletions in the query.
+/// deletions in the query. With [`set_iupac_alignment`] on, ambiguity codes on either side
+/// count by [`base_agreement`] ([`Scoring::IUPAC`]).
 pub fn align_to_ref(query: &[u8], reference: &[u8]) -> GappedAlignment {
-    align_scored(query, reference, Scoring::STANDARD)
+    align_scored(query, reference, Scoring::current())
 }
 
 /// Scores of a semiglobal alignment. Gap penalties are negative.
@@ -1294,6 +1365,9 @@ pub(crate) struct Scoring {
     mismatched: i32,
     gap_open: i32,
     gap_extend: i32,
+    /// Ambiguity codes score by [`base_agreement`] between `mismatched` and `matched`, and count
+    /// fractionally in the identity.
+    iupac: bool,
 }
 
 impl Scoring {
@@ -1303,7 +1377,11 @@ impl Scoring {
         mismatched: -1,
         gap_open: -5,
         gap_extend: -1,
+        iupac: false,
     };
+    /// [`Self::STANDARD`] scaled by 12, so that every [`base_agreement`] (halves, thirds,
+    /// quarters) scores a whole number: `12 · (2f − 1)`. Plain bases align as with STANDARD.
+    pub(crate) const IUPAC: Self = Self::STANDARD.iupac_aware();
     /// A gap costs the same however long it is, so a read of an allele lacking a large part
     /// of the gene (erm(41) of *M. abscessus* subsp. *massiliense*) is aligned across it.
     /// For drawing alignments only.
@@ -1312,7 +1390,56 @@ impl Scoring {
         mismatched: -3,
         gap_open: -10,
         gap_extend: 0,
+        iupac: false,
     };
+
+    /// These scores scaled by 12, IUPAC-aware: every [`base_agreement`] (halves, thirds,
+    /// quarters) then scores a whole number between `mismatched` and `matched`.
+    pub(crate) const fn iupac_aware(self) -> Self {
+        if self.iupac {
+            return self;
+        }
+        Self {
+            matched: self.matched * 12,
+            mismatched: self.mismatched * 12,
+            gap_open: self.gap_open * 12,
+            gap_extend: self.gap_extend * 12,
+            iupac: true,
+        }
+    }
+
+    /// [`Self::STANDARD`] or, with [`set_iupac_alignment`] on, [`Self::IUPAC`].
+    pub(crate) fn current() -> Self {
+        if iupac_alignment() {
+            Self::IUPAC
+        } else {
+            Self::STANDARD
+        }
+    }
+
+    /// These scores, made [`Self::iupac_aware`] when [`set_iupac_alignment`] is on.
+    pub(crate) fn with_current_iupac(self) -> Self {
+        if iupac_alignment() {
+            self.iupac_aware()
+        } else {
+            self
+        }
+    }
+
+    /// Score of an aligned pair of bases.
+    pub(crate) fn pair(self, q: u8, r: u8) -> i32 {
+        if q.eq_ignore_ascii_case(&r) {
+            return self.matched;
+        }
+        if self.iupac {
+            let f = base_agreement(q, r);
+            if f > 0.0 {
+                return self.mismatched
+                    + ((self.matched - self.mismatched) as f32 * f).round() as i32;
+            }
+        }
+        self.mismatched
+    }
 }
 
 /// [`align_to_ref`] with other scores.
@@ -1326,16 +1453,11 @@ pub(crate) fn align_scored(query: &[u8], reference: &[u8], scoring: Scoring) -> 
             gapped_query: vec![],
             gapped_ref: vec![],
             ref_start: 0,
+            iupac: scoring.iupac,
         };
     }
 
-    let score_fn = |a: u8, b: u8| -> i32 {
-        if a.eq_ignore_ascii_case(&b) {
-            scoring.matched
-        } else {
-            scoring.mismatched
-        }
-    };
+    let score_fn = |a: u8, b: u8| -> i32 { scoring.pair(a, b) };
     let mut aligner = Aligner::new(scoring.gap_open, scoring.gap_extend, &score_fn);
     let alignment = aligner.semiglobal(query, reference);
 
@@ -1371,23 +1493,14 @@ pub(crate) fn align_scored(query: &[u8], reference: &[u8], scoring: Scoring) -> 
         }
     }
 
-    let ref_span = gapped_ref.iter().filter(|&&b| b != b'-').count();
-    let matches = gapped_query
-        .iter()
-        .zip(gapped_ref.iter())
-        .filter(|&(&q, &r)| q != b'-' && r != b'-' && q.eq_ignore_ascii_case(&r))
-        .count();
-    let identity = if ref_span > 0 {
-        matches as f32 / ref_span as f32 * 100.0
-    } else {
-        0.0
-    };
+    let identity = gapped_identity(&gapped_query, &gapped_ref, scoring.iupac);
 
     GappedAlignment {
         identity,
         gapped_query,
         gapped_ref,
         ref_start: alignment.ystart,
+        iupac: scoring.iupac,
     }
 }
 
@@ -1423,10 +1536,10 @@ fn trim_alignment_ends(ga: GappedAlignment) -> GappedAlignment {
         return ga;
     }
 
-    let is_match = |i: usize| -> bool {
-        let (q, r) = (ga.gapped_query[i], ga.gapped_ref[i]);
-        q != b'-' && r != b'-' && q.eq_ignore_ascii_case(&r)
-    };
+    // 1 for the same base, a fraction for IUPAC codes that agree in part (`ga.iupac`), else 0.
+    let match_weight =
+        |i: usize| -> f32 { column_match(ga.gapped_query[i], ga.gapped_ref[i], ga.iupac) };
+    let is_match = |i: usize| -> bool { match_weight(i) > 0.0 };
 
     let mut lo = 0;
     let mut hi = n;
@@ -1449,13 +1562,11 @@ fn trim_alignment_ends(ga: GappedAlignment) -> GappedAlignment {
             _ => (lo, hi),
         }
     } else {
-        let threshold = (ALIGN_TRIM_MIN_IDENTITY / 100.0 * ALIGN_TRIM_WINDOW as f32).round() as u32;
+        let threshold = (ALIGN_TRIM_MIN_IDENTITY / 100.0 * ALIGN_TRIM_WINDOW as f32).round();
 
-        let window_matches = |from: usize| -> u32 {
-            (from..from + ALIGN_TRIM_WINDOW)
-                .filter(|&i| is_match(i))
-                .count() as u32
-        };
+        // Exact matches count 1 each, so without IUPAC codes this is the plain match count.
+        let window_matches =
+            |from: usize| -> f32 { (from..from + ALIGN_TRIM_WINDOW).map(match_weight).sum() };
 
         let start = (lo..=(hi - ALIGN_TRIM_WINDOW)).find(|&i| window_matches(i) >= threshold);
         let end = (lo + ALIGN_TRIM_WINDOW..=hi)
@@ -1486,17 +1597,7 @@ fn trim_alignment_ends(ga: GappedAlignment) -> GappedAlignment {
     let trimmed_query = ga.gapped_query[start..end].to_vec();
     let trimmed_ref = ga.gapped_ref[start..end].to_vec();
 
-    let ref_span = trimmed_ref.iter().filter(|&&b| b != b'-').count();
-    let matches = trimmed_query
-        .iter()
-        .zip(trimmed_ref.iter())
-        .filter(|&(&q, &r)| q != b'-' && r != b'-' && q.eq_ignore_ascii_case(&r))
-        .count();
-    let identity = if ref_span > 0 {
-        matches as f32 / ref_span as f32 * 100.0
-    } else {
-        0.0
-    };
+    let identity = gapped_identity(&trimmed_query, &trimmed_ref, ga.iupac);
 
     // Defensive safety net: the windowed heuristic only removes columns that fail a
     // minimum-match-rate window, which should not pull the average down, but guard
@@ -1510,6 +1611,7 @@ fn trim_alignment_ends(ga: GappedAlignment) -> GappedAlignment {
         gapped_query: trimmed_query,
         gapped_ref: trimmed_ref,
         ref_start: ga.ref_start + removed_prefix_ref_bases,
+        iupac: ga.iupac,
     }
 }
 
@@ -2731,6 +2833,7 @@ mod tests {
             is_susceptible: None,
             seq_id_hits: Vec::new(),
             analysis_version: super::batch::ANALYSIS_VERSION,
+            iupac_alignment: false,
             poor_read: None,
             mixed_trace: None,
         }
@@ -3321,7 +3424,135 @@ ACGT
             gapped_query: gapped_query.to_vec(),
             gapped_ref: gapped_ref.to_vec(),
             ref_start,
+            iupac: false,
         }
+    }
+
+    /// A fixed pseudo-random sequence of plain bases.
+    fn plain_bases(len: usize, seed: u32) -> Vec<u8> {
+        let mut x = seed;
+        (0..len)
+            .map(|_| {
+                x = x.wrapping_mul(1_103_515_245).wrapping_add(12_345);
+                b"ACGT"[(x >> 16) as usize % 4]
+            })
+            .collect()
+    }
+
+    #[test]
+    fn base_agreement_is_the_jaccard_index_of_the_iupac_sets() {
+        use super::base_agreement;
+        let cases: [(u8, u8, f32); 9] = [
+            (b'A', b'A', 1.0),
+            (b'a', b'A', 1.0),
+            (b'A', b'C', 0.0),
+            (b'R', b'A', 0.5),
+            (b'A', b'R', 0.5),
+            (b'R', b'R', 1.0),
+            (b'K', b'B', 2.0 / 3.0),
+            (b'R', b'Y', 0.0),
+            (b'N', b'A', 0.0),
+        ];
+        for (q, r, want) in cases {
+            let got = base_agreement(q, r);
+            assert!(
+                (got - want).abs() < 1e-6,
+                "{}/{}: {got}",
+                q as char,
+                r as char
+            );
+        }
+    }
+
+    /// Without ambiguity codes, the IUPAC-aware scores place every base as the standard ones.
+    #[test]
+    fn iupac_scoring_aligns_plain_bases_like_standard() {
+        use super::{Scoring, align_scored};
+        let reference = plain_bases(300, 7);
+        // A mismatch, a deletion and an insertion inside a 200-base read.
+        let mut read = reference[50..250].to_vec();
+        read[30] = if read[30] == b'A' { b'C' } else { b'A' };
+        read.remove(90);
+        read.insert(150, b'G');
+        let std = align_scored(&read, &reference, Scoring::STANDARD);
+        let iupac = align_scored(&read, &reference, Scoring::IUPAC);
+        assert_eq!(std.gapped_query, iupac.gapped_query);
+        assert_eq!(std.gapped_ref, iupac.gapped_ref);
+        assert_eq!(std.ref_start, iupac.ref_start);
+        assert!((std.identity - iupac.identity).abs() < 1e-4);
+        assert!(!std.iupac && iupac.iupac);
+    }
+
+    /// A mixed basecall in the read and an ambiguity code in the reference both count half a
+    /// match (R/A, Y/C), where the standard scores count none; `N` counts none either way.
+    #[test]
+    fn iupac_codes_count_fractionally_in_the_identity() {
+        use super::{Scoring, align_scored};
+        let reference = plain_bases(100, 11);
+        let pos = 40;
+        let code = |b: u8| match b {
+            b'A' | b'G' => b'R',
+            _ => b'Y',
+        };
+
+        let mut mixed_read = reference.clone();
+        mixed_read[pos] = code(reference[pos]);
+        let mut coded_ref = reference.clone();
+        coded_ref[pos] = code(reference[pos]);
+        let mut n_read = reference.clone();
+        n_read[pos] = b'N';
+
+        for (read, refseq) in [(&mixed_read, &reference), (&reference, &coded_ref)] {
+            assert!((align_scored(read, refseq, Scoring::STANDARD).identity - 99.0).abs() < 1e-4);
+            assert!((align_scored(read, refseq, Scoring::IUPAC).identity - 99.5).abs() < 1e-4);
+        }
+        for scoring in [Scoring::STANDARD, Scoring::IUPAC] {
+            assert!((align_scored(&n_read, &reference, scoring).identity - 99.0).abs() < 1e-4);
+        }
+    }
+
+    /// The case the option is for: a reference whose ambiguity code covers the read's base ranks
+    /// above one with a different base there; the standard scores tie them.
+    #[test]
+    fn iupac_scoring_prefers_the_reference_whose_code_covers_the_read() {
+        use super::{Scoring, align_scored};
+        let read = plain_bases(200, 3);
+        let pos = 120;
+        let mut coded = read.clone();
+        coded[pos] = match read[pos] {
+            b'C' | b'T' => b'Y',
+            _ => b'R',
+        };
+        let mut other = read.clone();
+        other[pos] = match read[pos] {
+            b'C' => b'G',
+            b'T' => b'A',
+            b'A' => b'C',
+            _ => b'T',
+        };
+        let std = |r: &[u8]| align_scored(&read, r, Scoring::STANDARD).identity;
+        let iupac = |r: &[u8]| align_scored(&read, r, Scoring::IUPAC).identity;
+        assert!((std(&coded) - std(&other)).abs() < 1e-4);
+        assert!(iupac(&coded) > iupac(&other));
+    }
+
+    /// End trimming weighs mixed basecalls by their agreement: a tail of `R` against `A` is
+    /// trimmed less deep than with the standard rule, which counts them as mismatches.
+    #[test]
+    fn trim_alignment_ends_weighs_mixed_basecalls() {
+        let query = [vec![b'A'; 20], vec![b'R'; 15]].concat();
+        let refseq = vec![b'A'; 35];
+        let standard = trim_alignment_ends(make_ga(&query, &refseq, 0));
+        assert_eq!(standard.gapped_query.len(), 24);
+
+        let mut ga = make_ga(&query, &refseq, 0);
+        ga.iupac = true;
+        ga.identity = super::gapped_identity(&ga.gapped_query, &ga.gapped_ref, true);
+        let iupac = trim_alignment_ends(ga);
+        // A window of 15 needs 11 matches: 7 A and 8 R (4) is the last that passes.
+        assert_eq!(iupac.gapped_query.len(), 28);
+        assert!(iupac.iupac);
+        assert!((iupac.identity - 24.0 / 28.0 * 100.0).abs() < 1e-3);
     }
 
     #[test]

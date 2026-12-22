@@ -328,6 +328,10 @@ pub struct SampleSusceptibilityRecord {
     /// versioning, which are therefore re-analysed.
     #[serde(default)]
     pub analysis_version: u32,
+    /// Aligned IUPAC-aware ([`crate::set_iupac_alignment`]); a record of the other mode is
+    /// re-analysed.
+    #[serde(default)]
+    pub iupac_alignment: bool,
     /// Why the read is too poor to report ([`poor_read_reason`]); such a record has no species,
     /// identities, calls or verdict, but keeps its hits for the preview.
     #[serde(default)]
@@ -541,6 +545,16 @@ pub(crate) const ANALYSIS_VERSION: u32 = 80;
 /// (`reference_fingerprint`). Part of the disk-cache key next to [`ANALYSIS_VERSION`], so a
 /// refetched or edited reference file re-analyses every cached AB1 file.
 pub(crate) const REF_FINGERPRINT: &str = env!("REF_FINGERPRINT");
+
+/// The disk-cache key's reference part: [`REF_FINGERPRINT`], with `+iupac` when
+/// [`crate::set_iupac_alignment`] is on, so rows of the other alignment mode miss and are redone.
+pub(crate) fn analysis_fingerprint() -> String {
+    if crate::iupac_alignment() {
+        format!("{REF_FINGERPRINT}+iupac")
+    } else {
+        REF_FINGERPRINT.to_owned()
+    }
+}
 
 impl SampleSusceptibilityRecord {
     /// Highest identity over both reference sources; the report filters on this, so targets
@@ -891,10 +905,11 @@ fn gtdb_hits_for(gene: Option<Ab1Gene>, hits: &[SeqIdHit]) -> Vec<&SeqIdHit> {
 }
 
 /// `true` if a disk-cached record can be reused: it was written by the current
-/// [`ANALYSIS_VERSION`] and still carries the gene the current filename parser assigns (so
+/// [`ANALYSIS_VERSION`] in the current alignment mode ([`crate::iupac_alignment`]) and still carries the gene the current filename parser assigns (so
 /// records written by an older parser, e.g. `erm39` labelled erm(41), are re-analysed).
 fn cached_record_current(record: &SampleSusceptibilityRecord) -> bool {
     record.analysis_version == ANALYSIS_VERSION
+        && record.iupac_alignment == crate::iupac_alignment()
         && record.gene.as_deref() == parse_ab1_filename(&record.file_name).1.map(Ab1Gene::label)
 }
 
@@ -1695,6 +1710,7 @@ pub(crate) fn record_from_hits(
         is_susceptible,
         seq_id_hits,
         analysis_version: ANALYSIS_VERSION,
+        iupac_alignment: crate::iupac_alignment(),
         poor_read: None,
         mixed_trace: None,
     };
@@ -3613,6 +3629,7 @@ mod tests {
                 rrl_hidden_peak_opt: None,
             }],
             analysis_version: ANALYSIS_VERSION,
+            iupac_alignment: false,
             poor_read: None,
             mixed_trace: None,
         }

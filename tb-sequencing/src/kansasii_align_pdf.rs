@@ -546,6 +546,7 @@ mod tests {
             is_susceptible: None,
             seq_id_hits: hits,
             analysis_version: ANALYSIS_VERSION,
+            iupac_alignment: false,
             poor_read: None,
             mixed_trace: None,
         }

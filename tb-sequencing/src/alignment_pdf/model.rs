@@ -1645,11 +1645,13 @@ pub(crate) fn build(
         _ => aligned,
     };
     let coords = coordinates(gene, hits);
+    // IUPAC-aware like the analysis when `set_iupac_alignment` is on.
     let scoring = if gene == Ab1Gene::Erm41 {
         Scoring::LONG_DELETIONS
     } else {
         Scoring::STANDARD
-    };
+    }
+    .with_current_iupac();
     let sample = Placed::align(&read, &coords.seq, scoring)
         .ok_or_else(|| tr!("alnpdf-no-align", reference = coords.label.as_str()))?;
 
