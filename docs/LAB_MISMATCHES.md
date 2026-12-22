@@ -20,9 +20,9 @@ call and shows why.
   - `2023336023 LC20 schleimig_Mbak14.ab1` · 16S · *M. wolinskyi* 98.98 %
   - `2023336023 LC2_Mbak14.ab1` · 16S · *M. wolinskyi* 98.86 %
   - `2023336023 LC6_Mbak14.ab1` · 16S · *M. wolinskyi* 98.98 %
-- [ ] **2023337570** — reason: contamination · lab *M. tuberculosis*, app *M. chelonae/abscessus* complex (16S, direct detection)
+- [x] **2023337570** — reason: contamination · lab *M. tuberculosis*, app *M. chelonae/abscessus* complex (16S, direct detection)
   - `2023337570 MTB A6_Mbak14.ab1` · 16S (direct detection) · *M. chelonae/abscessus* complex 99.07 %
-- [ ] **2023339046** — reason: contamination · lab *M. bacteremicum/neoaurum*, app *M. septicum* (16S, rpoB)
+- [x] **2023339046** — reason: contamination · lab *M. bacteremicum/neoaurum*, app *M. septicum* (16S, rpoB)
   - `2023339046 LC4 weisslich_Mbak14.ab1` · 16S · *Mycobacterium* sp. 99.22 % (GTDB: *M. fortuitum* complex 99.44 %)
   - `2023339046 LC5 gelb_Mbak14.ab1` · 16S · *M. neoaurum* 99.10 %
   - `2023339046 LC9_Mbak14.ab1` · 16S · *Mycobacterium* sp. 98.75 % (GTDB: *M. fortuitum* complex 98.75 %)
