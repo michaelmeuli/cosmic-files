@@ -339,6 +339,18 @@ impl ItemMetadata {
         }
     }
 
+    /// Second peaks across the trace, once the preview has read the file
+    /// ([`crate::sequencing::mixed_trace::mixed_trace`]); `None` for a clean, poor or not yet
+    /// read one.
+    pub fn mixed_trace(&self) -> Option<crate::sequencing::mixed_trace::MixedTrace> {
+        match self {
+            Self::Path { sequence_opt, .. } => {
+                sequence_opt.as_ref()?.read_opt.as_ref()?.mixed_trace
+            }
+            _ => None,
+        }
+    }
+
     pub fn sequence_avg_quality_trimmed(&self) -> Option<f32> {
         match self {
             Self::Path { sequence_opt, .. } => {

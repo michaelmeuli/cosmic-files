@@ -288,6 +288,31 @@ Warnings appear in the preview pane in front of the verdict (in the destructive 
 the PDF (`(!)` in "Susceptible", the text first in "Calls", both red) and in the CSV column
 `warning`. A susceptible file with a warning stays listed when susceptible files are hidden.
 
+### Mixed trace (whole read, every gene)
+
+The checks above look at single sites. A read of two organisms is otherwise called as the
+stronger one, with a somewhat lower identity and no other sign, since the basecaller often writes
+one base for a mixed position. `mixed_trace`
+([mixed_trace.rs](../tb-sequencing/src/mixed_trace.rs)) therefore counts, for every read that is
+not poor, the positions of its Q20 window (without its first 20 and last 50 bases, where every
+read gets noisier) at which another channel has a true local peak within 3 scans of at least 0.25
+times the stronger signal, or the basecall is a two- or three-base IUPAC code. From 5 positions
+on (`MIXED_TRACE_MIN_SITES`) the record carries a `MixedTrace`:
+
+- a `MIXED TRACE` warning, first among the warnings (PDF `(!)`, CSV `warning`, new-files texts);
+- the count in the CSV column `mixed_trace_sites`;
+- a flag in the sample summary (section 7 of [REPORTS.md](REPORTS.md#7-sample-summary));
+- a warning under the heading of the preview pane, computed from the file when the pane reads it.
+
+It is a warning only: species, calls and verdicts stand, and the sample summary keeps the call.
+Calibration on 8,226 local reads: 2,290 of 2,429 16S reads of mean quality ≥ 40 have at most two
+such positions and 94 (3.9 %) five or more; reads of lower quality are mostly flagged, where a
+noisy run and a mixture look alike. The 16S reads of 2023500391, for which the laboratory names
+*M. tuberculosis* and *M. intracellulare*, have 90 (RMP LC13, mean quality 46.5) and 350 (INH
+LC12); its LC4 read has none. A minority below about a quarter of the signal, or two organisms
+that differ at fewer than 5 positions of the read (e.g. two *M. avium* complex species in 16S),
+are not detected.
+
 ## 5. Where the evidence is shown
 
 `SusceptibilityCalls` keeps the full evidence for each gene, not only the verdict. Its `Display`

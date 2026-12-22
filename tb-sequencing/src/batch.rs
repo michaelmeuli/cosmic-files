@@ -32,7 +32,9 @@ use super::{
     hits_from,
     hsp65::identify_sequence_hsp65,
     is_m_avium, is_m_chimaera, is_m_intracellulare, is_m_intracellulare_subsp_intracellulare,
-    is_mycobacteriaceae, parse_ab1_quality, parse_ab1_sequence,
+    is_mycobacteriaceae,
+    mixed_trace::{MixedTrace, mixed_trace},
+    parse_ab1_quality, parse_ab1_sequence,
     pnca::{PncaSusceptibilityCalls, identify_sequence_pnca, is_susceptible_pnca},
     retain_cacheable,
     rpob::{RpobSusceptibilityCalls, identify_sequence_rpob, is_susceptible_rpob},
@@ -330,6 +332,10 @@ pub struct SampleSusceptibilityRecord {
     /// identities, calls or verdict, but keeps its hits for the preview.
     #[serde(default)]
     pub poor_read: Option<PoorRead>,
+    /// Second peaks across the trace ([`mixed_trace`]): a possible mixed culture or a noisy read.
+    /// A warning only, the calls stand. `None` for a poor read.
+    #[serde(default)]
+    pub mixed_trace: Option<MixedTrace>,
 }
 
 /// Fewest bases after quality trimming for a read to be reported (the preview's limit too).
@@ -524,10 +530,12 @@ impl std::fmt::Display for PoorRead {
 /// 79: *M. tuberculosis* complex rrs reads (#289/#261) name no species ([`NO_SPECIES_ASSAY`],
 ///     [`identifying_assay`]), and a 16S species call needs an alignment of 400 bases
 ///     ([`MIN_SPECIES_SPAN_16S`]), not 100.
+/// 80: reads with second peaks across the trace carry a [`MixedTrace`] warning
+///     ([`mixed_trace`]).
 ///
 /// Changes to the embedded reference data (FASTAs, ntm-db `variants.csv`, the WHO catalogue)
 /// don't need a bump: [`REF_FINGERPRINT`] covers them. Bump for changes to the calls' code.
-pub(crate) const ANALYSIS_VERSION: u32 = 79;
+pub(crate) const ANALYSIS_VERSION: u32 = 80;
 
 /// Hash of the reference data the analysis embeds, computed by `build.rs`
 /// (`reference_fingerprint`). Part of the disk-cache key next to [`ANALYSIS_VERSION`], so a
@@ -557,8 +565,8 @@ impl SampleSusceptibilityRecord {
                     .is_some_and(|i| i >= MIN_SEQ_ID_IDENTITY))
     }
 
-    /// The warnings the reports show: why a poor read has no results, else the mixed-read
-    /// warnings of its calls.
+    /// The warnings the reports show: why a poor read has no results, else the mixed-trace
+    /// warning ([`MixedTrace`]) and the mixed-read warnings of its calls.
     #[must_use]
     pub fn warnings(&self) -> Vec<String> {
         self.warnings_in(Lang::english())
@@ -573,7 +581,12 @@ impl SampleSusceptibilityRecord {
                 "call-poor-read-warning",
                 reason = reason.text(lang)
             )],
-            None => self.susceptibility_calls.warnings_in(lang),
+            None => self
+                .mixed_trace
+                .map(|m| m.warning_in(lang))
+                .into_iter()
+                .chain(self.susceptibility_calls.warnings_in(lang))
+                .collect(),
         }
     }
 }
@@ -1462,7 +1475,8 @@ pub fn scan_ab1_directory(
 
 /// The alignment step of the pipeline for one AB1 file: infer the gene from the filename and
 /// align the quality-trimmed read against that gene's references. Returns
-/// `(sample_id, gene, file_name, poor_read, hits)` ([`poor_read_reason`]), with all hits: callers cut them to the top
+/// `(sample_id, gene, file_name, poor_read, mixed_trace, hits)` ([`poor_read_reason`],
+/// [`mixed_trace`]: `None` for a poor read), with all hits: callers cut them to the top
 /// [`MAX_HITS_PER_SOURCE`] per source ([`truncate_per_source`]). Writes no cache. Returns `None` if the file can't be read.
 #[allow(clippy::type_complexity)]
 fn align_ab1(
@@ -1472,6 +1486,7 @@ fn align_ab1(
     Option<Ab1Gene>,
     String,
     Option<PoorRead>,
+    Option<MixedTrace>,
     Vec<SeqIdHit>,
 )> {
     let file_name = path
@@ -1496,10 +1511,11 @@ fn align_ab1(
     let ab1_qual = parse_ab1_quality(&bytes);
 
     // Only the trace can show a mixed position that the basecaller wrote as a single base.
+    let chrom = gene.and_then(|_| Ab1Channels::from_bytes(&bytes));
     let rrl_hidden_peak = matches!(gene, Some(Ab1Gene::Rrl))
-        .then(|| Ab1Channels::from_bytes(&bytes))
+        .then_some(chrom.as_ref())
         .flatten()
-        .and_then(|chrom| secondary_peak_2058_2059(&chrom));
+        .and_then(secondary_peak_2058_2059);
 
     let mut seq_id_hits = match (ab1_seq.as_ref(), gene) {
         (Some(seq), Some(gene)) => {
@@ -1515,7 +1531,17 @@ fn align_ab1(
         hit.rrl_hidden_peak_opt = rrl_hidden_peak;
     }
     let poor_read = poor_read_reason(ab1_seq.as_deref(), ab1_qual.as_deref());
-    Some((sample_id, gene, file_name, poor_read, seq_id_hits))
+    let mixed_trace = chrom
+        .filter(|_| poor_read.is_none())
+        .and_then(|chrom| mixed_trace(&chrom, ab1_qual.as_deref()));
+    Some((
+        sample_id,
+        gene,
+        file_name,
+        poor_read,
+        mixed_trace,
+        seq_id_hits,
+    ))
 }
 
 /// Every hit of a (Q20-trimmed) read of `gene`: the alignment step of [`align_ab1`], without
@@ -1584,16 +1610,19 @@ fn analyse_ab1_file(
 ) -> Option<SampleSusceptibilityRecord> {
     // Canonicalize so the key matches the \\?\ -prefixed paths the file manager uses.
     let canonical_path = path.canonicalize().unwrap_or_else(|_| path.to_path_buf());
-    let (sample_id, gene, file_name, poor_read, all_hits) = align_ab1(path)?;
-    let record = record_from_hits(
-        sample_id,
-        gene,
-        file_name,
-        path.to_path_buf(),
-        file_created,
-        poor_read,
-        all_hits,
-    );
+    let (sample_id, gene, file_name, poor_read, mixed_trace, all_hits) = align_ab1(path)?;
+    let record = SampleSusceptibilityRecord {
+        mixed_trace,
+        ..record_from_hits(
+            sample_id,
+            gene,
+            file_name,
+            path.to_path_buf(),
+            file_created,
+            poor_read,
+            all_hits,
+        )
+    };
 
     // Populate the in-memory cache using the canonical path so it matches what item_from_entry() uses.
     log::debug!(
@@ -1667,6 +1696,7 @@ pub(crate) fn record_from_hits(
         seq_id_hits,
         analysis_version: ANALYSIS_VERSION,
         poor_read: None,
+        mixed_trace: None,
     };
     match poor_read {
         Some(reason) => SampleSusceptibilityRecord {
@@ -1688,7 +1718,7 @@ pub(crate) fn record_from_hits(
 /// filter, with the poor-read reason. Nothing is cached.
 /// Blocking: call from a worker thread.
 pub fn analyse_ab1_all_hits(path: &Path) -> Ab1Analysis {
-    let Some((_, gene, _, poor_read, mut hits)) = align_ab1(path) else {
+    let Some((_, gene, _, poor_read, _, mut hits)) = align_ab1(path) else {
         return Ab1Analysis::default();
     };
     truncate_per_source(&mut hits, MAX_HITS_PER_SOURCE, gene);
@@ -1881,7 +1911,7 @@ pub fn within_report_age(created: Option<SystemTime>, max_age_days: u32, now: Sy
 }
 
 /// The columns of [`write_ab1_csv`], one per cell of [`ab1_csv_row`].
-pub(crate) const AB1_CSV_HEADER: [&str; 32] = [
+pub(crate) const AB1_CSV_HEADER: [&str; 33] = [
     "file_name",
     "sample_id",
     "gene",
@@ -1914,10 +1944,11 @@ pub(crate) const AB1_CSV_HEADER: [&str; 32] = [
     "rrl_mtb_susceptible",
     "rrl_mtb_species_validated",
     "warning",
+    "mixed_trace_sites",
 ];
 
 /// One record's row of [`write_ab1_csv`], under [`AB1_CSV_HEADER`].
-pub(crate) fn ab1_csv_row(rec: &SampleSusceptibilityRecord) -> [String; 32] {
+pub(crate) fn ab1_csv_row(rec: &SampleSusceptibilityRecord) -> [String; 33] {
     let file_created = rec
         .file_created
         .map(system_time_to_iso8601)
@@ -2009,6 +2040,10 @@ pub(crate) fn ab1_csv_row(rec: &SampleSusceptibilityRecord) -> [String; 32] {
         fmt_species_validated(!rrl_mtb.snp_calls.is_empty(), rrl_mtb.species_validated);
 
     let overall = fmt_susceptible(rec.is_susceptible);
+    let mixed_trace_sites = rec
+        .mixed_trace
+        .map(|m| m.sites.to_string())
+        .unwrap_or_default();
 
     [
         rec.file_name.as_str(),
@@ -2047,6 +2082,7 @@ pub(crate) fn ab1_csv_row(rec: &SampleSusceptibilityRecord) -> [String; 32] {
         rrl_mtb_sus.as_str(),
         rrl_mtb_validated,
         rec.warnings().join(" ").as_str(),
+        mixed_trace_sites.as_str(),
     ]
     .map(str::to_owned)
 }
@@ -3578,6 +3614,7 @@ mod tests {
             }],
             analysis_version: ANALYSIS_VERSION,
             poor_read: None,
+            mixed_trace: None,
         }
     }
 
@@ -3652,6 +3689,36 @@ mod tests {
         assert!(poor_read_reason(Some(&[b'A'; 99]), None).is_some());
     }
 
+    /// The cell of `column` in `record`'s CSV row.
+    fn csv_cell(record: &SampleSusceptibilityRecord, column: &str) -> String {
+        let i = AB1_CSV_HEADER.iter().position(|&c| c == column).unwrap();
+        ab1_csv_row(record)[i].clone()
+    }
+
+    /// A mixed trace is a warning next to the calls, and the CSV has its count.
+    #[test]
+    fn mixed_trace_is_warned_and_counted() {
+        let mut record = cached_record(Path::new("2024000001_hsp65.ab1"));
+        assert_eq!(csv_cell(&record, "mixed_trace_sites"), "");
+        record.mixed_trace = Some(MixedTrace {
+            sites: 12,
+            examined: 800,
+        });
+        assert_eq!(csv_cell(&record, "mixed_trace_sites"), "12");
+        let warning = "MIXED TRACE: second peak at 12 of 800 positions - mixed culture, \
+                       contamination or noisy read? Check the chromatogram.";
+        assert_eq!(csv_cell(&record, "warning"), warning);
+        assert_eq!(record.warnings(), [warning]);
+        let de = crate::localize::Lang::for_test("de");
+        assert!(
+            record.warnings_in(de)[0].starts_with("GEMISCHTE KURVE: zweiter Peak an 12 von 800")
+        );
+        // A poor read only says why it is poor.
+        record.poor_read = Some(PoorRead::TooShort { len: 45 });
+        assert_eq!(record.warnings().len(), 1);
+        assert!(record.warnings()[0].starts_with("POOR READ"));
+    }
+
     /// The preview and the PDFs follow the language; the CSV report stays English.
     #[test]
     fn poor_read_texts_follow_the_language_but_the_csv_stays_english() {
@@ -3666,7 +3733,7 @@ mod tests {
             ["SCHLECHTER READ: mittlere Qualität 19.5 (Minimum 20)."]
         );
         assert_eq!(
-            ab1_csv_row(&record).last().unwrap(),
+            csv_cell(&record, "warning"),
             "POOR READ: mean quality 19.5 (minimum 20)."
         );
         assert_eq!(species_label(NO_SPECIES_MATCH, de), "kein Treffer >= 96 %");

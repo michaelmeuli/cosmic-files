@@ -547,6 +547,7 @@ mod tests {
             seq_id_hits: hits,
             analysis_version: ANALYSIS_VERSION,
             poor_read: None,
+            mixed_trace: None,
         }
     }
 

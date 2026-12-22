@@ -103,7 +103,7 @@ pub(crate) fn secondary_peak_2058_2059(chrom: &Ab1Channels) -> Option<RrlHiddenP
 }
 
 /// The highest local maximum of `trace` within [`PEAK_SEARCH_SCANS`] of `scan`.
-fn local_peak(trace: &[i16], scan: usize) -> Option<i16> {
+pub(crate) fn local_peak(trace: &[i16], scan: usize) -> Option<i16> {
     (scan.saturating_sub(PEAK_SEARCH_SCANS).max(1)..=scan + PEAK_SEARCH_SCANS)
         .filter(|&i| i + 1 < trace.len())
         .filter(|&i| trace[i] > 0 && trace[i] >= trace[i - 1] && trace[i] >= trace[i + 1])

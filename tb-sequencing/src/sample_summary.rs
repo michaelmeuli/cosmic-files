@@ -740,6 +740,15 @@ fn summarize_sample(
         };
         summary.reads += 1;
         summary.files.push(record.file_name.clone());
+        // A second template under the read's call; the call still counts.
+        if let Some(mixed) = record.mixed_trace {
+            summary.flags.push(fl_in!(
+                lang,
+                "summary-flag-mixed-trace",
+                file = record.file_name.as_str(),
+                sites = mixed.sites
+            ));
+        }
         let Some(call) = read_call(record) else {
             summary.reads_without_call += 1;
             continue;
@@ -1224,6 +1233,7 @@ mod tests {
             seq_id_hits: Vec::new(),
             analysis_version: ANALYSIS_VERSION,
             poor_read: None,
+            mixed_trace: None,
         }
     }
 
@@ -1231,6 +1241,27 @@ mod tests {
         let mut s = summarize_samples(records, Lang::english());
         assert_eq!(s.len(), 1);
         s.remove(0)
+    }
+
+    /// A mixed trace flags the sample but keeps its call.
+    #[test]
+    fn mixed_trace_flags_the_sample_and_keeps_the_call() {
+        let mut mixed = rec("2026000001 LC4_Mbak14.ab1", "Mycobacterium vulneris");
+        mixed.mixed_trace = Some(crate::mixed_trace::MixedTrace {
+            sites: 85,
+            examined: 820,
+        });
+        let s = one(&[mixed]);
+        assert_eq!(s.status, SampleStatus::Identified, "{s:?}");
+        assert_eq!(
+            s.flags,
+            [
+                "2026000001 LC4_Mbak14.ab1: second peak at 85 positions of the trace - mixed \
+              culture or contamination?"
+            ]
+        );
+        let clean = one(&[rec("2026000001 LC4_Mbak14.ab1", "Mycobacterium vulneris")]);
+        assert!(clean.flags.is_empty(), "{clean:?}");
     }
 
     #[test]
