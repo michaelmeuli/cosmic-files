@@ -163,9 +163,16 @@ normalised 10-digit number. Reads without a lab number or without a known gene s
 as files. The item takes the date and icon of its newest read. Grouping is per folder: reads
 of the same sample in other folders are not included. Remote (SFTP) folders are not grouped.
 
-Selecting a sample loads its reads' records on a worker thread, as a single read's pane does
+Selecting a sample loads the records of **every read of its lab number in the scan
+directory**, the reads the sample summary report uses, but without the report's age limit:
+each scan records the AB1 files of every lab number while it walks the directory, before it
+skips old files (`batch::sample_reads_in_scan`). Of the two scan directories, the one holding
+the folder wins, else the one that knows the sample. Before the first scan, or for a sample
+no scan has found, the pane falls back to the reads in this folder. A line at the top says
+which reads it used. The records load on a worker thread, as a single read's pane does
 ([§2](#2-how-a-pane-is-loaded): scan caches, then the preview cache, aligning only on a miss).
-The pane then shows:
+Reads older than the report age are not in the scan cache, so the first look at an old
+sample aligns them (and keeps them in the preview cache). The pane then shows:
 
 - the **identification** of the sample, from the same algorithm and in the same words as the
   sample summary ([REPORTS.md](REPORTS.md#7-sample-summary)): status and identification with
@@ -177,8 +184,10 @@ The pane then shows:
 - **Show files**, which searches the folder (and its subfolders) for the lab number as the
   reads write it, so the reads appear as files. Double-clicking the sample does the same.
 
-The summary covers only the reads in this folder, so it can differ from the sample summary
-report, which uses every read of the scan directory within the report age.
+For a sample within the report age the identification is therefore the report's. It differs
+only when the sample also has reads older than the report age, which the report leaves out.
+The read list and the identification can name reads outside this folder; the item itself
+groups only this folder's reads.
 
 With the TB Lab gene filter on, a sample stays listed while any of its reads has a selected
 gene. Deleting a sample deletes all its reads, as deleting a TB-Profiler sample deletes its

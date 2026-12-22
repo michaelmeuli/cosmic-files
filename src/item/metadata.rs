@@ -43,6 +43,9 @@ pub struct Ab1Sample {
     pub records: Option<Vec<SampleSusceptibilityRecord>>,
     /// The sample's identification from those records, in the app language.
     pub summary: Option<SampleSummary>,
+    /// The scan directory whose reads of the sample the records are (every read of the lab
+    /// number there, whatever its age); `None`: the reads in this folder.
+    pub scan_dir: Option<PathBuf>,
 }
 
 #[derive(Clone, Debug)]

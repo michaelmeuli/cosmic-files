@@ -119,6 +119,34 @@ fn insert_hits(canonical_path: PathBuf, stamp: (u64, u64), analysis: Ab1Analysis
 pub static SIXTEEN_S_HITS_CACHE: LazyLock<RwLock<HashMap<String, Vec<SeqIdHit>>>> =
     LazyLock::new(|| RwLock::new(HashMap::default()));
 
+/// Lab number → AB1 files, per scan directory (canonical), from the last finished
+/// [`scan_ab1_directory`] of that directory. Built while the directory is walked, before the
+/// age filter, so it holds every read of a sample, old ones included: the app's sample pane
+/// summarises them ([`sample_reads_in_scan`]).
+static SAMPLE_READS_INDEX: LazyLock<RwLock<HashMap<PathBuf, HashMap<String, Vec<PathBuf>>>>> =
+    LazyLock::new(|| RwLock::new(HashMap::default()));
+
+/// Every AB1 file of the lab number `sample_id` that the last scan of a scan directory found,
+/// whatever its age, with that directory. Of several scan directories that know the sample,
+/// the one holding `folder` wins, else the first in path order. `None` before a scan of a
+/// directory with the sample.
+pub fn sample_reads_in_scan(sample_id: &str, folder: &Path) -> Option<(PathBuf, Vec<PathBuf>)> {
+    let folder = folder
+        .canonicalize()
+        .unwrap_or_else(|_| folder.to_path_buf());
+    let guard = SAMPLE_READS_INDEX.read().ok()?;
+    let mut known: Vec<(&PathBuf, &Vec<PathBuf>)> = guard
+        .iter()
+        .filter_map(|(dir, samples)| Some((dir, samples.get(sample_id)?)))
+        .collect();
+    known.sort_by_key(|(dir, _)| *dir);
+    let (dir, reads) = known
+        .iter()
+        .find(|(dir, _)| folder.starts_with(dir))
+        .or_else(|| known.first())?;
+    Some(((*dir).clone(), (*reads).clone()))
+}
+
 /// File name of the on-disk cache for AB1 files aligned on demand by the preview panel, kept
 /// separate from the scan caches so they only ever hold files from their own scan directory.
 const PREVIEW_CACHE_FILE_NAME: &str = "ab1_preview_cache.sqlite";
@@ -1260,6 +1288,8 @@ pub fn scan_ab1_directory(
     // Files without a current disk-cache row, aligned after the walk so every cached result
     // reaches `AB1_SEQ_CACHE` (and the preview) before the first slow alignment starts.
     let mut misses: Vec<(PathBuf, String, u64, u64, Option<SystemTime>)> = Vec::new();
+    // For `SAMPLE_READS_INDEX`.
+    let mut sample_reads: HashMap<String, Vec<PathBuf>> = HashMap::default();
 
     for entry in WalkDir::new(&scan_path).into_iter().filter_map(Result::ok) {
         let path = entry.path();
@@ -1272,6 +1302,16 @@ pub fn scan_ab1_directory(
             .unwrap_or(false)
         {
             continue;
+        }
+
+        // Every read of a sample, before the age filter.
+        if let Some(name) = path.file_name().and_then(|n| n.to_str())
+            && let Some((sample_id, _)) = super::ab1_filename::lab_number(name)
+        {
+            sample_reads
+                .entry(sample_id)
+                .or_default()
+                .push(path.to_path_buf());
         }
 
         let meta = std::fs::metadata(path).ok();
@@ -1383,6 +1423,16 @@ pub fn scan_ab1_directory(
             "ab1_scan: aligned {n_misses} files in {:.1?}",
             started.elapsed()
         );
+    }
+
+    if let Ok(mut guard) = SAMPLE_READS_INDEX.write() {
+        let root = scan_path
+            .canonicalize()
+            .unwrap_or_else(|_| scan_path.clone());
+        for reads in sample_reads.values_mut() {
+            reads.sort();
+        }
+        guard.insert(root, sample_reads);
     }
 
     if let Some(cache) = &mut disk_cache {
@@ -2326,6 +2376,48 @@ fn days_to_ymd(days: u32) -> (u32, u32, u32) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn scan_indexes_every_read_of_a_sample() {
+        // Lab numbers no other test uses: the index is shared by all tests.
+        let (one, two) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
+        for (dir, name) in [
+            (&one, "2019777001 LC1_Mbak14.ab1"),
+            (&one, "2019777001 rpoB_F.ab1"),
+            (&one, "2019777002 hsp65.ab1"),
+            (&two, "2019777001 hsp65.ab1"),
+            (&one, "QC_rpoB.ab1"),
+        ] {
+            std::fs::write(dir.path().join(name), b"").unwrap();
+        }
+        let sub = two.path().join("sub");
+        std::fs::create_dir(&sub).unwrap();
+        scan_ab1_directory(one.path().to_path_buf(), None, 0);
+        scan_ab1_directory(two.path().to_path_buf(), None, 0);
+
+        let names = |found: Option<(PathBuf, Vec<PathBuf>)>| {
+            let (dir, reads) = found.unwrap();
+            let names: Vec<String> = reads
+                .iter()
+                .map(|p| p.file_name().unwrap().to_string_lossy().into_owned())
+                .collect();
+            (dir, names)
+        };
+        // The scan directory holding the folder wins.
+        let (dir, reads) = names(sample_reads_in_scan("2019777001", one.path()));
+        assert_eq!(dir, one.path().canonicalize().unwrap());
+        assert_eq!(
+            reads,
+            ["2019777001 LC1_Mbak14.ab1", "2019777001 rpoB_F.ab1"]
+        );
+        let (dir, reads) = names(sample_reads_in_scan("2019777001", &sub));
+        assert_eq!(dir, two.path().canonicalize().unwrap());
+        assert_eq!(reads, ["2019777001 hsp65.ab1"]);
+        // Only one scan directory knows the sample: that one, whatever the folder.
+        let (dir, _) = names(sample_reads_in_scan("2019777002", &sub));
+        assert_eq!(dir, one.path().canonicalize().unwrap());
+        assert!(sample_reads_in_scan("2019777003", one.path()).is_none());
+    }
 
     #[test]
     fn write_file_atomic_replaces_the_file_and_leaves_no_temp() {

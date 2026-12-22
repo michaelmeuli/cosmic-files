@@ -91,6 +91,7 @@ pub fn group_ab1_samples(tab_path: &Path, items: &mut Vec<Item>) {
                 genes,
                 records: None,
                 summary: None,
+                scan_dir: None,
             })),
         };
         let item = Item {
