@@ -251,12 +251,24 @@ pub const MODE_SHIFT_OTHER: u32 = 0;
 struct ViewFilter {
     show_susceptible: bool,
     lab_genes: Option<Ab1GeneSet>,
+    show_as_samples: bool,
 }
 
 impl ViewFilter {
     fn hides(self, item: &Item) -> bool {
         item.filtered_by_lab_genes(self.lab_genes)
             || (!self.show_susceptible && item.hidden_as_susceptible())
+            || self.hides_for_samples(item)
+    }
+
+    /// "Show as samples" shows the sample items (TB-Profiler and AB1) instead of the files
+    /// they group, and only then.
+    fn hides_for_samples(self, item: &Item) -> bool {
+        if self.show_as_samples {
+            item.metadata.is_grouped_into_sample()
+        } else {
+            item.metadata.is_sample_item() && !item.metadata.is_grouped_into_sample()
+        }
     }
 }
 
@@ -417,6 +429,8 @@ pub enum Command {
     OpenTrash,
     Preview(PreviewKind),
     RunContextAction(usize),
+    /// Search the tab for the files of an AB1 sample: the lab number as its reads write it.
+    SearchSample(String),
     SetOpenWith(Mime, String),
     SetPermissions(PathBuf, u32),
     SetMultiplePermissions(Vec<(PathBuf, u32)>),
@@ -505,6 +519,10 @@ pub enum Message {
     /// Alignment hits for an AB1 file the background scan didn't cover, computed on demand
     /// for the preview.
     Ab1Analysed(PathBuf, Ab1Analysis),
+    /// The records of the reads of the AB1 sample item at the path, for its preview.
+    Ab1SampleAnalysed(PathBuf, Vec<crate::sequencing::SampleSusceptibilityRecord>),
+    /// The preview's "Show files" button of an AB1 sample: search for its lab number.
+    ShowSampleFiles(String),
     /// The preview asked for the hits below the cache's identity filter (`MIN_SEQ_ID_IDENTITY`): re-align the
     /// AB1 file in the background (not cached).
     Ab1LoadMoreHits(PathBuf),
@@ -861,6 +879,8 @@ impl Tab {
                         paths.push(p.clone());
                     }
                     paths
+                } else if let Some(sample) = item.metadata.ab1_sample() {
+                    sample.reads.clone()
                 } else {
                     item.location_opt
                         .as_ref()
@@ -883,6 +903,7 @@ impl Tab {
         ViewFilter {
             show_susceptible: self.config.show_susceptible,
             lab_genes: self.lab_gene_filter(),
+            show_as_samples: self.config.show_as_samples,
         }
     }
 
@@ -1456,7 +1477,10 @@ impl Tab {
                     .as_ref()
                     .and_then(|items| click_i_opt.and_then(|click_i| items.get(click_i)))
                 {
-                    if let Some(location) = &clicked_item.location_opt {
+                    if let Some(sample) = clicked_item.metadata.ab1_sample() {
+                        // A virtual item: show its reads.
+                        commands.push(Command::SearchSample(sample.search_text.clone()));
+                    } else if let Some(location) = &clicked_item.location_opt {
                         if clicked_item.metadata.is_dir() {
                             cd = Some(location.clone());
                         } else if let Some(path) = location.path_opt() {
@@ -2742,6 +2766,28 @@ impl Tab {
                     self.deselect_filtered();
                 }
             }
+            Message::Ab1SampleAnalysed(path, mut records) => {
+                records.sort_by(|a, b| (&a.gene, &a.file_name).cmp(&(&b.gene, &b.file_name)));
+                let summary = crate::sequencing::sample_summary::summarize_samples(
+                    &records,
+                    crate::localize::Lang::app(),
+                )
+                .into_iter()
+                .next();
+                let location = Location::Path(path);
+                if let Some(ref mut items) = self.items_opt
+                    && let Some(sample) = items
+                        .iter_mut()
+                        .find(|item| item.location_opt.as_ref() == Some(&location))
+                        .and_then(|item| item.metadata.ab1_sample_mut())
+                {
+                    sample.records = Some(records);
+                    sample.summary = summary;
+                }
+            }
+            Message::ShowSampleFiles(search_text) => {
+                commands.push(Command::SearchSample(search_text));
+            }
             Message::Ab1LoadMoreHits(path) => {
                 let location = Location::Path(path.clone());
                 if let Some(ref mut items) = self.items_opt
@@ -2815,6 +2861,11 @@ impl Tab {
                                 item.ab1_cached_hits().filter(|a| !a.hits.is_empty())
                         {
                             set_ab1_hits(item, hits);
+                        }
+                        // A scan may have changed the reads' records: load them again.
+                        if let Some(sample) = item.metadata.ab1_sample_mut() {
+                            sample.records = None;
+                            sample.summary = None;
                         }
                     }
                 }
@@ -3818,10 +3869,10 @@ impl Tab {
         let TabConfig {
             show_hidden,
             show_susceptible,
-            show_as_samples,
             mut icon_sizes,
             ..
         } = self.config;
+        let view_filter = self.view_filter();
 
         let mut grid_spacing = space_xxs;
         if let Location::Desktop(_path, _output, desktop_config) = &self.location {
@@ -3919,21 +3970,7 @@ impl Tab {
                     susceptible_hidden += 1;
                     continue;
                 }
-                if item
-                    .metadata
-                    .is_groupable_as_sample_tbprofiler_result_item()
-                    && show_as_samples
-                {
-                    item.state.pos_opt.set(None);
-                    item.state.rect_opt.set(None);
-                    continue;
-                }
-                if item.metadata.is_tbprofiler_result_as_sample()
-                    && !item
-                        .metadata
-                        .is_groupable_as_sample_tbprofiler_result_item()
-                    && !show_as_samples
-                {
+                if view_filter.hides_for_samples(item) {
                     item.state.pos_opt.set(None);
                     item.state.rect_opt.set(None);
                     continue;
@@ -4197,10 +4234,10 @@ impl Tab {
         let TabConfig {
             show_hidden,
             show_susceptible,
-            show_as_samples,
             icon_sizes,
             ..
         } = self.config;
+        let view_filter = self.view_filter();
 
         let size = self.size_opt.get().unwrap_or_else(|| Size::new(0.0, 0.0));
         //TODO: allow resizing?
@@ -4265,23 +4302,7 @@ impl Tab {
                     susceptible_hidden += 1;
                     continue;
                 }
-                // When show_as_samples is on, hide raw .results.* files (shown as grouped items).
-                // When show_as_samples is off, hide grouped sample items.
-                if item
-                    .metadata
-                    .is_groupable_as_sample_tbprofiler_result_item()
-                    && show_as_samples
-                {
-                    item.state.pos_opt.set(None);
-                    item.state.rect_opt.set(None);
-                    continue;
-                }
-                if item.metadata.is_tbprofiler_result_as_sample()
-                    && !item
-                        .metadata
-                        .is_groupable_as_sample_tbprofiler_result_item()
-                    && !show_as_samples
-                {
+                if view_filter.hides_for_samples(item) {
                     item.state.pos_opt.set(None);
                     item.state.rect_opt.set(None);
                     continue;
@@ -5633,6 +5654,80 @@ impl Tab {
                 ));
             }
 
+            // Load the records of a previewed AB1 sample's reads, for its identification and
+            // read list: from the scan or preview disk caches, aligning only reads they miss
+            // (`batch::sample_records`). Keyed by the sample's path and reads; drops once the
+            // records arrive.
+            let mut selected = items.iter().filter(|item| item.state.selected);
+            if preview
+                && let (Some(item), None) = (selected.next(), selected.next())
+                && let Some(sample) = item.metadata.ab1_sample()
+                && sample.records.is_none()
+                && let Some(path) = item.path_opt().cloned()
+            {
+                struct Wrapper {
+                    path: PathBuf,
+                    reads: Vec<PathBuf>,
+                    cache_file: PathBuf,
+                    scan_cache_files: Vec<PathBuf>,
+                }
+                impl Hash for Wrapper {
+                    fn hash<H: std::hash::Hasher>(&self, state: &mut H) {
+                        self.path.hash(state);
+                        self.reads.hash(state);
+                    }
+                }
+                subscriptions.push(Subscription::run_with(
+                    Wrapper {
+                        path,
+                        reads: sample.reads.clone(),
+                        cache_file: crate::sequencing::batch::preview_cache_file(
+                            &self.tb_config.ab1_cache_path,
+                        ),
+                        scan_cache_files: crate::sequencing::scan_cache_files(&self.tb_config),
+                    },
+                    |wrapper| {
+                        let Wrapper {
+                            path,
+                            reads,
+                            cache_file,
+                            scan_cache_files,
+                        } = wrapper;
+                        let (path, reads, cache_file, scan_cache_files) = (
+                            path.clone(),
+                            reads.clone(),
+                            cache_file.clone(),
+                            scan_cache_files.clone(),
+                        );
+                        stream::channel(
+                            1,
+                            move |mut output: futures::channel::mpsc::Sender<_>| async move {
+                                let records = tokio::task::spawn_blocking(move || {
+                                    crate::sequencing::batch::sample_records(
+                                        &reads,
+                                        &cache_file,
+                                        &scan_cache_files,
+                                    )
+                                })
+                                .await
+                                .unwrap_or_default();
+                                if let Err(err) = output
+                                    .send(Message::Ab1SampleAnalysed(path.clone(), records))
+                                    .await
+                                {
+                                    log::warn!(
+                                        "failed to send AB1 sample records for {}: {}",
+                                        path.display(),
+                                        err
+                                    );
+                                }
+                                std::future::pending().await
+                            },
+                        )
+                    },
+                ));
+            }
+
             if preview {
                 // Load directory size for selected items
 
@@ -6566,6 +6661,7 @@ mod tests {
             sample_docx_path_opt: None,
             is_susceptible: None,
             susceptibility_calls: SusceptibilityCalls::default(),
+            ab1_sample: Default::default(),
         };
         let thumb = ItemThumbnail::new(
             &path,
@@ -6602,6 +6698,7 @@ mod tests {
             sample_docx_path_opt: None,
             is_susceptible: None,
             susceptibility_calls: SusceptibilityCalls::default(),
+            ab1_sample: Default::default(),
         };
         let thumb = ItemThumbnail::new(
             &path,
@@ -6639,6 +6736,7 @@ mod tests {
             sample_docx_path_opt: None,
             is_susceptible: None,
             susceptibility_calls: SusceptibilityCalls::default(),
+            ab1_sample: Default::default(),
         };
         let thumb = ItemThumbnail::new(
             &path,

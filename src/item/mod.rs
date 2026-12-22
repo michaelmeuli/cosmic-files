@@ -29,7 +29,7 @@ mod state;
 mod thumbnail;
 
 pub use self::fs_kind::FsKind;
-pub use self::metadata::ItemMetadata;
+pub use self::metadata::{Ab1Sample, Ab1SampleRole, ItemMetadata};
 pub use self::sequencing::{ab1_susceptibility, read_ab1};
 pub use self::state::ItemState;
 pub use self::thumbnail::ItemThumbnail;
@@ -471,6 +471,7 @@ pub fn item_from_entry(
             sample_docx_path_opt: None,
             is_susceptible,
             susceptibility_calls,
+            ab1_sample: Default::default(),
         },
         hidden,
         location_opt: Some(Location::Path(path)),

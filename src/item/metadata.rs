@@ -3,16 +3,47 @@ use std::path::PathBuf;
 use std::time::{Duration, SystemTime};
 
 use crate::sequencing::PoorRead;
+use crate::sequencing::batch::Ab1Gene;
 use crate::sequencing::erm41::Erm41Position28;
 use crate::sequencing::rrl::RrlPosition2058_2059;
 use crate::sequencing::rrs::RrsPosition403;
 use crate::sequencing::rrs3end::Rrs3EndPosition1248;
+use crate::sequencing::sample_summary::SampleSummary;
 use crate::sequencing::tb_data::TbProfilerJson;
 use crate::sequencing::{
-    Ab1Channels, DESC_ABSCESSUS, DESC_BOLLETII, DESC_MASSILIENSE, SeqData, SeqIdHit,
-    SusceptibilityCalls,
+    Ab1Channels, DESC_ABSCESSUS, DESC_BOLLETII, DESC_MASSILIENSE, SampleSusceptibilityRecord,
+    SeqData, SeqIdHit, SusceptibilityCalls,
 };
 use crate::trash::{TrashItem, TrashItemSize};
+
+/// The role of an item in the grouping of AB1 reads by sample ("Show as samples", the toggle
+/// TB-Profiler results use too; `scan::group_ab1_samples`).
+#[derive(Clone, Debug, Default)]
+pub enum Ab1SampleRole {
+    /// Not an AB1 read of a sample with a lab number.
+    #[default]
+    None,
+    /// An AB1 read with a lab number and a known gene: hidden while reads are shown as samples.
+    Read,
+    /// The virtual item of one sample, shown only while reads are shown as samples.
+    Sample(Box<Ab1Sample>),
+}
+
+/// The reads of one sample (one lab number) in a folder.
+#[derive(Clone, Debug)]
+pub struct Ab1Sample {
+    /// The normalised 10-digit lab number.
+    pub sample_id: String,
+    /// The lab number as the first read writes it, for the file-name search.
+    pub search_text: String,
+    pub reads: Vec<PathBuf>,
+    /// The genes of the reads, for the TB Lab gene filter.
+    pub genes: Vec<Ab1Gene>,
+    /// The reads' records, once loaded (`batch::sample_records`), sorted by gene and name.
+    pub records: Option<Vec<SampleSusceptibilityRecord>>,
+    /// The sample's identification from those records, in the app language.
+    pub summary: Option<SampleSummary>,
+}
 
 #[derive(Clone, Debug)]
 #[allow(clippy::large_enum_variant)]
@@ -30,6 +61,8 @@ pub enum ItemMetadata {
         sample_docx_path_opt: Option<PathBuf>,
         is_susceptible: Option<bool>,
         susceptibility_calls: SusceptibilityCalls,
+        /// Grouping of AB1 reads by sample ("Show as samples").
+        ab1_sample: Ab1SampleRole,
     },
     Trash {
         size: TrashItemSize,
@@ -393,6 +426,46 @@ impl ItemMetadata {
             } => *is_tbprofiler_result_as_sample,
             _ => false,
         }
+    }
+
+    /// The sample of a virtual AB1 sample item.
+    pub fn ab1_sample(&self) -> Option<&Ab1Sample> {
+        match self {
+            Self::Path {
+                ab1_sample: Ab1SampleRole::Sample(sample),
+                ..
+            } => Some(sample),
+            _ => None,
+        }
+    }
+
+    pub fn ab1_sample_mut(&mut self) -> Option<&mut Ab1Sample> {
+        match self {
+            Self::Path {
+                ab1_sample: Ab1SampleRole::Sample(sample),
+                ..
+            } => Some(sample),
+            _ => None,
+        }
+    }
+
+    /// A virtual sample item: a TB-Profiler sample or an AB1 sample. Shown only while
+    /// "Show as samples" is on.
+    pub fn is_sample_item(&self) -> bool {
+        self.is_tbprofiler_result_as_sample() || self.ab1_sample().is_some()
+    }
+
+    /// A file that a sample item stands for: a TB-Profiler result file or an AB1 read. Hidden
+    /// while "Show as samples" is on.
+    pub fn is_grouped_into_sample(&self) -> bool {
+        self.is_groupable_as_sample_tbprofiler_result_item()
+            || matches!(
+                self,
+                Self::Path {
+                    ab1_sample: Ab1SampleRole::Read,
+                    ..
+                }
+            )
     }
 
     pub fn is_groupable_as_sample_tbprofiler_result_item(&self) -> bool {

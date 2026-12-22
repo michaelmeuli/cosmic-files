@@ -1,3 +1,4 @@
+mod ab1_samples;
 mod desktop;
 mod network;
 mod path;
@@ -6,6 +7,7 @@ mod remote;
 mod search;
 mod tbprofiler;
 
+pub use self::ab1_samples::group_ab1_samples;
 pub use self::desktop::scan_desktop;
 pub use self::network::scan_network;
 pub use self::path::{parse_hidden_file, scan_path};

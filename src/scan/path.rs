@@ -144,5 +144,6 @@ pub fn scan_path(tab_path: &PathBuf, sizes: IconSizes) -> Vec<Item> {
         }
     }
     super::group_tbprofiler_samples(tab_path, &mut items, sizes);
+    super::group_ab1_samples(tab_path, &mut items);
     items
 }

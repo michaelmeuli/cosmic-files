@@ -2633,7 +2633,9 @@ impl App {
     /// Sequencing view of an AB1 read or TB-Profiler JSON file, `None` for any other item.
     /// `items` are the tab's items, which some genes use to show the sample's other reads.
     fn sequence_view<'a>(item: &'a Item, items: &'a [Item]) -> Option<Element<'a, tab::Message>> {
-        Some(if item.is_erm41() {
+        Some(if item.metadata.ab1_sample().is_some() {
+            item.preview_ab1_sample()
+        } else if item.is_erm41() {
             item.preview_erm41()
         } else if item.is_hsp65() {
             item.preview_hsp65(items)
@@ -6353,6 +6355,9 @@ impl Application for App {
                         tab::Command::Preview(kind) => {
                             self.context_page = ContextPage::Preview(Some(entity), kind);
                             self.set_show_context(true);
+                        }
+                        tab::Command::SearchSample(search_text) => {
+                            commands.push(self.search_set(entity, Some(search_text), None));
                         }
                         tab::Command::SetOpenWith(mime, id) => {
                             //TODO: this will block for a few ms, run in background?

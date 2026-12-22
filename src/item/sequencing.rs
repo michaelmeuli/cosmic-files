@@ -435,6 +435,10 @@ impl Item {
         if self.metadata.is_dir() {
             return false;
         }
+        // A sample stays while any of its reads does.
+        if let Some(sample) = self.metadata.ab1_sample() {
+            return !sample.genes.iter().any(|&gene| selection.contains(gene));
+        }
         let gene = *self.state.name_gene.get_or_init(|| {
             Path::new(&self.name)
                 .extension()
@@ -572,6 +576,105 @@ impl Item {
 
     pub fn is_pnca(&self) -> bool {
         self.ab1_gene() == Some(Ab1Gene::PncA)
+    }
+
+    /// The preview of an AB1 sample item: the sample's identification
+    /// ([`sample_summary`](crate::sequencing::sample_summary), as the summary PDF words it), each
+    /// read's result (as the reports word it) and a button that searches for its files.
+    pub fn preview_ab1_sample(&self) -> Element<'_, Message> {
+        let cosmic_theme::Spacing {
+            space_xxxs,
+            space_xs,
+            space_m,
+            ..
+        } = theme::active().cosmic().spacing;
+        let Some(sample) = self.metadata.ab1_sample() else {
+            return widget::column::with_capacity(0).into();
+        };
+        let lang = Lang::app();
+        let warning = Color::from(theme::active().cosmic().destructive_text_color());
+
+        let mut column = widget::column::with_capacity(4).spacing(space_m);
+        column = column.push(widget::text::heading(fl!(
+            "seq-sample-heading",
+            sample = sample.sample_id.as_str()
+        )));
+
+        let Some(records) = &sample.records else {
+            column = column.push(widget::text::body(fl!(
+                "seq-sample-loading",
+                count = sample.reads.len()
+            )));
+            return column.into();
+        };
+
+        // Identification.
+        let mut identification = widget::column::with_capacity(8).spacing(space_xxxs);
+        match &sample.summary {
+            Some(summary) => {
+                let texts = summary.texts(lang);
+                let flagged = summary.status
+                    != crate::sequencing::sample_summary::SampleStatus::Identified
+                    || !summary.flags.is_empty();
+                let status = if texts.identification.is_empty() {
+                    texts.status
+                } else {
+                    format!("{}: {}", texts.status, texts.identification)
+                };
+                let status = widget::text::heading(status);
+                identification = identification.push(if flagged {
+                    status.class(theme::Text::Color(warning))
+                } else {
+                    status
+                });
+                for unit in texts.units {
+                    identification = identification.push(widget::text::body(unit));
+                }
+                for flag in texts.flags {
+                    identification = identification
+                        .push(widget::text::body(flag).class(theme::Text::Color(warning)));
+                }
+                for note in texts.notes {
+                    identification = identification.push(widget::text::caption(note));
+                }
+            }
+            None => {
+                identification =
+                    identification.push(widget::text::body(fl!("seq-sample-no-records")));
+            }
+        }
+        column = column.push(identification);
+
+        // One block per read.
+        let mut reads = widget::column::with_capacity(1 + records.len()).spacing(space_xs);
+        reads = reads.push(widget::text::heading(fl!(
+            "seq-sample-reads",
+            count = records.len()
+        )));
+        for record in records {
+            let text = crate::sequencing::read_result_text(record, lang);
+            let mut read = widget::column::with_capacity(3);
+            let name = widget::text::body(&record.file_name);
+            read = read.push(if text.warned {
+                name.class(theme::Text::Color(warning))
+            } else {
+                name
+            });
+            if let Some(species) = text.species {
+                read = read.push(widget::text::caption(species));
+            }
+            if let Some(verdict) = text.verdict {
+                read = read.push(widget::text::caption(verdict));
+            }
+            reads = reads.push(read);
+        }
+        column = column.push(reads);
+
+        column = column.push(
+            widget::button::standard(fl!("seq-sample-show-files"))
+                .on_press(Message::ShowSampleFiles(sample.search_text.clone())),
+        );
+        column.into()
     }
 
     pub fn preview_tbprofiler_json(&self) -> Element<'_, Message> {
@@ -2311,6 +2414,7 @@ mod tests {
                 sample_docx_path_opt: None,
                 is_susceptible: None,
                 susceptibility_calls: SusceptibilityCalls::default(),
+                ab1_sample: Default::default(),
             };
             assert!(check(&metadata), "{description}");
         }
