@@ -483,6 +483,11 @@ seq-sample-reads = { $count ->
    *[other] {$count} reads
 }
 seq-sample-show-files = Show files
+seq-sample-from-scan = Every read of the sample in {$dir}, as in the sample summary report but whatever its age ({ $count ->
+    [one] {$count} read
+   *[other] {$count} reads
+}).
+seq-sample-from-folder = Only the reads in this folder: no scan has found this sample yet.
 seq-tbdb-mismatch = TB-Profiler used tbdb {$report}, but the AB1 analysis uses the WHO catalogue of tbdb {$embedded}. Grades may differ; see docs/TBPROFILER.md.
 seq-no-align-references = Could not align sequence to references.
 seq-no-align-pnca = Could not align sequence to the pncA reference.

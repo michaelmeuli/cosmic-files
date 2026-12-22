@@ -519,8 +519,13 @@ pub enum Message {
     /// Alignment hits for an AB1 file the background scan didn't cover, computed on demand
     /// for the preview.
     Ab1Analysed(PathBuf, Ab1Analysis),
-    /// The records of the reads of the AB1 sample item at the path, for its preview.
-    Ab1SampleAnalysed(PathBuf, Vec<crate::sequencing::SampleSusceptibilityRecord>),
+    /// The records of the reads of the AB1 sample item at the path, for its preview, and the
+    /// scan directory they come from (`None`: the folder's own reads, no scan knows the sample).
+    Ab1SampleAnalysed(
+        PathBuf,
+        Option<PathBuf>,
+        Vec<crate::sequencing::SampleSusceptibilityRecord>,
+    ),
     /// The preview's "Show files" button of an AB1 sample: search for its lab number.
     ShowSampleFiles(String),
     /// The preview asked for the hits below the cache's identity filter (`MIN_SEQ_ID_IDENTITY`): re-align the
@@ -2766,7 +2771,7 @@ impl Tab {
                     self.deselect_filtered();
                 }
             }
-            Message::Ab1SampleAnalysed(path, mut records) => {
+            Message::Ab1SampleAnalysed(path, scan_dir, mut records) => {
                 records.sort_by(|a, b| (&a.gene, &a.file_name).cmp(&(&b.gene, &b.file_name)));
                 let summary = crate::sequencing::sample_summary::summarize_samples(
                     &records,
@@ -2783,6 +2788,7 @@ impl Tab {
                 {
                     sample.records = Some(records);
                     sample.summary = summary;
+                    sample.scan_dir = scan_dir;
                 }
             }
             Message::ShowSampleFiles(search_text) => {
@@ -5655,7 +5661,9 @@ impl Tab {
             }
 
             // Load the records of a previewed AB1 sample's reads, for its identification and
-            // read list: from the scan or preview disk caches, aligning only reads they miss
+            // read list: every read of its lab number the last scan found in a scan directory,
+            // whatever its age (`batch::sample_reads_in_scan`), else the folder's own reads;
+            // from the scan or preview disk caches, aligning only reads they miss
             // (`batch::sample_records`). Keyed by the sample's path and reads; drops once the
             // records arrive.
             let mut selected = items.iter().filter(|item| item.state.selected);
@@ -5667,6 +5675,7 @@ impl Tab {
             {
                 struct Wrapper {
                     path: PathBuf,
+                    sample_id: String,
                     reads: Vec<PathBuf>,
                     cache_file: PathBuf,
                     scan_cache_files: Vec<PathBuf>,
@@ -5680,6 +5689,7 @@ impl Tab {
                 subscriptions.push(Subscription::run_with(
                     Wrapper {
                         path,
+                        sample_id: sample.sample_id.clone(),
                         reads: sample.reads.clone(),
                         cache_file: crate::sequencing::batch::preview_cache_file(
                             &self.tb_config.ab1_cache_path,
@@ -5689,12 +5699,14 @@ impl Tab {
                     |wrapper| {
                         let Wrapper {
                             path,
+                            sample_id,
                             reads,
                             cache_file,
                             scan_cache_files,
                         } = wrapper;
-                        let (path, reads, cache_file, scan_cache_files) = (
+                        let (path, sample_id, reads, cache_file, scan_cache_files) = (
                             path.clone(),
+                            sample_id.clone(),
                             reads.clone(),
                             cache_file.clone(),
                             scan_cache_files.clone(),
@@ -5702,17 +5714,30 @@ impl Tab {
                         stream::channel(
                             1,
                             move |mut output: futures::channel::mpsc::Sender<_>| async move {
-                                let records = tokio::task::spawn_blocking(move || {
-                                    crate::sequencing::batch::sample_records(
+                                let folder = path.parent().map(Path::to_path_buf);
+                                let (scan_dir, records) = tokio::task::spawn_blocking(move || {
+                                    let (scan_dir, reads) = folder
+                                        .and_then(|folder| {
+                                            crate::sequencing::batch::sample_reads_in_scan(
+                                                &sample_id, &folder,
+                                            )
+                                        })
+                                        .map_or((None, reads), |(dir, reads)| (Some(dir), reads));
+                                    let records = crate::sequencing::batch::sample_records(
                                         &reads,
                                         &cache_file,
                                         &scan_cache_files,
-                                    )
+                                    );
+                                    (scan_dir, records)
                                 })
                                 .await
                                 .unwrap_or_default();
                                 if let Err(err) = output
-                                    .send(Message::Ab1SampleAnalysed(path.clone(), records))
+                                    .send(Message::Ab1SampleAnalysed(
+                                        path.clone(),
+                                        scan_dir,
+                                        records,
+                                    ))
                                     .await
                                 {
                                     log::warn!(

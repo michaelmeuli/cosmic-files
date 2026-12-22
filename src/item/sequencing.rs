@@ -608,6 +608,16 @@ impl Item {
             return column.into();
         };
 
+        // Which reads the identification rests on.
+        column = column.push(widget::text::caption(match &sample.scan_dir {
+            Some(dir) => fl!(
+                "seq-sample-from-scan",
+                dir = dir.display().to_string(),
+                count = records.len()
+            ),
+            None => fl!("seq-sample-from-folder"),
+        }));
+
         // Identification.
         let mut identification = widget::column::with_capacity(8).spacing(space_xxxs);
         match &sample.summary {
