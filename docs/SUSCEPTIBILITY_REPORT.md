@@ -79,8 +79,9 @@ row repeats on every page.
 
 - Long text wraps within its cell; nothing is cut off.
 - A row with a warning is marked `(!)` under "Susceptible" and starts "Calls" with the warning
-  text, both red bold. Warnings: poor read, or a
-  [mixed read](RESISTANCE.md#4-mixed-read-warnings).
+  text, both red bold. Warnings: poor read, a
+  [mixed read](RESISTANCE.md#4-mixed-read-warnings), or a
+  [mixed trace](RESISTANCE.md#mixed-trace-whole-read-every-gene).
 - The PDF does not show identity values or the file date. The CSV does.
 
 Species outside the family Mycobacteriaceae are reported by genus alone ("Corynebacterium sp.") for
@@ -129,7 +130,8 @@ One row per file. Column order is stable: later additions were appended at the e
 | `species_gtdb`, `identity_gtdb_pct` | GTDB species call and identity |
 | `rrs_mtb_snp_calls`, `rrs_mtb_susceptible`, `rrs_mtb_species_validated` | Mtb rrs |
 | `rrl_mtb_snp_calls`, `rrl_mtb_susceptible`, `rrl_mtb_species_validated` | Mtb rrl (linezolid) |
-| `warning` | [mixed-read warnings](RESISTANCE.md#4-mixed-read-warnings) or the `POOR READ` note, else empty |
+| `warning` | [mixed-read warnings](RESISTANCE.md#4-mixed-read-warnings), the `MIXED TRACE` warning or the `POOR READ` note, else empty |
+| `mixed_trace_sites` | positions with a second trace peak when there are 5 or more ([mixed trace](RESISTANCE.md#mixed-trace-whole-read-every-gene)), else empty |
 
 The `*_snp_calls` cells leave out catalogue sites read as wild type (pncA and rpoB list only
 changes). The three position columns are filled whenever there is a position call, wild type
@@ -201,6 +203,7 @@ Complex names come from `species_groups.tsv`, whose curated input is `tb-refs/da
 | `PROTOCOL_PAIRS` | 2 double mutations | [rrl_mtb.rs](../tb-sequencing/src/rrl_mtb.rs) | Linezolid double mutations. | yes |
 | `RRL_SECONDARY_PEAK_RATIO` | 0.25 | [rrl.rs](../tb-sequencing/src/rrl.rs) | Second-peak size that triggers the rrl mixed-read warning. | yes |
 | `PEAK_SEARCH_SCANS` | 3 | [rrl.rs](../tb-sequencing/src/rrl.rs) | Search width for that second peak. | yes |
+| `MIXED_TRACE_PEAK_RATIO`, `MIXED_TRACE_MIN_SITES`, `SKIP_START`, `SKIP_END` | 0.25, 5, 20, 50 | [mixed_trace.rs](../tb-sequencing/src/mixed_trace.rs) | Second-peak size, positions needed and read ends left out for the mixed-trace warning. | yes |
 
 The verdict rules themselves are code (`is_susceptible_*` in the gene modules), and the order in
 which genes fill "Susceptible" is in `susceptibility_from_hits`

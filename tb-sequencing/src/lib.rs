@@ -84,6 +84,7 @@ mod golden_calls;
 pub mod hsp65;
 pub mod kansasii_align_pdf;
 pub mod localize;
+pub mod mixed_trace;
 pub mod pnca;
 pub mod report_outbox;
 pub mod rpob;
@@ -2196,6 +2197,8 @@ pub struct Ab1Read {
     pub trimmed_avg_quality_opt: Option<f32>,
     /// Why the reports treat the read as too poor ([`batch::poor_read_reason`]).
     pub poor_read: Option<PoorRead>,
+    /// Second peaks across the trace ([`mixed_trace::mixed_trace`]); `None` for a poor read.
+    pub mixed_trace: Option<mixed_trace::MixedTrace>,
 }
 
 // ── PDF report ───────────────────────────────────────────────────────────────
@@ -2729,6 +2732,7 @@ mod tests {
             seq_id_hits: Vec::new(),
             analysis_version: super::batch::ANALYSIS_VERSION,
             poor_read: None,
+            mixed_trace: None,
         }
     }
 
