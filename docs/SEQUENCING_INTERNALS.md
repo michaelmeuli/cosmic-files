@@ -154,6 +154,26 @@ flowchart LR
 - Returns `gapped_query` and `gapped_ref` (same length, `-` marks gaps) and `ref_start`, the
   0-based start on the reference.
 
+### IUPAC-aware alignment (optional)
+
+Off by default, the app setting `iupac_alignment` (`set_iupac_alignment`, a process-wide switch
+that `align_to_ref` reads). By default any two different bytes are a mismatch, so a read's mixed
+basecall (`R` against `A`) and a reference's own ambiguity code (`Y` against a read's `C`) both
+cost a full mismatch; 419 of 2,206 NCBI 16S references carry such codes.
+
+- Agreement of two bases (`base_agreement`): the Jaccard index of the bases their codes stand
+  for, `|Q ∩ R| ÷ |Q ∪ R|`. A/A = 1, R/A = ½, K/B = ⅔, disjoint = 0; `N` agrees with nothing.
+- Scoring (`Scoring::IUPAC`): the standard scores × 12 (match +12, mismatch −12, gap open −60,
+  gap extend −12), and a pair that agrees by *f* scores `12 · (2f − 1)`. Reads and references
+  without codes align exactly as by default.
+- Identity: the agreements summed ÷ reference span × 100, so a column of R against A counts
+  half a match and a read full of mixed calls cannot reach 100 %. `trim_alignment_ends` weighs
+  its windows the same way (`GappedAlignment::iupac`).
+- The alignment PDFs align IUPAC-aware too (`Scoring::with_current_iupac`), and the preview's
+  pairwise listing marks a partly agreeing column with `:`.
+- Site calls are unchanged: they read the read's base at the site and already handle mixed
+  basecalls (`iupac_bases`, `listed_alt`).
+
 ### `trim_alignment_ends(ga)`
 
 Removes junk from the ends of the read that quality trimming missed:

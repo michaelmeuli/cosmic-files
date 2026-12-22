@@ -14,10 +14,12 @@ see [CONFIGURATION.md](CONFIGURATION.md#2-files-the-module-writes).
 | `path` | canonical path (primary key; same key as `AB1_SEQ_CACHE`) |
 | `mtime_secs`, `file_size` | staleness check |
 | `version` | `ANALYSIS_VERSION` the record was produced with |
-| `refs` | `REF_FINGERPRINT` the record was produced with |
+| `refs` | `REF_FINGERPRINT` the record was produced with, `+iupac` appended in IUPAC-aware mode (`analysis_fingerprint`) |
 | `record` | `SampleSusceptibilityRecord` as serde_json text |
 
 `REF_FINGERPRINT` is a hash that `tb-sequencing/build.rs` (`reference_fingerprint`) computes over the reference data the analysis embeds: `res/sequences/*.fasta`, the `erm41`, `hsp65`, `pnca`, `references`, `rpob`, `rrl` and `rrs` folders, the ntm-db `variants.csv` files and `tbprofiler/mutations.csv`. A changed or refetched reference file therefore re-analyses every cached file without an `ANALYSIS_VERSION` bump.
+
+The IUPAC-aware alignment setting (`iupac_alignment`, [CONFIGURATION.md](CONFIGURATION.md)) is part of the key the same way: in that mode `refs` is `REF_FINGERPRINT+iupac`, so rows of the other mode miss and are redone (one row per path: switching back re-analyses again). The record also carries the mode (`iupac_alignment`), which `cached_record_current` compares, and switching empties `AB1_SEQ_CACHE`.
 
 **Hit condition:** mtime, size, version and refs match, and `cached_record_current` holds (the gene the filename parser assigns hasn't changed). A record without hits also counts as a hit, because re-aligning would only give the same result.
 

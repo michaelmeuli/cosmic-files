@@ -108,8 +108,7 @@ fn score(ga: &GappedAlignment, scoring: Scoring) -> i32 {
             0
         };
         total += match now {
-            0 if q.eq_ignore_ascii_case(&r) => scoring.matched,
-            0 => scoring.mismatched,
+            0 => scoring.pair(q, r),
             _ if now == gap => scoring.gap_extend,
             _ => scoring.gap_open + scoring.gap_extend,
         };

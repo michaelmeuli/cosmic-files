@@ -306,6 +306,10 @@ pub struct TBConfig {
     /// Start with the main window minimized, so the app runs in the background (Microsynth
     /// sync, AB1 scans, reports). Closing the window still quits.
     pub start_minimized: bool,
+    /// Align AB1 reads IUPAC-aware: mixed basecalls and the references' ambiguity codes count
+    /// by how far their bases agree (`tb_sequencing::base_agreement`), in the identity too.
+    /// Off: every ambiguity code is a mismatch. Toggling re-analyses the cached files.
+    pub iupac_alignment: bool,
 }
 
 /// Default cutoff for [`TBConfig::report_max_age_days`] and
@@ -345,6 +349,7 @@ impl Default for TBConfig {
             email_to: String::new(),
             open_new_files_report: false,
             start_minimized: false,
+            iupac_alignment: false,
         }
     }
 }

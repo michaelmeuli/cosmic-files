@@ -579,6 +579,7 @@ pub enum Message {
     SetTbAb1OutDirPdf2(String),
     SetNtfyTopic(String),
     SetOpenNewFilesReport(bool),
+    SetIupacAlignment(bool),
     SetStartMinimized(bool),
     SetTbReportMaxAgeDays(String),
     SetTbReportMaxAgeDays2(String),
@@ -2103,6 +2104,8 @@ impl App {
     }
 
     fn update_config(&mut self) -> Task<Message> {
+        // Before anything reads the AB1 caches (the startup preload follows `init`'s call).
+        crate::sequencing::set_iupac_alignment(self.config.tb_config.iupac_alignment);
         self.update_nav_model();
         // Tabs are collected first to placate the borrowck
         let tabs: Box<[_]> = self.tab_model.iter().collect();
@@ -3214,6 +3217,16 @@ impl App {
                 .add_maybe(self.microsynth_settings_username())
                 .add_maybe(self.microsynth_settings_password())
                 .add_maybe(self.open_new_files_report_setting())
+                .add(
+                    widget::settings::item::builder(
+                        "IUPAC-aware alignment (mixed basecalls and reference ambiguity codes \
+                         count by agreement)",
+                    )
+                    .control(
+                        widget::toggler(self.config.tb_config.iupac_alignment)
+                            .on_toggle(Message::SetIupacAlignment),
+                    ),
+                )
                 .add(
                     widget::settings::item::builder("Start minimized (run in background)").control(
                         widget::toggler(self.config.tb_config.start_minimized)
@@ -7526,6 +7539,22 @@ impl Application for App {
                 tb_config.open_new_files_report = v;
                 config_set!(tb_config, tb_config);
                 return self.update_config();
+            }
+            Message::SetIupacAlignment(v) => {
+                if v == self.config.tb_config.iupac_alignment {
+                    return Task::none();
+                }
+                let mut tb_config = self.config.tb_config.clone();
+                tb_config.iupac_alignment = v;
+                config_set!(tb_config, tb_config);
+                // `update_config` switches the analysis (and empties `AB1_SEQ_CACHE`); the
+                // rescans re-analyse every file in the new mode, the disk cache keys them apart.
+                return Task::batch([
+                    self.update_config(),
+                    self.refresh_ab1_items(),
+                    self.update(Message::ScanAb1Directory),
+                    self.update(Message::ScanAb1Directory2),
+                ]);
             }
             Message::SetStartMinimized(v) => {
                 let mut tb_config = self.config.tb_config.clone();

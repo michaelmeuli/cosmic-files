@@ -8,7 +8,7 @@
 //! The record itself stays serde_json text in the `record` column: it is already `Serialize`,
 //! readable with the `sqlite3` CLI, and nothing queries inside it.
 
-use super::batch::{ANALYSIS_VERSION, REF_FINGERPRINT, SampleSusceptibilityRecord};
+use super::batch::{ANALYSIS_VERSION, SampleSusceptibilityRecord, analysis_fingerprint};
 use rusqlite::{
     Connection, ErrorCode, OpenFlags, OptionalExtension, Transaction, TransactionBehavior, ffi,
     params,
@@ -43,7 +43,8 @@ const UPSERT_SQL: &str =
 const SYNCED_FOLDER_MARKERS: [&str; 4] = ["OneDrive", "Dropbox", "Google Drive", "iCloud"];
 
 /// One open cache database (table `ab1_record`: path, mtime, size, `ANALYSIS_VERSION`,
-/// `REF_FINGERPRINT` and the record as JSON). Writes are queued and flushed in batches ([`DiskCache::queue`],
+/// [`analysis_fingerprint`] (`REF_FINGERPRINT`, with `+iupac` in IUPAC-aware mode) and the
+/// record as JSON). Writes are queued and flushed in batches ([`DiskCache::queue`],
 /// [`DiskCache::flush`]). A corrupt database is moved aside and started afresh, one that can't
 /// be opened is not used: analysis never depends on the cache.
 pub(crate) struct DiskCache {
@@ -94,7 +95,7 @@ impl PendingRow {
             to_i64(self.mtime_secs),
             to_i64(self.file_size),
             ANALYSIS_VERSION,
-            REF_FINGERPRINT,
+            analysis_fingerprint(),
             self.json
         ])?;
         Ok(())
@@ -221,7 +222,7 @@ impl DiskCache {
     }
 
     /// The cached record for `key` if it was stored for this exact `mtime_secs`/`file_size`
-    /// by the current [`ANALYSIS_VERSION`] against the current [`REF_FINGERPRINT`].
+    /// by the current [`ANALYSIS_VERSION`] against the current [`analysis_fingerprint`].
     pub(crate) fn get(
         &self,
         key: &str,
@@ -239,7 +240,7 @@ impl DiskCache {
                     to_i64(mtime_secs),
                     to_i64(file_size),
                     ANALYSIS_VERSION,
-                    REF_FINGERPRINT
+                    analysis_fingerprint()
                 ],
                 |r| r.get(0),
             )
@@ -253,7 +254,7 @@ impl DiskCache {
             .ok()
     }
 
-    /// Every row written by the current [`ANALYSIS_VERSION`] and [`REF_FINGERPRINT`], as `(key, mtime_secs, file_size,
+    /// Every row written by the current [`ANALYSIS_VERSION`] and [`analysis_fingerprint`], as `(key, mtime_secs, file_size,
     /// record)`, in one query. Rows that don't decode are skipped. Callers check the stamps
     /// against the files themselves.
     pub(crate) fn load_current(&self) -> Vec<(String, u64, u64, SampleSusceptibilityRecord)> {
@@ -267,7 +268,7 @@ impl DiskCache {
                 return Vec::new();
             }
         };
-        let rows = stmt.query_map(params![ANALYSIS_VERSION, REF_FINGERPRINT], |r| {
+        let rows = stmt.query_map(params![ANALYSIS_VERSION, analysis_fingerprint()], |r| {
             Ok((
                 r.get::<_, String>(0)?,
                 r.get::<_, i64>(1)?,
@@ -484,6 +485,7 @@ mod tests {
             is_susceptible: None,
             seq_id_hits: Vec::new(),
             analysis_version: ANALYSIS_VERSION,
+            iupac_alignment: false,
             poor_read: None,
             mixed_trace: None,
         }
@@ -518,7 +520,7 @@ mod tests {
             .conn
             .execute(
                 "INSERT INTO ab1_record VALUES ('a', 1, 1, ?1, ?2, '{}')",
-                params![ANALYSIS_VERSION - 1, REF_FINGERPRINT],
+                params![ANALYSIS_VERSION - 1, analysis_fingerprint()],
             )
             .unwrap();
         assert!(cache.get("a", 1, 1).is_none());
@@ -547,7 +549,7 @@ mod tests {
             .conn
             .execute(
                 "INSERT INTO ab1_record VALUES ('old', 1, 1, ?1, ?2, '{}')",
-                params![ANALYSIS_VERSION - 1, REF_FINGERPRINT],
+                params![ANALYSIS_VERSION - 1, analysis_fingerprint()],
             )
             .unwrap();
         let rows = cache.load_current();
