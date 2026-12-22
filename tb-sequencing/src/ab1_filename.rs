@@ -134,6 +134,17 @@ pub fn parse_ab1_filename(name: &str) -> (String, Option<Ab1Gene>) {
     (sample_id, gene_from_marker(&marker))
 }
 
+/// The lab number (TNR) of an AB1 file name: normalised to 10 digits (the sample ID of
+/// [`parse_ab1_filename`]) and as written in the name (`2010_500249`, `176104` for a name of a
+/// run up to 2012), which a file-name search finds. `None` if the name carries none.
+pub fn lab_number(name: &str) -> Option<(String, String)> {
+    let stem = Path::new(name)
+        .file_stem()
+        .and_then(|s| s.to_str())
+        .unwrap_or(name);
+    find_lab_number(stem).map(|(id, span)| (id, stem[span].to_string()))
+}
+
 /// What a read was amplified from, as the marker part of its file name tells.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub enum Ab1Origin {
@@ -838,6 +849,24 @@ mod tests {
         assert_eq!(serde_json::from_str::<Ab1GeneSet>(&json).unwrap(), set);
         set.toggle(PncA);
         assert_eq!(set, Ab1GeneSet::ALL);
+    }
+
+    #[test]
+    fn lab_numbers_as_written() {
+        let pair = |id: &str, written: &str| Some((id.to_string(), written.to_string()));
+        assert_eq!(
+            lab_number("2023500404 LC1_Mbak14.ab1"),
+            pair("2023500404", "2023500404")
+        );
+        assert_eq!(
+            lab_number("2010_500249_rpoB.ab1"),
+            pair("2010500249", "2010_500249")
+        );
+        assert_eq!(
+            lab_number("176104-08rpob_2008-08-11_42_B06.ab1"),
+            pair("2008176104", "176104")
+        );
+        assert_eq!(lab_number("QC_rpoB.ab1"), None);
     }
 
     #[test]

@@ -32,7 +32,8 @@ name gives at most one gene). The keywords are a summary;
 | 8 | rrl | `rrl…`, `MCLR` / `MCRL`, `clr` |
 | 9 | pncA | `pncA…` |
 | 10 | TBProfiler | a TBProfiler `*.results.json` report (by content, not name) |
-| 11 | standard file details | everything else |
+| 11 | AB1 sample | a sample item of **Show as samples** ([§8](#8-ab1-samples)) |
+| 12 | standard file details | everything else |
 
 Only local files with the `.ab1` extension (any case) get a gene pane. Folders, and remote
 (SFTP) or trashed `.ab1` files, get the standard details. Selecting several files shows the
@@ -151,4 +152,37 @@ In the **View** menu:
 | Show sequence analysis | `show_sequence_analysis` | Opens the Sequence analysis page (above). |
 | Show susceptible samples | `show_susceptible` (per tab, default on) | Off: hides files with a susceptible verdict. A file with a mixed-read warning stays visible, and a poor read never has a verdict. |
 | TB Lab genes → Only show selected genes, and one entry per gene | `only_lab_genes`, `lab_genes` | Shows only folders and the `.ab1` files whose name gives one of the ticked genes; all other files are hidden. Not applied on the desktop. |
-| Show as samples | `show_as_samples` | Groups the `.results.json`, `.results.csv` and `.results.docx` of one TB-Profiler sample into one item ([SSH.md](SSH.md#results)). |
+| Show as samples | `show_as_samples` | Groups the `.results.json`, `.results.csv` and `.results.docx` of one TB-Profiler sample into one item ([SSH.md](SSH.md#results)), and the `.ab1` reads of one lab number into one item ([§8](#8-ab1-samples)). |
+
+## 8. AB1 samples
+
+With **Show as samples** on, a local folder lists one item per lab number (TNR) instead of its
+reads: every `.ab1` file whose name gives a lab number and a known gene
+([FILENAME_PARSING.md](FILENAME_PARSING.md)) is grouped under the item named after the
+normalised 10-digit number. Reads without a lab number or without a known gene stay listed
+as files. The item takes the date and icon of its newest read. Grouping is per folder: reads
+of the same sample in other folders are not included. Remote (SFTP) folders are not grouped.
+
+Selecting a sample loads its reads' records on a worker thread, as a single read's pane does
+([§2](#2-how-a-pane-is-loaded): scan caches, then the preview cache, aligning only on a miss).
+The pane then shows:
+
+- the **identification** of the sample, from the same algorithm and in the same words as the
+  sample summary ([REPORTS.md](REPORTS.md#7-sample-summary)): status and identification with
+  its level, the culture and direct-detection units, flags, next steps and notes. A status
+  other than "identified", or any flag, is shown in red;
+- **one entry per read**, by gene and file name: the file name (red for a poor read or a
+  mixed-read warning), the species (NCBI and GTDB, or one name when both agree) and the
+  verdict with its calls, worded as in the text of new Microsynth files;
+- **Show files**, which searches the folder (and its subfolders) for the lab number as the
+  reads write it, so the reads appear as files. Double-clicking the sample does the same.
+
+The summary covers only the reads in this folder, so it can differ from the sample summary
+report, which uses every read of the scan directory within the report age.
+
+With the TB Lab gene filter on, a sample stays listed while any of its reads has a selected
+gene. Deleting a sample deletes all its reads, as deleting a TB-Profiler sample deletes its
+result files.
+
+The grouping is in [scan/ab1_samples.rs](../src/scan/ab1_samples.rs), the pane in
+`Item::preview_ab1_sample` ([item/sequencing.rs](../src/item/sequencing.rs)).

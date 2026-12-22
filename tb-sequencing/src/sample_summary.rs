@@ -994,32 +994,65 @@ fn col_headers(lang: Lang) -> [String; 5] {
 }
 
 /// The cells of a sample's PDF row in `lang` (the summary's own texts are already in it).
-fn pdf_cells(s: &SampleSummary, lang: Lang) -> [String; 5] {
-    let identification = match (&s.identification, s.level) {
-        (Some(id), Some(level)) => format!("{id} ({})", level.label(lang)),
-        (Some(id), None) => id.clone(),
-        (None, _) => String::new(),
-    };
-    let mut units: Vec<String> = s.cultures.clone();
-    units.extend(s.direct.iter().cloned());
-    if s.reads_without_call > 0 {
-        units.push(fl_in!(
-            lang,
-            "summary-reads-without-call",
-            without = s.reads_without_call,
-            reads = s.reads
-        ));
+/// The texts of a summary in `lang`, as the PDF and the app's sample preview show them.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct SummaryTexts {
+    pub status: String,
+    /// The identification with its level; empty without one.
+    pub identification: String,
+    /// The culture and direct-detection units, then the count of reads without a call.
+    pub units: Vec<String>,
+    /// The flags (marked `(!)`), then the next steps.
+    pub flags: Vec<String>,
+    pub notes: Vec<String>,
+}
+
+impl SampleSummary {
+    /// The texts of this summary in `lang` (build the summary in the same language).
+    pub fn texts(&self, lang: Lang) -> SummaryTexts {
+        let identification = match (&self.identification, self.level) {
+            (Some(id), Some(level)) => format!("{id} ({})", level.label(lang)),
+            (Some(id), None) => id.clone(),
+            (None, _) => String::new(),
+        };
+        let mut units: Vec<String> = self.cultures.clone();
+        units.extend(self.direct.iter().cloned());
+        if self.reads_without_call > 0 {
+            units.push(fl_in!(
+                lang,
+                "summary-reads-without-call",
+                without = self.reads_without_call,
+                reads = self.reads
+            ));
+        }
+        let mut flags: Vec<String> = self.flags.iter().map(|f| format!("(!) {f}")).collect();
+        flags.extend(
+            self.pending
+                .iter()
+                .map(|p| fl_in!(lang, "summary-next-step", step = p.as_str())),
+        );
+        SummaryTexts {
+            status: self.status.label(lang),
+            identification,
+            units,
+            flags,
+            notes: self.notes.clone(),
+        }
     }
-    let mut flags: Vec<String> = s.flags.iter().map(|f| format!("(!) {f}")).collect();
-    flags.extend(
-        s.pending
-            .iter()
-            .map(|p| fl_in!(lang, "summary-next-step", step = p.as_str())),
-    );
-    flags.extend(s.notes.iter().cloned());
+}
+
+fn pdf_cells(s: &SampleSummary, lang: Lang) -> [String; 5] {
+    let SummaryTexts {
+        status,
+        identification,
+        units,
+        mut flags,
+        notes,
+    } = s.texts(lang);
+    flags.extend(notes);
     [
         s.sample_id.clone(),
-        s.status.label(lang),
+        status,
         identification,
         units.join(" / "),
         flags.join(" / "),

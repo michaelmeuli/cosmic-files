@@ -118,6 +118,7 @@ pub fn group_tbprofiler_samples(tab_path: &Path, items: &mut Vec<Item>, sizes: I
             sample_docx_path_opt: files.docx,
             is_susceptible,
             susceptibility_calls: SusceptibilityCalls::default(),
+            ab1_sample: Default::default(),
         };
         items.push(Item {
             name: sample_id.clone(),

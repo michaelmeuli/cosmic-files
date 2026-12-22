@@ -1802,6 +1802,20 @@ pub(crate) fn ab1_record(
     Some(record)
 }
 
+/// The records of `paths` (the reads of one sample), each as [`ab1_record`] gives it: from the
+/// scan or preview caches, aligned only on a miss. Files that can't be read are left out.
+/// Blocking: call from a worker thread.
+pub fn sample_records(
+    paths: &[PathBuf],
+    cache_file: &Path,
+    scan_cache_files: &[PathBuf],
+) -> Vec<SampleSusceptibilityRecord> {
+    paths
+        .iter()
+        .filter_map(|path| ab1_record(path, cache_file, scan_cache_files))
+        .collect()
+}
+
 /// Whether a record passes the report age filter. `0` days means no limit; an unknown
 /// creation time always passes, and so does one after `now` (a file server's clock running
 /// ahead), as in the scan's age filter.

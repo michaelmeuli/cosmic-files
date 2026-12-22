@@ -2272,31 +2272,12 @@ pub fn build_new_files_report_text(records: &[&batch::SampleSusceptibilityRecord
         .iter()
         .filter(|r| r.is_listed())
         .map(|rec| {
-            let warnings = rec.warnings_in(Lang::app());
-            let (susceptible, calls) = pdf_verdict_and_calls(
-                rec.is_susceptible,
-                &warnings,
-                rec.susceptibility_calls.calls_text(Lang::app()),
-            );
-            let mark = if warnings.is_empty() { "" } else { "(!) " };
+            let text = read_result_text(rec, Lang::app());
+            let mark = if text.warned { "(!) " } else { "" };
             let mut block = format!("{mark}{}", rec.file_name);
-            let species = rec
-                .species
-                .as_deref()
-                .map(|s| batch::species_label(s, Lang::app()));
-            let species_gtdb = rec
-                .species_gtdb
-                .as_deref()
-                .map(|s| batch::species_label(s, Lang::app()));
-            if let Some(species) = text_species_line(species.as_deref(), species_gtdb.as_deref()) {
+            for line in [text.species, text.verdict].into_iter().flatten() {
                 block.push('\n');
-                block.push_str(&species);
-            }
-            let verdict = format!("{susceptible}  {calls}");
-            let verdict = verdict.trim();
-            if !verdict.is_empty() {
-                block.push('\n');
-                block.push_str(verdict);
+                block.push_str(&line);
             }
             block
         })
@@ -2309,6 +2290,44 @@ pub fn build_new_files_report_text(records: &[&batch::SampleSusceptibilityRecord
         );
     }
     blocks.join("\n\n")
+}
+
+/// One read's result as [`build_new_files_report_text`] words it ([`read_result_text`]).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ReadResultText {
+    /// The reports mark the read (red in the PDF, `(!)` in the text): a poor read or a
+    /// mixed-read warning.
+    pub warned: bool,
+    /// The species: alone when NCBI and GTDB agree, else per source; `None` without a call.
+    pub species: Option<String>,
+    /// The verdict (`S`/`R`) with the calls and warnings, `None` if all are empty.
+    pub verdict: Option<String>,
+}
+
+/// The result of one read in `lang`, as the phone text of new files ([`build_new_files_report_text`])
+/// and the app's sample preview show it.
+pub fn read_result_text(rec: &batch::SampleSusceptibilityRecord, lang: Lang) -> ReadResultText {
+    let warnings = rec.warnings_in(lang);
+    let (susceptible, calls) = pdf_verdict_and_calls(
+        rec.is_susceptible,
+        &warnings,
+        rec.susceptibility_calls.calls_text(lang),
+    );
+    let species = rec
+        .species
+        .as_deref()
+        .map(|s| batch::species_label(s, lang));
+    let species_gtdb = rec
+        .species_gtdb
+        .as_deref()
+        .map(|s| batch::species_label(s, lang));
+    let verdict = format!("{susceptible}  {calls}");
+    let verdict = verdict.trim();
+    ReadResultText {
+        warned: !warnings.is_empty(),
+        species: text_species_line(species.as_deref(), species_gtdb.as_deref()),
+        verdict: (!verdict.is_empty()).then(|| verdict.to_string()),
+    }
 }
 
 /// The species line of [`build_new_files_report_text`]: the species alone when NCBI and GTDB
