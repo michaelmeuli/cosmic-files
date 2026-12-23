@@ -23,6 +23,7 @@ just lab-id-hits "<file name>"   # the app's hit list for single reads, per sour
 | Laboratory result | the `KEIM` column of the strain-collection export, the only `*.csv` in `TB_LAB_ID_TEST_DIR` |
 | Joined by | `TNR`, the 10-digit lab number, which is also the sample ID of a file name ([FILENAME_PARSING.md](FILENAME_PARSING.md)) |
 | Output | `TB_LAB_ID_TEST_OUT` (default `target/lab-id-test`): `lab_comparison.tsv`, one row per sample, and the SQLite scan cache |
+| Alignment | standard; `TB_IUPAC_ALIGNMENT=1` aligns IUPAC-aware (the app's `iupac_alignment` setting, [SEQUENCING_INTERNALS.md](SEQUENCING_INTERNALS.md#iupac-aware-alignment-optional)) and writes to `target/lab-id-test-iupac` by default, so each mode keeps its own cache. On 2026-12-23 (1,828 samples) it changed 9 samples: 5 closer to the lab (*M. kansasii* ×2, *M. porcinum*, *M. mantenii*, *M. alvei*), 3 discordant through reads with second peaks at 131–297 positions; concordance 96.6 % → 96.5 % |
 
 The test runs the real pipeline, `batch::scan_ab1_directory` (no age filter, so every read
 counts) followed by `sample_summary::summarize_samples`. The disk cache is kept between runs, so
