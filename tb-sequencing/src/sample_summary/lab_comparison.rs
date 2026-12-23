@@ -12,7 +12,10 @@
 //! - `TB_LAB_ID_TEST_DIR`: folder with the CSV (the only `*.csv` in it) and `sequences/`
 //!   (default `D:\cosmic-myc\id-test`);
 //! - `TB_LAB_ID_TEST_OUT`: folder for the disk cache and `lab_comparison.tsv` (default
-//!   `target/lab-id-test`). Later runs reuse the cache.
+//!   `target/lab-id-test`, `target/lab-id-test-iupac` with `TB_IUPAC_ALIGNMENT`). Later runs
+//!   reuse the cache.
+//! - `TB_IUPAC_ALIGNMENT=1`: align IUPAC-aware ([`crate::set_iupac_alignment`], the app's
+//!   setting), to compare both modes' TSVs.
 
 use std::collections::{BTreeMap, HashMap};
 use std::path::{Path, PathBuf};
@@ -229,11 +232,23 @@ fn lab_identification_matches_keim() {
     let [csv_path] = &csvs[..] else {
         panic!("expected one *.csv in {}, found {csvs:?}", data.display());
     };
+    let iupac = std::env::var("TB_IUPAC_ALIGNMENT").is_ok_and(|v| !v.is_empty() && v != "0");
+    // Each mode keeps its own cache: the disk cache holds one row per file.
+    let default_out = if iupac {
+        "../target/lab-id-test-iupac"
+    } else {
+        "../target/lab-id-test"
+    };
     let out = std::env::var_os("TB_LAB_ID_TEST_OUT").map_or_else(
-        || Path::new(env!("CARGO_MANIFEST_DIR")).join("../target/lab-id-test"),
+        || Path::new(env!("CARGO_MANIFEST_DIR")).join(default_out),
         PathBuf::from,
     );
     std::fs::create_dir_all(&out).expect("output folder");
+    crate::set_iupac_alignment(iupac);
+    println!(
+        "alignment: {}",
+        if iupac { "IUPAC-aware" } else { "standard" }
+    );
 
     let lab = read_lab_csv(csv_path);
     let started = std::time::Instant::now();
