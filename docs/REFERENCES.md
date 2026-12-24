@@ -48,8 +48,13 @@ the calls need, `truncate_per_source`) and turned into its own species call.
   *M. ostraviense*, *M. innocens* and *M. attenuatum*, neither the NCBI type-material queries nor
   ntm-db has references. Their full-length hsp65, rrl and rrs (and those of *M. kansasii* and
   *M. gastri*) are type-strain genome regions fetched through `sequences.toml` `[[append]]`
-  entries. For every other gene the GTDB amplicons are their only references, so reads from a
-  primer pair without an amplicon file can't be identified as these species.
+  entries, and so, since 2026-12-24, is the rpoB of the five. For every other gene the GTDB
+  amplicons are their only references, which the sample summary does not identify from.
+- **Species the laboratory names** but the NCBI queries missed have their own `sequences.toml`
+  block ("Species the laboratory names that the NCBI pools lacked"): the rpoB or hsp65 of 13
+  species from their type-strain genomes, *M. wolinskyi* and *M. goodii* rpoB, and the 16S, hsp65
+  and rpoB records of *M. jacuzzii*. Added one by one from the lab-comparison set, since the
+  sample summary identifies from NCBI alone.
 - **The two calls can differ**, because the reference sets and species boundaries differ. Both
   are shown; the module does not choose between them. Records store them as `species` /
   `identity` (NCBI) and `species_gtdb` / `identity_gtdb`.
@@ -315,7 +320,8 @@ For every other target, and each source on its own, only hits whose alignment co
 bases count (`MIN_SPECIES_SPAN`, `species_hits`): identity is matches / reference span, so a short
 partial alignment can reach 100 % and would otherwise outrank the full-length matches. A 5′-part
 16S read (Mbak14, 32.43304) needs 400 (`MIN_SPECIES_SPAN_16S`, `min_species_span`), a floor just
-below its routine read length. For
+below its routine read length, and a culture read (`LC…`) 600 (`MIN_SPECIES_SPAN_16S_CULTURE`,
+`min_species_span_for`). For
 16S, 16S 3′ end, rrs Mtb, rrl, rrl Mtb, pncA and erm(41), whose pools are full length, a hit
 must also cover at least 80 % of the longest reference span among the hits ≥ 96 %
 (`MIN_SPECIES_SPAN_SHARE`, `covering_hits`); not for hsp65 and rpoB, where many species have

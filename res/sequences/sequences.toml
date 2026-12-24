@@ -281,7 +281,7 @@ locus_tag = "Rv0440"
 output    = "hsp65/hsp65_h37rv.fasta"
 
 
-# --- M. kansasii complex: full-length hsp65, rrl, rrs ---
+# --- M. kansasii complex: full-length hsp65, rrl, rrs (and rpoB) ---
 #
 # Neither the NCBI type-material fetches nor ntm-db have full-length genes for these seven
 # species. From 7be1103 (2026-07-19) to 3683c5f (2026-11-18) they were cut from the type-strain
@@ -290,6 +290,9 @@ output    = "hsp65/hsp65_h37rv.fasta"
 # docs/PAPERS.md); that folder was dropped once the GTDB amplicons covered species ID. These
 # entries fetch the same regions (coordinates and strand of that GFF extraction) so the NCBI
 # source keeps a full-length reference next to the amplicons. strand 2 = reverse complement.
+# The rpoB CDS of persicum, pseudokansasii, ostraviense, innocens and attenuatum (the RefSeq
+# annotation of the same assemblies, the GTDB representatives) was added on 2026-12-24: the
+# sample summary identifies from the NCBI source alone, and their rpoB was in GTDB only.
 
 # M. kansasii ATCC 12478
 [[append]]
@@ -350,6 +353,12 @@ seq_start = 26672
 seq_stop  = 28200
 strand    = 1
 fasta     = "myco_rrs.fasta"
+[[append]]
+accession = "NZ_MVIF01000001.1"
+seq_start = 215356
+seq_stop  = 218892
+strand    = 2
+fasta     = "myco_rpob.fasta"   # rpoB CDS, locus_tag BST40_RS00985
 
 # M. pseudokansasii
 [[append]]
@@ -370,6 +379,12 @@ seq_start = 4472334
 seq_stop  = 4473862
 strand    = 2
 fasta     = "myco_rrs.fasta"
+[[append]]
+accession = "NZ_UPHU01000001.1"
+seq_start = 1007077
+seq_stop  = 1010613
+strand    = 1
+fasta     = "myco_rpob.fasta"   # rpoB CDS, locus_tag EET10_RS04675
 
 # M. ostraviense
 [[append]]
@@ -390,6 +405,12 @@ seq_start = 4567245
 seq_stop  = 4568775
 strand    = 1
 fasta     = "myco_rrs.fasta"
+[[append]]
+accession = "NZ_NKRE01000001.1"
+seq_start = 2035400
+seq_stop  = 2038936
+strand    = 2
+fasta     = "myco_rpob.fasta"   # rpoB CDS, locus_tag CDN38_RS09235
 
 # M. innocens
 [[append]]
@@ -410,6 +431,12 @@ seq_start = 41603
 seq_stop  = 43133
 strand    = 2
 fasta     = "myco_rrs.fasta"
+[[append]]
+accession = "NZ_UPHQ01000033.1"
+seq_start = 42588
+seq_stop  = 46109
+strand    = 1
+fasta     = "myco_rpob.fasta"   # rpoB CDS, locus_tag EET03_RS03880
 
 # M. attenuatum
 [[append]]
@@ -430,3 +457,169 @@ seq_start = 14390
 seq_stop  = 15918
 strand    = 2
 fasta     = "myco_rrs.fasta"
+[[append]]
+accession = "NZ_UPHT01000030.1"
+seq_start = 41974
+seq_stop  = 45498
+strand    = 1
+fasta     = "myco_rpob.fasta"   # rpoB CDS, locus_tag EET13_RS04735
+
+
+# --- Species the laboratory names that the NCBI pools lacked (added 2026-12-24) ---
+#
+# The sample summary identifies from the NCBI source alone (GTDB only checks it), so a species
+# the laboratory reports needs an NCBI reference of the gene its reads are sequenced for. These
+# had none: the lab-comparison set (docs/LAB_COMPARISON.md) names each, with the number of
+# samples given. Full-length CDS from the type-strain genome (RefSeq annotation, locus tag
+# given), or the type strain's complete-cds record; M. jacuzzii has no genome, so it gets the
+# records of its description. hsp65 = groL/groEL2, the paralog holding the TB11/TB12 site.
+
+# M. marinum rpoB (23 samples): GCF_003391395.1, type strain, locus_tag CCUG20998_RS04725
+[[append]]
+accession = "NZ_CP024190.1"
+seq_start = 1139543
+seq_stop  = 1143055
+strand    = 1
+fasta     = "myco_rpob.fasta"
+
+# M. paragordonae rpoB (15 samples): GCF_003614435.1, type strain, locus_tag C0J29_RS05445
+[[append]]
+accession = "NZ_CP025546.1"
+seq_start = 1169124
+seq_stop  = 1172609
+strand    = 1
+fasta     = "myco_rpob.fasta"
+
+# M. basiliense hsp65 (7 samples): GCF_900292015.1, type strain, locus_tag MB901379_RS03130
+[[append]]
+accession = "NZ_LR130759.1"
+seq_start = 732793
+seq_stop  = 734418
+strand    = 1
+fasta     = "myco_hsp65.fasta"
+
+# M. basiliense rpoB (7 samples): GCF_900292015.1, type strain, locus_tag MB901379_RS04140
+[[append]]
+accession = "NZ_LR130759.1"
+seq_start = 948828
+seq_stop  = 952355
+strand    = 1
+fasta     = "myco_rpob.fasta"
+
+# M. setense hsp65 (3 samples): GCF_000805385.1, type strain, locus_tag QQ25_RS04835
+[[append]]
+accession = "NZ_JTJW01000003.1"
+seq_start = 717265
+seq_stop  = 718890
+strand    = 1
+fasta     = "myco_hsp65.fasta"
+
+# M. vulneris hsp65 (2 samples): GCF_002104765.1, type strain, locus_tag B8W69_RS01185
+[[append]]
+accession = "NZ_NCXM01000001.1"
+seq_start = 250928
+seq_stop  = 252553
+strand    = 2
+fasta     = "myco_hsp65.fasta"
+
+# M. thermoresistibile rpoB (2 samples): GCF_900187065.1, type strain, locus_tag CKW28_RS04345
+[[append]]
+accession = "NZ_LT906483.1"
+seq_start = 953919
+seq_stop  = 957425
+strand    = 1
+fasta     = "myco_rpob.fasta"
+
+# M. hassiacum rpoB (2 samples): GCF_900603025.1, DSM 44199; not flagged as type material, the GTDB representative, locus_tag MHAS_RS00905
+[[append]]
+accession = "NZ_LR026975.1"
+seq_start = 210881
+seq_stop  = 214384
+strand    = 1
+fasta     = "myco_rpob.fasta"
+
+# M. syngnathidarum hsp65 (1 sample): GCF_001942625.1, type strain, locus_tag BKG60_RS19990
+[[append]]
+accession = "NZ_MLCL01000074.1"
+seq_start = 55021
+seq_stop  = 56643
+strand    = 1
+fasta     = "myco_hsp65.fasta"
+
+# M. syngnathidarum rpoB (1 sample): GCF_001942625.1, type strain, locus_tag BKG60_RS27470
+[[append]]
+accession = "NZ_MLCL01000089.1"
+seq_start = 314895
+seq_stop  = 318389
+strand    = 2
+fasta     = "myco_rpob.fasta"
+
+# M. bohemicum rpoB (1 sample): GCF_001053185.1, type strain, locus_tag BN971_RS15740
+[[append]]
+accession = "NZ_CSTD01000003.1"
+seq_start = 268369
+seq_stop  = 271929
+strand    = 1
+fasta     = "myco_rpob.fasta"
+
+# M. pyrenivorans rpoB (1 sample): GCF_025821625.1, type strain, locus_tag H7I57_RS14775
+[[append]]
+accession = "NZ_JACKSH010000119.1"
+seq_start = 25370
+seq_stop  = 28894
+strand    = 2
+fasta     = "myco_rpob.fasta"
+
+# M. heraklionense hsp65 (1 sample): GCF_019645815.1, type strain, locus_tag K3U94_RS02495
+[[append]]
+accession = "NZ_CP080997.1"
+seq_start = 527366
+seq_stop  = 528991
+strand    = 1
+fasta     = "myco_hsp65.fasta"
+
+# M. monacense rpoB (1 sample): GCF_010731575.1, type strain, locus_tag G6N49_RS18270
+[[append]]
+accession = "NZ_AP022617.1"
+seq_start = 3796597
+seq_stop  = 3800115
+strand    = 2
+fasta     = "myco_rpob.fasta"
+
+# M. genavense hsp65 (1 sample): GCF_000526915.1, type strain, locus_tag T428_RS0114145
+[[append]]
+accession = "NZ_JAGZ01000005.1"
+seq_start = 316619
+seq_stop  = 318244
+strand    = 1
+fasta     = "myco_hsp65.fasta"
+
+# M. genavense rpoB (1 sample): GCF_000526915.1, type strain, locus_tag T428_RS0123285
+[[append]]
+accession = "NZ_JAGZ01000017.1"
+seq_start = 15494
+seq_stop  = 18979
+strand    = 1
+fasta     = "myco_rpob.fasta"
+
+# M. wolinskyi rpoB (2 samples): type strain ATCC 700010, complete cds
+[[append]]
+accession = "AY262743.2"
+fasta     = "myco_rpob.fasta"
+
+# M. goodii rpoB (2 samples): type strain ATCC 700504, complete cds
+[[append]]
+accession = "AY262736.1"
+fasta     = "myco_rpob.fasta"
+
+# M. jacuzzii (2 samples, 2023336023 and 2023500181): no genome at NCBI; the 16S, hsp65 and
+# rpoB records of the species description
+[[append]]
+accession = "DQ137412.1"
+fasta     = "myco_rrs.fasta"
+[[append]]
+accession = "DQ137415.1"
+fasta     = "myco_hsp65.fasta"
+[[append]]
+accession = "DQ137416.1"
+fasta     = "myco_rpob.fasta"

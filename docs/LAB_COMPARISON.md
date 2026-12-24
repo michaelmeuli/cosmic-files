@@ -456,7 +456,10 @@ The last group is not a disagreement about a sequence but about what an assay is
   (`MIN_SPECIES_SPAN_16S`) instead of the 100 every other gene uses; shorter reads report
   `no alignment >= 400 bp`. Of the 2,323 16S reads in this comparison only nine fall below the floor,
   where a 500 bp floor would have silenced a sixth of them — 400 is set just under the routine Mbak14
-  read, not at the middle of the distribution.
+  read, not at the middle of the distribution. That sixth were the direct-detection reads (`MTB…`,
+  566 bp IMM F/IMM R2 product, 450–500 bases aligned). Since `ANALYSIS_VERSION` 82 a culture read
+  (`LC…`) needs 600 (`MIN_SPECIES_SPAN_16S_CULTURE`; 48 of 2,022 culture reads fall below), and the
+  5′-part 16S alignments are end-trimmed more strictly (`TrimRule::STRICT_16S`).
 
 Both are scope decisions, and neither can be read off a sequence: an assay's purpose and its routine
 read length come from the handbook. The 16S 3′-end assay (Bact-1098s/1525a, 32.43506) was examined in

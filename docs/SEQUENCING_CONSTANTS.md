@@ -31,6 +31,7 @@ line for the new version to the history in the constant's doc comment. More chec
 | *(literal)* gap open / extend | −5 / −1 | `align_to_ref` | Gap penalties of the semiglobal alignment. |
 | `ALIGN_TRIM_WINDOW` | 15 columns | [lib.rs](../tb-sequencing/src/lib.rs) | Sliding window of `trim_alignment_ends`. |
 | `ALIGN_TRIM_MIN_IDENTITY` | 70 | [lib.rs](../tb-sequencing/src/lib.rs) | Minimum match rate of a window at an alignment end. With 15 columns the threshold rounds to 11 matches. Deliberately looser than `MIN_SEQ_ID_IDENTITY`. |
+| `TrimRule::STRICT_16S` | 20 columns, 90 %, ends on 5 matches | [lib.rs](../tb-sequencing/src/lib.rs) | End trimming of the 5′-part 16S alignments (`rrs.rs`): at most 2 mismatches in the boundary window, and each end on 5 full matches in a row. |
 
 ## 3. Identity thresholds and hit limits
 
@@ -182,6 +183,7 @@ without a named constant.
 | `M_AVIUM` | `Mycobacterium avium` | [lib.rs](../tb-sequencing/src/lib.rs) | NCBI taxid 1764 (*M. avium* and its subspecies, also under their former species names *hominissuis*, *paratuberculosis*, *silvaticum*, which `ncbi_species` maps by the `ncbi_name` column of `species_groups.tsv`): when every tied top hit is one of them, the species call is "Mycobacterium avium" (all genes but the 16S 3′ end; for rpoB only when several hits tie, see `mac_rpob_call` in [batch.rs](../tb-sequencing/src/batch.rs)). |
 | `MIN_SPECIES_SPAN` | 100 | [batch.rs](../tb-sequencing/src/batch.rs) | Reference bases (`SeqIdHit::ref_span`) a hit's alignment must cover to count for a species call and the record's identity, for every gene but the 5′-part 16S; without such a hit the call reads `no_species_span` ("no alignment >= 100 bp"). |
 | `MIN_SPECIES_SPAN_16S` | 400 | [batch.rs](../tb-sequencing/src/batch.rs) | The same for a 5′-part 16S read (`min_species_span`), whose routine assay (Mbak14, 32.43304) reads out well past it: a shorter read names no species ("no alignment >= 400 bp"). |
+| `MIN_SPECIES_SPAN_16S_CULTURE` | 600 | [batch.rs](../tb-sequencing/src/batch.rs) | The same for a 16S culture read (`LC…`, `min_species_span_for`); direct-detection and untagged reads keep 400. |
 | `NO_SPECIES_ASSAY` | `not used for identification` | [batch.rs](../tb-sequencing/src/batch.rs) | Species call of a read whose assay doesn't identify (`identifying_assay`): the *M. tuberculosis* complex rrs read (#289/#261, 32.43613, amikacin/capreomycin), whose 212 bp product the complex shares with other groups. |
 | `MIN_SPECIES_SPAN_SHARE` | 0.80 | [batch.rs](../tb-sequencing/src/batch.rs) | Share of the longest reference span (among hits ≥ 96 %) a hit needs to count for a 16S, 16S 3′-end, rrs Mtb, rrl, rrl Mtb, pncA or erm(41) species call and identity (`covering_hits`). Not hsp65 and rpoB. |
 

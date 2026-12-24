@@ -185,6 +185,13 @@ Removes junk from the ends of the read that quality trimming missed:
 3. Recomputes `ref_start` and identity. It never returns an alignment with lower identity than
    its input.
 
+`trim_alignment_ends_with(ga, rule)` takes the window, the match rate and the end rule from a
+`TrimRule`; `trim_alignment_ends` is `TrimRule::STANDARD` (15 columns, 70 %). The 5′-part 16S
+(`rrs.rs`) uses `TrimRule::STRICT_16S`: 20 columns with at most 2 mismatches (90 %), and each
+end must then sit on 5 full matches in a row (`end_run`), so the scattered basecall errors of a read's
+last bases no longer cost identity (2023500377: 5 of its 6 mismatches in the last 6 bases).
+The alignment PDFs keep the standard rule.
+
 ### `base_at_ref_pos`
 
 Maps a reference coordinate to the read base aligned there. All catalogue calls use it.

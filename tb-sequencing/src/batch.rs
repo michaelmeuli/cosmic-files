@@ -21,6 +21,7 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 use walkdir::WalkDir;
 
 pub use super::ab1_filename::{Ab1Gene, RpoBRegion, parse_ab1_filename};
+use super::ab1_filename::{Ab1Origin, ab1_origin};
 use super::{
     Ab1Channels, DESC_M_INTRACELLULARE, DESC_MASSILIENSE, DESC_SUBSP_CHIMAERA,
     DESC_SUBSP_INTRACELLULARE, MAX_HITS_PER_SOURCE, MIN_RRS3END_SPECIES_IDENTITY,
@@ -547,10 +548,12 @@ impl std::fmt::Display for PoorRead {
 /// 81: no *M. tuberculosis* complex resistance assay identifies
 ///     ([`Ab1Gene::is_mtbc_resistance_assay`]: rpoB RRDR, 5' and Xpert, rrs Mtb, 23S Mtb, pncA);
 ///     instead their reads warn when they don't look like the complex ([`NotMtbc`]).
+/// 82: 5'-part 16S alignments are end-trimmed by [`crate::TrimRule::STRICT_16S`], and a 16S
+///     culture read needs an alignment of [`MIN_SPECIES_SPAN_16S_CULTURE`] bases.
 ///
 /// Changes to the embedded reference data (FASTAs, ntm-db `variants.csv`, the WHO catalogue)
 /// don't need a bump: [`REF_FINGERPRINT`] covers them. Bump for changes to the calls' code.
-pub(crate) const ANALYSIS_VERSION: u32 = 81;
+pub(crate) const ANALYSIS_VERSION: u32 = 82;
 
 /// Hash of the reference data the analysis embeds, computed by `build.rs`
 /// (`reference_fingerprint`). Part of the disk-cache key next to [`ANALYSIS_VERSION`], so a
@@ -640,6 +643,15 @@ pub(crate) const MIN_SPECIES_SPAN: usize = 100;
 /// a shorter 16S read names no species rather than the wrong one.
 pub(crate) const MIN_SPECIES_SPAN_16S: usize = 400;
 
+/// Fewest reference bases a 16S hit of a **culture** read (`LC…`, [`Ab1Origin::Culture`]) must
+/// cover ([`min_species_span_for`]). Culture reads of the 1026 bp Mbak283f/Mbak264r product run
+/// far past this: of the 2,022 culture 16S reads of the laboratory comparison only 48 had a
+/// best NCBI alignment under 600 bp (33 under 500). A call resting on less leaves out much of
+/// the read that separates species, so such a read names none. Direct-detection reads (`MTB…`)
+/// are of the 566 bp IMM F/IMM R2 product, almost all 450-500 bp aligned, and keep
+/// [`MIN_SPECIES_SPAN_16S`], as do untagged reads, whose product is unknown.
+pub(crate) const MIN_SPECIES_SPAN_16S_CULTURE: usize = 600;
+
 /// Fewest reference bases a hit of a `gene` read must span to count for its species call:
 /// [`MIN_SPECIES_SPAN_16S`] for the 5'-part 16S, [`MIN_SPECIES_SPAN`] for every other gene.
 /// The 16S 3'-end and Mtb rrs assays read out much shorter products and are judged by their own
@@ -649,6 +661,20 @@ pub(crate) fn min_species_span(gene: Option<Ab1Gene>) -> usize {
         Some(Ab1Gene::Rrs16S) => MIN_SPECIES_SPAN_16S,
         _ => MIN_SPECIES_SPAN,
     }
+}
+
+/// [`min_species_span`] for a read of `origin`: [`MIN_SPECIES_SPAN_16S_CULTURE`] for a 16S
+/// culture read.
+pub fn min_species_span_for(gene: Option<Ab1Gene>, origin: Ab1Origin) -> usize {
+    match (gene, origin) {
+        (Some(Ab1Gene::Rrs16S), Ab1Origin::Culture) => MIN_SPECIES_SPAN_16S_CULTURE,
+        _ => min_species_span(gene),
+    }
+}
+
+/// [`min_species_span_for`] the read named `file_name` ([`ab1_origin`]).
+pub fn min_species_span_of(gene: Option<Ab1Gene>, file_name: &str) -> usize {
+    min_species_span_for(gene, ab1_origin(file_name).0)
 }
 
 /// Start of the species call of a source with hits, none of them spanning
@@ -692,7 +718,15 @@ pub fn species_label(species: &str, lang: Lang) -> String {
 /// For the other genes (rpoB, hsp65), [`prefer_long_reference`] puts a clearly longer reference
 /// of practically the same identity first.
 pub(crate) fn species_hits<'a>(gene: Option<Ab1Gene>, hits: &[&'a SeqIdHit]) -> Vec<&'a SeqIdHit> {
-    let minimum = min_species_span(gene);
+    species_hits_spanning(gene, min_species_span(gene), hits)
+}
+
+/// [`species_hits`] with `minimum` reference bases in place of [`min_species_span`].
+pub(crate) fn species_hits_spanning<'a>(
+    gene: Option<Ab1Gene>,
+    minimum: usize,
+    hits: &[&'a SeqIdHit],
+) -> Vec<&'a SeqIdHit> {
     let long: Vec<&SeqIdHit> = hits
         .iter()
         .copied()
@@ -838,8 +872,8 @@ pub fn not_mtbc(gene: Option<Ab1Gene>, hits: &[SeqIdHit]) -> Option<NotMtbc> {
 /// Identity of the hit a source's species call is named from: the best one of
 /// [`species_hits`], else (the call is [`no_species_span`]) the best one, so the record
 /// stays listed with the identity the preview shows.
-fn species_identity(gene: Option<Ab1Gene>, hits: &[&SeqIdHit]) -> Option<f32> {
-    species_hits(gene, hits)
+fn species_identity(gene: Option<Ab1Gene>, minimum: usize, hits: &[&SeqIdHit]) -> Option<f32> {
+    species_hits_spanning(gene, minimum, hits)
         .first()
         .or(hits.first())
         .map(|hit| hit.identity)
@@ -851,15 +885,35 @@ fn species_identity(gene: Option<Ab1Gene>, hits: &[&SeqIdHit]) -> Option<f32> {
 /// [`no_species_span`] if none spans [`min_species_span`], [`NO_SPECIES_MATCH`] if the best
 /// one that counts is below [`MIN_SEQ_ID_IDENTITY`].
 pub fn species_call(gene: Option<Ab1Gene>, hits: &[&SeqIdHit]) -> Option<String> {
+    species_call_spanning(gene, min_species_span(gene), hits)
+}
+
+/// [`species_call`] of the read named `file_name`, with its minimum span
+/// ([`min_species_span_of`]: longer for 16S culture reads). The record, the preview and the
+/// reports call this one.
+pub fn species_call_of(
+    gene: Option<Ab1Gene>,
+    file_name: &str,
+    hits: &[&SeqIdHit],
+) -> Option<String> {
+    species_call_spanning(gene, min_species_span_of(gene, file_name), hits)
+}
+
+/// [`species_call`] with `minimum` reference bases in place of [`min_species_span`].
+pub(crate) fn species_call_spanning(
+    gene: Option<Ab1Gene>,
+    minimum: usize,
+    hits: &[&SeqIdHit],
+) -> Option<String> {
     if hits.is_empty() {
         return None;
     }
     if !identifying_assay(gene) {
         return Some(NO_SPECIES_ASSAY.to_string());
     }
-    let hits = &species_hits(gene, hits)[..];
+    let hits = &species_hits_spanning(gene, minimum, hits)[..];
     let Some(first) = hits.first() else {
-        return Some(no_species_span(min_species_span(gene)));
+        return Some(no_species_span(minimum));
     };
     if first.identity < MIN_SEQ_ID_IDENTITY {
         return Some(NO_SPECIES_MATCH.to_string());
@@ -1742,9 +1796,10 @@ pub(crate) fn record_from_hits(
 ) -> SampleSusceptibilityRecord {
     // Like these species calls, the check needs every hit, so both come before the cut below.
     let not_mtbc = not_mtbc(gene, &all_hits);
+    let minimum = min_species_span_of(gene, &file_name);
     let uncut_species = named_from_all_hits(gene).then(|| {
         [RefSource::Ncbi, RefSource::Gtdb]
-            .map(|source| species_call(gene, &hits_from(&all_hits, source)))
+            .map(|source| species_call_spanning(gene, minimum, &hits_from(&all_hits, source)))
     });
     // Each identify_sequence_* function returns hits already sorted descending by identity;
     // keep only the top MAX_HITS_PER_SOURCE per reference source (plus the hits the calls
@@ -1758,12 +1813,12 @@ pub(crate) fn record_from_hits(
     let gtdb_hits = gtdb_hits_for(gene, &all_hits);
     let [species, species_gtdb] = uncut_species.unwrap_or_else(|| {
         [
-            species_call(gene, &ncbi_hits),
-            species_call(gene, &gtdb_hits),
+            species_call_spanning(gene, minimum, &ncbi_hits),
+            species_call_spanning(gene, minimum, &gtdb_hits),
         ]
     });
-    let identity = species_identity(gene, &ncbi_hits);
-    let identity_gtdb = species_identity(gene, &gtdb_hits);
+    let identity = species_identity(gene, minimum, &ncbi_hits);
+    let identity_gtdb = species_identity(gene, minimum, &gtdb_hits);
 
     let mut seq_id_hits = all_hits;
     retain_cacheable(&mut seq_id_hits, gene);
@@ -2707,8 +2762,14 @@ mod tests {
                 Some(no_species_span(minimum)),
                 "{gene:?}"
             );
-            assert_eq!(species_identity(Some(gene), &[&short, &long]), Some(99.0));
-            assert_eq!(species_identity(Some(gene), &[&short]), Some(100.0));
+            assert_eq!(
+                species_identity(Some(gene), min_species_span(Some(gene)), &[&short, &long]),
+                Some(99.0)
+            );
+            assert_eq!(
+                species_identity(Some(gene), min_species_span(Some(gene)), &[&short]),
+                Some(100.0)
+            );
         }
         // The 5'-part 16S assay is read out far past the generic minimum.
         assert_eq!(min_species_span(Some(Ab1Gene::Rrs16S)), 400);
@@ -2742,7 +2803,11 @@ mod tests {
                 "{gene:?}: {call:?}"
             );
             assert_eq!(
-                species_identity(Some(gene), &[&partial, &full, &distant]),
+                species_identity(
+                    Some(gene),
+                    min_species_span(Some(gene)),
+                    &[&partial, &full, &distant]
+                ),
                 Some(99.0),
                 "{gene:?}"
             );
@@ -2765,7 +2830,7 @@ mod tests {
                 "{gene:?}: {call:?}"
             );
             assert_eq!(
-                species_identity(Some(gene), &[&partial, &full]),
+                species_identity(Some(gene), min_species_span(Some(gene)), &[&partial, &full]),
                 Some(100.0)
             );
         }
@@ -2970,6 +3035,37 @@ mod tests {
     /// Every resistance assay of the *M. tuberculosis* complex (handbook 32.43600) is run once the
     /// complex is known by other means, so none of them identifies; the identification assays
     /// and the NTM resistance assays do.
+    #[test]
+    fn culture_16s_reads_need_the_longer_alignment() {
+        let gene = Some(Ab1Gene::Rrs16S);
+        assert_eq!(min_species_span_of(gene, "2023500377LC-8_Mbak14.ab1"), 600);
+        assert_eq!(min_species_span_of(gene, "2024500123 LC2_Mbak14.ab1"), 600);
+        assert_eq!(
+            min_species_span_of(gene, "2024500123 MTB A5_Mbak14.ab1"),
+            400
+        );
+        assert_eq!(min_species_span_of(gene, "2024500123_Mbak14.ab1"), 400);
+        assert_eq!(
+            min_species_span_of(Some(Ab1Gene::Hsp65), "2024500123 LC2_hsp65_TB-11.ab1"),
+            MIN_SPECIES_SPAN
+        );
+        let spanned = |span: usize| SeqIdHit {
+            aligned_ref: vec![b'A'; span],
+            ..hit("Mycobacterium kansasii", 99.5)
+        };
+        let short = spanned(550);
+        for (name, call) in [
+            ("2024500123 LC2_Mbak14.ab1", "no alignment >= 600 bp"),
+            ("2024500123 MTB_Mbak14.ab1", "M. kansasii complex"),
+        ] {
+            assert_eq!(
+                species_call_of(gene, name, &[&short]).as_deref(),
+                Some(call),
+                "{name}"
+            );
+        }
+    }
+
     #[test]
     fn mtbc_resistance_assays_name_no_species() {
         use crate::ab1_filename::RpoBRegion;

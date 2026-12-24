@@ -142,6 +142,39 @@ const ALIGN_TRIM_WINDOW: usize = 15;
 /// only shave off genuinely bad ends, not chase the reportability bar.
 const ALIGN_TRIM_MIN_IDENTITY: f32 = 70.0;
 
+/// How [`trim_alignment_ends_with`] cuts an alignment's ends.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct TrimRule {
+    /// Sliding-window size in aligned columns.
+    pub window: usize,
+    /// Minimum match rate (%) of the window that sets each boundary.
+    pub min_identity: f32,
+    /// Then move each edge inward until it sits on this many full matches in a row (0: off),
+    /// so a tail of scattered errors can't keep one of them behind a lone match.
+    pub end_run: usize,
+}
+
+impl TrimRule {
+    /// The rule of every gene: only genuinely bad ends go ([`ALIGN_TRIM_WINDOW`] columns at
+    /// [`ALIGN_TRIM_MIN_IDENTITY`] %).
+    pub const STANDARD: Self = Self {
+        window: ALIGN_TRIM_WINDOW,
+        min_identity: ALIGN_TRIM_MIN_IDENTITY,
+        end_run: 0,
+    };
+    /// The 5'-part 16S (Mbak14 reads): the read's last bases are its noisiest, and a culture
+    /// read of 500 bases and more can lose them without losing the species. Each end must sit
+    /// in 20 columns with at most 2 mismatches and on 5 matches in a row, so a tail of
+    /// scattered basecall errors no longer costs identity (2023500377: 5 of 6 mismatches in the
+    /// last 6 bases, kept by [`Self::STANDARD`]). A true difference within a read's last 5
+    /// aligned bases is lost with them.
+    pub const STRICT_16S: Self = Self {
+        window: 20,
+        min_identity: 90.0,
+        end_run: 5,
+    };
+}
+
 /// Minimum length of an NCBI rpoB reference for the NTM region (2573f/3337r); shorter partial
 /// sequences can't separate species. Not applied to the Mtb regions, whose amplicons are shorter
 /// by design.
@@ -1092,9 +1125,21 @@ pub(crate) fn truncate_per_source(hits: &mut Vec<SeqIdHit>, n: usize, gene: Opti
     .flatten()
     .map(std::ptr::from_ref)
     .collect();
-    for source in RefSource::ALL {
+    // A 16S read's call depends on its origin (`batch::min_species_span_for`): keep what
+    // either minimum needs, so the record and the preview agree whatever the read is.
+    let minimums: &[usize] = match gene {
+        Some(Ab1Gene::Rrs16S) => &[
+            batch::MIN_SPECIES_SPAN_16S,
+            batch::MIN_SPECIES_SPAN_16S_CULTURE,
+        ],
+        _ => &[batch::min_species_span(gene)],
+    };
+    for (source, &minimum) in RefSource::ALL
+        .into_iter()
+        .flat_map(|source| minimums.iter().map(move |m| (source, m)))
+    {
         let of_source = hits_from(hits, source);
-        let for_species = batch::species_hits(gene, &of_source);
+        let for_species = batch::species_hits_spanning(gene, minimum, &of_source);
         needed.extend(for_species.first().copied().map(std::ptr::from_ref));
         // The coverage rule measures against this hit; without it a reloaded record would
         // measure against a shorter one and could let a partial hit back in.
@@ -1531,6 +1576,12 @@ pub(crate) fn align_scored(query: &[u8], reference: &[u8], scoring: Scoring) -> 
 /// lower identity than `ga`'s original identity; falls back to returning `ga` unchanged
 /// whenever trimming would not help.
 fn trim_alignment_ends(ga: GappedAlignment) -> GappedAlignment {
+    trim_alignment_ends_with(ga, TrimRule::STANDARD)
+}
+
+/// [`trim_alignment_ends`] with the window, match rate and end rule of `rule`.
+pub(crate) fn trim_alignment_ends_with(ga: GappedAlignment, rule: TrimRule) -> GappedAlignment {
+    let window = rule.window.max(1);
     let n = ga.gapped_query.len();
     if n == 0 {
         return ga;
@@ -1554,7 +1605,7 @@ fn trim_alignment_ends(ga: GappedAlignment) -> GappedAlignment {
     }
     let window_n = hi - lo;
 
-    let (mut start, mut end) = if window_n < ALIGN_TRIM_WINDOW {
+    let (mut start, mut end) = if window_n < window {
         let start = (lo..hi).find(|&i| is_match(i));
         let end = (lo..hi).rev().find(|&i| is_match(i)).map(|i| i + 1);
         match (start, end) {
@@ -1562,16 +1613,15 @@ fn trim_alignment_ends(ga: GappedAlignment) -> GappedAlignment {
             _ => (lo, hi),
         }
     } else {
-        let threshold = (ALIGN_TRIM_MIN_IDENTITY / 100.0 * ALIGN_TRIM_WINDOW as f32).round();
+        let threshold = (rule.min_identity / 100.0 * window as f32).round();
 
         // Exact matches count 1 each, so without IUPAC codes this is the plain match count.
-        let window_matches =
-            |from: usize| -> f32 { (from..from + ALIGN_TRIM_WINDOW).map(match_weight).sum() };
+        let window_matches = |from: usize| -> f32 { (from..from + window).map(match_weight).sum() };
 
-        let start = (lo..=(hi - ALIGN_TRIM_WINDOW)).find(|&i| window_matches(i) >= threshold);
-        let end = (lo + ALIGN_TRIM_WINDOW..=hi)
+        let start = (lo..=(hi - window)).find(|&i| window_matches(i) >= threshold);
+        let end = (lo + window..=hi)
             .rev()
-            .find(|&e| window_matches(e - ALIGN_TRIM_WINDOW) >= threshold);
+            .find(|&e| window_matches(e - window) >= threshold);
         match (start, end) {
             (Some(s), Some(e)) if s < e => (s, e),
             _ => (lo, hi),
@@ -1583,6 +1633,20 @@ fn trim_alignment_ends(ga: GappedAlignment) -> GappedAlignment {
     }
     while end > start && ga.gapped_ref[end - 1] == b'-' {
         end -= 1;
+    }
+    if rule.end_run > 0 {
+        // Full matches only: a partly agreeing IUPAC column is no anchor for an end.
+        let full = |i: usize| match_weight(i) >= 1.0;
+        let run = rule.end_run;
+        while start + run <= end && !(start..start + run).all(full) {
+            start += 1;
+        }
+        while end >= start + run && !(end - run..end).all(full) {
+            end -= 1;
+        }
+        if start + run > end {
+            return ga;
+        }
     }
 
     if start == 0 && end == n {
@@ -3538,6 +3602,31 @@ ACGT
         let iupac = |r: &[u8]| align_scored(&read, r, Scoring::IUPAC).identity;
         assert!((std(&coded) - std(&other)).abs() < 1e-4);
         assert!(iupac(&coded) > iupac(&other));
+    }
+
+    /// The 16S rule cuts a noisy tail down to a match (2023500377: 5 of the last 6 bases wrong),
+    /// where the standard rule keeps part of it; a clean alignment is left alone by both.
+    #[test]
+    fn strict_16s_trim_cuts_a_noisy_tail_to_a_match() {
+        use super::{TrimRule, trim_alignment_ends_with};
+        let refseq = plain_bases(200, 7);
+        let mut query = refseq.clone();
+        for i in [194, 196, 197, 198, 199] {
+            query[i] = if refseq[i] == b'A' { b'C' } else { b'A' };
+        }
+        let standard = trim_alignment_ends(make_ga(&query, &refseq, 0));
+        let strict = trim_alignment_ends_with(make_ga(&query, &refseq, 0), TrimRule::STRICT_16S);
+        assert!(standard.identity < 100.0, "{}", standard.identity);
+        assert!(
+            (strict.identity - 100.0).abs() < 1e-4,
+            "{}",
+            strict.identity
+        );
+        assert_eq!(strict.gapped_query.len(), 194);
+        assert_eq!(strict.ref_start, 0);
+
+        let clean = trim_alignment_ends_with(make_ga(&refseq, &refseq, 0), TrimRule::STRICT_16S);
+        assert_eq!(clean.gapped_query.len(), 200);
     }
 
     /// End trimming weighs mixed basecalls by their agreement: a tail of `R` against `A` is
