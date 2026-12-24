@@ -68,6 +68,7 @@ Both sides are taxon sets, so the comparison is their intersection (`meet`):
 | `overlap` | taxa in common, neither inside the other |
 | `mismatch` | no taxon in common |
 | `app_discordant` | the app found the sample's reads contradicting each other and named nothing |
+| `resistance_only` | the sample's reads are all MTBC resistance reads (Mtb rpoB regions, rrs Mtb, rrl Mtb, pncA), which name no species: the laboratory identified the complex outside sequencing (MTB probe, MPT64, GenoType MTBC), so there is nothing to compare; not counted as concordant, and the run also prints the concordance without these samples |
 | `app_no_call` | no read of the sample gave a call |
 | `lab_unparsed` | section 2 |
 
@@ -445,7 +446,10 @@ The last group is not a disagreement about a sequence but about what an assay is
   reads, thirteen times in this comparison. It reports `not used for identification`
   (`NO_SPECIES_ASSAY`, `batch::identifying_assay`) and contributes no taxon to the sample summary.
   The MTBC sanity check of its *resistance* calls is untouched: `species_validated` reads the hits'
-  descriptions, not the species call.
+  descriptions, not the species call. Since `ANALYSIS_VERSION` 81 the same holds for every MTBC
+  resistance assay (Mtb rpoB regions, rrl Mtb SP1/SP2, pncA): the complex is identified outside
+  sequencing ([PRIMERS.md](PRIMERS.md#identification-or-resistance-testing)), and their hits only
+  check for contamination (`NotMtbc`).
 - **A minimum length for a 16S call.** The 5′-part assay (Mbak283f/Mbak264r, handbook 32.43304,
   sequenced with Mbak14) is read out over 400 bases and more, so a call that rests on less than that
   is resting on the conserved core. A 16S species call needs an alignment of 400 reference bases

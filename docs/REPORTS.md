@@ -218,8 +218,16 @@ The number after `LC` is not used, since it doesn't reliably tell cultures apart
 reads, untagged reads and refining reads of a sample form one **culture unit**. The direct
 detection reads form a second unit.
 
-**How calls are combined.** Each read's species call (NCBI, else GTDB) is a set of candidate
-taxa: a group label stands for every species of the group, a tie for each tied species. Reads
+**Which reads count.** Each read's species call is its **NCBI** call alone. GTDB is no fallback:
+a read without an NCBI call contributes nothing, and a read whose NCBI and GTDB calls share no
+taxon gets a flag ("NCBI (…) and GTDB (…) share no taxon - check the alignments"), so the two
+sources check each other. Reads of the *M. tuberculosis* complex resistance assays (Mtb rpoB
+regions, rrs Mtb, rrl Mtb, pncA) contribute no taxon: the complex is identified outside
+sequencing ([PRIMERS.md](PRIMERS.md#identification-or-resistance-testing)). A sample of only
+such reads has no identification. Where such a read's hits are not the complex, it is flagged
+as a possible contamination ("MTBC resistance assay, but best match …").
+
+**How calls are combined.** Each read's species call is a set of candidate taxa: a group label stands for every species of the group, a tie for each tied species. Reads
 are combined by intersecting these sets:
 
 1. Reads of one gene (forward/reverse, repeats, several cultures) that share no taxon make the

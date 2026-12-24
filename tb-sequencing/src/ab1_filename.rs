@@ -59,6 +59,25 @@ impl Ab1Gene {
         Self::PncA,
     ];
 
+    /// `true` for the resistance assays of the *M. tuberculosis* complex (handbook 32.43600,
+    /// *Spezielle Untersuchungen*): rpoB RRDR (TR1/TR2b, 32.43612), rpoB 5' (Tb176, 32.43619),
+    /// rpoB Xpert region (research protocol NZM 21), rrs (#289/#261, 32.43613), 23S
+    /// (SP1 F / SP2 R mod, 32.43604) and pncA (pncA-Ber, 32.43616). They are run on cultures or
+    /// extracts already known to be the complex, from the LightCycler MTB probe (32.43522), the
+    /// MPT64 antigen test or GenoType MTBC (32.43502), none of which this app sees; so their
+    /// reads identify nothing ([`crate::batch::identifying_assay`]) and only warn when they
+    /// don't look like the complex ([`crate::batch::NotMtbc`]).
+    #[must_use]
+    pub const fn is_mtbc_resistance_assay(self) -> bool {
+        matches!(
+            self,
+            Self::RpoB(RpoBRegion::MtbRrdr | RpoBRegion::Mtb5Prime | RpoBRegion::MtbXpert)
+                | Self::RrsMtb
+                | Self::RrlMtb
+                | Self::PncA
+        )
+    }
+
     /// Bit of this gene in an [`Ab1GeneSet`]. The values are saved in the config, so an
     /// existing one must not change.
     const fn bit(self) -> u16 {

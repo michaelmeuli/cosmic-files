@@ -488,6 +488,7 @@ mod tests {
             iupac_alignment: false,
             poor_read: None,
             mixed_trace: None,
+            not_mtbc: None,
         }
     }
 

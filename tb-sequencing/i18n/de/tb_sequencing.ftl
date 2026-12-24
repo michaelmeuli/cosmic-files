@@ -135,6 +135,7 @@ call-poor-no-q20 = kein Teil des Reads erreicht Phred 20
 call-poor-too-short = {$length} bp nach dem Qualitätstrimmen (Minimum {$minimum})
 call-poor-low-quality = mittlere Qualität {$quality} (Minimum {$minimum})
 call-poor-read-warning = SCHLECHTER READ: {$reason}.
+call-not-mtbc-warning = NICHT DER M. TUBERCULOSIS-KOMPLEX: bester Treffer {$best} ({$identity} %), kein Komplex-Treffer >= {$minimum} % - Kontamination? Der Test ist nur für den Komplex.
 call-mixed-trace-warning = GEMISCHTE KURVE: zweiter Peak an {$sites} von {$examined} Positionen - Mischkultur, Kontamination oder verrauschter Read? Chromatogramm prüfen.
 call-no-species-match = kein Treffer >= {$minimum} %
 call-no-species-span = kein Alignment >= {$minimum} bp
@@ -245,6 +246,8 @@ summary-note-direct-only = nur Direktnachweis: kein Kultur-Read mit Resultat
 summary-flag-direct-differs = Direktnachweis ({$direct}) weicht von der Kultur ab ({$culture})
 summary-flag-control-strain = {$call} ist der Genus+-Kontrollstamm des LightCycler-Laufs: Kontamination mit der Kontrolle ausschließen
 summary-flag-mtbc-contamination = {$file}: {$call} in einer Kultur für die MTBC-Resistenzprüfung ({$drugs}): Kontamination
+summary-flag-not-mtbc = {$file}: MTBC-Resistenztest, aber bester Treffer {$best} ({$identity} %), nicht der M. tuberculosis-Komplex - Kontamination?
+summary-flag-sources-differ = {$file}: NCBI ({$ncbi}) und GTDB ({$gtdb}) haben kein Taxon gemeinsam - Alignments prüfen
 summary-flag-mixed-trace = {$file}: zweiter Peak an {$sites} Positionen der Kurve - Mischkultur oder Kontamination?
 summary-step-rpob = rpoB-Sequenzierung
 summary-step-erm41 = erm(41)-Sequenzierung (mit rpoB)

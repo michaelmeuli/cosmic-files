@@ -355,20 +355,31 @@ fn gene_index(gene: Ab1Gene) -> usize {
         .unwrap_or(usize::MAX)
 }
 
-/// The call of one read: none for a poor read; the NCBI call, else the GTDB one (the Mtb rpoB
-/// regions have only GTDB references); *M. tuberculosis* complex species widened to the complex for
-/// every gene, pncA too: the complex is differentiated by GenoType MTBC (gyrB, handbook 32.43502),
-/// outside this app, and pncA is sequenced for pyrazinamide resistance only (32.43616).
+/// The call of one read: none for a poor read; the NCBI call, *M. tuberculosis* complex species
+/// widened to the complex: the complex is differentiated by GenoType MTBC (gyrB, handbook
+/// 32.43502), outside this app. Never the GTDB call: the two sources check each other
+/// ([`sources_differ`]), so GTDB doesn't stand in where NCBI has no call. The resistance assays of
+/// the complex give none ([`crate::batch::identifying_assay`]).
 fn read_call(record: &SampleSusceptibilityRecord) -> Option<Call> {
     if record.poor_read.is_some() {
         return None;
     }
-    let call = record
-        .species
-        .as_deref()
-        .and_then(parse_call)
-        .or_else(|| record.species_gtdb.as_deref().and_then(parse_call))?;
+    let call = record.species.as_deref().and_then(parse_call)?;
     Some(mtbc_widened(&call))
+}
+
+/// The NCBI and GTDB calls of a read, by name, when both name taxa and share none (the
+/// *M. tuberculosis* complex widened in both, as in [`read_call`]). `None` for a poor read and
+/// when either source has no call.
+fn sources_differ(record: &SampleSusceptibilityRecord) -> Option<(String, String)> {
+    if record.poor_read.is_some() {
+        return None;
+    }
+    let ncbi = mtbc_widened(&record.species.as_deref().and_then(parse_call)?);
+    let gtdb = mtbc_widened(&record.species_gtdb.as_deref().and_then(parse_call)?);
+    meet(&ncbi, &gtdb, false)
+        .is_empty()
+        .then(|| (call_name(&ncbi), call_name(&gtdb)))
 }
 
 /// The reads of one gene in one unit, combined.
@@ -747,6 +758,26 @@ fn summarize_sample(
                 "summary-flag-mixed-trace",
                 file = record.file_name.as_str(),
                 sites = mixed.sites
+            ));
+        }
+        // A read of an MTBC resistance assay that isn't the complex; it has no call.
+        if let Some(not_mtbc) = &record.not_mtbc {
+            summary.flags.push(fl_in!(
+                lang,
+                "summary-flag-not-mtbc",
+                file = record.file_name.as_str(),
+                best = not_mtbc.best.as_str(),
+                identity = format!("{:.1}", not_mtbc.identity)
+            ));
+        }
+        // The two reference sources check each other; the call is NCBI's.
+        if let Some((ncbi, gtdb)) = sources_differ(record) {
+            summary.flags.push(fl_in!(
+                lang,
+                "summary-flag-sources-differ",
+                file = record.file_name.as_str(),
+                ncbi = ncbi.as_str(),
+                gtdb = gtdb.as_str()
             ));
         }
         let Some(call) = read_call(record) else {
@@ -1235,6 +1266,7 @@ mod tests {
             iupac_alignment: false,
             poor_read: None,
             mixed_trace: None,
+            not_mtbc: None,
         }
     }
 
@@ -1242,6 +1274,64 @@ mod tests {
         let mut s = summarize_samples(records, Lang::english());
         assert_eq!(s.len(), 1);
         s.remove(0)
+    }
+
+    /// GTDB doesn't stand in for NCBI: a read with only a GTDB call has no call.
+    #[test]
+    fn gtdb_is_no_fallback_for_ncbi() {
+        let mut only_gtdb = rec("2026000001 LC4_Mbak14.ab1", "");
+        only_gtdb.species_gtdb = Some("Mycobacterium kansasii".to_string());
+        let s = one(&[only_gtdb]);
+        assert_eq!(s.status, SampleStatus::NoCall, "{s:?}");
+        assert_eq!(s.reads_without_call, 1);
+    }
+
+    /// The two sources check each other: a read whose NCBI and GTDB calls share no taxon is
+    /// flagged, and the call stays NCBI's; agreeing sources give no flag.
+    #[test]
+    fn sources_that_share_no_taxon_are_flagged() {
+        let mut differ = rec("2026000001 LC4_Mbak14.ab1", "Mycobacterium vulneris");
+        differ.species_gtdb = Some("Mycobacterium kansasii".to_string());
+        let s = one(&[differ]);
+        assert_eq!(
+            s.identification.as_deref(),
+            Some("Mycobacterium vulneris"),
+            "{s:?}"
+        );
+        assert_eq!(
+            s.flags,
+            [
+                "2026000001 LC4_Mbak14.ab1: NCBI (Mycobacterium vulneris) and GTDB \
+                 (Mycobacterium kansasii) share no taxon - check the alignments"
+            ]
+        );
+        let mut agree = rec("2026000001 LC4_Mbak14.ab1", "Mycobacterium vulneris");
+        agree.species_gtdb = Some("Mycobacterium vulneris".to_string());
+        assert!(one(&[agree]).flags.is_empty());
+    }
+
+    /// A read of an MTBC resistance assay names nothing; when it isn't the complex, the sample is
+    /// flagged.
+    #[test]
+    fn mtbc_assay_reads_only_flag() {
+        let mut pnca = rec(
+            "2026000001 pncA_pncA-Ber-fw.ab1",
+            crate::batch::NO_SPECIES_ASSAY,
+        );
+        let s = one(std::slice::from_ref(&pnca));
+        assert_eq!(s.status, SampleStatus::NoCall, "{s:?}");
+        assert!(s.flags.is_empty(), "{s:?}");
+        pnca.not_mtbc = Some(crate::batch::NotMtbc {
+            best: "Mycobacterium avium".to_string(),
+            identity: 84.5,
+        });
+        assert_eq!(
+            one(&[pnca]).flags,
+            [
+                "2026000001 pncA_pncA-Ber-fw.ab1: MTBC resistance assay, but best match \
+                 Mycobacterium avium (84.5 %), not the M. tuberculosis complex - contamination?"
+            ]
+        );
     }
 
     /// A mixed trace flags the sample but keeps its call.

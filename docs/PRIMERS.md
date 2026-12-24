@@ -1,16 +1,58 @@
 # Primers of the routine Sanger reads
 
-The primers the routine mycobacterial Sanger reads are sequenced with: sequence, binding site on the
-*M. tuberculosis* H37Rv 16S, the 16S amplicons, the handbook chapter that documents each one, how
-often each appears in the lab-comparison reads, and how the app reads primer names.
+The primers the lab's mycobacterial Sanger reads are sequenced with: what each assay is for
+(identification or resistance testing), sequence, binding site on the *M. tuberculosis* H37Rv 16S, the
+16S amplicons, the handbook chapter that documents each one, how often each appears in the
+lab-comparison reads, and how the app reads primer names. The first section lists the primers this app
+analyses, the second those it does not (yet) analyse.
 
 The sequences are those of the lab's molecular handbook. They are recorded, with chapter and source
 file, in the primer table [`tb-refs/data/primers.tsv`](../tb-refs/data/primers.tsv) (columns `protocol`
 and `source_file`), the single source the app and `tb-refs` read. The full table of all 115 primers and
-59 pairs of the lab's Sanger assays is the frozen [`tb-refs/data/PRIMERS.md`](../tb-refs/data/PRIMERS.md);
-this page covers the primers of the identification reads.
+59 pairs of the lab's Sanger assays is the frozen [`tb-refs/data/PRIMERS.md`](../tb-refs/data/PRIMERS.md).
 
-## Primers
+## Identification or resistance testing
+
+The handbook separates two kinds of Sanger assay, and the app treats them differently.
+
+**Identification** (handbook 32.43500 *Sequenzierung und Identifizierung*, plus the 16S of 32.43304):
+16S Mbak14 (32.43304, algorithms 32.43103 and 32.43110), 16S 3' end (32.43506), hsp65 (32.43505), NTM
+rpoB (32.43504), and the 16S-23S ITS of the *M. fortuitum* group (32.43606). These reads name the
+species: the app calls one per read and combines them per sample ([REPORTS.md](REPORTS.md) §7).
+
+**Resistance testing** (32.43600 *Spezielle Untersuchungen*):
+
+- *M. tuberculosis* complex: rpoB 81 bp core (32.43612), rpoB 5' region (32.43619), rrs (32.43613), 23S
+  (32.43604), pncA (32.43616), and the genes the app does not analyse (below). Research protocol NZM 21
+  sequences the region of the Xpert MTB/RIF assay. The GeneXpert MTB/XDR (32.43624) is a cartridge test,
+  not a Sanger read.
+- NTM: 23S clarithromycin (MCLR, 32.43605) and erm(41) (32.43622).
+
+The MTBC assays are run on request ("wenn vom Tb angefordert", 32.43111) once the culture or the extract
+is known to be the complex. That is settled outside sequencing: the LightCycler MTB probe (32.43522,
+32.43110), the MPT64 antigen test (ahb 32-54007; it misses *M. bovis* BCG and some *M. africanum*), the
+GenoType MTBC (HAIN, 32.43502) for the species within the complex, and the algorithm of ahb 32-55001.
+The app sees none of these results. A complex identified this way, whose reads are only resistance
+reads, has no read the app could name the species from.
+
+So the app **does not identify from the MTBC resistance assays** (`Ab1Gene::is_mtbc_resistance_assay`,
+`batch::identifying_assay`): their species column says "not used for identification", and the sample
+summary takes no taxon from them. Their amplicons lie in stretches the complex shares with other
+mycobacteria (the 212 bp rrs product with the *M. kansasii* complex, for example), so they could not
+separate the complex reliably anyway. Their hits serve only as a **contamination check**: if no hit of
+the complex reaches 96 % among the best tied hits, the read gets the warning "NOT THE M. TUBERCULOSIS
+COMPLEX" (`batch::NotMtbc`), shown in the preview, the PDF and CSV reports, and as a flag in the sample
+summary. The resistance calls themselves stand.
+
+The NTM resistance assays still identify: erm(41) names the *M. abscessus* subspecies, and the MCLR 23S
+read names the species within its pool.
+
+## Primers used by this app
+
+Each read whose file name gives a gene ([File names](#file-names)) is aligned and called. For the
+identification and NTM assays the GTDB amplicons of the same primer pair are a second reference source
+next to NCBI. The two are not a fallback for each other: the sample summary identifies from NCBI alone,
+and a read whose NCBI and GTDB calls share no taxon is flagged, so the user sees the disagreement.
 
 Positions are on the H37Rv 16S rDNA,
 [`res/sequences/rrs/rrs_h37rv.fasta`](../res/sequences/rrs/rrs_h37rv.fasta) (NC_000962.3:1471846–1473382,
@@ -20,6 +62,8 @@ have no position ("–").
 
 Reads are the `.ab1` files of the lab-comparison set (`D:\cosmic-myc\id-test\sequences`, 10,305 files,
 2023–2026; [LAB_COMPARISON.md](LAB_COMPARISON.md)) that name the primer, as `primer_from_filename` reads it.
+
+### Identification
 
 | Primer | Target | Reads | Sequence 5'→3' | H37Rv 16S position | Protocol |
 |---|---|---:|---|---|---|
@@ -33,7 +77,6 @@ Reads are the `.ab1` files of the lab-comparison set (`D:\cosmic-myc\id-test\seq
 | IMM F | 16S, amplification (direct detection assay) | 0 | TTAACACATGCAAGTCGAACGGAA | 51–74, forward | 32.43325 |
 | Bact-1098s / Bact-1525a | 16S 3' end | 37 / 9 | CGCAACGAGCGCAACCC / AAGGAGGTGATCCARCC | 1089–1105, forward / 1518–1534, reverse | 32.43506 |
 | rpoB-2573f / rpoB-3337r | rpoB (NTM species ID) | 286 / 2 | GGCAAGGTCACCCCGAAGGG / AGCGGCTGCTGGGTGATCATC | – | 32.43504 |
-| 16-23S-ITS-1f / -2r | 16S-23S spacer (*M. fortuitum* group) | 0 | ACCTCCTTTCTAAGGAGCACC / GATGCTCGCAACCACTATCCA | – | 32.43606 |
 
 Notes on the counts:
 
@@ -45,7 +88,67 @@ Notes on the counts:
   the sample, an auto-filled Mbak14. Four more name `Mbakt14`. All count as 16S, with the primer as
   written; they are not in the Mbak14 count.
 - Five hsp65 reads name the primer only as `11` or `12` next to the gene (`2024500472 hsp65_11.ab1`).
-- Mbak283f, IMM F and the ITS primers amplify; no read in this set is named after them.
+- Mbak283f and IMM F amplify; no read in this set is named after them.
+
+### NTM resistance testing (also identify)
+
+| Primer | Target | Sequence 5'→3' | Protocol | App gene |
+|---|---|---|---|---|
+| MCLR 19 F / MCLR 21R | 23S (rrl), clarithromycin, *E. coli* 2058/2059 | GTAGCGAAATTCCTTGTCGG / TTCCCGCTTAGATGCTTTCAG | 32.43605 | rrl |
+| erm41f2 / erm41r2 | erm(41), routine | GACCGGGGCCTTCTTCGTGAT / GACTTCCCCGCACCGATTCC | 32.43622 | erm41 |
+| erm41f / erm41r | erm(41), alternative after consultation | TGGTATCCGCTCACTGATGA / GCGGTGGATGATGGAAAG | 32.43622 | erm41 |
+| ermpromfor / ermpromrev | erm(41) promoter region | ACCGTGCAGATGGAGAAGTC / CCAGATCCACAACGAACTCC | NZM (erm41 promoter) | erm41 |
+
+### MTBC resistance testing (no identification; contamination check)
+
+| Primer | Target | Sequence 5'→3' | Protocol | App gene |
+|---|---|---|---|---|
+| TR1 / TR2b | rpoB 81 bp core region (RRDR), rifampicin | TACGGTCGGCGAGCTGATCC / TACGGCGTTTCGATGAACC | 32.43612 | rpoB RRDR |
+| Tb176-f / Tb176-r | rpoB 5' region (V170F), rifampicin | CTTCTCCGGGTCGATGTCGTTG / CGCGCTTGTCGACGTCAAACTC | 32.43619 | rpoB 5' |
+| rpoB-F1, rpoB-F2 / rpoB-R, rpoB-R2 | rpoB, region of the Xpert MTB/RIF assay, rifampicin | CGTGGAGGCGATCACACCGCAGAC, ATCAACATCCGGCCGGTGGTCGCC / AGCTCCAGCCCGGCACGCTCACGT, TCACGTGACAGACCGCCGGGC | NZM 21 (research) | rpoB Xpert |
+| #289 / #261 | rrs 1401–1484, amikacin / capreomycin | AAGTCGGAGTCGCTAGTAATCG / AAAGGAGGTGATCCAGCCGC | 32.43613 | rrs Mtb |
+| SP1 F / SP2 R mod | 23S (rrl), linezolid | CCTGCACGAATGGCGTAACG / CACCAGAGGTTCGTCCGTC | 32.43604 | rrl Mtb |
+| pncA-Ber-fw / pncA-Ber-rv | pncA, pyrazinamide | CGCTGACCTGGGTGGAG / GCCGCCAACAGTTCATCC | 32.43616 | pncA |
+
+The Mtb rpoB regions have no NCBI references of their own, only the GTDB amplicons of these primer pairs
+([SHORT_REFERENCES.md](SHORT_REFERENCES.md)); the calls are made against the H37Rv rpoB CDS, and the
+amplicons serve the contamination check alone.
+
+## Primers not (yet) used by this app
+
+These are in the primer table, and `tb-refs` exports their amplicons to `res/sequences/references/`, but
+no file name gives them a gene, so their reads are not analysed. Sequences:
+[`tb-refs/data/primers.tsv`](../tb-refs/data/primers.tsv).
+
+| Assay | Primers | Purpose | Protocol |
+|---|---|---|---|
+| 16S-23S ITS (*M. fortuitum* group) | 16-23S-ITS-1f / -2r | identification | 32.43606 |
+| embB | embB-1f_mod2, embB-1r, embB-2f, embB-2r | MTBC resistance: ethambutol | 32.43603 |
+| ethA | ethAf1_mod, ethAr1_mod, ethAf2_mod, ethAr2_mod | MTBC resistance: ethionamide | 32.43607 |
+| ethR | F02, R07 | MTBC resistance: ethionamide | 32.43608 |
+| inhA promoter and gene | inhAprom-for/-rev, inhA-for/-rev | MTBC resistance: isoniazid | 32.43609 |
+| katG | katG_core_for/_rev | MTBC resistance: isoniazid | 32.43610 |
+| gyrA | gyrA 174-f1, gyrA 72-r2 | MTBC resistance: fluoroquinolones | 32.43611 |
+| thyA | thyAF1, thyAR1, thyAI1 | MTBC resistance: PAS | 32.43614 |
+| rpsL | S13, S16 | MTBC resistance: streptomycin | 32.43615 |
+| rplC | rplC_5\`, rplC_3\` | MTBC resistance: linezolid | 32.43617 |
+| atpE | atpE Forward/Reverse | MTBC resistance: bedaquiline | 32.43618 |
+| Rv0678 (mmpR5) | Rv0678-F4, -F1, -F2, -R1, -R2 | MTBC resistance: bedaquiline, clofazimine | 32.43620 |
+| tlyA | tlyAF3, tlyAR3, Mtb_tlyA-1f/-1r/-2f/-2r/-3f (and -mod) | MTBC resistance: capreomycin | 32.43621 |
+| ddn (Rv3547) | Rv3547_F/_R | MTBC resistance: delamanid | NZM 1 (research) |
+| eis and its promoter | eispromtbF/R, eistbF/R, eistbseq | MTBC resistance: kanamycin | NZM 2 (research) |
+| gyrA QRDR (genus) | Pri8, Pri9, Pri10 | resistance: fluoroquinolones | NZM 3 (research) |
+| panD | panD_F/_R | MTBC resistance: pyrazinamide | NZM 5 (research) |
+| gidB | gidB 5, gidB 3 | MTBC resistance: streptomycin | NZM 14 (research) |
+| gyrA *M. chimaera* | gyrA-Mchim fw/rev | NTM resistance: fluoroquinolones | NZM 15 (research) |
+| gyrA *M. abscessus* | mabs-gyrA f1/r1 | NTM resistance: fluoroquinolones | NZM 16 (research) |
+| erm(38/39/40) | CME-1Y, CME-2 | NTM resistance: macrolides (*M. fortuitum* group) | NZM 18 (research) |
+| embB (alternative) | emb 151, emb 131 | resistance: ethambutol (marked not finished) | NZM 28 (research) |
+| rpsA | rspA-1F … rspA-M5R | MTBC resistance: pyrazinamide | NZM 29 (research) |
+| folC | folCF1/R1, folCF2/R2 | MTBC resistance: PAS | NZM 30 (research) |
+
+Should one of the MTBC assays be wired in, it belongs with the other MTBC resistance assays: calls
+against H37Rv and the WHO catalogue, no species, and its amplicons for the contamination check only.
 
 ## 16S amplicons
 
@@ -81,9 +184,11 @@ Mbak259r by 11 nt (590–600).
 | 32.43522 | LC480 culture differentiation: Mbak283f, Mbak264r, probes MTBs and Gui610 |
 | 32.43303 | Position map of primers and probes on the H37Rv 16S rDNA |
 | 32.43103, 32.43110 | Algorithms; name the primers only |
-| 32.43504 | rpoB sequencing |
+| 32.43111 | Mutation detection from MTB-positive extracts, on request |
+| 32.43502 | GenoType MTBC (HAIN): differentiation within the complex, no Sanger read |
+| 32.43504 | rpoB sequencing (NTM) |
 | 32.43506 | 16S 3' end |
-| 32.43606 | 16S-23S ITS (*M. fortuitum* group) |
+| 32.43600 | *Spezielle Untersuchungen*: the resistance assays above, and the ITS (32.43606) |
 | 32.46026 | ExoSAP clean-up and Microsynth ordering; no primer sequences |
 
 ## Use in this repository
@@ -91,20 +196,27 @@ Mbak259r by 11 nt (590–600).
 **Sequences.** The primers above are rows of [`tb-refs/data/primers.tsv`](../tb-refs/data/primers.tsv), and
 their pairs are rows of [`tb-refs/data/amplicons.tsv`](../tb-refs/data/amplicons.tsv). `tb-refs` uses them
 for the in-silico PCR that builds the GTDB amplicon references ([REFERENCES.md](REFERENCES.md#4-how-the-gtdb-references-are-built)).
-The species pools use these amplicons:
+The pools use these amplicons:
 
 - the 16S pool (`REF_AMPLICON_RRS`): `16S_IMMF_IMMR2`, `16S_Mbak283f_Mbak259r` and `16S_Mbak283f_Mbak264r`.
   All three hold the Mbak14 site, as noted above.
 - the 16S 3' end pool: `16S_Bact1098s_Bact1525a`.
 - the hsp65 pool: `hsp65_TB11_TB12w` and `hsp65_TB11_TB12`.
 - the NTM rpoB pool: `rpoB_2573f_3337r`.
+- the NTM 23S pool: `23S_MCLR19F_MCLR21R`.
+- the MTBC resistance pools, for the contamination check only: `rpoB_TR1_TR2b`, `rpoB_Tb176f_Tb176r`,
+  `rpoB_Xpert_F1_R`, `rpoB_Xpert_F2_R`, `rpoB_Xpert_F2_R2`, `rrs_289_261`, `23S_SP1F_SP2Rmod`, and the
+  *M. tuberculosis* complex entries of `pncA_Ber`.
 
-`ITS_1f_2r` is exported but is in no pool. The alignment PDFs draw the sequencing primer and the
-amplicon's primers from the same table, exported as `res/sequences/references/tables/primers.tsv`
-([REPORTS.md](REPORTS.md)).
+`erm41_f2_r2` is only the alignment PDFs' coordinate reference; the other exported amplicons
+(`ITS_1f_2r` and those of the assays in [Primers not (yet) used](#primers-not-yet-used-by-this-app)) are in
+no pool. The alignment PDFs draw the sequencing primer and the amplicon's primers from the same table,
+exported as `res/sequences/references/tables/primers.tsv` ([REPORTS.md](REPORTS.md)).
 
-**File names.** `parse_ab1_filename` ([FILENAME_PARSING.md](FILENAME_PARSING.md#step-4-gene)) gives the
-gene, `primer_from_filename` the primer. A read gets no analysis when its name gives no gene.
+## File names
+
+`parse_ab1_filename` ([FILENAME_PARSING.md](FILENAME_PARSING.md#step-4-gene)) gives the gene,
+`primer_from_filename` the primer. A read gets no analysis when its name gives no gene.
 
 | Name | Gene | Primer |
 |---|---|---|
@@ -113,7 +225,13 @@ gene, `primer_from_filename` the primer. A read gets no analysis when its name g
 | `TB-11`, `TB-12w`, `TB-12`, or a gene word (`hsp65`, `65kDa`) | hsp65 | known with the `TB` prefix; a bare `11`/`12` is taken as written |
 | `Bact-1098s` / `Bact-1525a` | 16S 3' end | known |
 | `rpoB-2573f` / `rpoB-3337r` | NTM rpoB ([rpoB regions](FILENAME_PARSING.md#rpob-regions)) | known |
-| `IMMF`, `16S` alone, `16-23S-ITS-1f` / `-2r` | none | – |
+| `TR1`, `Tb176-f` / `-r`, `rpoB-F1`/`-F2`/`-R`/`-R2` or `GeneXpert` | Mtb rpoB RRDR, 5', Xpert | known |
+| `#289`, `rrs` with `289` / `261` | rrs Mtb | known |
+| `SP1`, `SP2` | rrl Mtb | known |
+| `MCLR 19F` / `21R`, `rrl`, `clr` | rrl (NTM) | known for MCLR |
+| `erm41f2`, `erm41f`, `ermpromfor` / `-rev`, `erm` | erm(41) | known |
+| `pncA-Ber-fw` / `-rv`, `pncA` | pncA | known |
+| `IMMF`, `16S` alone, `16-23S-ITS-1f` / `-2r`, the assays not used | none | – |
 
 ## Checked against the lab-comparison reads (2026-12-21)
 

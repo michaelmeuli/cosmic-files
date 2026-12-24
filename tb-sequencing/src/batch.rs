@@ -90,6 +90,10 @@ pub struct CachedHits {
 pub struct Ab1Analysis {
     pub hits: Vec<SeqIdHit>,
     pub poor_read: Option<PoorRead>,
+    /// A read of an *M. tuberculosis* complex resistance assay that doesn't look like the
+    /// complex ([`not_mtbc`]). Kept here because its hits are usually all below
+    /// [`MIN_SEQ_ID_IDENTITY`] and so not cached.
+    pub not_mtbc: Option<NotMtbc>,
 }
 
 /// In-memory cache: maps each AB1 file's canonical path to its top seq_id_hits (by identity),
@@ -340,6 +344,10 @@ pub struct SampleSusceptibilityRecord {
     /// A warning only, the calls stand. `None` for a poor read.
     #[serde(default)]
     pub mixed_trace: Option<MixedTrace>,
+    /// A read of an *M. tuberculosis* complex resistance assay whose best match isn't the
+    /// complex ([`not_mtbc`]): a possible contamination. A warning only. `None` for a poor read.
+    #[serde(default)]
+    pub not_mtbc: Option<NotMtbc>,
 }
 
 /// Fewest bases after quality trimming for a read to be reported (the preview's limit too).
@@ -536,10 +544,13 @@ impl std::fmt::Display for PoorRead {
 ///     ([`MIN_SPECIES_SPAN_16S`]), not 100.
 /// 80: reads with second peaks across the trace carry a [`MixedTrace`] warning
 ///     ([`mixed_trace`]).
+/// 81: no *M. tuberculosis* complex resistance assay identifies
+///     ([`Ab1Gene::is_mtbc_resistance_assay`]: rpoB RRDR, 5' and Xpert, rrs Mtb, 23S Mtb, pncA);
+///     instead their reads warn when they don't look like the complex ([`NotMtbc`]).
 ///
 /// Changes to the embedded reference data (FASTAs, ntm-db `variants.csv`, the WHO catalogue)
 /// don't need a bump: [`REF_FINGERPRINT`] covers them. Bump for changes to the calls' code.
-pub(crate) const ANALYSIS_VERSION: u32 = 80;
+pub(crate) const ANALYSIS_VERSION: u32 = 81;
 
 /// Hash of the reference data the analysis embeds, computed by `build.rs`
 /// (`reference_fingerprint`). Part of the disk-cache key next to [`ANALYSIS_VERSION`], so a
@@ -568,18 +579,21 @@ impl SampleSusceptibilityRecord {
     }
 
     /// `true` if the PDF and CSV reports list the record (before their age limit): a known gene,
-    /// and a poor read, so that a failed run shows, or an identity of at least
-    /// [`MIN_SEQ_ID_IDENTITY`].
+    /// and a poor read, so that a failed run shows, a read that doesn't look like the
+    /// *M. tuberculosis* complex its assay is for ([`NotMtbc`]), so that the warning shows, or an
+    /// identity of at least [`MIN_SEQ_ID_IDENTITY`].
     #[must_use]
     pub fn is_listed(&self) -> bool {
         self.gene.is_some()
             && (self.poor_read.is_some()
+                || self.not_mtbc.is_some()
                 || self
                     .best_identity()
                     .is_some_and(|i| i >= MIN_SEQ_ID_IDENTITY))
     }
 
-    /// The warnings the reports show: why a poor read has no results, else the mixed-trace
+    /// The warnings the reports show: why a poor read has no results, else the warning of a read
+    /// that doesn't look like the *M. tuberculosis* complex ([`NotMtbc`]), the mixed-trace
     /// warning ([`MixedTrace`]) and the mixed-read warnings of its calls.
     #[must_use]
     pub fn warnings(&self) -> Vec<String> {
@@ -596,9 +610,11 @@ impl SampleSusceptibilityRecord {
                 reason = reason.text(lang)
             )],
             None => self
-                .mixed_trace
-                .map(|m| m.warning_in(lang))
+                .not_mtbc
+                .as_ref()
+                .map(|n| n.warning_in(lang))
                 .into_iter()
+                .chain(self.mixed_trace.map(|m| m.warning_in(lang)))
                 .chain(self.susceptibility_calls.warnings_in(lang))
                 .collect(),
         }
@@ -749,19 +765,74 @@ fn needs_covering_hits(gene: Option<Ab1Gene>) -> bool {
     )
 }
 
-/// `true` for the genes whose assay identifies the organism. `false` for the *M. tuberculosis*
-/// complex rrs assay (#289/#261, handbook 32.43613, amikacin/capreomycin): its 212 bp product
-/// sits in a conserved stretch that the complex shares with the *M. kansasii* complex and
-/// others (`h37rv_amplicon_does_not_separate_species_groups`), so a read of it names no species
-/// ([`NO_SPECIES_ASSAY`]). It is a resistance assay of the handbook's *Spezielle
-/// Untersuchungen*, like pncA (32.43616), and in the laboratory comparison
-/// (`docs/LAB_COMPARISON.md`) its calls contradicted the laboratory 13 times and identified no
-/// sample the other genes didn't. The 16S 3'-end assay (Bact-1098s/Bact-1525a, 32.43506) does
-/// identify: it is the handbook's own identification protocol and the only read that separates
-/// *M. marinum* from *M. ulcerans* (position 1248), which its calls are already restricted to
-/// ([`species_from_16s3end`]).
-fn identifying_assay(gene: Option<Ab1Gene>) -> bool {
-    gene != Some(Ab1Gene::RrsMtb)
+/// `true` for the genes whose assay identifies the organism; `false` for the resistance assays of
+/// the *M. tuberculosis* complex ([`Ab1Gene::is_mtbc_resistance_assay`]: rpoB RRDR, 5' and Xpert
+/// region, rrs #289/#261, 23S SP1 F / SP2 R mod, pncA), whose reads name no species
+/// ([`NO_SPECIES_ASSAY`]). Those assays belong to the handbook's *Spezielle Untersuchungen*
+/// (32.43600) and are run once the complex is known, from the LightCycler MTB probe (32.43522),
+/// the MPT64 antigen test or GenoType MTBC (32.43502). The app sees none of these, so a read of
+/// them can't stand for the identification; it only checks that the read looks like the complex
+/// ([`not_mtbc`]). The rrs assay in addition sits in a stretch the complex shares with the
+/// *M. kansasii* complex and others (`h37rv_amplicon_does_not_separate_species_groups`). The
+/// 16S 3'-end assay (Bact-1098s/Bact-1525a, 32.43506) does identify: it is the handbook's own
+/// identification protocol and the only read that separates *M. marinum* from *M. ulcerans*
+/// (position 1248), which its calls are already restricted to ([`species_from_16s3end`]).
+pub fn identifying_assay(gene: Option<Ab1Gene>) -> bool {
+    !gene.is_some_and(Ab1Gene::is_mtbc_resistance_assay)
+}
+
+/// The best match of a read of an *M. tuberculosis* complex resistance assay
+/// ([`Ab1Gene::is_mtbc_resistance_assay`]) that doesn't look like the complex: a possible
+/// contamination of the culture or extract, or another organism sent in as the complex.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct NotMtbc {
+    /// The best hit, as species calls name it ([`display_description`]): the first one of the
+    /// tie that isn't the complex, else the first one.
+    pub best: String,
+    /// Its identity (percent).
+    pub identity: f32,
+}
+
+impl NotMtbc {
+    /// The warning of the reports and the preview, in `lang`.
+    #[must_use]
+    pub fn warning_in(&self, lang: Lang) -> String {
+        fl_in!(
+            lang,
+            "call-not-mtbc-warning",
+            best = self.best.as_str(),
+            identity = format!("{:.1}", self.identity),
+            minimum = format!("{MIN_SEQ_ID_IDENTITY:.0}")
+        )
+    }
+}
+
+/// For a read of an *M. tuberculosis* complex resistance assay
+/// ([`Ab1Gene::is_mtbc_resistance_assay`]): its best match over both reference sources when that
+/// isn't the complex at [`MIN_SEQ_ID_IDENTITY`] or more, i.e. when no hit tied for the best is a
+/// complex member ([`is_mtbc`]) or the best identity is lower. `None` for other genes, for a read
+/// without hits and for one that looks like the complex. For the Mtb rpoB regions the GTDB
+/// amplicons are the only references, so they are what this check names the other organism by.
+#[must_use]
+pub fn not_mtbc(gene: Option<Ab1Gene>, hits: &[SeqIdHit]) -> Option<NotMtbc> {
+    if !gene.is_some_and(Ab1Gene::is_mtbc_resistance_assay) {
+        return None;
+    }
+    let mut by_identity: Vec<&SeqIdHit> = hits.iter().collect();
+    by_identity.sort_by(|a, b| b.identity.total_cmp(&a.identity));
+    let ties = tied_hits(&by_identity);
+    let first = ties.first()?;
+    if first.identity >= MIN_SEQ_ID_IDENTITY && ties.iter().any(|h| is_mtbc(&h.description)) {
+        return None;
+    }
+    let best = ties
+        .iter()
+        .find(|h| !is_mtbc(&h.description))
+        .unwrap_or(first);
+    Some(NotMtbc {
+        best: display_description(&best.description).into_owned(),
+        identity: first.identity,
+    })
 }
 
 /// Identity of the hit a source's species call is named from: the best one of
@@ -1669,7 +1740,8 @@ pub(crate) fn record_from_hits(
     poor_read: Option<PoorRead>,
     mut all_hits: Vec<SeqIdHit>,
 ) -> SampleSusceptibilityRecord {
-    // These species calls need every tied hit, so they come before the cut below.
+    // Like these species calls, the check needs every hit, so both come before the cut below.
+    let not_mtbc = not_mtbc(gene, &all_hits);
     let uncut_species = named_from_all_hits(gene).then(|| {
         [RefSource::Ncbi, RefSource::Gtdb]
             .map(|source| species_call(gene, &hits_from(&all_hits, source)))
@@ -1713,6 +1785,7 @@ pub(crate) fn record_from_hits(
         iupac_alignment: crate::iupac_alignment(),
         poor_read: None,
         mixed_trace: None,
+        not_mtbc,
     };
     match poor_read {
         Some(reason) => SampleSusceptibilityRecord {
@@ -1723,6 +1796,7 @@ pub(crate) fn record_from_hits(
             identity_gtdb: None,
             is_susceptible: None,
             poor_read: Some(reason),
+            not_mtbc: None,
             ..record
         },
         None => record,
@@ -1737,8 +1811,13 @@ pub fn analyse_ab1_all_hits(path: &Path) -> Ab1Analysis {
     let Some((_, gene, _, poor_read, _, mut hits)) = align_ab1(path) else {
         return Ab1Analysis::default();
     };
+    let not_mtbc = poor_read.is_none().then(|| not_mtbc(gene, &hits)).flatten();
     truncate_per_source(&mut hits, MAX_HITS_PER_SOURCE, gene);
-    Ab1Analysis { hits, poor_read }
+    Ab1Analysis {
+        hits,
+        poor_read,
+        not_mtbc,
+    }
 }
 
 /// Put a disk-cached record's hits into the in-memory caches the preview reads from. `stamp`
@@ -1759,6 +1838,7 @@ fn record_analysis(record: &SampleSusceptibilityRecord) -> Ab1Analysis {
     Ab1Analysis {
         hits: record.seq_id_hits.clone(),
         poor_read: record.poor_read,
+        not_mtbc: record.not_mtbc.clone(),
     }
 }
 
@@ -2655,8 +2735,6 @@ mod tests {
             Ab1Gene::Rrs16S,
             Ab1Gene::Rrs3End,
             Ab1Gene::Rrl,
-            Ab1Gene::RrlMtb,
-            Ab1Gene::PncA,
         ] {
             let call = species_call(Some(gene), &[&partial, &full, &distant]);
             assert!(
@@ -2724,7 +2802,8 @@ mod tests {
             aligned_ref: vec![b'A'; span],
             ..hit(description, identity)
         };
-        for gene in [Ab1Gene::Rrl, Ab1Gene::RrlMtb] {
+        {
+            let gene = Ab1Gene::Rrl;
             let call =
                 |hits: &[SeqIdHit]| species_call(Some(gene), &hits.iter().collect::<Vec<_>>());
             assert_eq!(
@@ -2752,11 +2831,10 @@ mod tests {
                 Some("Mycobacterium malmoense/szulgai")
             );
         }
-        // Mtb rrl, whose product is likewise short enough for a partial reference to outscore
-        // the full-length ones.
-        let call = |hits: &[SeqIdHit]| {
-            species_call(Some(Ab1Gene::RrlMtb), &hits.iter().collect::<Vec<_>>())
-        };
+        // Short alignments, as of the Mtb rrl product (whose reads name no species, but the
+        // rule is the gene's): a partial reference must not outscore the full-length ones.
+        let call =
+            |hits: &[SeqIdHit]| species_call(Some(Ab1Gene::Rrl), &hits.iter().collect::<Vec<_>>());
         assert_eq!(
             call(&[
                 spanned("Mycobacterium tuberculosis", 100.0, 170),
@@ -2887,6 +2965,118 @@ mod tests {
         // The 16S 3'-end assay (Bact-1098s/Bact-1525a) does identify: handbook 32.43506.
         assert!(identifying_assay(Some(Ab1Gene::Rrs3End)));
         assert!(!identifying_assay(Some(Ab1Gene::RrsMtb)));
+    }
+
+    /// Every resistance assay of the *M. tuberculosis* complex (handbook 32.43600) is run once the
+    /// complex is known by other means, so none of them identifies; the identification assays
+    /// and the NTM resistance assays do.
+    #[test]
+    fn mtbc_resistance_assays_name_no_species() {
+        use crate::ab1_filename::RpoBRegion;
+        let perfect = hit("Mycobacterium tuberculosis", 100.0);
+        for gene in [
+            Ab1Gene::RpoB(RpoBRegion::MtbRrdr),
+            Ab1Gene::RpoB(RpoBRegion::Mtb5Prime),
+            Ab1Gene::RpoB(RpoBRegion::MtbXpert),
+            Ab1Gene::RrsMtb,
+            Ab1Gene::RrlMtb,
+            Ab1Gene::PncA,
+        ] {
+            assert!(gene.is_mtbc_resistance_assay(), "{gene:?}");
+            assert!(!identifying_assay(Some(gene)), "{gene:?}");
+            assert_eq!(
+                species_call(Some(gene), &[&perfect]).as_deref(),
+                Some(NO_SPECIES_ASSAY),
+                "{gene:?}"
+            );
+        }
+        for gene in [
+            Ab1Gene::RpoB(RpoBRegion::Ntm),
+            Ab1Gene::Rrs16S,
+            Ab1Gene::Rrs3End,
+            Ab1Gene::Hsp65,
+            Ab1Gene::Erm41,
+            Ab1Gene::Rrl,
+        ] {
+            assert!(!gene.is_mtbc_resistance_assay(), "{gene:?}");
+            assert!(identifying_assay(Some(gene)), "{gene:?}");
+        }
+        assert!(identifying_assay(None));
+    }
+
+    /// A read of an MTBC resistance assay warns when it doesn't look like the complex: another
+    /// organism on top, or the complex only below 96 %. Complex reads, ties that include the
+    /// complex and other genes don't.
+    #[test]
+    fn mtbc_assay_reads_warn_when_not_the_complex() {
+        use crate::ab1_filename::RpoBRegion;
+        let rrdr = Some(Ab1Gene::RpoB(RpoBRegion::MtbRrdr));
+        // The complex: no warning, also when tied with another species.
+        let mtb = [
+            hit("Mycobacterium tuberculosis", 100.0),
+            hit("Mycobacterium kansasii", 97.0),
+        ];
+        assert_eq!(not_mtbc(rrdr, &mtb), None);
+        let tie = [
+            hit("Mycobacterium kansasii", 99.0),
+            hit("Mycobacterium tuberculosis", 99.0),
+        ];
+        assert_eq!(not_mtbc(rrdr, &tie), None);
+        // Another organism on top: named as species calls name it.
+        let other = [
+            hit("Tsukamurella tyrosinosolvens", 92.5),
+            hit("Mycobacterium tuberculosis", 88.0),
+        ];
+        assert_eq!(
+            not_mtbc(rrdr, &other),
+            Some(NotMtbc {
+                best: "Tsukamurella sp.".to_string(),
+                identity: 92.5
+            })
+        );
+        // Unsorted input is sorted first.
+        let unsorted = [
+            hit("Mycobacterium tuberculosis", 80.0),
+            hit("Mycobacterium avium", 98.0),
+        ];
+        assert_eq!(
+            not_mtbc(rrdr, &unsorted).unwrap().best,
+            "Mycobacterium avium"
+        );
+        // pncA has only complex references: a weak best match is not the complex either.
+        let weak = [hit("Mycobacterium tuberculosis", 85.0)];
+        assert_eq!(
+            not_mtbc(Some(Ab1Gene::PncA), &weak),
+            Some(NotMtbc {
+                best: "Mycobacterium tuberculosis".to_string(),
+                identity: 85.0
+            })
+        );
+        // No hits, and genes that identify: nothing to warn about.
+        assert_eq!(not_mtbc(rrdr, &[]), None);
+        assert_eq!(not_mtbc(Some(Ab1Gene::Rrs16S), &other), None);
+        assert_eq!(not_mtbc(None, &other), None);
+    }
+
+    /// The warning comes first in the reports, keeps such a read listed although no hit reaches
+    /// 96 %, and follows the language.
+    #[test]
+    fn not_mtbc_is_warned_and_listed() {
+        let mut record = cached_record(Path::new("2024000001 pncA_pncA-Ber-fw.ab1"));
+        record.identity = Some(85.0);
+        record.identity_gtdb = None;
+        assert!(!record.is_listed());
+        record.not_mtbc = Some(NotMtbc {
+            best: "Mycobacterium avium".to_string(),
+            identity: 85.0,
+        });
+        assert!(record.is_listed());
+        let warning = "NOT THE M. TUBERCULOSIS COMPLEX: best match Mycobacterium avium (85.0 %), \
+                       no complex match >= 96 % - contamination? The assay is for the complex only.";
+        assert_eq!(record.warnings()[0], warning);
+        assert_eq!(csv_cell(&record, "warning"), warning);
+        let de = crate::localize::Lang::for_test("de");
+        assert!(record.warnings_in(de)[0].starts_with("NICHT DER M. TUBERCULOSIS-KOMPLEX"));
     }
 
     #[test]
@@ -3126,7 +3316,7 @@ mod tests {
     #[test]
     fn mac_label_only_for_ties_of_different_species() {
         let mac = Some("M. avium complex (MAC)");
-        for gene in [Ab1Gene::Rrs16S, Ab1Gene::Rrl, Ab1Gene::RrlMtb] {
+        for gene in [Ab1Gene::Rrs16S, Ab1Gene::Rrl] {
             let call = |hits: &[(&str, f32)]| {
                 let hits: Vec<SeqIdHit> = hits.iter().map(|&(d, i)| hit(d, i)).collect();
                 species_call(Some(gene), &hits.iter().collect::<Vec<_>>())
@@ -3368,14 +3558,13 @@ mod tests {
             ]),
             Some("M. kansasii complex/Nocardia sp.".to_string())
         );
-        // rpoB, hsp65, erm(41), pncA and the 3'-end "top:" text.
+        // rpoB, hsp65, erm(41) and the 3'-end "top:" text.
         let hits = [hit("Corynebacterium mastitidis", 99.0)];
         let refs: Vec<&SeqIdHit> = hits.iter().collect();
         for gene in [
             Ab1Gene::RpoB(RpoBRegion::Ntm),
             Ab1Gene::Hsp65,
             Ab1Gene::Erm41,
-            Ab1Gene::PncA,
         ] {
             assert_eq!(species_call(Some(gene), &refs), corynebacterium);
         }
@@ -3632,6 +3821,7 @@ mod tests {
             iupac_alignment: false,
             poor_read: None,
             mixed_trace: None,
+            not_mtbc: None,
         }
     }
 

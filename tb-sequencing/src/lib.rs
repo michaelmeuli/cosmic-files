@@ -2272,6 +2272,9 @@ pub struct SeqData {
     pub more_hits: MoreHits,
     /// Why the analysis found the read too poor to report ([`batch::poor_read_reason`]).
     pub poor_read: Option<PoorRead>,
+    /// A read of an *M. tuberculosis* complex resistance assay that doesn't look like the
+    /// complex ([`batch::not_mtbc`]).
+    pub not_mtbc: Option<batch::NotMtbc>,
 }
 
 /// State of the preview's "show alignments below [`MIN_SEQ_ID_IDENTITY`]" request for one item.
@@ -2836,6 +2839,7 @@ mod tests {
             iupac_alignment: false,
             poor_read: None,
             mixed_trace: None,
+            not_mtbc: None,
         }
     }
 

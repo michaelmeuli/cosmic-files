@@ -44,6 +44,7 @@ pub(super) fn cached_seq_data(path: &Path, metadata: &std::fs::Metadata) -> SeqD
         seq_id_hits: analysis.hits,
         more_hits: MoreHits::NotLoaded,
         poor_read: analysis.poor_read,
+        not_mtbc: analysis.not_mtbc,
     }
 }
 
@@ -267,9 +268,17 @@ fn rrl_verdict_text(calls: &RrlSusceptibilityCalls) -> Option<String> {
 }
 
 impl Item {
-    /// Pushes the read's mixed-trace warning ([`ItemMetadata::mixed_trace`]), if any, as a
-    /// heading in the theme's destructive colour. Goes right under a gene view's heading.
-    fn push_mixed_trace_warning<'a>(&self, details: Details<'a>) -> Details<'a> {
+    /// Pushes the read's own warnings, each as a heading in the theme's destructive colour: that
+    /// a read of an *M. tuberculosis* complex resistance assay doesn't look like the complex
+    /// ([`ItemMetadata::not_mtbc`]), then second peaks across the trace
+    /// ([`ItemMetadata::mixed_trace`]). Goes right under a gene view's heading.
+    fn push_read_warnings<'a>(&self, details: Details<'a>) -> Details<'a> {
+        let details = push_mixed_warning(
+            details,
+            self.metadata
+                .not_mtbc()
+                .map(|n| n.warning_in(Lang::app())),
+        );
         push_mixed_warning(
             details,
             self.metadata
@@ -886,7 +895,7 @@ impl Item {
         let mut details =
             widget::column::with_capacity(22 + erm41_snp_tag_count).spacing(space_xxxs);
         details = details.push(widget::text::heading("32.43622-erm(41)-Endpunkt-PCR"));
-        details = self.push_mixed_trace_warning(details);
+        details = self.push_read_warnings(details);
 
         if !self.read_is_callable(&hits) {
             details = details.push(widget::text::body(
@@ -1041,7 +1050,7 @@ impl Item {
         let mut column = widget::column::with_capacity(1).spacing(space_m);
         let mut details = widget::column::with_capacity(16).spacing(space_xxxs);
         details = details.push(widget::text::heading("32.43505-Mykobakterien NTM 65kDa"));
-        details = self.push_mixed_trace_warning(details);
+        details = self.push_read_warnings(details);
 
         if !self.read_is_callable(&hits) {
             details = details.push(widget::text::body(
@@ -1105,7 +1114,7 @@ impl Item {
         let mut column = widget::column::with_capacity(1).spacing(space_m);
         let mut details = widget::column::with_capacity(15).spacing(space_xxxs);
         details = details.push(widget::text::heading(region.protocol()));
-        details = self.push_mixed_trace_warning(details);
+        details = self.push_read_warnings(details);
         if !self.read_is_callable(&hits) {
             details = details.push(widget::text::body(
                 self.no_alignment_text(&hits, &fl!("seq-no-align-references")),
@@ -1277,7 +1286,7 @@ impl Item {
         details = details.push(widget::text::heading(
             "32.43522-Mtb-Komplex NTM Kulturen Differenzierung (LC480-II)",
         ));
-        details = self.push_mixed_trace_warning(details);
+        details = self.push_read_warnings(details);
 
         if !self.read_is_callable(&hits) {
             details = details.push(widget::text::body(
@@ -1375,7 +1384,7 @@ impl Item {
         let mut column = widget::column::with_capacity(1).spacing(space_m);
         let mut details = widget::column::with_capacity(42 + rrs_snp_count).spacing(space_xxxs);
         details = details.push(widget::text::heading("32.43506-16SEnd"));
-        details = self.push_mixed_trace_warning(details);
+        details = self.push_read_warnings(details);
 
         if !self.read_is_callable(&hits) {
             details = details.push(widget::text::body(
@@ -1537,7 +1546,7 @@ impl Item {
         details = details.push(widget::text::heading(
             "32.43613-Mtb-Komplex rrs-Seq. Amikacin Capreomycin",
         ));
-        details = self.push_mixed_trace_warning(details);
+        details = self.push_read_warnings(details);
 
         if !self.read_is_callable(&hits) {
             details = details.push(widget::text::body(
@@ -1608,7 +1617,7 @@ impl Item {
         details = details.push(widget::text::heading(
             "32.43604-Mtb-Komplex 23S CLR-LIN-Seq. Linezolid",
         ));
-        details = self.push_mixed_trace_warning(details);
+        details = self.push_read_warnings(details);
 
         if !self.read_is_callable(&hits) {
             details = details.push(widget::text::body(
@@ -1682,7 +1691,7 @@ impl Item {
         details = details.push(widget::text::heading(
             "32.43605-PCR - NTM 23S CLR-Sequenzierung",
         ));
-        details = self.push_mixed_trace_warning(details);
+        details = self.push_read_warnings(details);
 
         if !self.read_is_callable(&hits) {
             details = details.push(widget::text::body(
@@ -1817,7 +1826,7 @@ impl Item {
         let mut column = widget::column::with_capacity(1).spacing(space_m);
         let mut details = widget::column::with_capacity(9 + pnca_called_count).spacing(space_xxxs);
         details = details.push(widget::text::heading("32.43616-MtbKomplex-pncA-Seq"));
-        details = self.push_mixed_trace_warning(details);
+        details = self.push_read_warnings(details);
 
         if !self.read_is_callable(&hits) {
             details = details.push(widget::text::body(
@@ -2444,6 +2453,7 @@ mod tests {
                     analysed: true,
                     more_hits: MoreHits::NotLoaded,
                     poor_read: None,
+                    not_mtbc: None,
                 }),
                 is_tbprofiler_result_as_sample: false,
                 is_tbprofiler_groupable_raw_result_file: false,

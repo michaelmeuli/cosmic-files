@@ -339,6 +339,15 @@ impl ItemMetadata {
         }
     }
 
+    /// For a read of an *M. tuberculosis* complex resistance assay: its best match when that
+    /// isn't the complex ([`crate::sequencing::batch::not_mtbc`]), from the analysis.
+    pub fn not_mtbc(&self) -> Option<&crate::sequencing::batch::NotMtbc> {
+        match self {
+            Self::Path { sequence_opt, .. } => sequence_opt.as_ref()?.not_mtbc.as_ref(),
+            _ => None,
+        }
+    }
+
     /// Second peaks across the trace, once the preview has read the file
     /// ([`crate::sequencing::mixed_trace::mixed_trace`]); `None` for a clean, poor or not yet
     /// read one.
