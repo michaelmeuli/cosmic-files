@@ -15,10 +15,10 @@
 
 use super::{
     GappedAlignment, REF_AMPLICON_RRS, REF_MYCO_RRS, REF_NTMDB_RRS, RRS403_ANCHOR_L,
-    RRS403_ANCHOR_R, RefEntry, RefOrigin, RefPool, ResistanceEvidence, SeqIdHit, align_to_ref,
-    base_at_ref_pos, ecoli_prefix, find_base_between_anchors, iupac_bases,
+    RRS403_ANCHOR_R, RefEntry, RefOrigin, RefPool, ResistanceEvidence, SeqIdHit, TrimRule,
+    align_to_ref, base_at_ref_pos, ecoli_prefix, find_base_between_anchors, iupac_bases,
     mixed_resistance_warning_in, mixed_with_susceptible, ref_pool, reverse_complement,
-    site_display_window, trim_alignment_ends,
+    site_display_window, trim_alignment_ends_with,
 };
 use crate::fl_in;
 use crate::localize::Lang;
@@ -495,7 +495,7 @@ pub(super) fn rrs_snp_calls_for(
 /// 1. **Strand**: both forward and reverse-complement alignments are scored via
 ///    [`align_to_ref`]; the strand with the higher identity wins.
 /// 2. **Identity**: semiglobal gapped alignment (see [`align_to_ref`]), then low-identity ends
-///    are removed by [`trim_alignment_ends`]. Identity = matching bases / aligned reference
+///    are removed by [`trim_alignment_ends_with`] under [`TrimRule::STRICT_16S`]. Identity = matching bases / aligned reference
 ///    span.
 /// 3. **SNP calls**: for references in [`RRS_SNP_REFS`] (full-gene entries of a catalogue
 ///    species in the catalogue's coordinate frame), each aminoglycoside-resistance SNP's
@@ -520,7 +520,7 @@ pub fn identify_sequence_16s(query: &[u8]) -> Vec<SeqIdHit> {
                 } else {
                     (fwd, false)
                 };
-                let ga = trim_alignment_ends(ga);
+                let ga = trim_alignment_ends_with(ga, TrimRule::STRICT_16S);
                 let rrs_snp_calls = rrs_snp_calls_for(accession, description, &ga);
                 SeqIdHit {
                     accession: accession.clone(),

@@ -1325,7 +1325,12 @@ impl Item {
             }
 
             details = push_species_calls(details, "16S", &RefSource::ALL, |source| {
-                species_call(Some(Ab1Gene::Rrs16S), &hits_from(&hits, source))
+                // The record's rule: a culture read needs the longer alignment.
+                crate::sequencing::batch::species_call_of(
+                    Some(Ab1Gene::Rrs16S),
+                    &self.name,
+                    &hits_from(&hits, source),
+                )
             });
             details = self.push_position_403(details);
 

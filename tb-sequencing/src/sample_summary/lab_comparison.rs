@@ -541,7 +541,11 @@ fn print_read_hits() {
                 .iter()
                 .filter(|hit| hit.source == source)
                 .collect();
-            let named = crate::batch::species_hits(gene, &of_source);
+            let named = crate::batch::species_hits_spanning(
+                gene,
+                crate::batch::min_species_span_of(gene, wanted),
+                &of_source,
+            );
             let ties = crate::batch::tied_hits(&named);
             let holds = |hits: &[&crate::SeqIdHit], wanted: &crate::SeqIdHit| {
                 hits.iter().any(|hit| std::ptr::eq(*hit, wanted))

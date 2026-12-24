@@ -77,6 +77,8 @@ past that: of the 2,323 such reads with a species call in the laboratory compari
 silenced 410 of them. It is a floor under the routine read, not a diagnostic threshold — a
 shorter 16S read names no species instead of the wrong one.
 
+A 16S **culture** read (`LC…`) needs **600** (`MIN_SPECIES_SPAN_16S_CULTURE`, `min_species_span_for`): culture reads of the 1026 bp product run far past it (48 of the 2,022 culture reads of the comparison had less, 33 under 500), while direct-detection reads (`MTB…`, the 566 bp IMM F/IMM R2 product) align over 450–500 bases and keep 400, as do untagged reads. Nearly all of those 410 were direct-detection reads.
+
 ## 5. Covering hits: the 80 % rule
 
 For **16S (5′ part), 16S 3′ end, rrs Mtb, rrl, rrl Mtb, pncA and erm(41)**, `covering_hits`
@@ -185,6 +187,7 @@ A short GTDB amplicon cannot push the NCBI call aside; where the two disagree, b
 |---|---|---|
 | `MIN_SPECIES_SPAN` | 100 bp | [batch.rs](../tb-sequencing/src/batch.rs) |
 | `MIN_SPECIES_SPAN_16S` | 400 bp | [batch.rs](../tb-sequencing/src/batch.rs) |
+| `MIN_SPECIES_SPAN_16S_CULTURE` | 600 bp | [batch.rs](../tb-sequencing/src/batch.rs) |
 | `MIN_SPECIES_SPAN_SHARE` | 0.80 | [batch.rs](../tb-sequencing/src/batch.rs) |
 | `LONG_REFERENCE_MARGIN` | 0.5 % | [batch.rs](../tb-sequencing/src/batch.rs) |
 | `MIN_REPORT_READ_LEN` | 100 bp | [batch.rs](../tb-sequencing/src/batch.rs) |
