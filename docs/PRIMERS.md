@@ -23,8 +23,8 @@ species: the app calls one per read and combines them per sample ([REPORTS.md](R
 **Resistance testing** (32.43600 *Spezielle Untersuchungen*):
 
 - *M. tuberculosis* complex: rpoB 81 bp core (32.43612), rpoB 5' region (32.43619), rrs (32.43613), 23S
-  (32.43604), pncA (32.43616), inhA (32.43609), katG (32.43610), and the genes the app does not analyse
-  (below). Research protocol NZM 21
+  (32.43604), pncA (32.43616), inhA (32.43609), katG (32.43610), Rv0678 (32.43620), atpE (32.43618),
+  and the genes the app does not analyse (below). Research protocol NZM 21
   sequences the region of the Xpert MTB/RIF assay. The GeneXpert MTB/XDR (32.43624) is a cartridge test,
   not a Sanger read.
 - NTM: 23S clarithromycin (MCLR, 32.43605) and erm(41) (32.43622).
@@ -113,13 +113,16 @@ Notes on the counts:
 | inhAprom-for / inhAprom-rev | fabG1 promoter (inhA c.-877..c.-427), isoniazid and ethionamide | ACAAACGTCACGAGCGTAACC / GTTGGCGTTGATGACCTTCTC | 32.43609 | inhA |
 | inhA-for / inhA-rev | inhA gene (c.-84..c.960), isoniazid and ethionamide | GAGGATGCGAGCTATATCTCC / CGAAATGCAGGTAGTGCTCG | 32.43609 | inhA |
 | katG_core_for / katG_core_rev | katG codons 291-523 (c.872..c.1568), isoniazid | CTCCGCTGGAGCAGATGGGC / TCTTCCAGGGTGCGAATGACCT | 32.43610 | katG |
+| Rv0678-F4 / Rv0678-R1 | Rv0678 (mmpR5) c.-64..c.496, bedaquiline and clofazimine | TGAAGTTCACGCCGGTCTGG / AGTCGTCCTCTCCGGTTCGCT | 32.43620 | Rv0678 |
+| Rv0678-F1, -F2 / Rv0678-R2 | the same gene, alternative primers (pairing not written in the protocol) | AGCGTCAACGACGGGGTCG, GCGCCGAGCCCGACATC / TCTCCGGTTCGCTGGCTGTATC | 32.43620 | Rv0678 |
+| atpE Forward / atpE Reverse | atpE c.3..c.246 (the whole gene), bedaquiline | GGACCCCACTATCGCTGCCGGCG / TTACTTGACGGGTGTAGCGAA | 32.43618 | atpE |
 
 The Mtb rpoB regions have no NCBI references of their own, only the GTDB amplicons of these primer pairs
 ([SHORT_REFERENCES.md](SHORT_REFERENCES.md)); the calls are made against the H37Rv rpoB CDS, and the
-amplicons serve the contamination check alone. inhA and katG are called against their own H37Rv
-references (`res/sequences/inha/inha_h37rv.fasta`, `res/sequences/katg/katg_h37rv.fasta`: the CDS with
-the promoter flank the WHO catalogue numbers), next to the GTDB amplicons of the three primer pairs,
-which likewise only check for contamination.
+amplicons serve the contamination check alone. inhA, katG, Rv0678 and atpE are called against their own H37Rv
+references (`res/sequences/<gene>/<gene>_h37rv.fasta`: the CDS with the promoter flank the WHO
+catalogue numbers), next to the GTDB amplicons of their primer pairs, which likewise only check for
+contamination.
 
 ## Primers not (yet) used by this app
 
@@ -137,8 +140,6 @@ no file name gives them a gene, so their reads are not analysed. Sequences:
 | thyA | thyAF1, thyAR1, thyAI1 | MTBC resistance: PAS | 32.43614 |
 | rpsL | S13, S16 | MTBC resistance: streptomycin | 32.43615 |
 | rplC | rplC_5\`, rplC_3\` | MTBC resistance: linezolid | 32.43617 |
-| atpE | atpE Forward/Reverse | MTBC resistance: bedaquiline | 32.43618 |
-| Rv0678 (mmpR5) | Rv0678-F4, -F1, -F2, -R1, -R2 | MTBC resistance: bedaquiline, clofazimine | 32.43620 |
 | tlyA | tlyAF3, tlyAR3, Mtb_tlyA-1f/-1r/-2f/-2r/-3f (and -mod) | MTBC resistance: capreomycin | 32.43621 |
 | ddn (Rv3547) | Rv3547_F/_R | MTBC resistance: delamanid | NZM 1 (research) |
 | eis and its promoter | eispromtbF/R, eistbF/R, eistbseq | MTBC resistance: kanamycin | NZM 2 (research) |
@@ -211,7 +212,8 @@ The pools use these amplicons:
 - the NTM 23S pool: `23S_MCLR19F_MCLR21R`.
 - the MTBC resistance pools, for the contamination check only: `rpoB_TR1_TR2b`, `rpoB_Tb176f_Tb176r`,
   `rpoB_Xpert_F1_R`, `rpoB_Xpert_F2_R`, `rpoB_Xpert_F2_R2`, `rrs_289_261`, `23S_SP1F_SP2Rmod`, and the
-  *M. tuberculosis* complex entries of `pncA_Ber`, `inhAprom_for_rev`, `inhA_for_rev` and `katG_core`.
+  *M. tuberculosis* complex entries of `pncA_Ber`, `inhAprom_for_rev`, `inhA_for_rev`, `katG_core`,
+  `Rv0678_F4_R1`, `Rv0678_F1_R2`, `Rv0678_F2_R2` and `atpE_F_R`.
 
 `erm41_f2_r2` is only the alignment PDFs' coordinate reference; the other exported amplicons
 (`ITS_1f_2r` and those of the assays in [Primers not (yet) used](#primers-not-yet-used-by-this-app)) are in
@@ -226,7 +228,7 @@ exported as `res/sequences/references/tables/primers.tsv` ([REPORTS.md](REPORTS.
 | Name | Gene | Primer |
 |---|---|---|
 | `Mbak14`, `Mbak259r`, `Mbak264r`, `Mbak283f`, also joined to the tag (`LC2-Mbak259r`) | 16S (5' part) | known, with direction |
-| Label only (`LC<n>`, `MTB`, `MTB A5`, no primer) | 16S (rule 13) | none |
+| Label only (`LC<n>`, `MTB`, `MTB A5`, no primer) | 16S (rule 15) | none |
 | `TB-11`, `TB-12w`, `TB-12`, or a gene word (`hsp65`, `65kDa`) | hsp65 | known with the `TB` prefix; a bare `11`/`12` is taken as written |
 | `Bact-1098s` / `Bact-1525a` | 16S 3' end | known |
 | `rpoB-2573f` / `rpoB-3337r` | NTM rpoB ([rpoB regions](FILENAME_PARSING.md#rpob-regions)) | known |
@@ -238,13 +240,15 @@ exported as `res/sequences/references/tables/primers.tsv` ([REPORTS.md](REPORTS.
 | `pncA-Ber-fw` / `-rv`, `pncA` | pncA | known |
 | `inhAprom-for` / `-rev`, `inhA-for` / `-rev`, `inhA` | inhA | known |
 | `katG_core_for` / `_rev`, `katG` | katG | known |
+| `Rv0678`, `Rv0678-F4` / `-R1` / `-F1` / `-F2` / `-R2` | Rv0678 | known |
+| `atpE`, `atpE Forward` / `Reverse`, `atpE F` / `R` | atpE | known |
 | `IMMF`, `16S` alone, `16-23S-ITS-1f` / `-2r`, the assays not used | none | – |
 
 ## Checked against the lab-comparison reads (2026-12-21)
 
 All 10,305 `.ab1` names of the lab-comparison set were run through `parse_ab1_filename`. 3,891 get a gene,
-3,983 since inhA (64 reads) and katG (28) were wired in on 2026-12-24. The 6,322 without one are mostly
-other assays (eubacterial `DPO-F` and `Bak11w`, `FungiQuant`, *H. pylori*, `parC`, `MN23S…`, fungal
+4,019 since inhA (64 reads), katG (28), Rv0678 (22) and atpE (14) were wired in on 2026-12-24. The 6,286
+without one are mostly other assays (eubacterial `DPO-F` and `Bak11w`, `FungiQuant`, *H. pylori*, `parC`, `MN23S…`, fungal
 `ITS1F`).
 
 ### Label-only 16S reads
@@ -259,7 +263,7 @@ orientations):
 - 166 run forward from H37Rv 16S position 125–139, just after the Mbak14 site (86–105): Mbak14 reads;
 - the other 10 are failed reads (5 bases, or unreadable).
 
-Until 2026-12-21 these reads got no gene; rule 13 of [FILENAME_PARSING.md](FILENAME_PARSING.md#step-4-gene)
+Until 2026-12-21 these reads got no gene; rule 15 of [FILENAME_PARSING.md](FILENAME_PARSING.md#step-4-gene)
 makes them 16S. Current names carry the primer (`… LC1_Mbak14.ab1`), so the label-only form is that of
 2022–2023 files.
 

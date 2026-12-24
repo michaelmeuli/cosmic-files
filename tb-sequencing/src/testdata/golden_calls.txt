@@ -289,3 +289,55 @@
   katg_snp_calls = p.Ser315Thr: (isoniazid, Assoc w R)
   katg_susceptible = resistant
   katg_species_validated = true
+
+[Rv0678-F4/-R1, H37Rv c.-64..c.496, wild type]
+  gene = Rv0678
+  species = not used for identification
+  identity_pct = 100.0
+  species_gtdb = not used for identification
+  identity_gtdb_pct = 100.0
+  differences = 0
+  aligned_bp = 560
+  differences_gtdb = 0
+  aligned_bp_gtdb = 560
+
+[Rv0678-F4/-R1, H37Rv c.-64..c.496, p.Leu117Arg]
+  gene = Rv0678
+  overall_susceptible = resistant
+  species = not used for identification
+  identity_pct = 99.8
+  species_gtdb = not used for identification
+  identity_gtdb_pct = 99.8
+  differences = 1
+  aligned_bp = 560
+  differences_gtdb = 1
+  aligned_bp_gtdb = 560
+  rv0678_snp_calls = p.Leu117Arg: (bedaquiline, clofazimine, Assoc w R)
+  rv0678_susceptible = resistant
+  rv0678_species_validated = true
+
+[atpE Forward/Reverse, H37Rv c.3..c.246, wild type]
+  gene = atpE
+  species = not used for identification
+  identity_pct = 100.0
+  species_gtdb = not used for identification
+  identity_gtdb_pct = 100.0
+  differences = 0
+  aligned_bp = 244
+  differences_gtdb = 0
+  aligned_bp_gtdb = 244
+
+[atpE Forward/Reverse, H37Rv c.3..c.246, p.Asp28Gly]
+  gene = atpE
+  overall_susceptible = resistant
+  species = not used for identification
+  identity_pct = 99.6
+  species_gtdb = not used for identification
+  identity_gtdb_pct = 99.6
+  differences = 1
+  aligned_bp = 244
+  differences_gtdb = 1
+  aligned_bp_gtdb = 244
+  atpe_snp_calls = p.Asp28Gly: (bedaquiline, Assoc w R - Interim)
+  atpe_susceptible = resistant
+  atpe_species_validated = true

@@ -678,6 +678,8 @@ pub fn identify_sequence_erm41(query: &[u8]) -> Vec<SeqIdHit> {
             pnca_snp_calls: vec![],
             inha_snp_calls: vec![],
             katg_snp_calls: vec![],
+            rv0678_snp_calls: vec![],
+            atpe_snp_calls: vec![],
             rpob_snp_calls: vec![],
             aligned_query: ga.gapped_query,
             aligned_ref: ga.gapped_ref,

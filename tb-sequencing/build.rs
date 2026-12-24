@@ -958,6 +958,7 @@ fn reference_files(root: &Path) -> Vec<(String, PathBuf)> {
         .inspect(|p| println!("cargo:rerun-if-changed={}", p.display()))
         .collect();
     for sub in [
+        "atpe",
         "erm41",
         "hsp65",
         "inha",
@@ -968,6 +969,7 @@ fn reference_files(root: &Path) -> Vec<(String, PathBuf)> {
         "rpob",
         "rrl",
         "rrs",
+        "rv0678",
     ] {
         let dir = seq.join(sub);
         println!("cargo:rerun-if-changed={}", dir.display());

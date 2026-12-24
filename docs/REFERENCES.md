@@ -77,8 +77,10 @@ the calls need, `truncate_per_source`) and turned into its own species call.
 | pncA | H37Rv, *M. bovis*, *M. canettii* (CDS + 50 bp promoter, ≥ 500 bp) | `pncA_Ber`, *M. tuberculosis* complex entries only (species call; no resistance calls) |
 | inhA (promoter and gene) | H37Rv `inha/inha_h37rv.fasta` (CDS + 1,000 bp promoter + 200 bp downstream) | `inhAprom_for_rev`, `inhA_for_rev` (contamination check only) |
 | katG | H37Rv `katg/katg_h37rv.fasta` (CDS + 600 bp promoter) | `katG_core` (contamination check only) |
+| Rv0678 (mmpR5) | H37Rv `rv0678/rv0678_h37rv.fasta` (CDS + 200 bp upstream) | `Rv0678_F4_R1`, `Rv0678_F1_R2`, `Rv0678_F2_R2` (contamination check only) |
+| atpE | H37Rv `atpe/atpe_h37rv.fasta` (CDS + 200 bp upstream) | `atpE_F_R` (contamination check only) |
 
-`references/` holds many more amplicon files than these (embB, gyrA, ethA, …). Only the files
+`references/` holds many more amplicon files than these (embB, gyrA, ethA, tlyA, …). Only the files
 named in a `REF_AMPLICON_*` constant in [lib.rs](../tb-sequencing/src/lib.rs) are used.
 `myco_erm41.fasta` and `ntmdb_erm41.fasta` are generated but not used, and neither are the erm41
 amplicon files

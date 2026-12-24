@@ -1,7 +1,8 @@
 //! WHO-catalogue resistance calling for a protein-coding gene, shared by [`pnca`],
-//! [`inha`](crate::inha) and [`katg`](crate::katg).
+//! [`inha`](crate::inha), [`katg`](crate::katg), [`rv0678`](crate::rv0678) and
+//! [`atpe`](crate::atpe).
 //!
-//! All three read the same catalogue (`tbprofiler/mutations.csv`) against a reference built as
+//! All of them read the same catalogue (`tbprofiler/mutations.csv`) against a reference built as
 //! *promoter flank + CDS*, so a catalogue row's HGVS name resolves to a position the same way
 //! for each: `c.-11` sits in the flank, `c.1` is the `A`/`G` of the start codon, `p.Ser315Thr`
 //! names codon 315. This module owns that coordinate frame ([`nt_pos_to_ref_idx`] and its
@@ -10,9 +11,10 @@
 //!
 //! What differs per gene is only which part of the gene a read can reach, and therefore what a
 //! wild-type read means. pncA is sequenced whole, so it can be called susceptible and lists
-//! every catalogue site, covered or not. inhA and katG are sequenced in part (the katG core
-//! amplicon covers roughly 230 of 740 codons), so their reads are called resistant or
-//! undetermined only and only carry calls for what the read actually shows ([`call_read`]).
+//! every catalogue site, covered or not. The other four are called resistant or undetermined
+//! only and carry calls for what the read actually shows ([`call_read`]): inhA and katG because
+//! they are sequenced in part (the katG core amplicon covers roughly 230 of 740 codons), Rv0678
+//! and atpE because their drugs' resistance also arises in genes these assays don't read.
 //! The gene modules own those rules; this module is only the shared frame.
 
 use super::pnca::{self, MutationRow};
@@ -32,6 +34,8 @@ pub enum CdsGene {
     PncA,
     InhA,
     KatG,
+    Rv0678,
+    AtpE,
 }
 
 impl CdsGene {
@@ -41,6 +45,8 @@ impl CdsGene {
             Self::PncA => &pnca::SPEC,
             Self::InhA => &super::inha::SPEC,
             Self::KatG => &super::katg::SPEC,
+            Self::Rv0678 => &super::rv0678::SPEC,
+            Self::AtpE => &super::atpe::SPEC,
         }
     }
 
@@ -1162,6 +1168,8 @@ pub(super) fn identify_sequence(
                 pnca_snp_calls: vec![],
                 inha_snp_calls: vec![],
                 katg_snp_calls: vec![],
+                rv0678_snp_calls: vec![],
+                atpe_snp_calls: vec![],
                 rpob_snp_calls: vec![],
                 aligned_query: ga.gapped_query,
                 aligned_ref: ga.gapped_ref,
