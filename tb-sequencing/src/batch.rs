@@ -570,6 +570,31 @@ pub(crate) fn analysis_fingerprint() -> String {
     }
 }
 
+/// How many columns of a hit's alignment differ, over how many reference bases.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct AlignmentCounts {
+    /// Columns without the same base on both sides: mismatches, and every inserted or deleted
+    /// base. An ambiguity code opposite another base counts as one, also with IUPAC-aware
+    /// alignment, whose identity counts it in part.
+    pub differences: usize,
+    /// Reference bases covered ([`SeqIdHit::ref_span`]), what the identity is measured on.
+    pub aligned_bp: usize,
+}
+
+impl AlignmentCounts {
+    fn of(hit: &SeqIdHit) -> Self {
+        Self {
+            differences: hit
+                .aligned_query
+                .iter()
+                .zip(&hit.aligned_ref)
+                .filter(|&(&q, &r)| crate::column_match(q, r, false) == 0.0)
+                .count(),
+            aligned_bp: hit.ref_span(),
+        }
+    }
+}
+
 impl SampleSusceptibilityRecord {
     /// Highest identity over both reference sources; the report filters on this, so targets
     /// with only GTDB references (Mtb rpoB regions) are still reported.
@@ -593,6 +618,26 @@ impl SampleSusceptibilityRecord {
                 || self
                     .best_identity()
                     .is_some_and(|i| i >= MIN_SEQ_ID_IDENTITY))
+    }
+
+    /// Differences and aligned length of the alignment behind the identity of `source`
+    /// (`identity` or `identity_gtdb`), from the stored hits. `None` when that hit isn't stored:
+    /// without an identity (a poor read) and generally below [`MIN_SEQ_ID_IDENTITY`].
+    #[must_use]
+    pub fn alignment_counts(&self, source: RefSource) -> Option<AlignmentCounts> {
+        let label = self.gene.as_deref()?;
+        let gene = Ab1Gene::ALL.into_iter().find(|g| g.label() == label);
+        let (identity, hits) = match source {
+            RefSource::Ncbi => (self.identity?, hits_from(&self.seq_id_hits, source)),
+            RefSource::Gtdb => (self.identity_gtdb?, gtdb_hits_for(gene, &self.seq_id_hits)),
+        };
+        let minimum = min_species_span_of(gene, &self.file_name);
+        // With the record's own hit cut, another one would come first: its counts would not
+        // belong to the identity shown.
+        species_identity_hit(gene, minimum, &hits)
+            .filter(|hit| (hit.identity - identity).abs() < 0.001)
+            .map(AlignmentCounts::of)
+            .filter(|counts| counts.aligned_bp > 0)
     }
 
     /// The warnings the reports show: why a poor read has no results, else the warning of a read
@@ -869,14 +914,23 @@ pub fn not_mtbc(gene: Option<Ab1Gene>, hits: &[SeqIdHit]) -> Option<NotMtbc> {
     })
 }
 
-/// Identity of the hit a source's species call is named from: the best one of
-/// [`species_hits`], else (the call is [`no_species_span`]) the best one, so the record
-/// stays listed with the identity the preview shows.
-fn species_identity(gene: Option<Ab1Gene>, minimum: usize, hits: &[&SeqIdHit]) -> Option<f32> {
+/// The hit a source's species call is named from: the best one of [`species_hits`], else (the
+/// call is [`no_species_span`]) the best one, so the record stays listed with the identity the
+/// preview shows.
+fn species_identity_hit<'a>(
+    gene: Option<Ab1Gene>,
+    minimum: usize,
+    hits: &[&'a SeqIdHit],
+) -> Option<&'a SeqIdHit> {
     species_hits_spanning(gene, minimum, hits)
         .first()
         .or(hits.first())
-        .map(|hit| hit.identity)
+        .copied()
+}
+
+/// Identity of [`species_identity_hit`].
+fn species_identity(gene: Option<Ab1Gene>, minimum: usize, hits: &[&SeqIdHit]) -> Option<f32> {
+    species_identity_hit(gene, minimum, hits).map(|hit| hit.identity)
 }
 
 /// Species call for `gene` from the hits of one reference source (sorted by identity, best
@@ -2062,7 +2116,7 @@ pub fn within_report_age(created: Option<SystemTime>, max_age_days: u32, now: Sy
 }
 
 /// The columns of [`write_ab1_csv`], one per cell of [`ab1_csv_row`].
-pub(crate) const AB1_CSV_HEADER: [&str; 33] = [
+pub(crate) const AB1_CSV_HEADER: [&str; 37] = [
     "file_name",
     "sample_id",
     "gene",
@@ -2096,10 +2150,14 @@ pub(crate) const AB1_CSV_HEADER: [&str; 33] = [
     "rrl_mtb_species_validated",
     "warning",
     "mixed_trace_sites",
+    "differences",
+    "aligned_bp",
+    "differences_gtdb",
+    "aligned_bp_gtdb",
 ];
 
 /// One record's row of [`write_ab1_csv`], under [`AB1_CSV_HEADER`].
-pub(crate) fn ab1_csv_row(rec: &SampleSusceptibilityRecord) -> [String; 33] {
+pub(crate) fn ab1_csv_row(rec: &SampleSusceptibilityRecord) -> [String; 37] {
     let file_created = rec
         .file_created
         .map(system_time_to_iso8601)
@@ -2195,6 +2253,14 @@ pub(crate) fn ab1_csv_row(rec: &SampleSusceptibilityRecord) -> [String; 33] {
         .mixed_trace
         .map(|m| m.sites.to_string())
         .unwrap_or_default();
+    let [
+        (differences, aligned_bp),
+        (differences_gtdb, aligned_bp_gtdb),
+    ] = [RefSource::Ncbi, RefSource::Gtdb].map(|source| {
+        rec.alignment_counts(source)
+            .map(|c| (c.differences.to_string(), c.aligned_bp.to_string()))
+            .unwrap_or_default()
+    });
 
     [
         rec.file_name.as_str(),
@@ -2234,6 +2300,10 @@ pub(crate) fn ab1_csv_row(rec: &SampleSusceptibilityRecord) -> [String; 33] {
         rrl_mtb_validated,
         rec.warnings().join(" ").as_str(),
         mixed_trace_sites.as_str(),
+        differences.as_str(),
+        aligned_bp.as_str(),
+        differences_gtdb.as_str(),
+        aligned_bp_gtdb.as_str(),
     ]
     .map(str::to_owned)
 }
@@ -2563,6 +2633,56 @@ fn days_to_ymd(days: u32) -> (u32, u32, u32) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn alignment_counts_belong_to_the_identity_shown() {
+        let read = b"ACGT".repeat(50);
+        let with = |source, identity, query: Vec<u8>, reference: Vec<u8>| SeqIdHit {
+            source,
+            aligned_query: query,
+            aligned_ref: reference,
+            ..hit("Mycobacterium kansasii", identity)
+        };
+        // NCBI: a mismatch, a deleted and an inserted base, the last not a reference base.
+        let (mut query, mut reference) = (read.clone(), read.clone());
+        query[10] = b'N';
+        query[20] = b'-';
+        reference[30] = b'-';
+        let mut record = record_from_hits(
+            "1".to_owned(),
+            Some(Ab1Gene::Hsp65),
+            "1_hsp65.ab1".to_owned(),
+            PathBuf::new(),
+            None,
+            None,
+            vec![
+                with(RefSource::Gtdb, 100.0, read.clone(), read.clone()),
+                with(RefSource::Ncbi, 98.5, query, reference),
+            ],
+        );
+        let counts = |differences, aligned_bp| {
+            Some(AlignmentCounts {
+                differences,
+                aligned_bp,
+            })
+        };
+        assert_eq!(record.alignment_counts(RefSource::Ncbi), counts(3, 199));
+        assert_eq!(record.alignment_counts(RefSource::Gtdb), counts(0, 200));
+        assert_eq!(csv_cell(&record, "differences"), "3");
+        assert_eq!(csv_cell(&record, "aligned_bp"), "199");
+        assert_eq!(csv_cell(&record, "differences_gtdb"), "0");
+        assert_eq!(csv_cell(&record, "aligned_bp_gtdb"), "200");
+        assert_eq!(
+            crate::pdf_alignment_text(&record, RefSource::Ncbi).as_deref(),
+            Some("98.5 % (3/199)")
+        );
+
+        // The hit behind the identity isn't stored: no counts of another one.
+        record.identity = Some(95.0);
+        assert_eq!(record.alignment_counts(RefSource::Ncbi), None);
+        assert_eq!(csv_cell(&record, "differences"), "");
+        assert_eq!(crate::pdf_alignment_text(&record, RefSource::Ncbi), None);
+    }
 
     #[test]
     fn scan_indexes_every_read_of_a_sample() {

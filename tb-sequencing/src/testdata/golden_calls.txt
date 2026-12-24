@@ -8,6 +8,10 @@
   identity_pct = 100.0
   species_gtdb = Mycobacterium kansasii
   identity_gtdb_pct = 100.0
+  differences = 0
+  aligned_bp = 441
+  differences_gtdb = 0
+  aligned_bp_gtdb = 441
 
 [hsp65 TB11/TB12, M. tuberculosis, reverse strand]
   gene = hsp65
@@ -15,6 +19,10 @@
   identity_pct = 100.0
   species_gtdb = Mycobacterium tuberculosis
   identity_gtdb_pct = 100.0
+  differences = 0
+  aligned_bp = 424
+  differences_gtdb = 0
+  aligned_bp_gtdb = 424
 
 [hsp65 TB11/TB12, M. abscessus]
   gene = hsp65
@@ -22,6 +30,10 @@
   identity_pct = 100.0
   species_gtdb = Mycobacterium abscessus
   identity_gtdb_pct = 100.0
+  differences = 0
+  aligned_bp = 424
+  differences_gtdb = 0
+  aligned_bp_gtdb = 424
 
 [16S Mbak283f/264r, M. intracellulare]
   gene = 16S
@@ -29,6 +41,10 @@
   identity_pct = 100.0
   species_gtdb = M. avium complex (MAC)
   identity_gtdb_pct = 100.0
+  differences = 0
+  aligned_bp = 564
+  differences_gtdb = 0
+  aligned_bp_gtdb = 564
 
 [16S Mbak283f/264r, M. avium]
   gene = 16S
@@ -36,6 +52,10 @@
   identity_pct = 100.0
   species_gtdb = Mycobacterium avium
   identity_gtdb_pct = 100.0
+  differences = 0
+  aligned_bp = 564
+  differences_gtdb = 0
+  aligned_bp_gtdb = 564
 
 [16S 3'-end Bact1098s/1525a, M. marinum]
   gene = 16S 3'-End
@@ -44,6 +64,10 @@
   rrs3end_position_1248 = A1248
   species_gtdb = Mycobacterium marinum
   identity_gtdb_pct = 100.0
+  differences = 0
+  aligned_bp = 447
+  differences_gtdb = 0
+  aligned_bp_gtdb = 447
 
 [rpoB 2573f/3337r, M. abscessus]
   gene = rpoB
@@ -51,6 +75,10 @@
   identity_pct = 100.0
   species_gtdb = M. abscessus subsp. abscessus
   identity_gtdb_pct = 100.0
+  differences = 0
+  aligned_bp = 752
+  differences_gtdb = 0
+  aligned_bp_gtdb = 752
 
 [erm(41) reference of M. abscessus subsp. abscessus ATCC 19977 (T28)]
   gene = erm(41)
@@ -61,6 +89,10 @@
   erm41_susceptible = resistant
   species_gtdb = M. abscessus subsp. abscessus
   identity_gtdb_pct = 100.0
+  differences = 0
+  aligned_bp = 522
+  differences_gtdb = 0
+  aligned_bp_gtdb = 522
 
 [erm(41) reference of M. abscessus subsp. massiliense CCUG 48898]
   gene = erm(41)
@@ -70,6 +102,10 @@
   erm41_susceptible = susceptible
   species_gtdb = M. abscessus subsp. massiliense
   identity_gtdb_pct = 100.0
+  differences = 0
+  aligned_bp = 246
+  differences_gtdb = 0
+  aligned_bp_gtdb = 246
 
 [rrl MCLR19F/21R, M. abscessus, wild type]
   gene = rrl
@@ -80,6 +116,10 @@
   rrl_susceptible = susceptible
   species_gtdb = M. chelonae/abscessus complex
   identity_gtdb_pct = 100.0
+  differences = 0
+  aligned_bp = 836
+  differences_gtdb = 0
+  aligned_bp_gtdb = 836
 
 [rrl MCLR19F/21R, M. abscessus, A2058G]
   gene = rrl
@@ -91,6 +131,10 @@
   rrl_susceptible = resistant
   species_gtdb = M. chelonae/abscessus complex
   identity_gtdb_pct = 99.9
+  differences = 1
+  aligned_bp = 836
+  differences_gtdb = 1
+  aligned_bp_gtdb = 836
 
 [rpoB RRDR TR1/TR2b, H37Rv codons 400-520, wild type]
   gene = rpoB RRDR
@@ -99,6 +143,8 @@
   rpob_species_validated = true
   species_gtdb = not used for identification
   identity_gtdb_pct = 100.0
+  differences_gtdb = 0
+  aligned_bp_gtdb = 332
 
 [rpoB RRDR TR1/TR2b, H37Rv codons 400-520, S450L]
   gene = rpoB RRDR
@@ -108,6 +154,8 @@
   rpob_species_validated = true
   species_gtdb = not used for identification
   identity_gtdb_pct = 99.7
+  differences_gtdb = 1
+  aligned_bp_gtdb = 332
 
 [rrs #289/#261, H37Rv 1324-1535, wild type]
   gene = rrs Mtb
@@ -116,6 +164,10 @@
   species_gtdb = not used for identification
   identity_gtdb_pct = 100.0
   rrs_mtb_species_validated = true
+  differences = 0
+  aligned_bp = 212
+  differences_gtdb = 0
+  aligned_bp_gtdb = 212
 
 [rrs #289/#261, H37Rv 1324-1535, A1401G]
   gene = rrs Mtb
@@ -127,6 +179,10 @@
   rrs_mtb_snp_calls = A1401G (amikacin, capreomycin, kanamycin, E.coli: A1408G)
   rrs_mtb_susceptible = resistant
   rrs_mtb_species_validated = true
+  differences = 1
+  aligned_bp = 212
+  differences_gtdb = 1
+  aligned_bp_gtdb = 212
 
 [rrl SP1F/SP2Rmod, H37Rv 2199-2926, wild type]
   gene = rrl Mtb
@@ -135,6 +191,10 @@
   species_gtdb = not used for identification
   identity_gtdb_pct = 100.0
   rrl_mtb_species_validated = true
+  differences = 0
+  aligned_bp = 728
+  differences_gtdb = 0
+  aligned_bp_gtdb = 728
 
 [rrl SP1F/SP2Rmod, H37Rv 2199-2926, G2814T]
   gene = rrl Mtb
@@ -146,6 +206,10 @@
   rrl_mtb_snp_calls = G2814T (WHO interim, protocol 32.43604; E.coli: G2576T)
   rrl_mtb_susceptible = resistant
   rrl_mtb_species_validated = true
+  differences = 1
+  aligned_bp = 728
+  differences_gtdb = 1
+  aligned_bp_gtdb = 728
 
 [pncA-Ber, H37Rv amplicon, wild type]
   gene = pncA
@@ -155,6 +219,10 @@
   pnca_susceptible = susceptible
   species_gtdb = not used for identification
   identity_gtdb_pct = 100.0
+  differences = 0
+  aligned_bp = 611
+  differences_gtdb = 0
+  aligned_bp_gtdb = 611
 
 [pncA-Ber, H37Rv amplicon, p.Ala102Pro]
   gene = pncA
@@ -165,3 +233,7 @@
   pnca_susceptible = resistant
   species_gtdb = not used for identification
   identity_gtdb_pct = 99.8
+  differences = 1
+  aligned_bp = 611
+  differences_gtdb = 1
+  aligned_bp_gtdb = 611

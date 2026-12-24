@@ -72,8 +72,8 @@ row repeats on every page.
 |---|---|
 | Filename | the `.ab1` file name |
 | Gene | the target recognised from the file name, e.g. `rpoB RRDR` |
-| Species (NCBI) | species call from the NCBI references |
-| Species (GTDB) | species call from the GTDB amplicons |
+| Species (NCBI) | species call from the NCBI references; below it identity, differences and aligned length, e.g. `99.8 % (1/641)` |
+| Species (GTDB) | the same from the GTDB amplicons |
 | Susceptible | `S`, `R`, or empty (**no verdict**, which is not "susceptible") |
 | Calls | what was found at the diagnostic positions; wild-type catalogue calls are left out |
 
@@ -82,7 +82,12 @@ row repeats on every page.
   text, both red bold. Warnings: poor read, a
   [mixed read](RESISTANCE.md#4-mixed-read-warnings), or a
   [mixed trace](RESISTANCE.md#mixed-trace-whole-read-every-gene).
-- The PDF does not show identity values or the file date. The CSV does.
+- `(1/641)` means 1 difference over 641 aligned reference bases. Mismatches and every inserted or
+  deleted base count as one difference each, and so does an ambiguity code opposite another base.
+  Identity is matches per reference base, so with insertions (or IUPAC-aware alignment) it can be
+  slightly higher than the count suggests. The line is missing for a poor read and generally
+  for a best hit below 96 %, whose alignment is not stored.
+- The PDF does not show the file date. The CSV does.
 
 Species outside the family Mycobacteriaceae are reported by genus alone ("Corynebacterium sp.") for
 every gene ([REFERENCES.md](REFERENCES.md#5-from-hits-to-a-species-name)).
@@ -132,6 +137,8 @@ One row per file. Column order is stable: later additions were appended at the e
 | `rrl_mtb_snp_calls`, `rrl_mtb_susceptible`, `rrl_mtb_species_validated` | Mtb rrl (linezolid) |
 | `warning` | [mixed-read warnings](RESISTANCE.md#4-mixed-read-warnings), the `MIXED TRACE` warning or the `POOR READ` note, else empty |
 | `mixed_trace_sites` | positions with a second trace peak when there are 5 or more ([mixed trace](RESISTANCE.md#mixed-trace-whole-read-every-gene)), else empty |
+| `differences`, `aligned_bp` | differences and aligned reference bases behind `identity_pct`, counted as in the PDF ([section 4](#4-what-the-pdf-shows)); empty where the PDF has no such line |
+| `differences_gtdb`, `aligned_bp_gtdb` | the same for `identity_gtdb_pct` |
 
 The `*_snp_calls` cells leave out catalogue sites read as wild type (pncA and rpoB list only
 changes). The three position columns are filled whenever there is a position call, wild type
