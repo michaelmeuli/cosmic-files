@@ -40,11 +40,16 @@ pub enum Ab1Gene {
     RrlMtb,
     /// pncA (pncA-Ber-fw / rv).
     PncA,
+    /// inhA and its fabG1 promoter, isoniazid / ethionamide resistance (inhA-for/-rev,
+    /// inhAprom-for/-rev).
+    InhA,
+    /// katG, isoniazid resistance (katG_core_for/_rev).
+    KatG,
 }
 
 impl Ab1Gene {
     /// Every analyzed gene/amplicon, in menu order.
-    pub const ALL: [Self; 12] = [
+    pub const ALL: [Self; 14] = [
         Self::Erm41,
         Self::Hsp65,
         Self::RpoB(RpoBRegion::Ntm),
@@ -57,12 +62,15 @@ impl Ab1Gene {
         Self::Rrl,
         Self::RrlMtb,
         Self::PncA,
+        Self::InhA,
+        Self::KatG,
     ];
 
     /// `true` for the resistance assays of the *M. tuberculosis* complex (handbook 32.43600,
     /// *Spezielle Untersuchungen*): rpoB RRDR (TR1/TR2b, 32.43612), rpoB 5' (Tb176, 32.43619),
     /// rpoB Xpert region (research protocol NZM 21), rrs (#289/#261, 32.43613), 23S
-    /// (SP1 F / SP2 R mod, 32.43604) and pncA (pncA-Ber, 32.43616). They are run on cultures or
+    /// (SP1 F / SP2 R mod, 32.43604), pncA (pncA-Ber, 32.43616), inhA with its fabG1
+    /// promoter (32.43609) and katG (32.43610). They are run on cultures or
     /// extracts already known to be the complex, from the LightCycler MTB probe (32.43522), the
     /// MPT64 antigen test or GenoType MTBC (32.43502), none of which this app sees; so their
     /// reads identify nothing ([`crate::batch::identifying_assay`]) and only warn when they
@@ -75,6 +83,8 @@ impl Ab1Gene {
                 | Self::RrsMtb
                 | Self::RrlMtb
                 | Self::PncA
+                | Self::InhA
+                | Self::KatG
         )
     }
 
@@ -94,6 +104,8 @@ impl Ab1Gene {
             Self::Rrl => 9,
             Self::RrlMtb => 10,
             Self::PncA => 11,
+            Self::InhA => 12,
+            Self::KatG => 13,
         };
         1 << index
     }
@@ -111,6 +123,8 @@ impl Ab1Gene {
             Self::Rrl => "rrl",
             Self::RrlMtb => "rrl Mtb",
             Self::PncA => "pncA",
+            Self::InhA => "inhA",
+            Self::KatG => "katG",
         }
     }
 }
@@ -419,6 +433,36 @@ const KNOWN_PRIMERS: &[KnownPrimer] = {
         (&["sp2r"], "SP2 R mod", Some(R)),
         (&["pncaberfw", "pncaberfor"], "pncA-Ber-fw", Some(F)),
         (&["pncaberrv", "pncaberrev"], "pncA-Ber-rv", Some(R)),
+        // The inhA promoter amplicon before the gene one, since both start with `inha`.
+        (
+            &["inhapromfor", "inhapromfw", "inhapromf"],
+            "inhAprom-for",
+            Some(F),
+        ),
+        (
+            &["inhapromrev", "inhapromrv", "inhapromr"],
+            "inhAprom-rev",
+            Some(R),
+        ),
+        // `inhafro` is the lab\x27s recurring typo for `inhA-for`.
+        (&["inhafor", "inhafw", "inhafro"], "inhA-for", Some(F)),
+        (&["inharev", "inharv"], "inhA-rev", Some(R)),
+        (
+            &["katgcorefor", "katgcoref", "katgnewfor", "katgfor"],
+            "katG_core_for",
+            Some(F),
+        ),
+        (
+            &[
+                "katgcorerev",
+                "katgcorerv",
+                "katgcorer",
+                "katgnewrev",
+                "katgrev",
+            ],
+            "katG_core_rev",
+            Some(R),
+        ),
     ]
 };
 
@@ -755,6 +799,18 @@ fn gene_from_marker(m: &str) -> Option<Ab1Gene> {
 
     if any_tok(&|t| t.starts_with("pnca")) {
         return Some(Ab1Gene::PncA);
+    }
+
+    // inhA, gene and fabG1 promoter: `inhA`, `inhA-for`, `inhAprom-rev` (one token once the
+    // hyphen is dropped), and the typo `inhaA`. A bare `INH` is the drug tag of a resistance-
+    // testing culture (`INH LC1`, [`mtbc_dst_drug`]), not this gene, and does not match.
+    if any_tok(&|t| t.starts_with("inha")) {
+        return Some(Ab1Gene::InhA);
+    }
+
+    // katG: `katG`, `katG_core_rev`, also written `kat G` (two tokens, hence `compact`).
+    if any_tok(&|t| t.starts_with("katg")) || compact.contains("katg") {
+        return Some(Ab1Gene::KatG);
     }
 
     // A label only (`LC1`, `MTB`, `MTB A5`, `LC3 wdh`), without primer or gene: the 2022–2023
@@ -1217,9 +1273,25 @@ mod tests {
                 "QCCH_2023_1_500010_PZA100_pncA_F_2023-01-26_16-40-03_F03",
                 Some(PncA),
             ),
+            ("2026500201 inhA_inhA-rev.ab1", "2026500201", Some(InhA)),
+            (
+                "2026500202 inhA prom_inhAprom-for.ab1",
+                "2026500202",
+                Some(InhA),
+            ),
+            (
+                "2024500589 katG r_katG_core_rev.ab1",
+                "2024500589",
+                Some(KatG),
+            ),
+            (
+                "2024500590 kat G_katG core rev.ab1",
+                "2024500590",
+                Some(KatG),
+            ),
+            // An INH resistance-testing culture is a 16S read, not inhA.
+            ("2024500591 INH LC1_Mbak14.ab1", "2024500591", Some(Rrs16S)),
             // Assays without an analysis.
-            ("2026500201 inhA_inhA-rev.ab1", "2026500201", None),
-            ("2024500589 katG r_katG_core_rev.ab1", "2024500589", None),
             ("2015179546 embB_embB-1r.ab1", "2015179546", None),
             ("2026316065 K_Bak11w.ab1", "2026316065", None),
             ("2023 121980 Eub_DPO-F.ab1", "2023121980", None),

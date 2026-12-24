@@ -31,9 +31,11 @@ name gives at most one gene). The keywords are a summary;
 | 7 | rrl Mtb | `SP1` / `SP2` |
 | 8 | rrl | `rrl…`, `MCLR` / `MCRL`, `clr` |
 | 9 | pncA | `pncA…` |
-| 10 | TBProfiler | a TBProfiler `*.results.json` report (by content, not name) |
-| 11 | AB1 sample | a sample item of **Show as samples** ([§8](#8-ab1-samples)) |
-| 12 | standard file details | everything else |
+| 10 | inhA | `inhA…`, `inhAprom…` |
+| 11 | katG | `katG…` |
+| 12 | TBProfiler | a TBProfiler `*.results.json` report (by content, not name) |
+| 13 | AB1 sample | a sample item of **Show as samples** ([§8](#8-ab1-samples)) |
+| 14 | standard file details | everything else |
 
 Only local files with the `.ab1` extension (any case) get a gene pane. Folders, and remote
 (SFTP) or trashed `.ab1` files, get the standard details. Selecting several files shows the
@@ -84,12 +86,12 @@ left out. A species call whose best hit is below 96 % reads `no match >= 96%`, a
 alignments below 96% identity**. The NTM rpoB pane shows this for a source with no cached hit.
 Shorter alignments than 100 reference bases don't count for the call, 400 in the 16S pane
 (`MIN_SPECIES_SPAN_16S`); if every hit is that short, it reads `no alignment >= 100 bp`
-(`>= 400 bp` for 16S). For 16S, 16S 3′ end, rrs Mtb, rrl, rrl Mtb, pncA and erm(41),
+(`>= 400 bp` for 16S). For 16S, 16S 3′ end, rrs Mtb, rrl, rrl Mtb, pncA, inhA, katG and erm(41),
 hits covering less than 80 % of the longest hit's length don't count either, so the call can
 name a hit further down the list than a shorter one with higher identity.
 
 The reads of the *M. tuberculosis* complex resistance assays (Mtb rpoB regions, rrs Mtb, rrl
-Mtb, pncA) name no species of their own: their species column in the CSV report reads `not used
+Mtb, pncA, inhA, katG) name no species of their own: their species column in the CSV report reads `not used
 for identification` (`NO_SPECIES_ASSAY`), since the complex is identified outside sequencing
 ([PRIMERS.md](PRIMERS.md#identification-or-resistance-testing)). They are scored for resistance
 only. When none of the best tied hits is the complex at ≥ 96 %, the pane shows the warning "NOT
@@ -109,6 +111,8 @@ mixed-trace warning; the calls are still shown.
 | **rrl Mtb** | Hits per source | H37Rv rrl positions from the WHO catalogue and protocol 32.43604 | Linezolid: resistant (with the source), or "no resistance mutation found" without a verdict |
 | **rrl** | 16S call of the same sample; hits per source | Catalogue SNPs, chromatogram around *E. coli* 2058/2059 | Macrolide, from 2058/2059 and catalogue SNPs |
 | **pncA** | Best hit only | WHO-catalogue sites, alignment link | Pyrazinamide |
+| **inhA** | Identity of the best hit; hits per source | Catalogue findings, the number of catalogue sites read, alignment link | Isoniazid and ethionamide: resistant, or "no catalogued resistance mutation found" without a verdict |
+| **katG** | Identity of the best hit; hits per source | Catalogue findings, the number of catalogue sites read, alignment link | Isoniazid: resistant, or "no catalogued resistance mutation found" without a verdict |
 | **TBProfiler** | none | Database version, resistance variants by confidence, *E. coli* coordinates, buttons to open or download the result files | per variant |
 
 Notes:

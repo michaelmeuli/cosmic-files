@@ -152,10 +152,12 @@ The rules are checked in this order and the first match wins.
 | 8 | token starts with `sp1` / `sp2`, not followed by a further digit | `RrlMtb` |
 | 9 | token starts with `rrl`, `mclr` or `mcrl`, or equals `clr` | `Rrl` |
 | 10 | token starts with `pnca` | `PncA` |
-| 11 | label only: an `LC<n>` or `MTB<n>` tag (also `MTB-A5` → `mtba5`), and nothing else but wells (`a1`–`h12`), `rep<n>`, `wdh<n>`, `v<n>` and `tb` (`is_label_only`) | `Rrs16S` |
+| 11 | token starts with `inha` | `InhA` |
+| 12 | token starts with `katg`, or the compact name contains `katg` | `KatG` |
+| 13 | label only: an `LC<n>` or `MTB<n>` tag (also `MTB-A5` → `mtba5`), and nothing else but wells (`a1`–`h12`), `rep<n>`, `wdh<n>`, `v<n>` and `tb` (`is_label_only`) | `Rrs16S` |
 | – | nothing matched | `None` |
 
-Rule 11 covers the 2022–2023 16S reads, whose names carry no primer
+Rule 13 covers the 2022–2023 16S reads, whose names carry no primer
 (`2023333980_LC1_2023-03-01_15-06-44_B06.ab1`, `2023342045 LC5.ab1`, `2023342202 MTB A5.ab1`).
 In the lab-comparison reads every readable one of them aligns to the 16S, from just after the
 Mbak14 site ([PRIMERS.md](PRIMERS.md#checked-against-the-lab-comparison-reads-2026-12-21)). A
@@ -164,6 +166,10 @@ label with any other word (`K_Bak11w`, `LC8_FungiQuant-F`) stays `None`.
 Two points about the order:
 
 - `RrlMtb` is checked before `Rrl` because Mtb 23S names often contain `rrl` too.
+- A bare `INH` is not the inhA or katG gene: it is the drug tag of a resistance-testing culture
+  (`2023500404 INH LC14_Mbak14`, `ab1_filename::mtbc_dst_drug`, see
+  [REPORTS.md](REPORTS.md#7-sample-summary)). Only a token starting with `inha` or `katg` gives one of
+  the two genes, so such a read keeps the gene its primer names.
 - A bare `23S` matches nothing. In the routine archive it occurs only on non-mycobacterial
   reads (for example *H. pylori*).
 
@@ -242,6 +248,8 @@ Defined in `ab1_filename.rs`. `label()` gives the string stored in records, cach
 | `Rrl` | `rrl` | `identify_sequence_rrl_ntm` |
 | `RrlMtb` | `rrl Mtb` | `identify_sequence_rrl_mtb` |
 | `PncA` | `pncA` | `identify_sequence_pnca` |
+| `InhA` | `inhA` | `identify_sequence_inha` |
+| `KatG` | `katG` | `identify_sequence_katg` |
 
 ### `RpoBRegion`
 
@@ -326,7 +334,7 @@ is on the name only, not the full path.
 The preview does not read the record's `gene` string. `Item::ab1_gene`
 ([`item/sequencing.rs`](../src/item/sequencing.rs)) parses the item's name again, but only for
 local files with the `.ab1` extension (any case). The predicates `is_erm41`, `is_hsp65`,
-`rpob_region`, `is_16s`, `is_16s3end`, `is_rrl_ntm`, `is_rrl_mtb`, `is_rrs_mtb` and `is_pnca`
+`rpob_region`, `is_16s`, `is_16s3end`, `is_rrl_ntm`, `is_rrl_mtb`, `is_rrs_mtb`, `is_pnca` and `cds_gene` (inhA and katG)
 are built on it, and `App::sequence_view` in `app.rs` uses them to choose the `preview_*`
 function for the selected item on the Sequence analysis page.
 

@@ -23,7 +23,8 @@ species: the app calls one per read and combines them per sample ([REPORTS.md](R
 **Resistance testing** (32.43600 *Spezielle Untersuchungen*):
 
 - *M. tuberculosis* complex: rpoB 81 bp core (32.43612), rpoB 5' region (32.43619), rrs (32.43613), 23S
-  (32.43604), pncA (32.43616), and the genes the app does not analyse (below). Research protocol NZM 21
+  (32.43604), pncA (32.43616), inhA (32.43609), katG (32.43610), and the genes the app does not analyse
+  (below). Research protocol NZM 21
   sequences the region of the Xpert MTB/RIF assay. The GeneXpert MTB/XDR (32.43624) is a cartridge test,
   not a Sanger read.
 - NTM: 23S clarithromycin (MCLR, 32.43605) and erm(41) (32.43622).
@@ -109,10 +110,16 @@ Notes on the counts:
 | #289 / #261 | rrs 1401–1484, amikacin / capreomycin | AAGTCGGAGTCGCTAGTAATCG / AAAGGAGGTGATCCAGCCGC | 32.43613 | rrs Mtb |
 | SP1 F / SP2 R mod | 23S (rrl), linezolid | CCTGCACGAATGGCGTAACG / CACCAGAGGTTCGTCCGTC | 32.43604 | rrl Mtb |
 | pncA-Ber-fw / pncA-Ber-rv | pncA, pyrazinamide | CGCTGACCTGGGTGGAG / GCCGCCAACAGTTCATCC | 32.43616 | pncA |
+| inhAprom-for / inhAprom-rev | fabG1 promoter (inhA c.-877..c.-427), isoniazid and ethionamide | ACAAACGTCACGAGCGTAACC / GTTGGCGTTGATGACCTTCTC | 32.43609 | inhA |
+| inhA-for / inhA-rev | inhA gene (c.-84..c.960), isoniazid and ethionamide | GAGGATGCGAGCTATATCTCC / CGAAATGCAGGTAGTGCTCG | 32.43609 | inhA |
+| katG_core_for / katG_core_rev | katG codons 291-523 (c.872..c.1568), isoniazid | CTCCGCTGGAGCAGATGGGC / TCTTCCAGGGTGCGAATGACCT | 32.43610 | katG |
 
 The Mtb rpoB regions have no NCBI references of their own, only the GTDB amplicons of these primer pairs
 ([SHORT_REFERENCES.md](SHORT_REFERENCES.md)); the calls are made against the H37Rv rpoB CDS, and the
-amplicons serve the contamination check alone.
+amplicons serve the contamination check alone. inhA and katG are called against their own H37Rv
+references (`res/sequences/inha/inha_h37rv.fasta`, `res/sequences/katg/katg_h37rv.fasta`: the CDS with
+the promoter flank the WHO catalogue numbers), next to the GTDB amplicons of the three primer pairs,
+which likewise only check for contamination.
 
 ## Primers not (yet) used by this app
 
@@ -126,8 +133,6 @@ no file name gives them a gene, so their reads are not analysed. Sequences:
 | embB | embB-1f_mod2, embB-1r, embB-2f, embB-2r | MTBC resistance: ethambutol | 32.43603 |
 | ethA | ethAf1_mod, ethAr1_mod, ethAf2_mod, ethAr2_mod | MTBC resistance: ethionamide | 32.43607 |
 | ethR | F02, R07 | MTBC resistance: ethionamide | 32.43608 |
-| inhA promoter and gene | inhAprom-for/-rev, inhA-for/-rev | MTBC resistance: isoniazid | 32.43609 |
-| katG | katG_core_for/_rev | MTBC resistance: isoniazid | 32.43610 |
 | gyrA | gyrA 174-f1, gyrA 72-r2 | MTBC resistance: fluoroquinolones | 32.43611 |
 | thyA | thyAF1, thyAR1, thyAI1 | MTBC resistance: PAS | 32.43614 |
 | rpsL | S13, S16 | MTBC resistance: streptomycin | 32.43615 |
@@ -206,7 +211,7 @@ The pools use these amplicons:
 - the NTM 23S pool: `23S_MCLR19F_MCLR21R`.
 - the MTBC resistance pools, for the contamination check only: `rpoB_TR1_TR2b`, `rpoB_Tb176f_Tb176r`,
   `rpoB_Xpert_F1_R`, `rpoB_Xpert_F2_R`, `rpoB_Xpert_F2_R2`, `rrs_289_261`, `23S_SP1F_SP2Rmod`, and the
-  *M. tuberculosis* complex entries of `pncA_Ber`.
+  *M. tuberculosis* complex entries of `pncA_Ber`, `inhAprom_for_rev`, `inhA_for_rev` and `katG_core`.
 
 `erm41_f2_r2` is only the alignment PDFs' coordinate reference; the other exported amplicons
 (`ITS_1f_2r` and those of the assays in [Primers not (yet) used](#primers-not-yet-used-by-this-app)) are in
@@ -221,7 +226,7 @@ exported as `res/sequences/references/tables/primers.tsv` ([REPORTS.md](REPORTS.
 | Name | Gene | Primer |
 |---|---|---|
 | `Mbak14`, `Mbak259r`, `Mbak264r`, `Mbak283f`, also joined to the tag (`LC2-Mbak259r`) | 16S (5' part) | known, with direction |
-| Label only (`LC<n>`, `MTB`, `MTB A5`, no primer) | 16S (rule 11) | none |
+| Label only (`LC<n>`, `MTB`, `MTB A5`, no primer) | 16S (rule 13) | none |
 | `TB-11`, `TB-12w`, `TB-12`, or a gene word (`hsp65`, `65kDa`) | hsp65 | known with the `TB` prefix; a bare `11`/`12` is taken as written |
 | `Bact-1098s` / `Bact-1525a` | 16S 3' end | known |
 | `rpoB-2573f` / `rpoB-3337r` | NTM rpoB ([rpoB regions](FILENAME_PARSING.md#rpob-regions)) | known |
@@ -231,13 +236,16 @@ exported as `res/sequences/references/tables/primers.tsv` ([REPORTS.md](REPORTS.
 | `MCLR 19F` / `21R`, `rrl`, `clr` | rrl (NTM) | known for MCLR |
 | `erm41f2`, `erm41f`, `ermpromfor` / `-rev`, `erm` | erm(41) | known |
 | `pncA-Ber-fw` / `-rv`, `pncA` | pncA | known |
+| `inhAprom-for` / `-rev`, `inhA-for` / `-rev`, `inhA` | inhA | known |
+| `katG_core_for` / `_rev`, `katG` | katG | known |
 | `IMMF`, `16S` alone, `16-23S-ITS-1f` / `-2r`, the assays not used | none | – |
 
 ## Checked against the lab-comparison reads (2026-12-21)
 
-All 10,305 `.ab1` names of the lab-comparison set were run through `parse_ab1_filename`. 3,891 get a gene.
-The 6,414 without one are mostly other assays (eubacterial `DPO-F` and `Bak11w`, `FungiQuant`,
-*H. pylori*, `parC`, `MN23S…`, fungal `ITS1F`).
+All 10,305 `.ab1` names of the lab-comparison set were run through `parse_ab1_filename`. 3,891 get a gene,
+3,983 since inhA (64 reads) and katG (28) were wired in on 2026-12-24. The 6,322 without one are mostly
+other assays (eubacterial `DPO-F` and `Bak11w`, `FungiQuant`, *H. pylori*, `parC`, `MN23S…`, fungal
+`ITS1F`).
 
 ### Label-only 16S reads
 
@@ -251,7 +259,7 @@ orientations):
 - 166 run forward from H37Rv 16S position 125–139, just after the Mbak14 site (86–105): Mbak14 reads;
 - the other 10 are failed reads (5 bases, or unreadable).
 
-Until 2026-12-21 these reads got no gene; rule 11 of [FILENAME_PARSING.md](FILENAME_PARSING.md#step-4-gene)
+Until 2026-12-21 these reads got no gene; rule 13 of [FILENAME_PARSING.md](FILENAME_PARSING.md#step-4-gene)
 makes them 16S. Current names carry the primer (`… LC1_Mbak14.ab1`), so the label-only form is that of
 2022–2023 files.
 

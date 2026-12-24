@@ -31,7 +31,7 @@ alone, e.g. `Corynebacterium sp.`; tied genera are all listed, joined by `/`
   they are read only for the *rrl* warning below. Quality trimming (Phred 20, 15-base window) cuts only the ends of a
   read; a low-quality base inside the read is used as called.
 - Technically each gene has its own verdict, and the row shows the first one that is not empty, in the order erm(41),
-  rrl, rrs, 16S 3′ end, rrs Mtb, rrl Mtb, pncA, rpoB. A file holds one amplicon, so normally only one gene contributes.
+  rrl, rrs, 16S 3′ end, rrs Mtb, rrl Mtb, pncA, inhA, katG, rpoB. A file holds one amplicon, so normally only one gene contributes.
 
 | Gene column | Can be `S` | Can be `R` | Can be empty |
 |---|---|---|---|
@@ -42,6 +42,8 @@ alone, e.g. `Corynebacterium sp.`; tied genera are all listed, joined by `/`
 | rrs Mtb | **no** | yes | yes |
 | rrl Mtb | **no** | yes | yes |
 | pncA | yes | yes | yes |
+| inhA | **no** | yes | yes |
+| katG | **no** | yes | yes |
 | rpoB RRDR, rpoB 5', rpoB Xpert | yes | yes | yes |
 | rpoB (NTM), hsp65 | no | no | always |
 
@@ -57,7 +59,8 @@ reads `no alignment >= 100 bp` (`>= 400 bp` for 16S).
 
 The species column of an *M. tuberculosis* complex rrs read (#289/#261, handbook 32.43613) reads
 `not used for identification` (`NO_SPECIES_ASSAY`): its 212 bp product lies in a stretch the complex shares with the
-*M. kansasii* complex and others, so the read is scored for resistance only.
+*M. kansasii* complex and others, so the read is scored for resistance only. The inhA and katG columns (32.43609,
+32.43610) read the same: those assays, too, are run once the complex is known from outside sequencing.
 
 ### Poor reads
 
@@ -78,7 +81,7 @@ chromatogram** before using such a result. The verdict itself is not changed.
 
 | Warning | Given for | When |
 |---|---|---|
-| `WARNING mixed read: resistance rests on a mixed basecall …` | rrl, 16S, 16S 3'-End, rrs Mtb, rrl Mtb, pncA, rpoB | `R`, and every resistance finding is a mixed call that also includes a susceptible allele |
+| `WARNING mixed read: resistance rests on a mixed basecall …` | rrl, 16S, 16S 3'-End, rrs Mtb, rrl Mtb, pncA, inhA, katG, rpoB | `R`, and every resistance finding is a mixed call that also includes a susceptible allele |
 | `WARNING possible mixed read: second peak …` | rrl (NTM) only | `S`, but the trace has a second peak at *E. coli* 2058 or 2059 (at least 25 % of the stronger signal) |
 | `WARNING mixed read: erm(41) position 28 …` | erm(41) | empty verdict, position 28 mixed including T |
 
@@ -325,6 +328,29 @@ change to list.
 - `S`: all 27 RRDR codons covered and wild type (synonymous changes allowed) and nothing unclear.
 - empty: RRDR incompletely covered (for example a 5′-region read), frameshift, stop, or an ungraded change elsewhere.
 
-### 2.9 rpoB (NTM, primers 2573f/3337r) and hsp65
+### 2.9 inhA (with the fabG1 promoter) and katG: isoniazid, *M. tuberculosis* complex
+
+**Calls**: **only changes**, written exactly as for pncA (same engine, same WHO catalogue, same notes). inhA calls carry
+isoniazid and ethionamide, katG calls isoniazid.
+
+| Example | Meaning |
+|---|---|
+| `c.-777C>T (ethionamide, isoniazid, Assoc w R)` | catalogued fabG1 promoter change (inhA numbering) |
+| `p.Ser315Thr (isoniazid, Assoc w R)` | catalogued amino-acid change (katG) |
+| `â¦ (mutation, untested)`, `â¦ premature stop (check read)`, `â¦ unresolved codon (check read)` | as for pncA |
+
+`[catalogue not validated for this species]` is added when the best hit is not the complex.
+
+**Susceptible**
+
+- `R`: a catalogued allele or indel graded "Assoc w R" or "Assoc w R - Interim", also within a mixed base.
+- empty: anything else. **Never `S`**, even when every site the read covers is wild type: the two amplicons read only
+  part of the isoniazid resistance genes (inhA is sequenced with two non-overlapping primer pairs, katG only over
+  codons 291â523), so a wild-type read is no susceptible result. The "Calls" cell is then empty and the pane says how
+  many catalogue sites were read.
+
+**Species columns**: `not used for identification`, as for rrs Mtb above.
+
+### 2.10 rpoB (NTM, primers 2573f/3337r) and hsp65
 
 Species identification only. **Calls** and **Susceptible** are always empty.

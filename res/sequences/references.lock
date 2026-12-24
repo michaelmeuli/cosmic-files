@@ -6,6 +6,8 @@ da7a924df386520638cf15dcbd7be427d59b31a2ab415bf7300d8e9d755e6c7a       1  res/se
 473aaf97f54c64196ca9d38f8ca0e2956a18c769b7d7ba3af172b071946f6bb9       1  res/sequences/erm41/erm41_bolletii_CIP_108541.fasta
 035af0505de8a27675f1de1416bd57f9eb4ec4c36c1c337eeb98e6c75253037b       1  res/sequences/erm41/erm41_massiliense_CCUG_48898.fasta
 bba8cfafc7467c4572e01d635c1e8e4b7e1bf6eb1a5ee87a83d98eafb5531612       1  res/sequences/hsp65/hsp65_h37rv.fasta
+11ae5f04faaf11d7ac17a0f1ab0b71660685cdae1e19e8585c1bf600e1d7b929       1  res/sequences/inha/inha_h37rv.fasta
+dde167d21b23ea0a1a25a82e21542d9d589395f5ca9ce1b0e7cdc59f53d4c9c4       1  res/sequences/katg/katg_h37rv.fasta
 8aa000ec36fcd26e82ff548a2d08f39ebb4365610b1a8204115628524d14da5e      41  res/sequences/myco_erm41.fasta
 cfed51fa3e581c40283c79631a54b720a8e91e5286d6b9f2b29470a6e041383b     498  res/sequences/myco_hsp65.fasta
 cc5cd8e0a24bec22cd707a2438e5726e370767ce6d2f79e186dede4c062f472a     430  res/sequences/myco_rpob.fasta

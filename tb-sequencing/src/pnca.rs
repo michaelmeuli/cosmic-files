@@ -4,47 +4,46 @@
 //! [`rrs`](super::rrs), pncA resistance mutations are scattered across the whole gene (plus a
 //! promoter region) with no small fixed set of diagnostic positions, so this module dynamically
 //! parses the WHO resistance catalogue (`tbprofiler/mutations.csv`) into per-position lookup
-//! maps at startup ([`PNCA_RESISTANCE_SNPS`]) and calls every site the catalogue mentions
+//! maps at startup ([`CATALOGUE`]) and calls every site the catalogue mentions
 //! ([`PncaSnpCall`]) against the read's alignment. Every insertion or deletion inside the
 //! alignment is listed as well, so that a frameshifted gene never looks wildtype, and is looked
-//! up among the catalogue's indel rows by its HGVS name ([`PNCA_RESISTANCE_INDELS`]). The generic
+//! up among the catalogue's indel rows by its HGVS name ([`CATALOGUE`]). The generic
 //! rows (`frameshift_variant`, gene ablations) are not applied. Changes at positions the
 //! catalogue doesn't list (a promoter base, or a codon's amino acid, including a premature stop)
 //! are listed too, as untested; synonymous ones are not. See [`is_susceptible_pnca`] for how
 //! those calls are combined into one verdict.
 
+use super::catalogue_cds::{self, AaSnpMap, Catalogue, CdsEvidence, CdsGene, GeneSpec, NtSnpMap};
 use super::rrs_mtb::is_mtbc;
-use super::tb_data::confidence_rank;
 use super::{
-    GappedAlignment, REF_AMPLICON_PNCA, REF_PNCA, RefEntry, RefPool, RefSource, ResistanceEvidence,
-    SeqIdHit, align_to_ref, base_at_ref_pos, iupac_bases, mixed_resistance_warning_in,
-    parse_multi_fasta, ref_pool, reverse_complement, trim_alignment_ends,
+    GappedAlignment, REF_AMPLICON_PNCA, REF_PNCA, RefEntry, RefPool, RefSource, SeqIdHit,
+    align_to_ref, base_at_ref_pos, iupac_bases, mixed_resistance_warning_in, parse_multi_fasta,
+    ref_pool, reverse_complement, trim_alignment_ends,
 };
-use crate::fl_in;
 use crate::localize::Lang;
-use regex::Regex;
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::LazyLock;
+
+pub(crate) use super::catalogue_cds::RESISTANT_RANK_BELOW;
+pub(super) use super::catalogue_cds::{AA3, UNRESOLVED_AA};
+/// The call type of every WHO-catalogue coding gene; pncA's own name for it.
+pub use super::catalogue_cds::{CdsCallKind as PncaCallKind, CdsSnpCall as PncaSnpCall};
 
 /// Extra bases fetched upstream of the start codon when building `pnca/pnca_h37rv.fasta`
 /// (must match `upstream_flank` in `res/sequences/sequences.toml`'s pncA `[[genome]]` entry).
 /// HGVS `c.-N` positions are resolved against this flank.
 pub(super) const UPSTREAM_FLANK: isize = 50;
 
-/// Maps a signed HGVS coding-sequence position (negative = promoter, e.g. `c.-11`) to
-/// `(wt_base, alts)` where `alts` maps each resistance alt to `(drugs, WHO confidence label)`.
-type PncaNtSnpMap = BTreeMap<isize, (u8, BTreeMap<u8, (Vec<String>, String)>)>;
-
-/// Maps a 1-based codon number to `(wt_aa, alts)` where `alts` maps each resistance alt amino
-/// acid (3-letter code, or `"*"` for nonsense) to `(drugs, WHO confidence label)`.
-type PncaAaSnpMap = BTreeMap<usize, (String, BTreeMap<String, (Vec<String>, String)>)>;
-
-/// Standard 3-letter amino acid codes used by the WHO catalogue `p.` notation.
-pub(super) const AA3: [&str; 20] = [
-    "Ala", "Arg", "Asn", "Asp", "Cys", "Gln", "Glu", "Gly", "His", "Ile", "Leu", "Lys", "Met",
-    "Phe", "Pro", "Ser", "Thr", "Trp", "Tyr", "Val",
-];
+/// pncA's coordinate frame, catalogue and reference, for
+/// [`catalogue_cds`].
+pub(super) static SPEC: GeneSpec = GeneSpec {
+    catalogue_gene: "pncA",
+    flank: UPSTREAM_FLANK as usize,
+    cds_len: 561,
+    reference: || &PNCA_H37RV,
+    catalogue: || &CATALOGUE,
+};
 
 /// One row of `tbprofiler/mutations.csv` (the WHO resistance catalogue).
 #[derive(Debug, Deserialize, Clone)]
@@ -56,7 +55,7 @@ pub(super) struct MutationRow {
     #[serde(rename = "drug")]
     pub(super) drug: String,
     /// WHO confidence label; empty means this row carries no resistance evidence and is
-    /// skipped (see [`confidence_rank`]).
+    /// skipped (see [`confidence_rank`](super::tb_data::confidence_rank)).
     #[serde(rename = "confidence")]
     pub(super) confidence: String,
 }
@@ -98,125 +97,26 @@ pub(super) fn translate_codon(codon: &[u8]) -> Option<&'static str> {
 /// 0-based index into `REF_PNCA` of a signed HGVS coding-sequence position. There is no
 /// `c.0` — `c.-1` sits immediately before `c.1` (the `A` of the start codon).
 fn nt_pos_to_ref_idx(c_pos: isize) -> Option<usize> {
-    let offset = if c_pos > 0 { c_pos - 1 } else { c_pos };
-    let idx = UPSTREAM_FLANK + offset;
-    if idx < 0 { None } else { Some(idx as usize) }
+    catalogue_cds::nt_pos_to_ref_idx(c_pos, SPEC.flank)
 }
 
 /// Inverse of [`nt_pos_to_ref_idx`]: the signed HGVS position of a 0-based `REF_PNCA` index.
 pub(super) fn ref_idx_to_nt_pos(ref_idx: usize) -> Option<isize> {
-    let offset = isize::try_from(ref_idx).ok()? - UPSTREAM_FLANK;
-    Some(if offset >= 0 { offset + 1 } else { offset })
+    catalogue_cds::ref_idx_to_nt_pos(ref_idx, SPEC.flank)
 }
 
 /// 0-based index into `REF_PNCA` of the first base of a 1-based codon number.
 fn codon_to_ref_idx(codon: usize) -> Option<usize> {
-    nt_pos_to_ref_idx(isize::try_from(codon.checked_sub(1)? * 3 + 1).ok()?)
+    catalogue_cds::codon_to_ref_idx(codon, SPEC.flank)
 }
 
-/// Parses `tbprofiler/mutations.csv`, keeping only `pncA` rows whose mutation is a simple
-/// nucleotide substitution (`c.POS[wt]>[alt]`, promoter or coding) or a single-codon amino
-/// acid substitution / nonsense call (`p.WtNNNAlt` / `p.WtNNN*`).
-///
-/// Frameshifts, in-frame indels, delins, and stop-codon extensions (`fs`, `del`, `dup`,
-/// `delins`, `ext`) are not sites with a fixed position and are skipped here; the indel rows are
-/// read by [`parse_pnca_resistance_indels`] (stop-codon extensions by neither).
-///
-/// Rows whose wild type doesn't match `h37rv` (promoter flank + CDS), or whose position lies
-/// outside it, are skipped with a warning, as are unreadable rows.
-fn parse_pnca_resistance_snps(csv: &str, h37rv: &[u8]) -> (PncaNtSnpMap, PncaAaSnpMap) {
-    static NT_SNP_RE: LazyLock<Regex> =
-        LazyLock::new(|| Regex::new(r"^c\.(-?\d+)([ACGT])>([ACGT])$").unwrap());
-    static CODON_RE: LazyLock<Regex> =
-        LazyLock::new(|| Regex::new(r"^p\.([A-Za-z]{3})(\d+)([A-Za-z]{3}|\*)$").unwrap());
-
-    let mut rdr = csv::Reader::from_reader(csv.as_bytes());
-    let mut nt_map: PncaNtSnpMap = BTreeMap::new();
-    let mut aa_map: PncaAaSnpMap = BTreeMap::new();
-
-    for row in rdr.deserialize::<MutationRow>() {
-        let row = match row {
-            Ok(row) => row,
-            Err(e) => {
-                log::warn!("WHO catalogue: skipping unreadable row: {e}");
-                continue;
-            }
-        };
-        if row.gene.trim() != "pncA" {
-            continue;
-        }
-        let confidence = row.confidence.trim().to_string();
-        if confidence.is_empty() {
-            continue;
-        }
-        let drug = row.drug.trim().to_string();
-        let m = row.mutation.trim();
-
-        // Keep the strongest (lowest-rank) confidence seen for a given alt, since the same
-        // mutation can appear once under "who_confidence" and once under "drug_resistance".
-        if let Some(caps) = NT_SNP_RE.captures(m) {
-            let Ok(c_pos) = caps[1].parse::<isize>() else {
-                continue;
-            };
-            let wt = caps[2].as_bytes()[0];
-            let alt = caps[3].as_bytes()[0];
-            let ref_base = nt_pos_to_ref_idx(c_pos).and_then(|i| h37rv.get(i));
-            if !ref_base.is_some_and(|b| b.eq_ignore_ascii_case(&wt)) {
-                log::warn!(
-                    "WHO catalogue pncA: {m} doesn't match H37Rv ({}), skipped",
-                    ref_base.map_or("outside the reference".to_string(), |&b| {
-                        (b as char).to_string()
-                    })
-                );
-                continue;
-            }
-            let entry = nt_map.entry(c_pos).or_insert_with(|| (wt, BTreeMap::new()));
-            let variant = entry
-                .1
-                .entry(alt)
-                .or_insert_with(|| (Vec::new(), confidence.clone()));
-            if !variant.0.contains(&drug) {
-                variant.0.push(drug);
-            }
-            if confidence_rank(&confidence) < confidence_rank(&variant.1) {
-                variant.1 = confidence.clone();
-            }
-        } else if let Some(caps) = CODON_RE.captures(m) {
-            let wt_aa = caps[1].to_string();
-            let alt_aa = caps[3].to_string();
-            if !AA3.contains(&wt_aa.as_str()) || (alt_aa != "*" && !AA3.contains(&alt_aa.as_str()))
-            {
-                continue;
-            }
-            let Some(codon) = caps[2].parse::<usize>().ok().filter(|&c| c > 0) else {
-                continue;
-            };
-            let ref_aa = codon_to_ref_idx(codon)
-                .and_then(|i| h37rv.get(i..i + 3))
-                .and_then(translate_codon);
-            if ref_aa != Some(wt_aa.as_str()) {
-                log::warn!(
-                    "WHO catalogue pncA: {m} doesn't match H37Rv ({}), skipped",
-                    ref_aa.unwrap_or("outside the reference")
-                );
-                continue;
-            }
-            let entry = aa_map
-                .entry(codon)
-                .or_insert_with(|| (wt_aa.clone(), BTreeMap::new()));
-            let variant = entry
-                .1
-                .entry(alt_aa)
-                .or_insert_with(|| (Vec::new(), confidence.clone()));
-            if !variant.0.contains(&drug) {
-                variant.0.push(drug);
-            }
-            if confidence_rank(&confidence) < confidence_rank(&variant.1) {
-                variant.1 = confidence.clone();
-            }
-        }
-    }
-    (nt_map, aa_map)
+/// Parses `tbprofiler/mutations.csv`, keeping only its `pncA` rows
+/// ([`catalogue_cds::parse_catalogue`]). The code reads [`CATALOGUE`]; this is what the parser
+/// test calls.
+#[cfg(test)]
+fn parse_pnca_resistance_snps(csv: &str, h37rv: &[u8]) -> (NtSnpMap, AaSnpMap) {
+    let catalogue = catalogue_cds::parse_catalogue(csv, "pncA", h37rv, SPEC.flank);
+    (catalogue.nt, catalogue.aa)
 }
 
 /// H37Rv pncA (promoter flank + CDS, uppercase): the first entry of [`REF_PNCA`], the sequence
@@ -249,56 +149,15 @@ pub(super) static PNCA_AMPLICON_H37RV: LazyLock<(Vec<u8>, usize)> = LazyLock::ne
     (amplicon, offset)
 });
 
-/// The catalogue's pncA substitutions by position: nucleotide changes (promoter and gene) and
-/// amino-acid changes per codon, each with its drugs and best confidence. Parsed on first use.
-static PNCA_RESISTANCE_SNPS: LazyLock<(PncaNtSnpMap, PncaAaSnpMap)> = LazyLock::new(|| {
-    parse_pnca_resistance_snps(include_str!("../../tbprofiler/mutations.csv"), &PNCA_H37RV)
+/// The gene's rows of the WHO catalogue, parsed on first use.
+static CATALOGUE: LazyLock<Catalogue> = LazyLock::new(|| {
+    catalogue_cds::parse_catalogue(
+        include_str!("../../tbprofiler/mutations.csv"),
+        SPEC.catalogue_gene,
+        &PNCA_H37RV,
+        SPEC.flank,
+    )
 });
-
-/// Maps an indel's catalogue name (e.g. `p.His51fs`, `c.-5delG`) to `(drugs, WHO confidence
-/// label)`.
-type PncaIndelMap = BTreeMap<String, (Vec<String>, String)>;
-
-/// The pncA rows of `tbprofiler/mutations.csv` that name one specific indel: protein-level
-/// frameshifts, deletions, insertions, duplications and delins, and promoter indels. Rows without
-/// a confidence label are skipped, as in [`parse_pnca_resistance_snps`].
-fn parse_pnca_resistance_indels(csv: &str) -> PncaIndelMap {
-    static INDEL_RE: LazyLock<Regex> = LazyLock::new(|| {
-        Regex::new(
-            r"^(p\.[A-Z][a-z]{2}\d+(_[A-Z][a-z]{2}\d+)?(fs|dup|del(ins([A-Z][a-z]{2})+)?|ins([A-Z][a-z]{2})+)|c\.-\d+(_-?\d+)?(del|ins|dup)[ACGT]+)$",
-        )
-        .unwrap()
-    });
-    let mut map = PncaIndelMap::new();
-    for row in csv::Reader::from_reader(csv.as_bytes()).deserialize::<MutationRow>() {
-        let Ok(row) = row else { continue };
-        let name = row.mutation.trim();
-        let confidence = row.confidence.trim().to_string();
-        if row.gene.trim() != "pncA" || confidence.is_empty() || !INDEL_RE.is_match(name) {
-            continue;
-        }
-        let drug = row.drug.trim().to_string();
-        let entry = map
-            .entry(name.to_string())
-            .or_insert_with(|| (Vec::new(), confidence.clone()));
-        if !entry.0.contains(&drug) {
-            entry.0.push(drug);
-        }
-        if confidence_rank(&confidence) < confidence_rank(&entry.1) {
-            entry.1 = confidence;
-        }
-    }
-    map
-}
-
-/// The catalogue's specific pncA indel rows by HGVS name, which a read's indels are looked up
-/// in. Parsed on first use.
-static PNCA_RESISTANCE_INDELS: LazyLock<PncaIndelMap> =
-    LazyLock::new(|| parse_pnca_resistance_indels(include_str!("../../tbprofiler/mutations.csv")));
-
-/// [`PncaCallKind::Codon::query_aa`] of a covered codon with an unresolved base.
-pub(super) const UNRESOLVED_AA: &str = "?";
-
 /// The amino acid of a read's codon. A codon with a mixed basecall (IUPAC code such as `M` =
 /// A/C) gives every amino acid it can encode, sorted and joined by `/` (e.g. `"His/Pro"`), or
 /// just one if they all agree; a codon with an `N` or other unresolvable base gives
@@ -323,30 +182,6 @@ pub(super) fn translate_read_codon(codon: &[u8]) -> String {
         return UNRESOLVED_AA.to_string();
     }
     aas.into_iter().collect::<Vec<_>>().join("/")
-}
-
-/// Amino acids of the coding sequence in `seq` (promoter flank + CDS); `"?"` for a codon with an
-/// unresolved base.
-fn translate_cds(seq: &[u8]) -> Vec<&'static str> {
-    seq.get(UPSTREAM_FLANK as usize..)
-        .unwrap_or_default()
-        .chunks_exact(3)
-        .map(|codon| translate_codon(codon).unwrap_or("?"))
-        .collect()
-}
-
-/// HGVS frameshift name of `mutant` against `reference` (both promoter flank + CDS): the first
-/// codon whose amino acid differs, e.g. `"p.His51fs"`.
-fn frameshift_name(reference: &[u8], mutant: &[u8]) -> Option<String> {
-    let (wt, new) = (translate_cds(reference), translate_cds(mutant));
-    let first = (0..wt.len()).find(|&i| new.get(i) != Some(&wt[i]))?;
-    Some(format!("p.{}{}fs", wt[first], first + 1))
-}
-
-/// HGVS protein name of the in-frame change from `reference` to `mutant`, e.g.
-/// `"p.Glu127_Asp129del"` or `"p.Asp63_Ser67delinsGlu"` (see [`in_frame_name_aa`]).
-fn in_frame_name(reference: &[u8], mutant: &[u8]) -> Option<String> {
-    in_frame_name_aa(&translate_cds(reference), &translate_cds(mutant))
 }
 
 /// HGVS protein name of the in-frame change from the amino acids `wt` to `new` (codon 1 first),
@@ -385,468 +220,6 @@ pub(super) fn in_frame_name_aa(wt: &[&str], new: &[&str]) -> Option<String> {
             }
         }
     }
-}
-
-/// HGVS name of a promoter indel, moved to its 3′-most equivalent position, e.g. `"c.-5delG"`.
-/// `None` if that position isn't upstream of the start codon.
-fn promoter_indel_name(
-    reference: &[u8],
-    mut pos: usize,
-    deletion: bool,
-    bases: &str,
-) -> Option<String> {
-    let mut bases = bases.as_bytes().to_vec();
-    if deletion {
-        while reference.get(pos + bases.len()) == reference.get(pos) {
-            pos += 1;
-        }
-        bases = reference.get(pos..pos + bases.len())?.to_ascii_uppercase();
-    } else {
-        while reference.get(pos).is_some_and(|b| {
-            bases
-                .first()
-                .is_some_and(|first| b.eq_ignore_ascii_case(first))
-        }) {
-            bases.rotate_left(1);
-            pos += 1;
-        }
-    }
-    if pos >= UPSTREAM_FLANK as usize {
-        return None;
-    }
-    let c_pos = ref_idx_to_nt_pos;
-    let bases = String::from_utf8(bases).ok()?;
-    Some(if !deletion {
-        format!(
-            "c.{}_{}ins{bases}",
-            c_pos(pos.checked_sub(1)?)?,
-            c_pos(pos)?
-        )
-    } else if bases.len() == 1 {
-        format!("c.{}del{bases}", c_pos(pos)?)
-    } else {
-        let last = c_pos(pos + bases.len() - 1)?;
-        format!("c.{}_{last}del{bases}", c_pos(pos)?)
-    })
-}
-
-/// One pncA call: a catalogued site (a single nucleotide, promoter or coding, or a single codon),
-/// or a change the read shows elsewhere (an unlisted promoter base or codon, or an indel).
-#[derive(Clone, Debug, Serialize, Deserialize)]
-pub enum PncaCallKind {
-    /// A single promoter or coding-sequence nucleotide substitution (HGVS `c.` notation).
-    Nucleotide {
-        wt_base: u8,
-        /// Base observed in the query at this position (uppercase, possibly an IUPAC code), or
-        /// `None` if not covered.
-        query_base: Option<u8>,
-    },
-    /// A single-codon amino acid substitution or nonsense call (HGVS `p.` notation).
-    Codon {
-        /// 1-based codon number.
-        codon: usize,
-        /// Wild-type amino acid, as a 3-letter code.
-        wt_aa: String,
-        /// Amino acid translated from the query's codon, or `None` if not fully covered. A mixed
-        /// codon gives its possible amino acids joined by `/` (e.g. `"His/Pro"`), an unresolved
-        /// one [`UNRESOLVED_AA`] (see [`translate_read_codon`]).
-        query_aa: Option<String>,
-    },
-    /// An insertion or deletion relative to the reference.
-    Indel {
-        deletion: bool,
-        /// The deleted reference bases, or the inserted query bases.
-        bases: String,
-        /// Name of the catalogue row this indel matches, if any.
-        #[serde(default)]
-        catalogue: Option<String>,
-    },
-}
-
-#[derive(Clone, Debug, Serialize, Deserialize)]
-#[serde(from = "PncaSnpCallStored")]
-pub struct PncaSnpCall {
-    /// 0-based position in the pncA reference sequence: the substituted base for nucleotide
-    /// calls, the first base of the codon for codon calls, the first deleted base, or the base
-    /// an insertion precedes.
-    pub ref_pos: usize,
-    pub kind: PncaCallKind,
-    /// Maps each resistance-conferring alt (a 1-character base string, an amino acid
-    /// 3-letter code / `"*"`, or a matched indel's catalogue name) to
-    /// `(drugs, WHO confidence label)`.
-    ///
-    /// Not serialised: it is a copy of the catalogue entry for this site (a pncA hit carries
-    /// ~190 calls, so storing it dominated the disk cache). Deserialisation looks it up again
-    /// from [`PNCA_RESISTANCE_SNPS`] via [`PncaSnpCallStored`].
-    #[serde(skip_serializing)]
-    pub resistance_alts: BTreeMap<String, (Vec<String>, String)>,
-}
-
-/// On-disk form of [`PncaSnpCall`]. `resistance_alts` is accepted (and ignored) so caches
-/// written before it stopped being serialised still load.
-#[derive(Deserialize)]
-struct PncaSnpCallStored {
-    /// As [`PncaSnpCall::ref_pos`].
-    ref_pos: usize,
-    /// As [`PncaSnpCall::kind`].
-    kind: PncaCallKind,
-    #[serde(default, rename = "resistance_alts")]
-    _resistance_alts: serde::de::IgnoredAny,
-}
-
-impl From<PncaSnpCallStored> for PncaSnpCall {
-    fn from(s: PncaSnpCallStored) -> Self {
-        let resistance_alts = catalogue_alts(s.ref_pos, &s.kind);
-        Self {
-            ref_pos: s.ref_pos,
-            kind: s.kind,
-            resistance_alts,
-        }
-    }
-}
-
-/// The catalogued resistance alts for one site, keyed as in [`PncaSnpCall::resistance_alts`].
-fn catalogue_alts(ref_pos: usize, kind: &PncaCallKind) -> BTreeMap<String, (Vec<String>, String)> {
-    let (nt_map, aa_map) = &*PNCA_RESISTANCE_SNPS;
-    match kind {
-        PncaCallKind::Nucleotide { .. } => ref_idx_to_nt_pos(ref_pos)
-            .and_then(|c_pos| nt_map.get(&c_pos))
-            .map(|(_, alts)| nt_alts_to_strings(alts))
-            .unwrap_or_default(),
-        PncaCallKind::Codon { codon, .. } => aa_map
-            .get(codon)
-            .map(|(_, alts)| alts.clone())
-            .unwrap_or_default(),
-        PncaCallKind::Indel { catalogue, .. } => catalogue
-            .as_ref()
-            .and_then(|name| PNCA_RESISTANCE_INDELS.get_key_value(name))
-            .map(|(name, entry)| BTreeMap::from([(name.clone(), entry.clone())]))
-            .unwrap_or_default(),
-    }
-}
-
-/// Re-keys a nucleotide site's alts by 1-character base string.
-fn nt_alts_to_strings(
-    alts: &BTreeMap<u8, (Vec<String>, String)>,
-) -> BTreeMap<String, (Vec<String>, String)> {
-    alts.iter()
-        .map(|(&b, v)| ((b as char).to_string(), v.clone()))
-        .collect()
-}
-
-/// Grades below this [`confidence_rank`] ("Assoc w R", "Assoc w R - Interim") make a read
-/// resistant ([`is_susceptible_pnca`]); the alignment PDF's catalogue grid lists the same sites.
-pub(crate) const RESISTANT_RANK_BELOW: u8 = 2;
-
-impl PncaSnpCall {
-    /// Whether any catalogued allele of this site is graded "Assoc w R" or "Assoc w R -
-    /// Interim" (rank below [`RESISTANT_RANK_BELOW`]), i.e. can make a read resistant.
-    pub(crate) fn has_resistance_grade(&self) -> bool {
-        self.resistance_alts
-            .values()
-            .any(|(_, confidence)| confidence_rank(confidence) < RESISTANT_RANK_BELOW)
-    }
-
-    /// HGVS-style label for this site, e.g. `"c.-11A>C"`, `"p.Ala102Pro"`, `"c.151del"` or
-    /// `"c.150_151insTT"`. An indel inside a repeat may be placed at any of its equivalent
-    /// positions, not necessarily the 3′-most one HGVS asks for.
-    /// When the query didn't cover the site (`query_base`/`query_aa` is `None`), the alt is `"?"`.
-    pub fn site_label(&self) -> String {
-        match &self.kind {
-            PncaCallKind::Nucleotide {
-                wt_base,
-                query_base,
-            } => {
-                // Recover the signed c. position from ref_pos for display.
-                let offset = self.ref_pos as isize - UPSTREAM_FLANK;
-                if offset >= 0 {
-                    format!(
-                        "c.{}{}>{}",
-                        offset + 1,
-                        *wt_base as char,
-                        query_base.map(|b| b as char).unwrap_or('?')
-                    )
-                } else {
-                    format!(
-                        "c.{}{}>{}",
-                        offset,
-                        *wt_base as char,
-                        query_base.map(|b| b as char).unwrap_or('?')
-                    )
-                }
-            }
-            PncaCallKind::Codon {
-                codon,
-                wt_aa,
-                query_aa,
-            } => format!("p.{}{}{}", wt_aa, codon, query_aa.as_deref().unwrap_or("?")),
-            PncaCallKind::Indel {
-                deletion, bases, ..
-            } => {
-                let c_pos = |idx: usize| ref_idx_to_nt_pos(idx).unwrap_or_default();
-                if !*deletion {
-                    let before = c_pos(self.ref_pos.saturating_sub(1));
-                    format!("c.{before}_{}ins{bases}", c_pos(self.ref_pos))
-                } else if bases.len() == 1 {
-                    format!("c.{}del", c_pos(self.ref_pos))
-                } else {
-                    let last = c_pos(self.ref_pos + bases.len() - 1);
-                    format!("c.{}_{last}del", c_pos(self.ref_pos))
-                }
-            }
-        }
-    }
-
-    /// The alleles the read shows here other than wild type: the base or amino acid itself, or
-    /// for a mixed call each one it includes. `None` when the site isn't covered or the read's
-    /// base is unresolvable (`N`), which [`Self::is_unresolved`] tells apart.
-    fn non_wt_alleles(&self) -> Option<Vec<String>> {
-        let (alleles, wt): (Vec<String>, String) = match &self.kind {
-            PncaCallKind::Nucleotide {
-                wt_base,
-                query_base: Some(b),
-            } => (
-                iupac_bases(*b)
-                    .iter()
-                    .map(|&x| (x as char).to_string())
-                    .collect(),
-                (*wt_base as char).to_string(),
-            ),
-            PncaCallKind::Codon {
-                wt_aa,
-                query_aa: Some(aa),
-                ..
-            } => (aa.split('/').map(str::to_string).collect(), wt_aa.clone()),
-            _ => return None,
-        };
-        if alleles.is_empty() || alleles.iter().any(|a| a == UNRESOLVED_AA) {
-            return None;
-        }
-        Some(alleles.into_iter().filter(|a| *a != wt).collect())
-    }
-
-    /// `true` for a covered nucleotide or codon whose base can't be resolved (`N`).
-    fn is_unresolved(&self) -> bool {
-        match &self.kind {
-            PncaCallKind::Nucleotide {
-                query_base: Some(b),
-                ..
-            } => iupac_bases(*b).is_empty(),
-            PncaCallKind::Codon {
-                query_aa: Some(aa), ..
-            } => aa == UNRESOLVED_AA,
-            _ => false,
-        }
-    }
-
-    /// This call's part in a resistant verdict, if any: [`ResistanceEvidence::Mixed`] when it
-    /// is a mixed call whose alleles (wild type included) aren't all resistant ones.
-    fn resistance_evidence(&self, lang: Lang) -> Option<ResistanceEvidence> {
-        if !matches!(self.evidence(), Some(PncaEvidence::Catalogued(rank)) if rank < 2) {
-            return None;
-        }
-        let alleles: Vec<String> = match &self.kind {
-            PncaCallKind::Nucleotide {
-                query_base: Some(b),
-                ..
-            } => iupac_bases(*b)
-                .iter()
-                .map(|&x| (x as char).to_string())
-                .collect(),
-            PncaCallKind::Codon {
-                query_aa: Some(aa), ..
-            } => aa.split('/').map(str::to_string).collect(),
-            _ => Vec::new(),
-        };
-        let resistant = |a: &String| {
-            self.resistance_alts
-                .get(a)
-                .is_some_and(|(_, conf)| confidence_rank(conf) < 2)
-        };
-        Some(if self.is_mixed() && !alleles.iter().all(resistant) {
-            ResistanceEvidence::Mixed(format!("{} {}", self.site_label(), self.call_tag_in(lang)))
-        } else {
-            ResistanceEvidence::Clear
-        })
-    }
-
-    /// `true` for a mixed basecall or a codon that can encode more than one amino acid.
-    fn is_mixed(&self) -> bool {
-        match &self.kind {
-            PncaCallKind::Nucleotide {
-                query_base: Some(b),
-                ..
-            } => iupac_bases(*b).len() > 1,
-            PncaCallKind::Codon {
-                query_aa: Some(aa), ..
-            } => aa.contains('/'),
-            _ => false,
-        }
-    }
-
-    /// The strongest catalogue entry (lowest confidence rank) among `alleles`.
-    fn strongest<'a>(&'a self, alleles: &[String]) -> Option<&'a (Vec<String>, String)> {
-        alleles
-            .iter()
-            .filter_map(|a| self.resistance_alts.get(a))
-            .min_by_key(|(_, conf)| confidence_rank(conf))
-    }
-
-    /// Human-readable annotation for the observed allele at this site: empty when it matches
-    /// wildtype or wasn't covered, the catalogued `(drugs, confidence)` when it's a known
-    /// alt, or `"<alt> (mutation, untested)"` for an uncatalogued variant (an unlisted premature
-    /// stop or unreadable base or codon says so instead). A mixed call names what it includes,
-    /// e.g. `"R (mixed A/G; pyrazinamide, Assoc w R)"` or `"His/Pro (mixed; …)"`. An indel in
-    /// the catalogue also names the matched row; any other says whether it shifts the reading
-    /// frame.
-    pub fn call_tag(&self) -> String {
-        self.call_tag_in(Lang::english())
-    }
-
-    /// `true` when [`Self::call_tag`] isn't empty: an indel, an unresolved base or codon, or
-    /// a base or amino acid other than wild type.
-    pub fn has_tag(&self) -> bool {
-        match &self.kind {
-            PncaCallKind::Indel { .. } => true,
-            PncaCallKind::Nucleotide {
-                query_base: None, ..
-            }
-            | PncaCallKind::Codon { query_aa: None, .. } => false,
-            _ => self.is_unresolved() || self.non_wt_alleles().is_some_and(|a| !a.is_empty()),
-        }
-    }
-
-    /// [`Self::call_tag`] in `lang`.
-    pub fn call_tag_in(&self, lang: Lang) -> String {
-        if let PncaCallKind::Indel {
-            deletion,
-            bases,
-            catalogue,
-        } = &self.kind
-        {
-            if let Some(name) = catalogue
-                && let Some((drugs, confidence)) = self.resistance_alts.get(name)
-            {
-                let catalogue = fl_in!(lang, "call-catalogue", name = name.as_str());
-                return format!("({}, {}, {catalogue})", drugs.join(", "), confidence);
-            }
-            // The first coding base (`c.1`) follows the upstream flank. A deletion is
-            // coding when any deleted base is; an insertion when it lies after `c.1`.
-            let flank = UPSTREAM_FLANK as usize;
-            let coding = if *deletion {
-                self.ref_pos + bases.len() > flank
-            } else {
-                self.ref_pos > flank
-            };
-            return if !coding {
-                fl_in!(lang, "call-promoter-indel")
-            } else if bases.len() % 3 == 0 {
-                fl_in!(lang, "call-inframe-indel")
-            } else {
-                fl_in!(lang, "call-frameshift")
-            };
-        }
-        let observed = match &self.kind {
-            PncaCallKind::Nucleotide {
-                query_base: Some(b),
-                ..
-            } => (*b as char).to_string(),
-            PncaCallKind::Codon {
-                query_aa: Some(aa), ..
-            } => aa.clone(),
-            _ => return String::new(),
-        };
-        if self.is_unresolved() {
-            return match self.kind {
-                PncaCallKind::Codon { .. } => fl_in!(lang, "call-unresolved-codon"),
-                _ => format!("{observed} ({})", fl_in!(lang, "call-unresolved-base")),
-            };
-        }
-        let Some(alleles) = self.non_wt_alleles() else {
-            return String::new();
-        };
-        if alleles.is_empty() {
-            return String::new();
-        }
-        let catalogued = self
-            .strongest(&alleles)
-            .map(|(drugs, confidence)| format!("{}, {}", drugs.join(", "), confidence));
-        if self.is_mixed() {
-            let mixed = match &self.kind {
-                PncaCallKind::Nucleotide {
-                    query_base: Some(b),
-                    ..
-                } => {
-                    let bases: Vec<String> = iupac_bases(*b)
-                        .iter()
-                        .map(|&x| (x as char).to_string())
-                        .collect();
-                    fl_in!(lang, "call-mixed-bases", bases = bases.join("/"))
-                }
-                _ => fl_in!(lang, "call-mixed"),
-            };
-            return format!(
-                "{observed} ({mixed}; {})",
-                catalogued.unwrap_or_else(|| fl_in!(lang, "call-untested"))
-            );
-        }
-        match catalogued {
-            Some(c) => format!("({c})"),
-            None if observed == "*" => fl_in!(lang, "call-premature-stop"),
-            None => format!("{observed} ({})", fl_in!(lang, "call-mutation-untested")),
-        }
-    }
-
-    /// Classifies the allele observed at this site, or `None` when the read doesn't cover it
-    /// at all (as opposed to covering it and finding wildtype — those are not the same thing).
-    /// A mixed call is classified by the alleles it includes besides wild type: catalogued at
-    /// rank < 2 if any is, otherwise uncatalogued if any is, otherwise catalogued at the
-    /// strongest rank.
-    fn evidence(&self) -> Option<PncaEvidence> {
-        if let PncaCallKind::Indel { catalogue, .. } = &self.kind {
-            let entry = catalogue
-                .as_ref()
-                .and_then(|name| self.resistance_alts.get(name));
-            return Some(match entry {
-                Some((_, conf)) => PncaEvidence::Catalogued(confidence_rank(conf)),
-                None => PncaEvidence::Uncatalogued,
-            });
-        }
-        if self.is_unresolved() {
-            return Some(PncaEvidence::Uncatalogued);
-        }
-        let alleles = self.non_wt_alleles()?;
-        if alleles.is_empty() {
-            return Some(PncaEvidence::Wildtype);
-        }
-        let ranks: Vec<Option<u8>> = alleles
-            .iter()
-            .map(|a| {
-                self.resistance_alts
-                    .get(a)
-                    .map(|(_, conf)| confidence_rank(conf))
-            })
-            .collect();
-        let strongest = ranks.iter().flatten().copied().min();
-        Some(match strongest {
-            Some(rank) if rank < 2 => PncaEvidence::Catalogued(rank),
-            _ if ranks.contains(&None) => PncaEvidence::Uncatalogued,
-            Some(rank) => PncaEvidence::Catalogued(rank),
-            None => PncaEvidence::Uncatalogued,
-        })
-    }
-}
-
-/// What the read showed at one diagnostic pncA site, for [`is_susceptible_pnca`].
-enum PncaEvidence {
-    /// Matches the wildtype allele — positive evidence of susceptibility at this site.
-    Wildtype,
-    /// Differs from wildtype but isn't in the WHO catalogue — neither confirms nor rules out
-    /// resistance, but does confirm the site was covered.
-    Uncatalogued,
-    /// Matches a catalogued resistance-conferring alt, at this confidence rank
-    /// (see [`confidence_rank`]; lower = stronger resistance evidence).
-    Catalogued(u8),
 }
 
 /// All pncA susceptibility evidence for one sample, ready for UI display.
@@ -905,10 +278,10 @@ pub fn is_susceptible_pnca(snp_calls: &[PncaSnpCall]) -> Option<bool> {
     for call in snp_calls {
         match call.evidence() {
             None => saw_problem = true,
-            Some(PncaEvidence::Wildtype) => saw_wildtype = true,
-            Some(PncaEvidence::Uncatalogued) => saw_problem = true,
-            Some(PncaEvidence::Catalogued(3 | 4)) => saw_wildtype = true,
-            Some(PncaEvidence::Catalogued(rank)) => {
+            Some(CdsEvidence::Wildtype) => saw_wildtype = true,
+            Some(CdsEvidence::Uncatalogued) => saw_problem = true,
+            Some(CdsEvidence::Catalogued(3 | 4)) => saw_wildtype = true,
+            Some(CdsEvidence::Catalogued(rank)) => {
                 saw_problem = true;
                 min_resistant_rank = Some(min_resistant_rank.map_or(rank, |r| r.min(rank)));
             }
@@ -962,15 +335,16 @@ pub(super) fn codon_at_ref_pos(
 }
 
 /// Maps each catalogued nucleotide SNP position to the base observed in the query sequence.
-fn call_pnca_nt_snps(map: &PncaNtSnpMap, ga: &GappedAlignment) -> Vec<PncaSnpCall> {
+fn call_pnca_nt_snps(map: &NtSnpMap, ga: &GappedAlignment) -> Vec<PncaSnpCall> {
     map.iter()
         .filter_map(|(&c_pos, (wt_base, alts))| {
             let ref_pos = nt_pos_to_ref_idx(c_pos)?;
             let query_base =
                 base_at_ref_pos(&ga.gapped_query, &ga.gapped_ref, ga.ref_start, ref_pos)
                     .map(|b| b.to_ascii_uppercase());
-            let resistance_alts = nt_alts_to_strings(alts);
+            let resistance_alts = catalogue_cds::nt_alts_to_strings(alts);
             Some(PncaSnpCall {
+                gene: CdsGene::PncA,
                 ref_pos,
                 kind: PncaCallKind::Nucleotide {
                     wt_base: *wt_base,
@@ -983,7 +357,7 @@ fn call_pnca_nt_snps(map: &PncaNtSnpMap, ga: &GappedAlignment) -> Vec<PncaSnpCal
 }
 
 /// Maps each catalogued codon to the amino acid translated from the query's aligned codon.
-fn call_pnca_aa_snps(map: &PncaAaSnpMap, ga: &GappedAlignment) -> Vec<PncaSnpCall> {
+fn call_pnca_aa_snps(map: &AaSnpMap, ga: &GappedAlignment) -> Vec<PncaSnpCall> {
     map.iter()
         .filter_map(|(&codon, (wt_aa, alts))| {
             let ref_pos = codon_to_ref_idx(codon)?;
@@ -991,6 +365,7 @@ fn call_pnca_aa_snps(map: &PncaAaSnpMap, ga: &GappedAlignment) -> Vec<PncaSnpCal
                 codon_at_ref_pos(&ga.gapped_query, &ga.gapped_ref, ga.ref_start, ref_pos)
                     .map(|bases| translate_read_codon(&bases));
             Some(PncaSnpCall {
+                gene: CdsGene::PncA,
                 ref_pos,
                 kind: PncaCallKind::Codon {
                     codon,
@@ -1008,8 +383,8 @@ fn call_pnca_aa_snps(map: &PncaAaSnpMap, ga: &GappedAlignment) -> Vec<PncaSnpCal
 /// these, such a read would look wildtype at every listed site. Indels are called separately.
 fn call_pnca_unlisted(
     h37rv: &[u8],
-    nt_map: &PncaNtSnpMap,
-    aa_map: &PncaAaSnpMap,
+    nt_map: &NtSnpMap,
+    aa_map: &AaSnpMap,
     ga: &GappedAlignment,
 ) -> Vec<PncaSnpCall> {
     let flank = UPSTREAM_FLANK as usize;
@@ -1022,6 +397,7 @@ fn call_pnca_unlisted(
             .map(|b| b.to_ascii_uppercase())
             .filter(|&b| b != wt_base)?;
         Some(PncaSnpCall {
+            gene: CdsGene::PncA,
             ref_pos,
             kind: PncaCallKind::Nucleotide {
                 wt_base,
@@ -1045,6 +421,7 @@ fn call_pnca_unlisted(
             let bases = codon_at_ref_pos(&ga.gapped_query, &ga.gapped_ref, ga.ref_start, ref_pos)?;
             let query_aa = translate_read_codon(&bases);
             (query_aa != wt_aa).then(|| PncaSnpCall {
+                gene: CdsGene::PncA,
                 ref_pos,
                 kind: PncaCallKind::Codon {
                     codon,
@@ -1088,10 +465,12 @@ fn match_pnca_indel(
     if !bases.bytes().all(|b| b"ACGT".contains(&b)) {
         return None;
     }
-    let listed = |name: Option<String>| name.filter(|n| PNCA_RESISTANCE_INDELS.contains_key(n));
+    let listed = |name: Option<String>| name.filter(|n| CATALOGUE.indels.contains_key(n));
     let flank = UPSTREAM_FLANK as usize;
     if pos < flank || (!deletion && pos == flank) {
-        return listed(promoter_indel_name(reference, pos, deletion, bases));
+        return listed(catalogue_cds::promoter_indel_name(
+            reference, pos, deletion, bases, flank,
+        ));
     }
     let mut mutant = reference.to_vec();
     if deletion {
@@ -1100,15 +479,15 @@ fn match_pnca_indel(
         mutant.splice(pos..pos, bases.bytes());
     }
     if !bases.len().is_multiple_of(3) {
-        return listed(frameshift_name(reference, &mutant));
+        return listed(catalogue_cds::frameshift_name(reference, &mutant, flank));
     }
-    listed(in_frame_name(reference, &mutant)).or_else(|| {
+    listed(catalogue_cds::in_frame_name(reference, &mutant, flank)).or_else(|| {
         let whole = read_applied(reference, ga)?;
         // Only if the read as a whole keeps the frame.
         if whole.len().abs_diff(reference.len()) % 3 != 0 {
             return None;
         }
-        listed(in_frame_name(reference, &whole))
+        listed(catalogue_cds::in_frame_name(reference, &whole, flank))
     })
 }
 
@@ -1155,8 +534,9 @@ fn call_pnca_indels(reference: &[u8], ga: &GappedAlignment) -> Vec<PncaSnpCall> 
                 catalogue,
             };
             calls.push(PncaSnpCall {
+                gene: CdsGene::PncA,
                 ref_pos: call_pos,
-                resistance_alts: catalogue_alts(call_pos, &kind),
+                resistance_alts: catalogue_cds::catalogue_alts(CdsGene::PncA, call_pos, &kind),
                 kind,
             });
         }
@@ -1191,7 +571,7 @@ static PNCA_REFS: LazyLock<RefPool> = LazyLock::new(|| {
 pub fn identify_sequence_pnca(query: &[u8]) -> Vec<SeqIdHit> {
     let query = super::trim_start_end(query, super::PNCA_FWD_START, super::PNCA_FWD_END);
     let rc = reverse_complement(query);
-    let (nt_map, aa_map) = &*PNCA_RESISTANCE_SNPS;
+    let (nt_map, aa_map) = (&CATALOGUE.nt, &CATALOGUE.aa);
 
     let mut hits: Vec<SeqIdHit> = PNCA_REFS
         .iter()
@@ -1233,6 +613,8 @@ pub fn identify_sequence_pnca(query: &[u8]) -> Vec<SeqIdHit> {
                     rrl_mtb_snp_calls: vec![],
                     erm41_snp_calls: vec![],
                     pnca_snp_calls,
+                    inha_snp_calls: vec![],
+                    katg_snp_calls: vec![],
                     rpob_snp_calls: vec![],
                     aligned_query: ga.gapped_query,
                     aligned_ref: ga.gapped_ref,
@@ -1258,8 +640,10 @@ pub fn identify_sequence_pnca(query: &[u8]) -> Vec<SeqIdHit> {
 
 #[cfg(test)]
 mod tests {
+    use super::super::tb_data::confidence_rank;
     use super::*;
     use crate::iupac_pair;
+    use regex::Regex;
 
     #[test]
     fn test_translate_codon() {
@@ -1280,6 +664,7 @@ mod tests {
         assert_eq!(nt_pos_to_ref_idx(103), Some(UPSTREAM_FLANK as usize + 102));
 
         let nt_call = PncaSnpCall {
+            gene: CdsGene::PncA,
             ref_pos: nt_pos_to_ref_idx(-11).unwrap(),
             kind: PncaCallKind::Nucleotide {
                 wt_base: b'A',
@@ -1290,6 +675,7 @@ mod tests {
         assert_eq!(nt_call.site_label(), "c.-11A>?");
 
         let nt_call = PncaSnpCall {
+            gene: CdsGene::PncA,
             ref_pos: nt_pos_to_ref_idx(103).unwrap(),
             kind: PncaCallKind::Nucleotide {
                 wt_base: b'C',
@@ -1301,6 +687,7 @@ mod tests {
 
         // With a known alt base.
         let nt_call = PncaSnpCall {
+            gene: CdsGene::PncA,
             ref_pos: nt_pos_to_ref_idx(-11).unwrap(),
             kind: PncaCallKind::Nucleotide {
                 wt_base: b'A',
@@ -1312,6 +699,7 @@ mod tests {
 
         // Codon label.
         let codon_call = PncaSnpCall {
+            gene: CdsGene::PncA,
             ref_pos: codon_to_ref_idx(102).unwrap(),
             kind: PncaCallKind::Codon {
                 codon: 102,
@@ -1369,6 +757,7 @@ mod tests {
 
         // A site that the read simply didn't cover â†’ unknown, same as no calls at all.
         let uncovered_call = PncaSnpCall {
+            gene: CdsGene::PncA,
             ref_pos: 0,
             kind: PncaCallKind::Nucleotide {
                 wt_base: b'A',
@@ -1381,6 +770,7 @@ mod tests {
         // Wildtype observed â†’ susceptible. A fully wildtype pncA read is real evidence of
         // susceptibility, not an absence of information.
         let wt_call = PncaSnpCall {
+            gene: CdsGene::PncA,
             ref_pos: 0,
             kind: PncaCallKind::Nucleotide {
                 wt_base: b'A',
@@ -1396,6 +786,7 @@ mod tests {
         // Strong resistance evidence observed â†’ resistant, even alongside wildtype calls
         // elsewhere (the strongest evidence wins).
         let resistant_call = PncaSnpCall {
+            gene: CdsGene::PncA,
             ref_pos: 0,
             kind: PncaCallKind::Nucleotide {
                 wt_base: b'A',
@@ -1410,6 +801,7 @@ mod tests {
 
         // Weak/uncertain catalogue entry â†’ unknown (not enough to call susceptible or resistant).
         let uncertain_call = PncaSnpCall {
+            gene: CdsGene::PncA,
             ref_pos: 0,
             kind: PncaCallKind::Nucleotide {
                 wt_base: b'A',
@@ -1427,6 +819,7 @@ mod tests {
 
         // A non-wildtype allele with no catalogue entry at all â†’ uncatalogued, unknown.
         let uncatalogued_call = PncaSnpCall {
+            gene: CdsGene::PncA,
             ref_pos: 0,
             kind: PncaCallKind::Nucleotide {
                 wt_base: b'A',
@@ -1617,7 +1010,7 @@ mod tests {
             LazyLock::new(|| Regex::new(r"^p\.[A-Za-z]{3}(\d+)fs$").unwrap());
         let (_, _, reference) = parse_multi_fasta(REF_PNCA).into_iter().next().unwrap();
         let mut checked = 0;
-        for (name, (_, confidence)) in PNCA_RESISTANCE_INDELS.iter() {
+        for (name, (_, confidence)) in CATALOGUE.indels.iter() {
             if confidence_rank(confidence) >= 2 {
                 continue;
             }
@@ -1633,7 +1026,8 @@ mod tests {
                     edits.into_iter().any(|(deleted, inserted)| {
                         let mut mutant = reference.clone();
                         mutant.splice(pos..pos + deleted, inserted);
-                        frameshift_name(&reference, &mutant).as_ref() == Some(name)
+                        catalogue_cds::frameshift_name(&reference, &mutant, SPEC.flank).as_ref()
+                            == Some(name)
                     })
                 });
                 assert!(found, "{name}");
@@ -1643,7 +1037,10 @@ mod tests {
                 let to: usize = caps.get(2).map_or(from, |m| m.as_str().parse().unwrap());
                 let mut mutant = reference.clone();
                 mutant.drain(codon_to_ref_idx(from).unwrap()..codon_to_ref_idx(to + 1).unwrap());
-                assert_eq!(in_frame_name(&reference, &mutant).as_ref(), Some(name));
+                assert_eq!(
+                    catalogue_cds::in_frame_name(&reference, &mutant, SPEC.flank).as_ref(),
+                    Some(name)
+                );
                 checked += 1;
             }
         }
@@ -1652,7 +1049,7 @@ mod tests {
 
     #[test]
     fn unlisted_changes_give_no_verdict() {
-        let (nt_map, aa_map) = &*PNCA_RESISTANCE_SNPS;
+        let (nt_map, aa_map) = (&CATALOGUE.nt, &CATALOGUE.aa);
         let (_, _, h37rv) = parse_multi_fasta(REF_PNCA).into_iter().next().unwrap();
         // The first codon, after the start codon, that the catalogue doesn't list and that one
         // base change turns into another amino acid.
@@ -1696,7 +1093,7 @@ mod tests {
 
     #[test]
     fn synonymous_change_stays_susceptible() {
-        let (nt_map, aa_map) = &*PNCA_RESISTANCE_SNPS;
+        let (nt_map, aa_map) = (&CATALOGUE.nt, &CATALOGUE.aa);
         let (_, _, h37rv) = parse_multi_fasta(REF_PNCA).into_iter().next().unwrap();
         // Third codon position of an unlisted codon, changed without changing the amino acid.
         let (pos, base) = (2..=186)
@@ -1721,6 +1118,7 @@ mod tests {
     #[test]
     fn indel_labels() {
         let call = |c_pos, deletion, bases: &str| PncaSnpCall {
+            gene: CdsGene::PncA,
             ref_pos: at(c_pos),
             kind: PncaCallKind::Indel {
                 deletion,
@@ -1803,7 +1201,7 @@ mod tests {
         assert_eq!(call.ref_pos, 11);
         assert_eq!(
             call.resistance_alts,
-            catalogue_alts(11, &call.kind),
+            catalogue_cds::catalogue_alts(CdsGene::PncA, 11, &call.kind),
             "taken from the catalogue, not the stored copy"
         );
     }
@@ -1811,7 +1209,7 @@ mod tests {
     /// A single-base change at a catalogued codon that gives an alt of the wanted confidence
     /// rank: `(reference index, base, alt amino acid)`.
     fn codon_change(want: impl Fn(u8) -> bool) -> (usize, u8, String) {
-        let (_, aa_map) = &*PNCA_RESISTANCE_SNPS;
+        let aa_map = &CATALOGUE.aa;
         let h37rv = &*PNCA_H37RV;
         aa_map
             .iter()
@@ -1860,7 +1258,7 @@ mod tests {
 
     #[test]
     fn mixed_basecall_at_a_resistance_nucleotide_is_resistant() {
-        let (nt_map, _) = &*PNCA_RESISTANCE_SNPS;
+        let nt_map = &CATALOGUE.nt;
         let (pos, wt, alt) = nt_map
             .iter()
             .find_map(|(&c_pos, (wt, alts))| {
@@ -1899,7 +1297,7 @@ mod tests {
         assert!(tagged[0].0.ends_with('?'), "{tagged:?}");
 
         // A catalogued nucleotide with an `N`.
-        let (nt_map, _) = &*PNCA_RESISTANCE_SNPS;
+        let nt_map = &CATALOGUE.nt;
         let c_pos = *nt_map.keys().next().unwrap();
         let (verdict, tagged) = call_edited(|s| s[at(c_pos)] = b'N');
         assert_eq!(verdict, None);

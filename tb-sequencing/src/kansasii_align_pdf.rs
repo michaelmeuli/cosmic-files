@@ -519,6 +519,8 @@ mod tests {
             rrl_mtb_snp_calls: Vec::new(),
             erm41_snp_calls: Vec::new(),
             pnca_snp_calls: Vec::new(),
+            inha_snp_calls: Vec::new(),
+            katg_snp_calls: Vec::new(),
             rpob_snp_calls: Vec::new(),
             aligned_query: q.to_vec(),
             aligned_ref: r.to_vec(),

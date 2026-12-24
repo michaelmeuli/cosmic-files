@@ -540,9 +540,10 @@ fn h37rv_amplicon(name: &str) -> Vec<u8> {
 #[test]
 fn amplicon_names_cover_the_reference_amplicons() {
     use super::super::{
-        REF_AMPLICON_HSP65, REF_AMPLICON_PNCA, REF_AMPLICON_RPOB, REF_AMPLICON_RPOB_5PRIME,
-        REF_AMPLICON_RPOB_RRDR, REF_AMPLICON_RPOB_XPERT, REF_AMPLICON_RRL, REF_AMPLICON_RRL_MTB,
-        REF_AMPLICON_RRS, REF_AMPLICON_RRS_MTB, REF_AMPLICON_RRS3END,
+        REF_AMPLICON_HSP65, REF_AMPLICON_INHA, REF_AMPLICON_INHA_PROM, REF_AMPLICON_KATG,
+        REF_AMPLICON_PNCA, REF_AMPLICON_RPOB, REF_AMPLICON_RPOB_5PRIME, REF_AMPLICON_RPOB_RRDR,
+        REF_AMPLICON_RPOB_XPERT, REF_AMPLICON_RRL, REF_AMPLICON_RRL_MTB, REF_AMPLICON_RRS,
+        REF_AMPLICON_RRS_MTB, REF_AMPLICON_RRS3END,
     };
     for gene in Ab1Gene::ALL {
         for name in model::amplicon_names(gene) {
@@ -567,6 +568,9 @@ fn amplicon_names_cover_the_reference_amplicons() {
         (Ab1Gene::Rrl, REF_AMPLICON_RRL),
         (Ab1Gene::RrlMtb, REF_AMPLICON_RRL_MTB),
         (Ab1Gene::PncA, REF_AMPLICON_PNCA),
+        (Ab1Gene::InhA, REF_AMPLICON_INHA),
+        (Ab1Gene::InhA, REF_AMPLICON_INHA_PROM),
+        (Ab1Gene::KatG, REF_AMPLICON_KATG),
     ] {
         for header in fasta.lines().filter(|l| l.starts_with('>')) {
             let amplicon = header.split('|').nth(1).unwrap();
@@ -599,6 +603,8 @@ fn locate_amplicon_finds_both_primers_on_each_reference() {
         (Ab1Gene::RrsMtb, rrs),
         (Ab1Gene::Rrl, rrl.clone()),
         (Ab1Gene::RrlMtb, rrl),
+        (Ab1Gene::InhA, parse_fasta_seq(super::super::REF_INHA_H37RV)),
+        (Ab1Gene::KatG, parse_fasta_seq(super::super::REF_KATG_H37RV)),
     ];
     for (gene, reference) in cases {
         let reference = reference.to_ascii_uppercase();

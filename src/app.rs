@@ -2656,6 +2656,8 @@ impl App {
             item.preview_rrl_ntm(items)
         } else if item.is_pnca() {
             item.preview_pnca()
+        } else if let Some(gene) = item.cds_gene() {
+            item.preview_cds_gene(gene)
         } else if item.metadata.is_tbprofiler_json() {
             item.preview_tbprofiler_json()
         } else {

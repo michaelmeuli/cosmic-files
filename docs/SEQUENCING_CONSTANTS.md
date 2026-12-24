@@ -49,6 +49,7 @@ line for the new version to the history in the constant's doc comment. More chec
 | `MIN_H37RV_IDENTITY` | 80 | [rpob.rs](../tb-sequencing/src/rpob.rs), [rrl_mtb.rs](../tb-sequencing/src/rrl_mtb.rs), [rrs_mtb.rs](../tb-sequencing/src/rrs_mtb.rs) | Minimum identity to the H37Rv reference for any Mtb call; one constant per module. NTM reads align at about 85–92 % and are still called, flagged by `species_validated`. Independent of `MIN_SEQ_ID_IDENTITY`. |
 | `MIN_RPOB_REF_LEN` | 400 bp | [lib.rs](../tb-sequencing/src/lib.rs) | Minimum length of NTM-region rpoB references. Not applied to the Mtb regions, whose amplicons are shorter by design. |
 | `MIN_PNCA_REF_LEN` | 500 bp | [lib.rs](../tb-sequencing/src/lib.rs) | Minimum length of pncA references. |
+| `MIN_CDS_AMPLICON_REF_LEN` | 300 bp | [lib.rs](../tb-sequencing/src/lib.rs) | Minimum length of the GTDB amplicon references in the inhA and katG pools (contamination check only). |
 
 ## 4. Primers and anchors
 
@@ -110,13 +111,16 @@ matches ([lib.rs](../tb-sequencing/src/lib.rs)).
 | `RRDR_NT` | `(426 − 1) × 3 ..= 452 × 3 − 1` | [rpob.rs](../tb-sequencing/src/rpob.rs) | The same region as 0-based CDS indices (c.1276–c.1356). It repeats the codon numbers, so edit it together with `RRDR_CODONS`. |
 | `RRDR_RULE_FALLBACK` | `"Assoc w R - Interim"` | [rpob.rs](../tb-sequencing/src/rpob.rs) | Confidence used when neither catalogue rule row can be read. |
 | `UPSTREAM_FLANK` | 50 bp | [pnca.rs](../tb-sequencing/src/pnca.rs) | Promoter bases before the pncA start codon in the reference. **Must match** `upstream_flank` in [sequences.toml](../res/sequences/sequences.toml). |
-| `AA3` | 20 three-letter codes | [pnca.rs](../tb-sequencing/src/pnca.rs) | Amino acid codes of the catalogue's `p.` notation. |
+| `UPSTREAM_FLANK` | 1,000 bp | [inha.rs](../tb-sequencing/src/inha.rs) | Promoter bases before the inhA start codon (the catalogue numbers the fabG1 promoter down to `c.-854`). **Must match** `upstream_flank` in [sequences.toml](../res/sequences/sequences.toml). |
+| `UPSTREAM_FLANK` | 600 bp | [katg.rs](../tb-sequencing/src/katg.rs) | The same for katG (catalogue sites down to `c.-531`). |
+| `CDS_LEN` | 810 bp (inhA), 2,223 bp (katG), 561 bp (pncA) | [inha.rs](../tb-sequencing/src/inha.rs), [katg.rs](../tb-sequencing/src/katg.rs) | Coding length behind the flank, stop codon included; it bounds the called region. |
+| `AA3` | 20 three-letter codes | [catalogue_cds.rs](../tb-sequencing/src/catalogue_cds.rs) | Amino acid codes of the catalogue's `p.` notation, shared by pncA, inhA and katG. |
 
 ### Confidence ranks
 
 `confidence_rank` ([tb_data.rs](../tb-sequencing/src/tb_data.rs)) turns a WHO catalogue label into a
-number. Lower is stronger. The pncA and rpoB verdicts treat **rank < 2** *(literal)* as
-resistance.
+number. Lower is stronger. The pncA, inhA, katG and rpoB verdicts treat **rank < 2** *(literal)* as
+resistance (`catalogue_cds::RESISTANT_RANK_BELOW`).
 
 | Rank | Label |
 |---|---|
@@ -292,7 +296,7 @@ number of entries.
 | `RPOB_H37RV`, `RPOB_RIF_SITES` | H37Rv CDS and rifampicin sites | `rpob.rs` |
 | `ERM41_LOF_SNPS` | erm(41) loss-of-function variants | `erm41.rs` |
 | `RRL_RESISTANCE_SNPS`, `RRS_RESISTANCE_SNPS` | ntm-db resistance variants | `rrl.rs`, `rrs.rs`, `rrs3end.rs` |
-| `PNCA_RESISTANCE_SNPS` | pncA catalogue maps | `pnca.rs` |
+| `CATALOGUE` | catalogue maps (nucleotide, codon, indel) of one coding gene | `pnca.rs`, `inha.rs`, `katg.rs` |
 | `TB_ECOLI_MAPPING` | TB → *E. coli* numbering | `tb_data.rs` |
 
 `batch.rs` also holds run-time state in statics (`AB1_SEQ_CACHE`, `SIXTEEN_S_HITS_CACHE`,

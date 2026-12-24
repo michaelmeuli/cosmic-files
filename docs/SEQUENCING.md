@@ -51,6 +51,8 @@ flowchart LR
 | rpoB, Mtb regions (RRDR, 5′, Xpert) | yes | rifampicin (WHO catalogue) |
 | erm(41) | *M. abscessus* subspecies | inducible macrolide resistance |
 | pncA | best hit only | pyrazinamide (WHO catalogue) |
+| inhA and the fabG1 promoter (inhAprom, inhA) | hits only | isoniazid and ethionamide (WHO catalogue); resistant or undetermined |
+| katG (katG_core) | hits only | isoniazid (WHO catalogue); resistant or undetermined |
 
 ## 3. Key ideas
 
