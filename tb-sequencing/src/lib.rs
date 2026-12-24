@@ -2585,8 +2585,11 @@ fn build_report_pdf_inner(filtered: &[&batch::SampleSusceptibilityRecord], title
             &calls,
         ];
         // Cells are wrapped, never cut: no resistance call may go missing.
-        let columns: [Vec<String>; 6] =
+        let mut columns: [Vec<String>; 6] =
             std::array::from_fn(|col| pdf_wrap(texts[col], PDF_COL_CHARS[col]));
+        // Below each species: how well the read matches the reference it is named from.
+        columns[2].extend(pdf_alignment_text(rec, RefSource::Ncbi));
+        columns[3].extend(pdf_alignment_text(rec, RefSource::Gtdb));
         let line_count = columns.iter().map(Vec::len).max().unwrap_or(0).max(1);
         let extra_h = (line_count - 1) as f32 * PDF_LINE_H;
         // Keep a row on one page unless it is taller than a whole page.
@@ -2630,6 +2633,23 @@ fn build_report_pdf_inner(filtered: &[&batch::SampleSusceptibilityRecord], title
     }
 
     doc.save_to_bytes().unwrap_or_default()
+}
+
+/// Identity, differences and aligned reference bases behind a source's species call, e.g.
+/// `"99.8 % (1/641)"`; `None` without [`alignment_counts`](batch::SampleSusceptibilityRecord::alignment_counts).
+fn pdf_alignment_text(
+    rec: &batch::SampleSusceptibilityRecord,
+    source: RefSource,
+) -> Option<String> {
+    let counts = rec.alignment_counts(source)?;
+    let identity = match source {
+        RefSource::Ncbi => rec.identity,
+        RefSource::Gtdb => rec.identity_gtdb,
+    }?;
+    Some(format!(
+        "{identity:.1} % ({}/{})",
+        counts.differences, counts.aligned_bp
+    ))
 }
 
 /// The "Susceptible" and "Calls" texts of a row. With warnings the verdict is marked `(!)` and
