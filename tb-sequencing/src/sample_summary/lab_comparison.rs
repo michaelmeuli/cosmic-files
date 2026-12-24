@@ -46,6 +46,10 @@ enum Outcome {
     /// No taxon shared.
     Mismatch,
     AppDiscordant,
+    /// The sample has only reads of *M. tuberculosis* complex resistance assays
+    /// ([`Ab1Gene::is_mtbc_resistance_assay`]), which identify nothing: the lab knew the complex
+    /// from the MTB probe, MPT64 or GenoType MTBC, which the app doesn't see.
+    ResistanceOnly,
     AppNoCall,
     /// No `KEIM` of the sample could be read as a taxon.
     LabUnparsed,
@@ -62,6 +66,7 @@ impl Outcome {
             Self::Overlap => "overlap",
             Self::Mismatch => "mismatch",
             Self::AppDiscordant => "app_discordant",
+            Self::ResistanceOnly => "resistance_only",
             Self::AppNoCall => "app_no_call",
             Self::LabUnparsed => "lab_unparsed",
         }
@@ -85,6 +90,10 @@ impl Outcome {
                 "correct, not differentiated: GenoType MTBC (32.43502) separates the complex"
             }
             Self::MtbcContaminated => "correct: MTBC resistance culture, contamination flagged",
+            Self::ResistanceOnly => {
+                "only MTBC resistance reads: identified outside sequencing (MTB probe, MPT64, \
+                 GenoType MTBC)"
+            }
             _ => "",
         }
     }
@@ -314,6 +323,15 @@ fn lab_identification_matches_keim() {
             }
             (Some(_), SampleStatus::Contaminated, _) => Outcome::Mismatch,
             (Some(lab), SampleStatus::Identified, Some(app)) => compare(app, lab),
+            (Some(_), SampleStatus::NoCall, _)
+                if summary.files.iter().all(|file| {
+                    crate::ab1_filename::parse_ab1_filename(file)
+                        .1
+                        .is_some_and(Ab1Gene::is_mtbc_resistance_assay)
+                }) =>
+            {
+                Outcome::ResistanceOnly
+            }
             _ => Outcome::AppNoCall,
         };
         *outcomes.entry(outcome).or_default() += 1;
@@ -370,6 +388,12 @@ fn lab_identification_matches_keim() {
         "{:<25} {concordant:>8} {:>6.1}  (match through mtbc_contaminated)",
         "concordant",
         percent(concordant, compared)
+    );
+    let identifiable = compared - outcomes.get(&Outcome::ResistanceOnly).copied().unwrap_or(0);
+    println!(
+        "{:<25} {concordant:>8} {:>6.1}  (of the {identifiable} samples with an identifying read)",
+        "concordant, identifiable",
+        percent(concordant, identifiable)
     );
 
     let mut mismatches: Vec<_> = mismatches.into_iter().collect();

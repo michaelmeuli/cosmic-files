@@ -48,7 +48,8 @@ At runtime, `ref_pool` drops shorter NCBI entries for two more pools:
 | pncA | 500 bp | `MIN_PNCA_REF_LEN` |
 
 The Mtb rpoB regions have no length filter: their only references are GTDB amplicons that are
-shorter by design (Xpert 146–192 bp).
+shorter by design (Xpert 146–192 bp). They name no species (the reads are resistance reads) and
+serve only the contamination check (`NotMtbc`, [PRIMERS.md](PRIMERS.md#identification-or-resistance-testing)).
 
 The entries from `sequences.toml` and ntm-db are cut out of genomes and are full length.
 
@@ -101,8 +102,8 @@ drops out and the read is named from the full-length one, with 99.0 %.
   cannot push out the real matches. Of equally long hits the best ranked sets it.
 - **Cache trimming keeps the yardstick hit** (`truncate_per_source`), so a record reloaded
   from the cache gives the same call.
-- For rrs Mtb, rrl and rrl Mtb, which are named by complex from tied hits, the call is made
-  from all hits, not only the top 10 (`named_from_all_hits`).
+- For rrl, which is named by complex from tied hits, the call is made from all hits, not only
+  the top 10 (`named_from_all_hits`; rrl Mtb, also listed there, names no species).
 
 **Not for hsp65 and rpoB** (`needs_covering_hits`). There many species have only partial NCBI
 records: 406 of the 498 NCBI hsp65 references are under 450 bp, mostly the ~401 bp Telenti

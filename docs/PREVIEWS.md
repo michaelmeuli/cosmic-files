@@ -88,11 +88,13 @@ Shorter alignments than 100 reference bases don't count for the call, 400 in the
 hits covering less than 80 % of the longest hit's length don't count either, so the call can
 name a hit further down the list than a shorter one with higher identity.
 
-The rrs Mtb read names no species of its own: like the rrl panes, its pane shows the sample's
-16S call, and its species column in the CSV report reads `not used for identification`
-(`NO_SPECIES_ASSAY`). Its 212 bp #289/#261 product lies in a stretch the *M. tuberculosis*
-complex shares with the *M. kansasii* complex and others, so the read is scored for resistance
-only.
+The reads of the *M. tuberculosis* complex resistance assays (Mtb rpoB regions, rrs Mtb, rrl
+Mtb, pncA) name no species of their own: their species column in the CSV report reads `not used
+for identification` (`NO_SPECIES_ASSAY`), since the complex is identified outside sequencing
+([PRIMERS.md](PRIMERS.md#identification-or-resistance-testing)). They are scored for resistance
+only. When none of the best tied hits is the complex at ≥ 96 %, the pane shows the warning "NOT
+THE M. TUBERCULOSIS COMPLEX" under its heading (`Item::push_read_warnings`), before any
+mixed-trace warning; the calls are still shown.
 
 ## 4. What each pane shows
 

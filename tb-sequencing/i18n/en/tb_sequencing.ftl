@@ -135,6 +135,7 @@ call-poor-no-q20 = no part of the read reaches Phred 20
 call-poor-too-short = {$length} bp after quality trimming (minimum {$minimum})
 call-poor-low-quality = mean quality {$quality} (minimum {$minimum})
 call-poor-read-warning = POOR READ: {$reason}.
+call-not-mtbc-warning = NOT THE M. TUBERCULOSIS COMPLEX: best match {$best} ({$identity} %), no complex match >= {$minimum} % - contamination? The assay is for the complex only.
 call-mixed-trace-warning = MIXED TRACE: second peak at {$sites} of {$examined} positions - mixed culture, contamination or noisy read? Check the chromatogram.
 call-no-species-match = no match >= {$minimum}%
 call-no-species-span = no alignment >= {$minimum} bp
@@ -245,6 +246,8 @@ summary-note-direct-only = direct detection only: no culture read with a call
 summary-flag-direct-differs = direct detection ({$direct}) differs from the culture ({$culture})
 summary-flag-control-strain = {$call} is the Genus+ control strain of the LightCycler run: rule out a contamination with the control
 summary-flag-mtbc-contamination = {$file}: {$call} in a culture for MTBC resistance testing ({$drugs}): contamination
+summary-flag-not-mtbc = {$file}: MTBC resistance assay, but best match {$best} ({$identity} %), not the M. tuberculosis complex - contamination?
+summary-flag-sources-differ = {$file}: NCBI ({$ncbi}) and GTDB ({$gtdb}) share no taxon - check the alignments
 summary-flag-mixed-trace = {$file}: second peak at {$sites} positions of the trace - mixed culture or contamination?
 summary-step-rpob = rpoB sequencing
 summary-step-erm41 = erm(41) sequencing (with rpoB)

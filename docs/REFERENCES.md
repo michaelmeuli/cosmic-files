@@ -297,11 +297,16 @@ The library has no network code by default; the app depends on it that way, for 
 
 ## 5. From hits to a species name
 
-An *M. tuberculosis* complex rrs read (#289/#261, handbook 32.43613) names no species at all:
-the call reads `not used for identification` (`NO_SPECIES_ASSAY`, `identifying_assay`). Its
-212 bp product lies in a stretch the complex shares with the *M. kansasii* complex and others
-(`h37rv_amplicon_does_not_separate_species_groups`), and the assay is one of the handbook's
-*Spezielle Untersuchungen* (amikacin / capreomycin), like pncA. The 16S 3′-end read
+A read of an *M. tuberculosis* complex resistance assay (Mtb rpoB regions, rrs Mtb #289/#261,
+rrl Mtb SP1/SP2, pncA; `Ab1Gene::is_mtbc_resistance_assay`) names no species at all: the call
+reads `not used for identification` (`NO_SPECIES_ASSAY`, `identifying_assay`), in both sources.
+These assays are the handbook's *Spezielle Untersuchungen* (32.43600), run on request once the
+complex is known from outside sequencing (MTB probe, MPT64, GenoType MTBC;
+[PRIMERS.md](PRIMERS.md#identification-or-resistance-testing)), and their products lie in
+stretches the complex shares with others (the 212 bp rrs product with the *M. kansasii* complex,
+`h37rv_amplicon_does_not_separate_species_groups`). Their hits serve as a contamination check:
+if no hit of the complex ≥ 96 % is among the best tied hits, the read is warned "NOT THE M.
+TUBERCULOSIS COMPLEX" (`batch::not_mtbc`, `NotMtbc`). The 16S 3′-end read
 (Bact-1098s / Bact-1525a, 32.43506) does identify: it is the handbook's own identification
 protocol and the only read that separates *M. marinum* from *M. ulcerans* (position 1248),
 which its calls are restricted to anyway (the table below).
@@ -322,7 +327,7 @@ such a hit the call reads `no alignment >= 100 bp` (`>= 400 bp` for 16S; `no_spe
 any other family is shown by genus alone**, e.g. "Corynebacterium sp.", for every gene, in the
 reports and the preview's species and identity lines (`display_description`). Only the preview's
 alignment links and the alignment view they open show the reference's own species name. Where tied
-hits are named together (16S, rrl, rrl Mtb), the other genera follow the mycobacterial
+hits are named together (16S, rrl), the other genera follow the mycobacterial
 name, joined by "/": "M. kansasii complex/Nocardia sp.", "Corynebacterium sp./Nocardia sp.". The
 other genes name the best hit only.
 
@@ -330,8 +335,8 @@ other genes name the best hit only.
 |---|---|
 | 16S (5′ part) | Hits with the same identity as the best (`TIE_IDENTITY` = 0) are tied. Tied species with a group get the group name; a tie across groups reads "Mycobacterium sp.". Ties without a group are joined by epithet. Needs an alignment of 400 bases. |
 | 16S 3′ end | *M. marinum* or *M. ulcerans* from position 1248, if supported ([details](RESISTANCE.md#rrs-and-the-16s-3-end-aminoglycosides)); otherwise "not diagnostic (top: M. …)". |
-| rrs Mtb | None: "not used for identification" (`NO_SPECIES_ASSAY`). |
-| rrl, rrl Mtb | The 16S rule over all hits (not only the top 10). The preview pane lists the single hits. |
+| rpoB Mtb regions, rrs Mtb, rrl Mtb, pncA | None: "not used for identification" (`NO_SPECIES_ASSAY`); the hits feed the contamination check. |
+| rrl | The 16S rule over all hits (not only the top 10). The preview pane lists the single hits. |
 | rpoB | Description of the best hit; no grouping, no tie joining. *M. abscessus* subspecies are named like erm(41) (`DESC_*`). |
 | all others | Description of the best hit. |
 
@@ -341,10 +346,9 @@ safeguards against short references are collected in [SHORT_REFERENCES.md](SHORT
 
 ### Species groups (16S and rrl)
 
-16S does not separate the members of a complex, so tied 16S hits are named by their group, as are rrl and
-rrl Mtb hits in the reports, from
-`references/tables/species_groups.tsv`. (The rrs Mtb read is named by no rule: it names no
-species, see the start of this section.) Examples of labels:
+16S does not separate the members of a complex, so tied 16S hits are named by their group, as are rrl hits in the reports, from
+`references/tables/species_groups.tsv`. (The MTBC resistance reads are named by no rule: they
+name no species, see the start of this section.) Examples of labels:
 
 | Group | Label | Defined by |
 |---|---|---|

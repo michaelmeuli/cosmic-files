@@ -283,6 +283,7 @@ fn set_ab1_hits(item: &mut Item, analysis: Ab1Analysis) {
     {
         sequence.seq_id_hits = analysis.hits;
         sequence.poor_read = analysis.poor_read;
+        sequence.not_mtbc = analysis.not_mtbc;
         sequence.analysed = true;
     }
     update_ab1_susceptibility(item);
