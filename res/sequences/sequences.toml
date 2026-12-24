@@ -85,6 +85,30 @@ upstream_flank  = 600                # covers WHO catalogue promoter SNPs down t
 output          = "katg/katg_h37rv.fasta"
 
 
+# --- Rv0678 / mmpR5 (bedaquiline and clofazimine resistance) ---
+
+[[genome]]
+accession       = "NC_000962.3"      # Mycobacterium tuberculosis H37Rv complete genome
+locus_tag       = "Rv0678"           # mmpR5 CDS — strand resolved automatically from the feature table
+# The catalogue lists no promoter site of this gene (its rows run c.1 .. c.460, codons 1-166), so
+# the flank only has to hold the amplicons' upstream end: Rv0678-F4/-R1 spans c.-64 .. c.496, the
+# two alternative pairs c.4 .. c.488 and c.32 .. c.488, so none reaches past the stop codon and a
+# read cannot overhang the reference it is aligned to.
+upstream_flank  = 200
+output          = "rv0678/rv0678_h37rv.fasta"
+
+
+# --- atpE (bedaquiline resistance) ---
+
+[[genome]]
+accession       = "NC_000962.3"      # Mycobacterium tuberculosis H37Rv complete genome
+locus_tag       = "Rv1305"           # atpE CDS — strand resolved automatically from the feature table
+# Covers the catalogue's promoter sites (down to c.-43). The atpE Forward/Reverse amplicon spans
+# c.3 .. c.246, the stop codon's last base, so no downstream flank is needed.
+upstream_flank  = 200
+output          = "atpe/atpe_h37rv.fasta"
+
+
 # --- rpoB (rifampicin resistance) ---
 
 [[genome]]

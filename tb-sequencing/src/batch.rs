@@ -25,8 +25,9 @@ use super::ab1_filename::{Ab1Origin, ab1_origin};
 use super::{
     Ab1Channels, DESC_M_INTRACELLULARE, DESC_MASSILIENSE, DESC_SUBSP_CHIMAERA,
     DESC_SUBSP_INTRACELLULARE, MAX_HITS_PER_SOURCE, MIN_RRS3END_SPECIES_IDENTITY,
-    MIN_SEQ_ID_IDENTITY, RefSource, SeqIdHit, SusceptibilityCalls, best_snp_hit,
-    canonical_binomial,
+    MIN_SEQ_ID_IDENTITY, RefSource, SeqIdHit, SusceptibilityCalls,
+    atpe::{atpe_susceptibility_calls, identify_sequence_atpe},
+    best_snp_hit, canonical_binomial,
     catalogue_cds::CdsSusceptibilityCalls,
     disk_cache::DiskCache,
     display_description,
@@ -58,6 +59,7 @@ use super::{
         Rrs3EndPosition1248, RrsSusceptibilityCalls3End, identify_sequence_16s3end,
         is_susceptible_rrs_3end, is_susceptible_rrs_by_snp_calls_rare_3end,
     },
+    rv0678::{identify_sequence_rv0678, rv0678_susceptibility_calls},
     species_group, trim_to_min_quality, truncate_per_source,
 };
 
@@ -550,16 +552,17 @@ impl std::fmt::Display for PoorRead {
 ///     ([`mixed_trace`]).
 /// 81: no *M. tuberculosis* complex resistance assay identifies
 ///     ([`Ab1Gene::is_mtbc_resistance_assay`]: rpoB RRDR, 5' and Xpert, rrs Mtb, 23S Mtb, pncA, inhA,
-///     katG);
+///     katG, Rv0678, atpE);
 ///     instead their reads warn when they don't look like the complex ([`NotMtbc`]).
 /// 82: 5'-part 16S alignments are end-trimmed by [`crate::TrimRule::STRICT_16S`], and a 16S
 ///     culture read needs an alignment of [`MIN_SPECIES_SPAN_16S_CULTURE`] bases.
 /// 83: inhA (with the fabG1 promoter) and katG reads are analysed, with WHO-catalogue calls of
 ///     their own ([`crate::inha`], [`crate::katg`]); resistant or undetermined only.
+/// 84: the same for Rv0678 / mmpR5 and atpE ([`crate::rv0678`], [`crate::atpe`]).
 ///
 /// Changes to the embedded reference data (FASTAs, ntm-db `variants.csv`, the WHO catalogue)
 /// don't need a bump: [`REF_FINGERPRINT`] covers them. Bump for changes to the calls' code.
-pub(crate) const ANALYSIS_VERSION: u32 = 83;
+pub(crate) const ANALYSIS_VERSION: u32 = 84;
 
 /// Hash of the reference data the analysis embeds, computed by `build.rs`
 /// (`reference_fingerprint`). Part of the disk-cache key next to [`ANALYSIS_VERSION`], so a
@@ -848,13 +851,16 @@ fn needs_covering_hits(gene: Option<Ab1Gene>) -> bool {
                 | Ab1Gene::PncA
                 | Ab1Gene::InhA
                 | Ab1Gene::KatG
+                | Ab1Gene::Rv0678
+                | Ab1Gene::AtpE
         )
     )
 }
 
 /// `true` for the genes whose assay identifies the organism; `false` for the resistance assays of
 /// the *M. tuberculosis* complex ([`Ab1Gene::is_mtbc_resistance_assay`]: rpoB RRDR, 5' and Xpert
-/// region, rrs #289/#261, 23S SP1 F / SP2 R mod, pncA, inhA, katG), whose reads name no species
+/// region, rrs #289/#261, 23S SP1 F / SP2 R mod, pncA, inhA, katG, Rv0678, atpE), whose reads
+/// name no species
 /// ([`NO_SPECIES_ASSAY`]). Those assays belong to the handbook's *Spezielle Untersuchungen*
 /// (32.43600) and are run once the complex is known, from the LightCycler MTB probe (32.43522),
 /// the MPT64 antigen test or GenoType MTBC (32.43502). The app sees none of these, so a read of
@@ -1183,6 +1189,8 @@ pub fn susceptibility_from_hits(hits: &[SeqIdHit]) -> (Option<bool>, Susceptibil
         },
         inha: inha_susceptibility_calls(hit, top_is_mtbc),
         katg: katg_susceptibility_calls(hit, top_is_mtbc),
+        rv0678: rv0678_susceptibility_calls(hit, top_is_mtbc),
+        atpe: atpe_susceptibility_calls(hit, top_is_mtbc),
         rpob: rpob_susceptibility_calls(hit),
     };
     let verdict = calls
@@ -1196,6 +1204,8 @@ pub fn susceptibility_from_hits(hits: &[SeqIdHit]) -> (Option<bool>, Susceptibil
         .or(calls.pnca.is_susceptible)
         .or(calls.inha.is_susceptible)
         .or(calls.katg.is_susceptible)
+        .or(calls.rv0678.is_susceptible)
+        .or(calls.atpe.is_susceptible)
         .or(calls.rpob.is_susceptible);
     (verdict, calls)
 }
@@ -1765,6 +1775,8 @@ pub(crate) fn hits_for_read(gene: Ab1Gene, read: &[u8]) -> Vec<SeqIdHit> {
         Ab1Gene::PncA => identify_sequence_pnca(read),
         Ab1Gene::InhA => identify_sequence_inha(read),
         Ab1Gene::KatG => identify_sequence_katg(read),
+        Ab1Gene::Rv0678 => identify_sequence_rv0678(read),
+        Ab1Gene::AtpE => identify_sequence_atpe(read),
     };
     // pncA calls (~190 catalogue sites per hit) are only ever read from the top hit — here and
     // in the preview's `ab1_susceptibility` — so drop them from the rest.
@@ -1772,6 +1784,8 @@ pub(crate) fn hits_for_read(gene: Ab1Gene, read: &[u8]) -> Vec<SeqIdHit> {
         hit.pnca_snp_calls = Vec::new();
         hit.inha_snp_calls = Vec::new();
         hit.katg_snp_calls = Vec::new();
+        hit.rv0678_snp_calls = Vec::new();
+        hit.atpe_snp_calls = Vec::new();
     }
     hits
 }
@@ -2132,7 +2146,7 @@ pub fn within_report_age(created: Option<SystemTime>, max_age_days: u32, now: Sy
 }
 
 /// The columns of [`write_ab1_csv`], one per cell of [`ab1_csv_row`].
-pub(crate) const AB1_CSV_HEADER: [&str; 43] = [
+pub(crate) const AB1_CSV_HEADER: [&str; 49] = [
     "file_name",
     "sample_id",
     "gene",
@@ -2176,10 +2190,16 @@ pub(crate) const AB1_CSV_HEADER: [&str; 43] = [
     "katg_snp_calls",
     "katg_susceptible",
     "katg_species_validated",
+    "rv0678_snp_calls",
+    "rv0678_susceptible",
+    "rv0678_species_validated",
+    "atpe_snp_calls",
+    "atpe_susceptible",
+    "atpe_species_validated",
 ];
 
 /// One record's row of [`write_ab1_csv`], under [`AB1_CSV_HEADER`].
-pub(crate) fn ab1_csv_row(rec: &SampleSusceptibilityRecord) -> [String; 43] {
+pub(crate) fn ab1_csv_row(rec: &SampleSusceptibilityRecord) -> [String; 49] {
     let file_created = rec
         .file_created
         .map(system_time_to_iso8601)
@@ -2273,9 +2293,13 @@ pub(crate) fn ab1_csv_row(rec: &SampleSusceptibilityRecord) -> [String; 43] {
     let [
         (inha_snps, inha_sus, inha_validated),
         (katg_snps, katg_sus, katg_validated),
+        (rv0678_snps, rv0678_sus, rv0678_validated),
+        (atpe_snps, atpe_sus, atpe_validated),
     ] = [
         &rec.susceptibility_calls.inha,
         &rec.susceptibility_calls.katg,
+        &rec.susceptibility_calls.rv0678,
+        &rec.susceptibility_calls.atpe,
     ]
     .map(cds_csv_cells);
 
@@ -2341,6 +2365,12 @@ pub(crate) fn ab1_csv_row(rec: &SampleSusceptibilityRecord) -> [String; 43] {
         katg_snps.as_str(),
         katg_sus.as_str(),
         katg_validated,
+        rv0678_snps.as_str(),
+        rv0678_sus.as_str(),
+        rv0678_validated,
+        atpe_snps.as_str(),
+        atpe_sus.as_str(),
+        atpe_validated,
     ]
     .map(str::to_owned)
 }
@@ -2892,6 +2922,8 @@ mod tests {
             pnca_snp_calls: Vec::new(),
             inha_snp_calls: Vec::new(),
             katg_snp_calls: Vec::new(),
+            rv0678_snp_calls: Vec::new(),
+            atpe_snp_calls: Vec::new(),
             rpob_snp_calls: Vec::new(),
             aligned_query: Vec::new(),
             // Long enough to count for species calls (`MIN_SPECIES_SPAN`).
@@ -3248,6 +3280,8 @@ mod tests {
             Ab1Gene::PncA,
             Ab1Gene::InhA,
             Ab1Gene::KatG,
+            Ab1Gene::Rv0678,
+            Ab1Gene::AtpE,
         ] {
             assert!(gene.is_mtbc_resistance_assay(), "{gene:?}");
             assert!(!identifying_assay(Some(gene)), "{gene:?}");
@@ -4076,6 +4110,8 @@ mod tests {
                 pnca_snp_calls: Vec::new(),
                 inha_snp_calls: Vec::new(),
                 katg_snp_calls: Vec::new(),
+                rv0678_snp_calls: Vec::new(),
+                atpe_snp_calls: Vec::new(),
                 rpob_snp_calls: Vec::new(),
                 aligned_query: b"ACGT".to_vec(),
                 aligned_ref: b"ACGT".to_vec(),

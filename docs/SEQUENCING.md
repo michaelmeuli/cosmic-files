@@ -53,6 +53,8 @@ flowchart LR
 | pncA | best hit only | pyrazinamide (WHO catalogue) |
 | inhA and the fabG1 promoter (inhAprom, inhA) | hits only | isoniazid and ethionamide (WHO catalogue); resistant or undetermined |
 | katG (katG_core) | hits only | isoniazid (WHO catalogue); resistant or undetermined |
+| Rv0678 / mmpR5 (Rv0678-F4/-R1) | hits only | bedaquiline and clofazimine (WHO catalogue); resistant or undetermined |
+| atpE (atpE Forward/Reverse) | hits only | bedaquiline (WHO catalogue); resistant or undetermined |
 
 ## 3. Key ideas
 

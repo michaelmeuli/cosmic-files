@@ -68,7 +68,7 @@ Both sides are taxon sets, so the comparison is their intersection (`meet`):
 | `overlap` | taxa in common, neither inside the other |
 | `mismatch` | no taxon in common |
 | `app_discordant` | the app found the sample's reads contradicting each other and named nothing |
-| `resistance_only` | the sample's reads are all MTBC resistance reads (Mtb rpoB regions, rrs Mtb, rrl Mtb, pncA, inhA, katG), which name no species: the laboratory identified the complex outside sequencing (MTB probe, MPT64, GenoType MTBC), so there is nothing to compare; not counted as concordant, and the run also prints the concordance without these samples |
+| `resistance_only` | the sample's reads are all MTBC resistance reads (Mtb rpoB regions, rrs Mtb, rrl Mtb, pncA, inhA, katG, Rv0678, atpE), which name no species: the laboratory identified the complex outside sequencing (MTB probe, MPT64, GenoType MTBC), so there is nothing to compare; not counted as concordant, and the run also prints the concordance without these samples |
 | `app_no_call` | no read of the sample gave a call |
 | `lab_unparsed` | section 2 |
 
@@ -88,8 +88,8 @@ errors.
   inside the complex (*M. tuberculosis*, *M. bovis*, *M. bovis* BCG, *M. africanum*, *M. microti*,
   *M. caprae*) is therefore `mtbc_not_differentiated`, a correct result with a remark, not a
   mismatch.
-- **pncA, inhA and katG.** These genes are sequenced for resistance only (handbook 32.43616,
-  32.43609, 32.43610), never for identification, and the catalogue they are called against exists for
+- **pncA, inhA, katG, Rv0678 and atpE.** These genes are sequenced for resistance only (handbook
+  32.43616, 32.43609, 32.43610, 32.43620, 32.43618), never for identification, and the catalogue they are called against exists for
   the complex alone. Since `ANALYSIS_VERSION` 81 such a read contributes no taxon at all; its hits
   only check for contamination.
 - **The *M. tuberculosis* complex *rrs* assay.** #289/#261 is sequenced for amikacin and
@@ -196,7 +196,7 @@ the last full run).
 
 The figures are from the run of 2026-12-21 after the file-name parser learned the 2022–2023 16S
 reads named by a label only (`2023333980_LC1_…`, `2023342045 LC5`, `MTB A5`) and a primer joined
-to the tag (`LC2-Mbak259r`) ([FILENAME_PARSING.md](FILENAME_PARSING.md#step-4-gene) rule 13,
+to the tag (`LC2-Mbak259r`) ([FILENAME_PARSING.md](FILENAME_PARSING.md#step-4-gene) rule 15,
 [PRIMERS.md](PRIMERS.md#checked-against-the-lab-comparison-reads-2026-12-21)). That added 191
 reads and 82 compared samples (46 `match`, 22 `app_less_specific`, five `app_more_specific`, eight
 `app_no_call`, one `overlap`), the share of concordant samples unchanged. It also changed ten
@@ -448,8 +448,8 @@ The last group is not a disagreement about a sequence but about what an assay is
   (`NO_SPECIES_ASSAY`, `batch::identifying_assay`) and contributes no taxon to the sample summary.
   The MTBC sanity check of its *resistance* calls is untouched: `species_validated` reads the hits'
   descriptions, not the species call. Since `ANALYSIS_VERSION` 81 the same holds for every MTBC
-  resistance assay (Mtb rpoB regions, rrl Mtb SP1/SP2, pncA, and inhA and katG since 2026-12-24): the
-  complex is identified outside
+  resistance assay (Mtb rpoB regions, rrl Mtb SP1/SP2, pncA, and inhA, katG, Rv0678 and atpE since
+  2026-12-24): the complex is identified outside
   sequencing ([PRIMERS.md](PRIMERS.md#identification-or-resistance-testing)), and their hits only
   check for contamination (`NotMtbc`).
 - **A minimum length for a 16S call.** The 5′-part assay (Mbak283f/Mbak264r, handbook 32.43304,

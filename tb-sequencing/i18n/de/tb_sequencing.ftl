@@ -47,6 +47,8 @@ alnpdf-h37rv-numbering = {$gene} (H37Rv-Nummerierung)
 alnpdf-pnca-numbering = pncA (H37Rv, c.-Nummerierung)
 alnpdf-inha-numbering = inhA, HGVS c. (fabG1-Promotor negativ)
 alnpdf-katg-numbering = katG, HGVS c.
+alnpdf-rv0678-numbering = Rv0678 (mmpR5), HGVS c.
+alnpdf-atpe-numbering = atpE, HGVS c.
 alnpdf-rrdr-codons = RRDR Codons {$from}-{$to}
 # Urteil über den ganzen Read
 alnpdf-subject-called = Gelesener Teil der ausgewerteten Region
@@ -195,6 +197,8 @@ call-cds-no-resistance = Keine katalogisierte Resistenzmutation im gelesenen Abs
 call-cds-no-sites = Der Read deckt keine Katalogposition dieses Gens ab; Resistenz nicht beurteilt.
 call-inha-no-sites = Der Read deckt keine Katalogposition von inhA ab (Gen oder fabG1-Promotor); Resistenz nicht beurteilt.
 call-katg-no-sites = Der Read deckt keine Katalogposition von katG ab; Resistenz nicht beurteilt.
+call-rv0678-no-sites = Der Read deckt keine Katalogposition von Rv0678 ab; Resistenz nicht beurteilt.
+call-atpe-no-sites = Der Read deckt keine Katalogposition von atpE ab; Resistenz nicht beurteilt.
 call-no-resistance-listed = Keine Resistenzmutation an den aufgeführten Positionen gefunden. Keine Aussage zur Empfindlichkeit.
 call-no-catalogued-resistance-listed = Keine katalogisierte Resistenzmutation an den aufgeführten Positionen; andere Varianten: {$others}. Keine Aussage zur Empfindlichkeit.
 call-warning-mixed = WARNUNG gemischter Read: Die Resistenz beruht auf einem gemischten Basecall, der auch ein empfindliches Allel enthält ({$sites}). Chromatogramm prüfen.

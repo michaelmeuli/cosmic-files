@@ -20,7 +20,8 @@ susceptible verdict.
 The rrl, rrs and 16S 3′-end catalogue calls are made only on the ntm-db full-gene references
 (`RefOrigin::NtmDb`, the `res/sequences/ntmdb_*.fasta` feed), whose coordinates the catalogue
 uses. The Mtb modules (rrs Mtb,
-rrl Mtb, rpoB, pncA, inhA, katG) align the read to an H37Rv reference and use its numbering.
+rrl Mtb, rpoB, pncA, inhA, katG, Rv0678, atpE) align the read to an H37Rv reference and use its
+numbering.
 
 ## 2. Per gene
 
@@ -35,6 +36,8 @@ rrl Mtb, rpoB, pncA, inhA, katG) align the read to an H37Rv reference and use it
 | pncA | [pnca.rs](../tb-sequencing/src/pnca.rs) | WHO catalogue (`tbprofiler/mutations.csv`) | Every listed site, plus indels | susceptible, resistant, none |
 | inhA (and the fabG1 promoter) | [inha.rs](../tb-sequencing/src/inha.rs) | WHO catalogue | Listed sites the read covers, plus indels | resistant, none |
 | katG | [katg.rs](../tb-sequencing/src/katg.rs) | WHO catalogue | Listed sites the read covers, plus indels | resistant, none |
+| Rv0678 (mmpR5) | [rv0678.rs](../tb-sequencing/src/rv0678.rs) | WHO catalogue | Listed sites the read covers, plus indels | resistant, none |
+| atpE | [atpe.rs](../tb-sequencing/src/atpe.rs) | WHO catalogue | Listed sites the read covers, plus indels | resistant, none |
 | rpoB, Mtb regions | [rpob.rs](../tb-sequencing/src/rpob.rs) | WHO catalogue | RRDR codons 426–452, V170F, I491F, RRDR indels | susceptible, resistant, none |
 | hsp65, rpoB NTM | — | — | nothing | none |
 
@@ -186,32 +189,39 @@ specific indel rows. The generic `frameshift_variant` and ablation rows are not 
 - Catalogue rows whose wild type doesn't match H37Rv, or whose position lies outside the
   reference (promoter flank + CDS), are skipped with a warning in the log.
 
-### inhA and katG: isoniazid
+### inhA, katG, Rv0678 and atpE: isoniazid and bedaquiline
 
-Both genes share pncA's catalogue engine
+These four genes share pncA's catalogue engine
 ([catalogue_cds.rs](../tb-sequencing/src/catalogue_cds.rs)): the WHO catalogue is parsed into the same
 nucleotide (`c.-N` promoter, `c.N`) and codon (`p.Xxx123Yyy`) maps, over a reference that is the CDS
 with its promoter flank (inhA 1,000 bp, which reaches the fabG1 promoter site `c.-777` and the whole
 `inhAprom-for/-rev` product, plus 200 bp downstream so the `inhA-for/-rev` product fits; katG 600 bp,
-which reaches `c.-531`). Indels are named and looked up the same way.
+which reaches `c.-531`; Rv0678 and atpE 200 bp, which holds atpE's `c.-43` and the upstream end of
+the Rv0678-F4/-R1 product). Indels are named and looked up the same way. Isoniazid is read in inhA
+and katG, bedaquiline in Rv0678 (with clofazimine) and atpE.
 
-They differ from pncA in one point, because they are sequenced in pieces (inhA with two
-non-overlapping primer pairs, katG only over codons 291â523) rather than whole:
+They differ from pncA in one point, because none of them reads all of its drug's resistance: inhA is
+sequenced with two non-overlapping primer pairs and katG only over codons 291–523, while the Rv0678
+and atpE products do cover their genes but bedaquiline resistance also arises in *pepQ*, *mmpL5* and
+the respective other gene:
 
 - **Resistant** exactly as for pncA: a catalogued allele at rank < 2, a listed indel, or a mixed
   basecall one of whose alleles is such an allele.
 - **Never susceptible.** A read that covers its sites and shows only wild-type bases gets **no**
   verdict, only "no catalogued resistance mutation found" plus the number of catalogue sites read.
-  Isoniazid resistance also sits in genes and regions these amplicons don't reach, so a wild-type
-  read is not evidence of a susceptible strain. This is the rule of the other MTBC assays that read
-  part of a gene (rrs Mtb, rrl Mtb).
+  This is the rule of the other MTBC assays that read part of what their drug's resistance rests on
+  (rrs Mtb, rrl Mtb).
 - Only findings are reported: wild-type sites produce no call at all, which also keeps the disk
   cache small. Unlisted changes are shown as untested, unresolved codons as "check read", as for
   pncA.
 
 inhA's two products are the one gene `inhA` in every report: one set of CSV columns, one pane, one
 catalogue frame. The alignment PDF picks whichever of `inhAprom_for_rev` and `inhA_for_rev` holds the
-read.
+read, and likewise for Rv0678's three products.
+
+The catalogue carries Rv0678's WHO rows under the gene name `Rv0678` (461 rows) and nine literature
+rows under `mmpR5`; the latter are graded "Uncertain significance" or not at all, so only the
+`Rv0678` rows are read.
 
 ### rpoB (Mtb regions): rifampicin
 
@@ -249,7 +259,7 @@ preview, in the CSV (`*_species_validated`) and in the "Calls" column.
 ### Confidence ranks
 
 `confidence_rank` ([tb_data.rs](../tb-sequencing/src/tb_data.rs)) turns a WHO label into a number;
-lower is stronger. pncA, inhA, katG and rpoB treat rank < 2 as resistance.
+lower is stronger. pncA, inhA, katG, Rv0678, atpE and rpoB treat rank < 2 as resistance.
 
 | Rank | Label |
 |---|---|
@@ -267,7 +277,7 @@ from the hits and then takes **the first gene whose verdict is not none**, in th
 
 ```mermaid
 flowchart LR
-    E["erm(41)"] --> RL["rrl"] --> RS["rrs"] --> R3["16S 3′ end"] --> RSM["rrs Mtb"] --> RLM["rrl Mtb"] --> P["pncA"] --> IN["inhA"] --> KG["katG"] --> RB["rpoB"]
+    E["erm(41)"] --> RL["rrl"] --> RS["rrs"] --> R3["16S 3′ end"] --> RSM["rrs Mtb"] --> RLM["rrl Mtb"] --> P["pncA"] --> IN["inhA"] --> KG["katG"] --> RV["Rv0678"] --> AT["atpE"] --> RB["rpoB"]
 ```
 
 Each file holds one amplicon, so usually only one gene contributes. The result is
@@ -295,7 +305,7 @@ changes a verdict**. `SusceptibilityCalls::warnings` collects one text per gene.
 
 | Case | Genes | Condition |
 |---|---|---|
-| Mixed resistance | rrl, rrs, 16S 3′ end, rrs Mtb, rrl Mtb, pncA, rpoB, inhA, katG | The gene is resistant and **all** its resistance evidence is a mixed call that includes a non-resistance allele (wild type or not graded as resistance) |
+| Mixed resistance | rrl, rrs, 16S 3′ end, rrs Mtb, rrl Mtb, pncA, rpoB, inhA, katG, Rv0678, atpE | The gene is resistant and **all** its resistance evidence is a mixed call that includes a non-resistance allele (wild type or not graded as resistance) |
 | Hidden second peak | rrl (NTM) only | The gene is susceptible, a base at *E. coli* 2058/2059 is called A, and another channel has a local peak at least 0.25 times the stronger of the two signals (`RRL_SECONDARY_PEAK_RATIO`) |
 | Mixed position 28 | erm(41) | Position 28 is a mixed basecall including T and the gene has no verdict |
 

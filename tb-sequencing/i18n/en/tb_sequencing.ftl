@@ -47,6 +47,8 @@ alnpdf-h37rv-numbering = {$gene} (H37Rv numbering)
 alnpdf-pnca-numbering = pncA (H37Rv, c. numbering)
 alnpdf-inha-numbering = inhA, HGVS c. (fabG1 promoter negative)
 alnpdf-katg-numbering = katG, HGVS c.
+alnpdf-rv0678-numbering = Rv0678 (mmpR5), HGVS c.
+alnpdf-atpe-numbering = atpE, HGVS c.
 alnpdf-rrdr-codons = RRDR codons {$from}-{$to}
 # Verdict on the whole read
 alnpdf-subject-called = Called region read
@@ -195,6 +197,8 @@ call-cds-no-resistance = No catalogued resistance mutation in the stretch read (
 call-cds-no-sites = Read covers no catalogued site of this gene; resistance not assessed.
 call-inha-no-sites = Read covers no catalogued inhA site (gene or fabG1 promoter); resistance not assessed.
 call-katg-no-sites = Read covers no catalogued katG site; resistance not assessed.
+call-rv0678-no-sites = Read covers no catalogued Rv0678 site; resistance not assessed.
+call-atpe-no-sites = Read covers no catalogued atpE site; resistance not assessed.
 call-no-resistance-listed = No resistance mutation found at the listed positions. No susceptibility verdict.
 call-no-catalogued-resistance-listed = No catalogued resistance mutation at the listed positions; other variants: {$others}. No susceptibility verdict.
 call-warning-mixed = WARNING mixed read: resistance rests on a mixed basecall that also contains a susceptible allele ({$sites}). Check the chromatogram.

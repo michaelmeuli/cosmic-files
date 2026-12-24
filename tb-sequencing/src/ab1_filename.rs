@@ -45,11 +45,16 @@ pub enum Ab1Gene {
     InhA,
     /// katG, isoniazid resistance (katG_core_for/_rev).
     KatG,
+    /// Rv0678 (mmpR5), bedaquiline / clofazimine resistance (Rv0678-F4/-R1 and the
+    /// protocol's alternative primers -F1, -F2, -R2).
+    Rv0678,
+    /// atpE, bedaquiline resistance (atpE Forward/Reverse).
+    AtpE,
 }
 
 impl Ab1Gene {
     /// Every analyzed gene/amplicon, in menu order.
-    pub const ALL: [Self; 14] = [
+    pub const ALL: [Self; 16] = [
         Self::Erm41,
         Self::Hsp65,
         Self::RpoB(RpoBRegion::Ntm),
@@ -64,13 +69,16 @@ impl Ab1Gene {
         Self::PncA,
         Self::InhA,
         Self::KatG,
+        Self::Rv0678,
+        Self::AtpE,
     ];
 
     /// `true` for the resistance assays of the *M. tuberculosis* complex (handbook 32.43600,
     /// *Spezielle Untersuchungen*): rpoB RRDR (TR1/TR2b, 32.43612), rpoB 5' (Tb176, 32.43619),
     /// rpoB Xpert region (research protocol NZM 21), rrs (#289/#261, 32.43613), 23S
     /// (SP1 F / SP2 R mod, 32.43604), pncA (pncA-Ber, 32.43616), inhA with its fabG1
-    /// promoter (32.43609) and katG (32.43610). They are run on cultures or
+    /// promoter (32.43609), katG (32.43610), Rv0678 / mmpR5 (32.43620) and atpE (32.43618).
+    /// They are run on cultures or
     /// extracts already known to be the complex, from the LightCycler MTB probe (32.43522), the
     /// MPT64 antigen test or GenoType MTBC (32.43502), none of which this app sees; so their
     /// reads identify nothing ([`crate::batch::identifying_assay`]) and only warn when they
@@ -85,6 +93,8 @@ impl Ab1Gene {
                 | Self::PncA
                 | Self::InhA
                 | Self::KatG
+                | Self::Rv0678
+                | Self::AtpE
         )
     }
 
@@ -106,6 +116,8 @@ impl Ab1Gene {
             Self::PncA => 11,
             Self::InhA => 12,
             Self::KatG => 13,
+            Self::Rv0678 => 14,
+            Self::AtpE => 15,
         };
         1 << index
     }
@@ -125,6 +137,8 @@ impl Ab1Gene {
             Self::PncA => "pncA",
             Self::InhA => "inhA",
             Self::KatG => "katG",
+            Self::Rv0678 => "Rv0678",
+            Self::AtpE => "atpE",
         }
     }
 }
@@ -451,6 +465,21 @@ const KNOWN_PRIMERS: &[KnownPrimer] = {
             &["katgcorefor", "katgcoref", "katgnewfor", "katgfor"],
             "katG_core_for",
             Some(F),
+        ),
+        (&["rv0678f4"], "Rv0678-F4", Some(F)),
+        (&["rv0678r1"], "Rv0678-R1", Some(R)),
+        (&["rv0678f1"], "Rv0678-F1", Some(F)),
+        (&["rv0678f2"], "Rv0678-F2", Some(F)),
+        (&["rv0678r2"], "Rv0678-R2", Some(R)),
+        (
+            &["atpeforward", "atpefor", "atpefw", "atpef"],
+            "atpE Forward",
+            Some(F),
+        ),
+        (
+            &["atpereverse", "atperev", "atperv", "atper"],
+            "atpE Reverse",
+            Some(R),
         ),
         (
             &[
@@ -811,6 +840,18 @@ fn gene_from_marker(m: &str) -> Option<Ab1Gene> {
     // katG: `katG`, `katG_core_rev`, also written `kat G` (two tokens, hence `compact`).
     if any_tok(&|t| t.starts_with("katg")) || compact.contains("katg") {
         return Some(Ab1Gene::KatG);
+    }
+
+    // Rv0678 (mmpR5): `Rv0678`, `Rv0678-F4`, also written `Rv 0678` or `Rv - F4_Rv0678-F4`
+    // (hence `compact`). A bare `0678` does not match: lab numbers contain such digits
+    // (`2023120678_eub`).
+    if any_tok(&|t| t.starts_with("rv0678")) || compact.contains("rv0678") {
+        return Some(Ab1Gene::Rv0678);
+    }
+
+    // atpE: `atpE`, `atpE F`, `atpE Forward`.
+    if any_tok(&|t| t.starts_with("atpe")) {
+        return Some(Ab1Gene::AtpE);
     }
 
     // A label only (`LC1`, `MTB`, `MTB A5`, `LC3 wdh`), without primer or gene: the 2022–2023
@@ -1291,6 +1332,35 @@ mod tests {
             ),
             // An INH resistance-testing culture is a 16S read, not inhA.
             ("2024500591 INH LC1_Mbak14.ab1", "2024500591", Some(Rrs16S)),
+            // Rv0678 and atpE, as the routine names spell them.
+            (
+                "2023500024 Rv0678_Rv0678-F4.ab1",
+                "2023500024",
+                Some(Rv0678),
+            ),
+            (
+                "2023340363 Rv0678_Rv0678 R1.ab1",
+                "2023340363",
+                Some(Rv0678),
+            ),
+            (
+                "2024186001 Rv - F4_Rv0678-F4.ab1",
+                "2024186001",
+                Some(Rv0678),
+            ),
+            // A lab number holding 0678 is not this gene.
+            (
+                "2023120678_eub_2023-01-30_12-17-33_C09.ab1",
+                "2023120678",
+                None,
+            ),
+            ("2024500678 LC2_Mbak14.ab1", "2024500678", Some(Rrs16S)),
+            (
+                "2023342475 atpE Forward_atpE Forward.ab1",
+                "2023342475",
+                Some(AtpE),
+            ),
+            ("2024186001 atpE f_atpE for.ab1", "2024186001", Some(AtpE)),
             // Assays without an analysis.
             ("2015179546 embB_embB-1r.ab1", "2015179546", None),
             ("2026316065 K_Bak11w.ab1", "2026316065", None),

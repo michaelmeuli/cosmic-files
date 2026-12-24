@@ -1,0 +1,226 @@
+//! Rv0678 (mmpR5) bedaquiline and clofazimine resistance for the *M. tuberculosis* complex
+//! (primers Rv0678-F4/-R1, protocol 32.43620).
+//!
+//! Rv0678 is the transcriptional repressor of the *mmpS5-mmpL5* efflux pump; loss of function
+//! anywhere in its 165 codons raises the bedaquiline and clofazimine MICs, which is why the
+//! catalogue lists 461 sites spread over the whole gene and why the laboratory sequences the
+//! whole product: Rv0678-F4/-R1 spans `c.-64 .. c.496`, the 498 bp CDS but for its last two
+//! bases. The protocol names three more primers (Rv0678-F1, -F2, -R2) without writing their
+//! pairing; their amplicons are in the pool too.
+//!
+//! Calls are made by [`catalogue_cds`], which all the WHO-catalogue coding genes share. Like
+//! every *M. tuberculosis* complex resistance assay
+//! ([`Ab1Gene::is_mtbc_resistance_assay`](super::ab1_filename::Ab1Gene::is_mtbc_resistance_assay)),
+//! an Rv0678 read names no species and its verdict is resistant or undetermined only: although
+//! a read reaches nearly every catalogue site of this gene, bedaquiline resistance also arises
+//! through [`atpe`](crate::atpe), *pepQ* and *mmpL5*, so a wild-type read is no evidence of a
+//! susceptible strain. Its hits are a contamination check only ([`crate::batch::not_mtbc`]).
+//!
+//! The catalogue carries the gene's WHO rows under `Rv0678` (461 rows) and nine literature rows
+//! under `mmpR5`; the latter are graded "Uncertain significance" or not at all, so they would
+//! add no resistance call and only the `Rv0678` rows are read.
+
+use super::catalogue_cds::{
+    self, Catalogue, CdsGene, CdsSnpCall, CdsSusceptibilityCalls, GeneSpec,
+};
+use super::{
+    MIN_CDS_AMPLICON_REF_LEN, REF_AMPLICON_RV0678, REF_RV0678_H37RV, RefPool, SeqIdHit,
+    parse_fasta_seq, ref_pool,
+};
+use crate::localize::Lang;
+use std::sync::LazyLock;
+
+/// Bases of [`REF_RV0678_H37RV`] before `c.1`, the `G` of the `GTG` start codon
+/// (`upstream_flank` of the Rv0678 `[[genome]]` entry in `res/sequences/sequences.toml`). HGVS
+/// `c.-N` positions are resolved against this flank.
+pub(super) const UPSTREAM_FLANK: usize = 200;
+
+/// Length of the Rv0678 coding sequence in bases, stop codon included (165 amino acids).
+const CDS_LEN: usize = 498;
+
+/// H37Rv Rv0678 (promoter flank + CDS, uppercase): the sequence the catalogue's wild type refers
+/// to.
+pub(super) static RV0678_H37RV: LazyLock<Vec<u8>> = LazyLock::new(|| {
+    parse_fasta_seq(REF_RV0678_H37RV)
+        .into_iter()
+        .map(|b| b.to_ascii_uppercase())
+        .collect()
+});
+
+/// Rv0678's coordinate frame, catalogue and reference, for [`catalogue_cds`].
+pub(super) static SPEC: GeneSpec = GeneSpec {
+    catalogue_gene: "Rv0678",
+    flank: UPSTREAM_FLANK,
+    cds_len: CDS_LEN,
+    reference: || &RV0678_H37RV,
+    catalogue: || &CATALOGUE,
+};
+
+/// The gene's rows of the WHO catalogue, parsed on first use.
+static CATALOGUE: LazyLock<Catalogue> = LazyLock::new(|| {
+    catalogue_cds::parse_catalogue(
+        include_str!("../../tbprofiler/mutations.csv"),
+        SPEC.catalogue_gene,
+        &RV0678_H37RV,
+        SPEC.flank,
+    )
+});
+
+/// The NCBI reference ([`REF_RV0678_H37RV`], which carries the calls) plus the GTDB amplicons of
+/// the three primer pairs, for the contamination check.
+static RV0678_REFS: LazyLock<RefPool> = LazyLock::new(|| {
+    ref_pool(&[REF_RV0678_H37RV], &[], &[REF_AMPLICON_RV0678], |seq| {
+        seq.len() >= MIN_CDS_AMPLICON_REF_LEN
+    })
+});
+
+/// Every hit of an Rv0678 read, best first ([`catalogue_cds::identify_sequence`]).
+pub fn identify_sequence_rv0678(query: &[u8]) -> Vec<SeqIdHit> {
+    catalogue_cds::identify_sequence(CdsGene::Rv0678, &RV0678_REFS, query, |hit, calls| {
+        hit.rv0678_snp_calls = calls;
+    })
+}
+
+/// The calls, verdict and site coverage of one read, read from its best hit.
+pub fn rv0678_susceptibility_calls(
+    hit: &SeqIdHit,
+    species_validated: bool,
+) -> CdsSusceptibilityCalls {
+    catalogue_cds::susceptibility_calls(
+        CdsGene::Rv0678,
+        hit,
+        &hit.rv0678_snp_calls,
+        species_validated,
+    )
+}
+
+/// Returns `Some(false)` if the read carries a catalogued resistance mutation, `None`
+/// otherwise: a wild-type Rv0678 read gets no susceptible verdict.
+pub fn is_susceptible_rv0678(calls: &[CdsSnpCall]) -> Option<bool> {
+    catalogue_cds::is_susceptible(calls)
+}
+
+/// The resistance statement for the Rv0678 preview pane, in `lang`.
+pub fn rv0678_statement_in(calls: &CdsSusceptibilityCalls, lang: Lang) -> String {
+    catalogue_cds::statement_in(
+        &calls.snp_calls,
+        calls.sites_read,
+        crate::fl_in!(lang, "call-rv0678-no-sites"),
+        lang,
+    )
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// 0-based reference index of the first base of `codon`.
+    fn codon_at(codon: usize) -> usize {
+        catalogue_cds::codon_to_ref_idx(codon, UPSTREAM_FLANK).unwrap()
+    }
+
+    /// The F4/R1 amplicon's stretch of the reference (`c.-64 .. c.496`), after `edit`.
+    fn product_read(edit: impl Fn(&mut Vec<u8>)) -> Vec<u8> {
+        let start = UPSTREAM_FLANK - 64;
+        let mut read = RV0678_H37RV[start..UPSTREAM_FLANK + 496].to_vec();
+        edit(&mut read);
+        read
+    }
+
+    /// Index of `codon`'s first base within [`product_read`].
+    fn codon_in_read(codon: usize) -> usize {
+        codon_at(codon) - (UPSTREAM_FLANK - 64)
+    }
+
+    /// The verdict and the tagged calls of `read`'s best hit.
+    fn call_read(read: &[u8]) -> (Option<bool>, Vec<(String, String)>) {
+        let hit = identify_sequence_rv0678(read).swap_remove(0);
+        let tagged = hit
+            .rv0678_snp_calls
+            .iter()
+            .filter(|c| !c.call_tag().is_empty())
+            .map(|c| (c.site_label(), c.call_tag()))
+            .collect();
+        (is_susceptible_rv0678(&hit.rv0678_snp_calls), tagged)
+    }
+
+    #[test]
+    fn the_reference_frame_matches_the_catalogue() {
+        // Rv0678 starts with GTG, and the CDS ends in a stop codon.
+        assert_eq!(&RV0678_H37RV[UPSTREAM_FLANK..UPSTREAM_FLANK + 3], b"GTG");
+        assert_eq!(
+            crate::pnca::translate_codon(&RV0678_H37RV[UPSTREAM_FLANK + CDS_LEN - 3..][..3]),
+            Some("*")
+        );
+        assert_eq!(RV0678_H37RV.len(), UPSTREAM_FLANK + CDS_LEN);
+        // Every catalogue row was placed: the parser skips any whose wild type disagrees. The
+        // catalogue lists no promoter site of this gene, so `nt` holds coding positions only.
+        assert!(CATALOGUE.nt.len() > 20, "{}", CATALOGUE.nt.len());
+        assert!(CATALOGUE.nt.keys().all(|&pos| pos > 0));
+        assert!(CATALOGUE.aa.len() > 100, "{}", CATALOGUE.aa.len());
+        // A site graded "Assoc w R".
+        assert_eq!(CATALOGUE.aa[&117].0, "Leu");
+        assert!(CATALOGUE.aa[&117].1.contains_key("Arg"));
+    }
+
+    #[test]
+    fn wild_type_product_read_gets_no_verdict() {
+        let (verdict, calls) = call_read(&product_read(|_| {}));
+        assert_eq!(verdict, None);
+        assert_eq!(calls, vec![]);
+    }
+
+    #[test]
+    fn a_catalogued_resistance_codon_is_resistant() {
+        // p.Leu117Arg ("Assoc w R - Interim"): CTG -> CGG.
+        let (verdict, calls) = call_read(&product_read(|r| {
+            r[codon_in_read(117) + 1] = b'G';
+        }));
+        assert_eq!(verdict, Some(false));
+        assert_eq!(calls.len(), 1, "{calls:?}");
+        assert_eq!(calls[0].0, "p.Leu117Arg");
+        assert!(calls[0].1.contains("bedaquiline"), "{}", calls[0].1);
+        assert!(calls[0].1.contains("Assoc w R"), "{}", calls[0].1);
+    }
+
+    #[test]
+    fn a_read_covers_nearly_every_catalogue_site() {
+        let hit = identify_sequence_rv0678(&product_read(|_| {})).swap_remove(0);
+        let calls = rv0678_susceptibility_calls(&hit, true);
+        let (read, listed) = calls.sites_read;
+        // The amplicon spans all but the last two bases of the gene.
+        assert!(read > listed * 9 / 10, "{read}/{listed}");
+        // Even so, there is no susceptible verdict: other loci carry bedaquiline resistance.
+        assert_eq!(calls.is_susceptible, None);
+        let statement = rv0678_statement_in(&calls, Lang::english());
+        assert!(statement.contains(&read.to_string()), "{statement}");
+    }
+
+    #[test]
+    fn an_unlisted_stop_is_reported_without_a_verdict() {
+        // A premature stop is a loss of function worth seeing; without a catalogue row the app
+        // makes no claim about it.
+        let (verdict, calls) = call_read(&product_read(|r| {
+            let i = codon_in_read(20);
+            r[i] = b'T';
+            r[i + 1] = b'A';
+            r[i + 2] = b'A';
+        }));
+        assert_eq!(verdict, None);
+        assert!(
+            calls.iter().any(|(site, _)| site.ends_with('*')),
+            "{calls:?}"
+        );
+    }
+
+    #[test]
+    fn the_gtdb_amplicons_carry_no_calls() {
+        let hits = identify_sequence_rv0678(&product_read(|_| {}));
+        assert_eq!(hits[0].source, crate::RefSource::Ncbi);
+        assert!(
+            hits.iter()
+                .filter(|h| h.source == crate::RefSource::Gtdb)
+                .all(|h| h.rv0678_snp_calls.is_empty())
+        );
+    }
+}

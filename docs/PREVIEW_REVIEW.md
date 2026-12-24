@@ -50,7 +50,9 @@ closed without a code change.
 | pncA-Ber | pncA | none; three NCBI references | Fits |
 | inhAprom-for / -rev, inhA-for / -rev | inhA | inhAprom_for_rev, inhA_for_rev | Added 2026-12-24; both pairs are the one gene `inhA` |
 | katG_core_for / _rev | katG | katG_core | Added 2026-12-24 |
-| ITS, embB, ethA, ethR, gyrA, thyA, rpsL, rplC, atpE, Rv0678, tlyA, ddn, eis, panD, gidB, rpsA, folC | none | not used | No analysis; the standard file preview appears. `tb-refs` already provides amplicon files for them. |
+| Rv0678-F4 / -R1 (and -F1, -F2, -R2) | Rv0678 | Rv0678_F4_R1, Rv0678_F1_R2, Rv0678_F2_R2 | Added 2026-12-24 |
+| atpE Forward / Reverse | atpE | atpE_F_R | Added 2026-12-24 |
+| ITS, embB, ethA, ethR, gyrA, thyA, rpsL, rplC, tlyA, ddn, eis, panD, gidB, rpsA, folC | none | not used | No analysis; the standard file preview appears. `tb-refs` already provides amplicon files for them. |
 
 ## 3. Findings
 

@@ -66,6 +66,8 @@ fn cases() -> Vec<(&'static str, Ab1Gene, Vec<u8>)> {
     let (pnca_amplicon, pnca_offset) = &*super::pnca::PNCA_AMPLICON_H37RV;
     let inha_h37rv = &*super::inha::INHA_H37RV;
     let katg_h37rv = &*super::katg::KATG_H37RV;
+    let rv0678_h37rv = &*super::rv0678::RV0678_H37RV;
+    let atpe_h37rv = &*super::atpe::ATPE_H37RV;
 
     // rpoB RRDR reads: codons 400–520 of the CDS, i.e. bases (400-1)*3+1 .. 520*3.
     let rpob_rrdr = region(&rpob_h37rv, 399 * 3 + 1, 520 * 3);
@@ -101,6 +103,25 @@ fn cases() -> Vec<(&'static str, Ab1Gene, Vec<u8>)> {
         &katg_core,
         katg_flank_codon(291),
         &[(katg_flank_codon(315) + 1, b'G', b'C')],
+    );
+
+    // The Rv0678-F4/-R1 product, c.-64 .. c.496, and the p.Leu117Arg of
+    // `rv0678::tests::a_catalogued_resistance_codon_is_resistant` (CTG -> CGG, second base).
+    let rv0678_flank = super::rv0678::UPSTREAM_FLANK;
+    let rv0678_product = region(rv0678_h37rv, rv0678_flank - 64 + 1, rv0678_flank + 496);
+    let rv0678_l117r = mutate(
+        &rv0678_product,
+        rv0678_flank - 64 + 1,
+        &[(rv0678_flank + 116 * 3 + 2, b'T', b'G')],
+    );
+    // The atpE Forward/Reverse product, c.3 .. c.246, and the p.Asp28Gly of
+    // `atpe::tests::asp28gly_is_resistant` (GAC -> GGC, second base).
+    let atpe_flank = super::atpe::UPSTREAM_FLANK;
+    let atpe_product = region(atpe_h37rv, atpe_flank + 3, atpe_flank + 246);
+    let atpe_d28g = mutate(
+        &atpe_product,
+        atpe_flank + 3,
+        &[(atpe_flank + 27 * 3 + 2, b'A', b'G')],
     );
 
     vec![
@@ -264,6 +285,26 @@ fn cases() -> Vec<(&'static str, Ab1Gene, Vec<u8>)> {
             "katG core, H37Rv codons 291-523, p.Ser315Thr",
             Ab1Gene::KatG,
             katg_s315t,
+        ),
+        (
+            "Rv0678-F4/-R1, H37Rv c.-64..c.496, wild type",
+            Ab1Gene::Rv0678,
+            rv0678_product.clone(),
+        ),
+        (
+            "Rv0678-F4/-R1, H37Rv c.-64..c.496, p.Leu117Arg",
+            Ab1Gene::Rv0678,
+            rv0678_l117r,
+        ),
+        (
+            "atpE Forward/Reverse, H37Rv c.3..c.246, wild type",
+            Ab1Gene::AtpE,
+            atpe_product.clone(),
+        ),
+        (
+            "atpE Forward/Reverse, H37Rv c.3..c.246, p.Asp28Gly",
+            Ab1Gene::AtpE,
+            atpe_d28g,
         ),
     ]
 }

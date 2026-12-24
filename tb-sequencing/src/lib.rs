@@ -74,6 +74,7 @@
 
 pub mod ab1_filename;
 pub mod alignment_pdf;
+pub mod atpe;
 pub mod batch;
 pub mod bed;
 pub mod blast;
@@ -96,6 +97,7 @@ pub mod rrl_mtb;
 pub mod rrs;
 pub mod rrs3end;
 pub mod rrs_mtb;
+pub mod rv0678;
 pub mod sample_summary;
 pub mod serde_helpers;
 pub mod tb_data;
@@ -185,9 +187,9 @@ impl TrimRule {
 const MIN_RPOB_REF_LEN: usize = 400;
 /// Minimum length of a pncA reference.
 const MIN_PNCA_REF_LEN: usize = 500;
-/// Minimum length of an inhA or katG reference: the shortest amplicon of either assay is the
-/// 451 bp inhA promoter product, so this only drops fragments.
-const MIN_CDS_AMPLICON_REF_LEN: usize = 300;
+/// Minimum length of an inhA, katG, Rv0678 or atpE reference: the shortest amplicon of these
+/// assays is the 244 bp atpE product, so this only drops fragments.
+const MIN_CDS_AMPLICON_REF_LEN: usize = 200;
 
 /// Hit description of the erm(41) reference of *M. abscessus* subsp. *abscessus* (ATCC 19977),
 /// also used to name the rpoB species call ([`abscessus_subspecies_desc`]).
@@ -337,6 +339,19 @@ const REF_AMPLICON_INHA_PROM: &str =
 /// Amplicon-level katG references (katG_core_for/_rev primers), merged into the [`katg`] pool
 /// for the contamination check.
 const REF_AMPLICON_KATG: &str = include_str!("../../res/sequences/references/katG_core.fasta");
+/// Amplicon-level Rv0678 references, merged into the [`rv0678`] pool for the contamination
+/// check: the routine Rv0678-F4/-R1 product and the two pairs of the protocol's alternative
+/// primers (Rv0678-F1/-F2 with -R2).
+const REF_AMPLICON_RV0678: &str = concat!(
+    include_str!("../../res/sequences/references/Rv0678_F4_R1.fasta"),
+    "\n",
+    include_str!("../../res/sequences/references/Rv0678_F1_R2.fasta"),
+    "\n",
+    include_str!("../../res/sequences/references/Rv0678_F2_R2.fasta"),
+);
+/// Amplicon-level atpE references (atpE Forward/Reverse primers), merged into the [`atpe`]
+/// pool for the contamination check.
+const REF_AMPLICON_ATPE: &str = include_str!("../../res/sequences/references/atpE_F_R.fasta");
 /// Amplicon-level erm(41) references (erm41f2/erm41r2 primers). In no reference pool: only the
 /// *M. abscessus* ATCC 19977 entry is used, as the coordinate reference of the erm(41)
 /// alignment PDFs ([`erm41::ERM41_AMPLICON_ABSCESSUS`]), since the primers bind outside the gene.
@@ -581,6 +596,15 @@ const REF_INHA_H37RV: &str = include_str!("../../res/sequences/inha/inha_h37rv.f
 /// WHO catalogue numbers katG relative to this sequence (see [`katg::UPSTREAM_FLANK`]).
 const REF_KATG_H37RV: &str = include_str!("../../res/sequences/katg/katg_h37rv.fasta");
 
+/// *M. tuberculosis* H37Rv Rv0678 / mmpR5 (promoter flank + CDS), fetched from NCBI at build
+/// time. The WHO catalogue numbers the gene relative to this sequence (see
+/// [`rv0678::UPSTREAM_FLANK`]).
+const REF_RV0678_H37RV: &str = include_str!("../../res/sequences/rv0678/rv0678_h37rv.fasta");
+
+/// *M. tuberculosis* H37Rv atpE (promoter flank + CDS), fetched from NCBI at build time. The
+/// WHO catalogue numbers atpE relative to this sequence (see [`atpe::UPSTREAM_FLANK`]).
+const REF_ATPE_H37RV: &str = include_str!("../../res/sequences/atpe/atpe_h37rv.fasta");
+
 /// *M. tuberculosis* H37Rv rrs (1537 bp), fetched from NCBI at build time. The WHO catalogue's
 /// rrs nucleotide numbering is relative to this sequence.
 const REF_RRS_H37RV: &str = include_str!("../../res/sequences/rrs/rrs_h37rv.fasta");
@@ -639,6 +663,12 @@ pub struct SusceptibilityCalls {
     /// katG isoniazid calls ([`katg`]).
     #[serde(default)]
     pub katg: CdsSusceptibilityCalls,
+    /// Rv0678 (mmpR5) bedaquiline/clofazimine calls ([`rv0678`]).
+    #[serde(default)]
+    pub rv0678: CdsSusceptibilityCalls,
+    /// atpE bedaquiline calls ([`atpe`]).
+    #[serde(default)]
+    pub atpe: CdsSusceptibilityCalls,
     #[serde(default)]
     pub rpob: RpobSusceptibilityCalls,
 }
@@ -662,6 +692,8 @@ impl SusceptibilityCalls {
             self.pnca.warning_in(lang),
             self.inha.warning_in(lang),
             self.katg.warning_in(lang),
+            self.rv0678.warning_in(lang),
+            self.atpe.warning_in(lang),
             self.rpob.warning_in(lang),
         ]
         .into_iter()
@@ -774,6 +806,8 @@ impl SusceptibilityCalls {
         for (calls, validated) in [
             (&self.inha, self.inha.species_validated),
             (&self.katg, self.katg.species_validated),
+            (&self.rv0678, self.rv0678.species_validated),
+            (&self.atpe, self.atpe.species_validated),
         ] {
             let mut tags = calls.report_tags_in(lang);
             if !calls.snp_calls.is_empty() && !validated {
@@ -2298,6 +2332,13 @@ pub struct SeqIdHit {
     /// inhA isoniazid/ethionamide calls (see [`inha`]), on the top hit of an inhA read only.
     #[serde(default)]
     pub inha_snp_calls: Vec<CdsSnpCall>,
+    /// Rv0678 bedaquiline/clofazimine calls (see [`rv0678`]), on the top hit of an Rv0678 read
+    /// only.
+    #[serde(default)]
+    pub rv0678_snp_calls: Vec<CdsSnpCall>,
+    /// atpE bedaquiline calls (see [`atpe`]), on the top hit of an atpE read only.
+    #[serde(default)]
+    pub atpe_snp_calls: Vec<CdsSnpCall>,
     /// katG isoniazid calls (see [`katg`]), on the top hit of a katG read only.
     #[serde(default)]
     pub katg_snp_calls: Vec<CdsSnpCall>,
@@ -3154,6 +3195,8 @@ mod tests {
             pnca_snp_calls: vec![],
             inha_snp_calls: vec![],
             katg_snp_calls: vec![],
+            rv0678_snp_calls: vec![],
+            atpe_snp_calls: vec![],
             rpob_snp_calls: vec![],
             aligned_query: aref.to_vec(),
             aligned_ref: aref.to_vec(),
@@ -3208,6 +3251,8 @@ mod tests {
             pnca_snp_calls: vec![],
             inha_snp_calls: vec![],
             katg_snp_calls: vec![],
+            rv0678_snp_calls: vec![],
+            atpe_snp_calls: vec![],
             rpob_snp_calls: vec![],
             aligned_query: vec![],
             aligned_ref: vec![],

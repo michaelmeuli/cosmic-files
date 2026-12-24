@@ -4,12 +4,14 @@
 use tb_refs::bundle::compact_primer_name;
 
 use super::super::ab1_filename::{Ab1Gene, Primer, RpoBRegion, amplicon_primers};
+use super::super::atpe;
 use super::super::catalogue_cds::CdsSnpCall;
 use super::super::erm41::{self, Erm41Position28};
 use super::super::inha;
 use super::super::katg;
 use super::super::pnca::{self, PncaCallKind};
 use super::super::rpob::{RRDR_CODONS, RpobCallKind, is_susceptible_rpob};
+use super::super::rv0678;
 use super::super::{
     DESC_ABSCESSUS, DESC_BOLLETII, DESC_MASSILIENSE, MIN_SEQ_ID_IDENTITY, REF_ERM41_ABSCESSUS,
     REF_ERM41_BOLLETII, REF_ERM41_MASSILENSE, REF_RPOB_H37RV, REF_RRL_H37RV, REF_RRS_H37RV,
@@ -240,6 +242,8 @@ pub(crate) fn amplicon_names(gene: Ab1Gene) -> &'static [&'static str] {
         Ab1Gene::PncA => &["pncA_Ber"],
         Ab1Gene::InhA => &["inhAprom_for_rev", "inhA_for_rev"],
         Ab1Gene::KatG => &["katG_core"],
+        Ab1Gene::Rv0678 => &["Rv0678_F4_R1", "Rv0678_F1_R2", "Rv0678_F2_R2"],
+        Ab1Gene::AtpE => &["atpE_F_R"],
     }
 }
 
@@ -872,6 +876,20 @@ fn coordinates(gene: Ab1Gene, hits: &[SeqIdHit]) -> Coordinates {
             "katG",
             tr!("alnpdf-katg-numbering"),
         ),
+        Ab1Gene::Rv0678 => cds_gene(
+            &rv0678::RV0678_H37RV,
+            rv0678::UPSTREAM_FLANK,
+            498,
+            "Rv0678",
+            tr!("alnpdf-rv0678-numbering"),
+        ),
+        Ab1Gene::AtpE => cds_gene(
+            &atpe::ATPE_H37RV,
+            atpe::UPSTREAM_FLANK,
+            246,
+            "atpE",
+            tr!("alnpdf-atpe-numbering"),
+        ),
         Ab1Gene::Hsp65 => h37rv(REF_HSP65_H37RV, "hsp65 (groEL2)"),
         Ab1Gene::RrsMtb => h37rv(REF_RRS_H37RV, "rrs (16S rRNA)"),
         Ab1Gene::RrlMtb => h37rv(REF_RRL_H37RV, "rrl (23S rRNA)"),
@@ -977,6 +995,8 @@ fn other_rows(gene: Ab1Gene, hits: &[SeqIdHit]) -> Vec<(String, Vec<u8>)> {
         Ab1Gene::PncA
         | Ab1Gene::InhA
         | Ab1Gene::KatG
+        | Ab1Gene::Rv0678
+        | Ab1Gene::AtpE
         | Ab1Gene::RpoB(_)
         | Ab1Gene::RrsMtb
         | Ab1Gene::RrlMtb => Vec::new(),
@@ -1569,6 +1589,8 @@ fn sites(
         Ab1Gene::PncA => cds_sites(&top.pnca_snp_calls, pnca_offset()),
         Ab1Gene::InhA => cds_sites(&top.inha_snp_calls, 0),
         Ab1Gene::KatG => cds_sites(&top.katg_snp_calls, 0),
+        Ab1Gene::Rv0678 => cds_sites(&top.rv0678_snp_calls, 0),
+        Ab1Gene::AtpE => cds_sites(&top.atpe_snp_calls, 0),
         Ab1Gene::RpoB(RpoBRegion::Ntm) | Ab1Gene::Hsp65 => Vec::new(),
         Ab1Gene::RpoB(_) => rpob_sites(hits),
         Ab1Gene::Rrl => rrl_sites(model, hits, reference, offset),

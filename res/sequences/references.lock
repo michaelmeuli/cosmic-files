@@ -2,6 +2,7 @@
 # A cargo test fails when the files differ from these lines. Review the change
 # (`git diff res/sequences tbprofiler`), then rewrite this file: `just references-lock`.
 # sha256 of the file without \r, entries (FASTA records or non-empty lines), path
+eeb3c5fc4772db93fcab199683141b732a1be8ec3875fe3364eceabc665839eb       1  res/sequences/atpe/atpe_h37rv.fasta
 da7a924df386520638cf15dcbd7be427d59b31a2ab415bf7300d8e9d755e6c7a       1  res/sequences/erm41/erm41_abscessus_ATCC_19977.fasta
 473aaf97f54c64196ca9d38f8ca0e2956a18c769b7d7ba3af172b071946f6bb9       1  res/sequences/erm41/erm41_bolletii_CIP_108541.fasta
 035af0505de8a27675f1de1416bd57f9eb4ec4c36c1c337eeb98e6c75253037b       1  res/sequences/erm41/erm41_massiliense_CCUG_48898.fasta
@@ -89,4 +90,5 @@ d9dda6284e136b171e08449c52692afc466df202fdc87dc99b5807e4931fabec       7  res/se
 4e4d57462c9ba39f028caa6916157da469c52390d205a40960a93ed232bb3a23       1  res/sequences/rpob/rpob_h37rv.fasta
 00da1b0d4cc49dc09a2b1da50a606f318e965047d25e55557173eafcab58aed8       1  res/sequences/rrl/rrl_h37rv.fasta
 6d17fd34bcf2c568335933b728dd040f74d7ae31ce820b12dc253c1a72c4bee7       1  res/sequences/rrs/rrs_h37rv.fasta
+ad03df3e0a9240ec0781e5fe94de7286f92a3b4eea9c45dc656baf447e5d2ae0       1  res/sequences/rv0678/rv0678_h37rv.fasta
 422f62afeccdab0d674248054653a1ae498833118ada69a1dc363e99574e95da   49329  tbprofiler/mutations.csv
