@@ -77,7 +77,9 @@ impl AlignmentDirs {
             | Ab1Gene::RrsMtb
             | Ab1Gene::Rrl
             | Ab1Gene::RrlMtb
-            | Ab1Gene::PncA => false,
+            | Ab1Gene::PncA
+            | Ab1Gene::InhA
+            | Ab1Gene::KatG => false,
         }
     }
 }

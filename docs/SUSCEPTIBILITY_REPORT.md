@@ -103,6 +103,8 @@ What each gene can report:
 | rrs Mtb | `not used for identification` | `R`, empty |
 | rrl Mtb | species complex | `R`, empty |
 | pncA | best hit | `S`, `R`, empty |
+| inhA | `not used for identification` | `R`, empty |
+| katG | `not used for identification` | `R`, empty |
 | rpoB, Mtb regions | best hit (*M. abscessus* by subspecies) | `S`, `R`, empty |
 | rpoB (NTM) | best hit (*M. abscessus* by subspecies) | always empty |
 | hsp65 | best hit | always empty |
@@ -114,7 +116,9 @@ or its identity, fewer than 400 for a 5'-part 16S read; if no hit of the source 
 
 The rrs Mtb columns (#289/#261, handbook 32.43613, amikacin/capreomycin) read `not used for identification`: the
 212 bp product does not separate the *M. tuberculosis* complex from other groups, so the read is scored for
-resistance only.
+resistance only. The inhA and katG columns (32.43609, 32.43610) read the same, for the same reason, and
+like rrs Mtb and rrl Mtb they are never `S`: a wild-type read of part of the gene is no susceptible
+verdict ([RESISTANCE.md](RESISTANCE.md#inha-and-katg-isoniazid)).
 
 ## 5. What the CSV shows
 
@@ -139,9 +143,11 @@ One row per file. Column order is stable: later additions were appended at the e
 | `mixed_trace_sites` | positions with a second trace peak when there are 5 or more ([mixed trace](RESISTANCE.md#mixed-trace-whole-read-every-gene)), else empty |
 | `differences`, `aligned_bp` | differences and aligned reference bases behind `identity_pct`, counted as in the PDF ([section 4](#4-what-the-pdf-shows)); empty where the PDF has no such line |
 | `differences_gtdb`, `aligned_bp_gtdb` | the same for `identity_gtdb_pct` |
+| `inha_snp_calls`, `inha_susceptible`, `inha_species_validated` | inhA (isoniazid, ethionamide) |
+| `katg_snp_calls`, `katg_susceptible`, `katg_species_validated` | katG (isoniazid) |
 
-The `*_snp_calls` cells leave out catalogue sites read as wild type (pncA and rpoB list only
-changes). The three position columns are filled whenever there is a position call, wild type
+The `*_snp_calls` cells leave out catalogue sites read as wild type (pncA, inhA, katG and rpoB list
+only changes). The three position columns are filled whenever there is a position call, wild type
 included. The preview pane shows every site.
 
 ## 6. Adjusting the report: settings

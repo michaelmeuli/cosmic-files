@@ -58,6 +58,33 @@ output          = "pnca/pnca_canettii_CIPT_140010059.fasta"
 
 
 
+# --- inhA (isoniazid and ethionamide resistance) ---
+
+[[genome]]
+accession       = "NC_000962.3"      # Mycobacterium tuberculosis H37Rv complete genome
+locus_tag       = "Rv1484"           # inhA CDS — strand resolved automatically from the feature table
+# The catalogue numbers the fabG1 promoter from inhA's start codon, down to c.-854 (an alias of
+# fabG1 c.-92), and the inhAprom-for/-rev amplicon reaches further still (c.-877 .. c.-427), so
+# the flank spans both. The inhA-for/-rev amplicon runs from c.-84 past the stop codon, hence the
+# downstream flank: a read must not overhang the reference it is aligned to.
+upstream_flank  = 1000
+downstream_flank = 200
+output          = "inha/inha_h37rv.fasta"
+
+# Only H37Rv, unlike pncA above: the complex's known pncA differences (bovis H57D) are what made
+# bovis and canettii references necessary there, while inhA and katG carry no such fixed
+# complex-internal difference, and the WHO catalogue numbers both genes on H37Rv.
+
+
+# --- katG (isoniazid resistance) ---
+
+[[genome]]
+accession       = "NC_000962.3"      # Mycobacterium tuberculosis H37Rv complete genome
+locus_tag       = "Rv1908c"          # katG CDS — strand resolved automatically from the feature table
+upstream_flank  = 600                # covers WHO catalogue promoter SNPs down to c.-531
+output          = "katg/katg_h37rv.fasta"
+
+
 # --- rpoB (rifampicin resistance) ---
 
 [[genome]]

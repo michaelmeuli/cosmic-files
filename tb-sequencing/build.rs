@@ -960,6 +960,8 @@ fn reference_files(root: &Path) -> Vec<(String, PathBuf)> {
     for sub in [
         "erm41",
         "hsp65",
+        "inha",
+        "katg",
         "pnca",
         "references",
         "references/tables",

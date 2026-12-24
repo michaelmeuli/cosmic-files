@@ -237,3 +237,55 @@
   aligned_bp = 611
   differences_gtdb = 1
   aligned_bp_gtdb = 611
+
+[inhAprom-for/-rev, H37Rv c.-877..c.-427, wild type]
+  gene = inhA
+  species = not used for identification
+  identity_pct = 100.0
+  species_gtdb = not used for identification
+  identity_gtdb_pct = 100.0
+  differences = 0
+  aligned_bp = 451
+  differences_gtdb = 0
+  aligned_bp_gtdb = 451
+
+[inhAprom-for/-rev, H37Rv c.-877..c.-427, c.-777C>T]
+  gene = inhA
+  overall_susceptible = resistant
+  species = not used for identification
+  identity_pct = 99.8
+  species_gtdb = not used for identification
+  identity_gtdb_pct = 99.8
+  differences = 1
+  aligned_bp = 451
+  differences_gtdb = 1
+  aligned_bp_gtdb = 451
+  inha_snp_calls = c.-777C>T: (ethionamide, isoniazid, Assoc w R)
+  inha_susceptible = resistant
+  inha_species_validated = true
+
+[katG core, H37Rv codons 291-523, wild type]
+  gene = katG
+  species = not used for identification
+  identity_pct = 100.0
+  species_gtdb = not used for identification
+  identity_gtdb_pct = 100.0
+  differences = 0
+  aligned_bp = 699
+  differences_gtdb = 0
+  aligned_bp_gtdb = 697
+
+[katG core, H37Rv codons 291-523, p.Ser315Thr]
+  gene = katG
+  overall_susceptible = resistant
+  species = not used for identification
+  identity_pct = 99.9
+  species_gtdb = not used for identification
+  identity_gtdb_pct = 99.9
+  differences = 1
+  aligned_bp = 699
+  differences_gtdb = 1
+  aligned_bp_gtdb = 697
+  katg_snp_calls = p.Ser315Thr: (isoniazid, Assoc w R)
+  katg_susceptible = resistant
+  katg_species_validated = true

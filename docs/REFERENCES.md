@@ -75,8 +75,10 @@ the calls need, `truncate_per_source`) and turned into its own species call.
 | hsp65 | `myco_hsp65.fasta` + `ntmdb_hsp65.fasta` (type material + ntm-db groEL2) | `hsp65_TB11_TB12`, `hsp65_TB11_TB12w` |
 | erm(41) | three subspecies references (*abscessus*, *bolletii*, *massiliense*) | none; the GTDB call repeats the NCBI call from the same three references |
 | pncA | H37Rv, *M. bovis*, *M. canettii* (CDS + 50 bp promoter, ≥ 500 bp) | `pncA_Ber`, *M. tuberculosis* complex entries only (species call; no resistance calls) |
+| inhA (promoter and gene) | H37Rv `inha/inha_h37rv.fasta` (CDS + 1,000 bp promoter + 200 bp downstream) | `inhAprom_for_rev`, `inhA_for_rev` (contamination check only) |
+| katG | H37Rv `katg/katg_h37rv.fasta` (CDS + 600 bp promoter) | `katG_core` (contamination check only) |
 
-`references/` holds many more amplicon files than these (embB, gyrA, katG, …). Only the files
+`references/` holds many more amplicon files than these (embB, gyrA, ethA, …). Only the files
 named in a `REF_AMPLICON_*` constant in [lib.rs](../tb-sequencing/src/lib.rs) are used.
 `myco_erm41.fasta` and `ntmdb_erm41.fasta` are generated but not used, and neither are the erm41
 amplicon files

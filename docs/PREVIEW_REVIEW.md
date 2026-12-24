@@ -48,7 +48,9 @@ closed without a code change.
 | erm(41) promoter | erm(41) | none | Only about 115 of the 400 bp are coding sequence. It includes position 28, but the promoter itself is not analysed. |
 | CME-1Y / CME-2 (erm39) | none | none | Correctly excluded |
 | pncA-Ber | pncA | none; three NCBI references | Fits |
-| ITS, embB, ethA, ethR, inhA, katG, gyrA, thyA, rpsL, rplC, atpE, Rv0678, tlyA, ddn, eis, panD, gidB, rpsA, folC | none | not used | No analysis; the standard file preview appears. `tb-refs` already provides amplicon files for them. |
+| inhAprom-for / -rev, inhA-for / -rev | inhA | inhAprom_for_rev, inhA_for_rev | Added 2026-12-24; both pairs are the one gene `inhA` |
+| katG_core_for / _rev | katG | katG_core | Added 2026-12-24 |
+| ITS, embB, ethA, ethR, gyrA, thyA, rpsL, rplC, atpE, Rv0678, tlyA, ddn, eis, panD, gidB, rpsA, folC | none | not used | No analysis; the standard file preview appears. `tb-refs` already provides amplicon files for them. |
 
 ## 3. Findings
 

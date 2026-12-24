@@ -64,6 +64,8 @@ fn cases() -> Vec<(&'static str, Ab1Gene, Vec<u8>)> {
     let rrs_h37rv = parse_fasta_seq(super::REF_RRS_H37RV).to_ascii_uppercase();
     let rrl_h37rv = parse_fasta_seq(super::REF_RRL_H37RV).to_ascii_uppercase();
     let (pnca_amplicon, pnca_offset) = &*super::pnca::PNCA_AMPLICON_H37RV;
+    let inha_h37rv = &*super::inha::INHA_H37RV;
+    let katg_h37rv = &*super::katg::KATG_H37RV;
 
     // rpoB RRDR reads: codons 400–520 of the CDS, i.e. bases (400-1)*3+1 .. 520*3.
     let rpob_rrdr = region(&rpob_h37rv, 399 * 3 + 1, 520 * 3);
@@ -82,6 +84,24 @@ fn cases() -> Vec<(&'static str, Ab1Gene, Vec<u8>)> {
     let pnca_codon102 =
         pnca_offset + usize::try_from(super::pnca::UPSTREAM_FLANK).unwrap() + 101 * 3;
     let pnca_a102p = mutate(pnca_amplicon, 1, &[(pnca_codon102 + 1, b'G', b'C')]);
+
+    // The inhAprom-for/-rev product, inhA c.-877 .. c.-427 (the fabG1 promoter), and the
+    // c.-777C>T of `inha::tests::promoter_c_minus_777_t_is_resistant`.
+    let inha_flank = super::inha::UPSTREAM_FLANK;
+    let inha_prom = region(inha_h37rv, inha_flank - 877 + 1, inha_flank - 427 + 1);
+    let inha_prom_c777t = mutate(
+        &inha_prom,
+        inha_flank - 877 + 1,
+        &[(inha_flank - 777 + 1, b'C', b'T')],
+    );
+    // The katG core product, codons 291-523, and the p.Ser315Thr of
+    // `katg::tests::ser315thr_is_resistant` (AGC -> ACC, the codon's second base).
+    let katg_core = region(katg_h37rv, katg_flank_codon(291), katg_flank_codon(524) - 1);
+    let katg_s315t = mutate(
+        &katg_core,
+        katg_flank_codon(291),
+        &[(katg_flank_codon(315) + 1, b'G', b'C')],
+    );
 
     vec![
         // Species identification.
@@ -225,7 +245,33 @@ fn cases() -> Vec<(&'static str, Ab1Gene, Vec<u8>)> {
             Ab1Gene::PncA,
             pnca_a102p,
         ),
+        (
+            "inhAprom-for/-rev, H37Rv c.-877..c.-427, wild type",
+            Ab1Gene::InhA,
+            inha_prom.clone(),
+        ),
+        (
+            "inhAprom-for/-rev, H37Rv c.-877..c.-427, c.-777C>T",
+            Ab1Gene::InhA,
+            inha_prom_c777t,
+        ),
+        (
+            "katG core, H37Rv codons 291-523, wild type",
+            Ab1Gene::KatG,
+            katg_core.clone(),
+        ),
+        (
+            "katG core, H37Rv codons 291-523, p.Ser315Thr",
+            Ab1Gene::KatG,
+            katg_s315t,
+        ),
     ]
+}
+
+/// 1-based position in the katG reference of the first base of `codon`, as [`region`] and
+/// [`mutate`] count.
+fn katg_flank_codon(codon: usize) -> usize {
+    super::katg::UPSTREAM_FLANK + (codon - 1) * 3 + 1
 }
 
 /// The snapshot text: for each case its name, then the non-empty cells of its CSV row

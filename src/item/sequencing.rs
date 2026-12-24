@@ -16,6 +16,8 @@ use crate::sequencing::batch::{
     poor_read_reason, species_call, species_label,
 };
 use crate::sequencing::erm41::{Erm41SusceptibilityCalls, is_susceptible_erm41_by_lof_snps};
+use crate::sequencing::inha::inha_statement_in;
+use crate::sequencing::katg::katg_statement_in;
 use crate::sequencing::mixed_trace::mixed_trace;
 use crate::sequencing::rrl::{RrlPosition2058_2059, RrlSusceptibilityCalls};
 use crate::sequencing::rrl_mtb::rrl_mtb_statement_in;
@@ -275,9 +277,7 @@ impl Item {
     fn push_read_warnings<'a>(&self, details: Details<'a>) -> Details<'a> {
         let details = push_mixed_warning(
             details,
-            self.metadata
-                .not_mtbc()
-                .map(|n| n.warning_in(Lang::app())),
+            self.metadata.not_mtbc().map(|n| n.warning_in(Lang::app())),
         );
         push_mixed_warning(
             details,
@@ -604,6 +604,15 @@ impl Item {
 
     pub fn is_pnca(&self) -> bool {
         self.ab1_gene() == Some(Ab1Gene::PncA)
+    }
+
+    /// The WHO-catalogue coding gene of a read that is called by
+    /// [`catalogue_cds`](crate::sequencing::catalogue_cds): inhA or katG.
+    pub fn cds_gene(&self) -> Option<Ab1Gene> {
+        match self.ab1_gene() {
+            Some(gene @ (Ab1Gene::InhA | Ab1Gene::KatG)) => Some(gene),
+            _ => None,
+        }
     }
 
     /// The preview of an AB1 sample item: the sample's identification
@@ -1669,6 +1678,107 @@ impl Item {
             }
             for source in RefSource::ALL {
                 details = push_source_section(details, &hits, source, "rrl");
+            }
+        }
+
+        details = self.push_load_more(details);
+        column = column.push(details);
+        column.into()
+    }
+
+    /// Preview of an inhA or katG read: the catalogued changes the read shows and a
+    /// resistance statement. Like every *M. tuberculosis* complex resistance assay these name
+    /// no species and never say "susceptible" — each read reaches part of the gene, and
+    /// isoniazid resistance arises through both genes and others besides.
+    pub fn preview_cds_gene(&self, gene: Ab1Gene) -> Element<'_, Message> {
+        let cosmic_theme::Spacing {
+            space_xxxs,
+            space_m,
+            ..
+        } = theme::active().cosmic().spacing;
+
+        let hits = self.seq_id_hits_cached();
+        let calls = self.metadata.susceptibility_calls();
+        let (calls, protocol, heading, source, statement) = match gene {
+            Ab1Gene::KatG => (
+                &calls.katg,
+                "32.43610-Mtb-Komplex katG-Seq. Isoniazid",
+                fl!("seq-inh-heading"),
+                fl!("seq-katg-source"),
+                katg_statement_in(&calls.katg, Lang::app()),
+            ),
+            _ => (
+                &calls.inha,
+                "32.43609-Mtb-Komplex inhA-Seq. Isoniazid",
+                fl!("seq-inh-eth-heading"),
+                fl!("seq-inha-source"),
+                inha_statement_in(&calls.inha, Lang::app()),
+            ),
+        };
+
+        let mut column = widget::column::with_capacity(1).spacing(space_m);
+        let mut details =
+            widget::column::with_capacity(12 + calls.snp_calls.len()).spacing(space_xxxs);
+        details = details.push(widget::text::heading(protocol));
+        details = self.push_read_warnings(details);
+
+        if !self.read_is_callable(&hits) {
+            details = details.push(widget::text::body(
+                self.no_alignment_text(&hits, &fl!("seq-no-align-references")),
+            ));
+            if let Some(sequence_length) = self.metadata.sequence_length() {
+                details = details.push(widget::text::body(fl!(
+                    "seq-sequence-length",
+                    length = sequence_length.to_string()
+                )));
+            }
+        }
+        if let Some(sequence_length_trimmed) = self.metadata.sequence_length_trimmed() {
+            details = details.push(widget::text::body(fl!(
+                "seq-trimmed-length",
+                length = sequence_length_trimmed.to_string()
+            )));
+        }
+        if let Some(avg_qual) = self.metadata.sequence_avg_quality_trimmed() {
+            details = details.push(widget::text::body(fl!(
+                "seq-average-quality",
+                quality = format!("{:.1}", avg_qual)
+            )));
+        }
+        if self.read_is_callable(&hits) {
+            if let Some(best) = hits.first() {
+                details = details.push(widget::text::body(identity_line(best)));
+                details = details.push(
+                    widget::button::link(fl!(
+                        "seq-view-alignment",
+                        identity = identity_and_span(best)
+                    ))
+                    .on_press(Message::OpenSeqAlignment(Box::new(best.clone())))
+                    .padding(0),
+                );
+            }
+            details = details.push(widget::text::body(""));
+            details = details.push(widget::text::heading(heading));
+            details = details.push(widget::text::body(source));
+            let (sites_read, sites_listed) = calls.sites_read;
+            details = details.push(widget::text::body(format!(
+                "    {}",
+                fl!(
+                    "seq-catalogue-sites-read",
+                    read = sites_read.to_string(),
+                    listed = sites_listed.to_string()
+                )
+            )));
+            for tag in calls.report_tags_in(Lang::app()) {
+                details = details.push(widget::text::body(format!("    {tag}")));
+            }
+            details = push_mixed_warning(details, calls.warning_in(Lang::app()));
+            details = details.push(widget::text::heading(statement));
+            if !calls.snp_calls.is_empty() && !calls.species_validated {
+                details = details.push(widget::text::body(fl!("seq-rrl-mtb-species-warning")));
+            }
+            for source in RefSource::ALL {
+                details = push_source_section(details, &hits, source, gene.label());
             }
         }
 

@@ -77,12 +77,15 @@ pub mod alignment_pdf;
 pub mod batch;
 pub mod bed;
 pub mod blast;
+pub(crate) mod catalogue_cds;
 pub(crate) mod disk_cache;
 pub mod erm41;
 #[cfg(test)]
 mod golden_calls;
 pub mod hsp65;
+pub mod inha;
 pub mod kansasii_align_pdf;
+pub mod katg;
 pub mod localize;
 pub mod mixed_trace;
 pub mod pnca;
@@ -105,6 +108,7 @@ use serde::{Deserialize, Serialize};
 use std::borrow::Cow;
 
 use ab1_filename::Ab1Gene;
+use catalogue_cds::{CdsSnpCall, CdsSusceptibilityCalls};
 use erm41::{Erm41LofCall, Erm41Position28, Erm41SusceptibilityCalls};
 use pnca::{PncaSnpCall, PncaSusceptibilityCalls};
 use rpob::{RpobSnpCall, RpobSusceptibilityCalls};
@@ -181,6 +185,9 @@ impl TrimRule {
 const MIN_RPOB_REF_LEN: usize = 400;
 /// Minimum length of a pncA reference.
 const MIN_PNCA_REF_LEN: usize = 500;
+/// Minimum length of an inhA or katG reference: the shortest amplicon of either assay is the
+/// 451 bp inhA promoter product, so this only drops fragments.
+const MIN_CDS_AMPLICON_REF_LEN: usize = 300;
 
 /// Hit description of the erm(41) reference of *M. abscessus* subsp. *abscessus* (ATCC 19977),
 /// also used to name the rpoB species call ([`abscessus_subspecies_desc`]).
@@ -320,6 +327,16 @@ const REF_AMPLICON_RRL_MTB: &str =
 /// Amplicon-level pncA references (pncA-Ber primers). Only the *M. tuberculosis* complex entries
 /// join the [`pnca`] pool.
 const REF_AMPLICON_PNCA: &str = include_str!("../../res/sequences/references/pncA_Ber.fasta");
+/// Amplicon-level inhA references of the gene product (inhA-for/-rev primers), merged into the
+/// [`inha`] pool for the contamination check.
+const REF_AMPLICON_INHA: &str = include_str!("../../res/sequences/references/inhA_for_rev.fasta");
+/// Amplicon-level inhA references of the fabG1 promoter product (inhAprom-for/-rev primers),
+/// merged into the [`inha`] pool for the contamination check.
+const REF_AMPLICON_INHA_PROM: &str =
+    include_str!("../../res/sequences/references/inhAprom_for_rev.fasta");
+/// Amplicon-level katG references (katG_core_for/_rev primers), merged into the [`katg`] pool
+/// for the contamination check.
+const REF_AMPLICON_KATG: &str = include_str!("../../res/sequences/references/katG_core.fasta");
 /// Amplicon-level erm(41) references (erm41f2/erm41r2 primers). In no reference pool: only the
 /// *M. abscessus* ATCC 19977 entry is used, as the coordinate reference of the erm(41)
 /// alignment PDFs ([`erm41::ERM41_AMPLICON_ABSCESSUS`]), since the primers bind outside the gene.
@@ -555,6 +572,15 @@ const REF_PNCA: &str = concat!(
 /// WHO catalogue's rpoB codon numbering (RRDR = codons 426–452) is relative to this sequence.
 const REF_RPOB_H37RV: &str = include_str!("../../res/sequences/rpob/rpob_h37rv.fasta");
 
+/// *M. tuberculosis* H37Rv inhA (promoter flank + CDS + downstream flank), fetched from NCBI
+/// at build time. The WHO catalogue numbers inhA, the fabG1 promoter sites included, relative
+/// to this sequence (see [`inha::UPSTREAM_FLANK`]).
+const REF_INHA_H37RV: &str = include_str!("../../res/sequences/inha/inha_h37rv.fasta");
+
+/// *M. tuberculosis* H37Rv katG (promoter flank + CDS), fetched from NCBI at build time. The
+/// WHO catalogue numbers katG relative to this sequence (see [`katg::UPSTREAM_FLANK`]).
+const REF_KATG_H37RV: &str = include_str!("../../res/sequences/katg/katg_h37rv.fasta");
+
 /// *M. tuberculosis* H37Rv rrs (1537 bp), fetched from NCBI at build time. The WHO catalogue's
 /// rrs nucleotide numbering is relative to this sequence.
 const REF_RRS_H37RV: &str = include_str!("../../res/sequences/rrs/rrs_h37rv.fasta");
@@ -607,6 +633,12 @@ pub struct SusceptibilityCalls {
     #[serde(default)]
     pub rrl_mtb: RrlMtbSusceptibilityCalls,
     pub pnca: PncaSusceptibilityCalls,
+    /// inhA isoniazid/ethionamide calls ([`inha`]).
+    #[serde(default)]
+    pub inha: CdsSusceptibilityCalls,
+    /// katG isoniazid calls ([`katg`]).
+    #[serde(default)]
+    pub katg: CdsSusceptibilityCalls,
     #[serde(default)]
     pub rpob: RpobSusceptibilityCalls,
 }
@@ -628,6 +660,8 @@ impl SusceptibilityCalls {
             self.rrs_mtb.warning_in(lang),
             self.rrl_mtb.warning_in(lang),
             self.pnca.warning_in(lang),
+            self.inha.warning_in(lang),
+            self.katg.warning_in(lang),
             self.rpob.warning_in(lang),
         ]
         .into_iter()
@@ -735,6 +769,19 @@ impl SusceptibilityCalls {
             .collect();
         if !pnca.is_empty() {
             parts.push(pnca.join(", "));
+        }
+
+        for (calls, validated) in [
+            (&self.inha, self.inha.species_validated),
+            (&self.katg, self.katg.species_validated),
+        ] {
+            let mut tags = calls.report_tags_in(lang);
+            if !calls.snp_calls.is_empty() && !validated {
+                tags.push(not_validated());
+            }
+            if !tags.is_empty() {
+                parts.push(tags.join(", "));
+            }
         }
 
         let mut rpob: Vec<String> = self
@@ -2248,6 +2295,12 @@ pub struct SeqIdHit {
     pub erm41_snp_calls: Vec<Erm41LofCall>,
     /// Calls at each pncA pyrazinamide-resistance nucleotide/codon position.
     pub pnca_snp_calls: Vec<PncaSnpCall>,
+    /// inhA isoniazid/ethionamide calls (see [`inha`]), on the top hit of an inhA read only.
+    #[serde(default)]
+    pub inha_snp_calls: Vec<CdsSnpCall>,
+    /// katG isoniazid calls (see [`katg`]), on the top hit of a katG read only.
+    #[serde(default)]
+    pub katg_snp_calls: Vec<CdsSnpCall>,
     /// rpoB rifampicin-resistance calls (RRDR codons 426–452, V170, I491, RRDR indels) against
     /// the H37Rv rpoB CDS; set only on the top hit of an Mtb-region rpoB read.
     #[serde(default)]
@@ -3099,6 +3152,8 @@ mod tests {
             rrl_mtb_snp_calls: vec![],
             erm41_snp_calls: vec![],
             pnca_snp_calls: vec![],
+            inha_snp_calls: vec![],
+            katg_snp_calls: vec![],
             rpob_snp_calls: vec![],
             aligned_query: aref.to_vec(),
             aligned_ref: aref.to_vec(),
@@ -3151,6 +3206,8 @@ mod tests {
             rrl_mtb_snp_calls: vec![],
             erm41_snp_calls: vec![],
             pnca_snp_calls: vec![],
+            inha_snp_calls: vec![],
+            katg_snp_calls: vec![],
             rpob_snp_calls: vec![],
             aligned_query: vec![],
             aligned_ref: vec![],

@@ -4,8 +4,11 @@
 use tb_refs::bundle::compact_primer_name;
 
 use super::super::ab1_filename::{Ab1Gene, Primer, RpoBRegion, amplicon_primers};
+use super::super::catalogue_cds::CdsSnpCall;
 use super::super::erm41::{self, Erm41Position28};
-use super::super::pnca::{self, PncaCallKind, is_susceptible_pnca};
+use super::super::inha;
+use super::super::katg;
+use super::super::pnca::{self, PncaCallKind};
 use super::super::rpob::{RRDR_CODONS, RpobCallKind, is_susceptible_rpob};
 use super::super::{
     DESC_ABSCESSUS, DESC_BOLLETII, DESC_MASSILIENSE, MIN_SEQ_ID_IDENTITY, REF_ERM41_ABSCESSUS,
@@ -81,10 +84,10 @@ pub(crate) enum FeatureKind {
 pub(crate) enum Numbering {
     /// First base is 1.
     Plain,
-    /// HGVS `c.` numbering of pncA on a reference in which [`pnca::PNCA_H37RV`] starts at
-    /// `offset`: bases before the start codon count down from -1, there is no 0. Bases after
-    /// the stop codon go on counting up (c.562, ...).
-    Pnca { offset: usize },
+    /// HGVS `c.` numbering of a coding gene whose `c.1` sits at index `cds_start`: bases
+    /// before the start codon count down from -1, there is no 0. Bases after the stop codon go
+    /// on counting up (pncA: c.562, ...). Used for pncA, inhA and katG.
+    Cds { cds_start: usize },
     /// The gene starts at index `start` and its first base is 1; bases before it count down
     /// from -1, there is no 0. No prefix (erm(41): `T28`, `-12A>G`).
     Offset { start: usize },
@@ -94,7 +97,7 @@ impl Numbering {
     pub fn number(self, index: usize) -> isize {
         match self {
             Self::Plain => index as isize + 1,
-            Self::Pnca { offset } => counted_from(index, offset as isize + pnca::UPSTREAM_FLANK),
+            Self::Cds { cds_start } => counted_from(index, cds_start as isize),
             Self::Offset { start } => counted_from(index, start as isize),
         }
     }
@@ -103,7 +106,7 @@ impl Numbering {
     pub fn name(self, index: usize) -> String {
         let prefix = match self {
             Self::Plain | Self::Offset { .. } => "",
-            Self::Pnca { .. } => "c.",
+            Self::Cds { .. } => "c.",
         };
         format!("{prefix}{}", self.number(index))
     }
@@ -235,6 +238,8 @@ pub(crate) fn amplicon_names(gene: Ab1Gene) -> &'static [&'static str] {
         Ab1Gene::Rrl => &["23S_MCLR19F_MCLR21R"],
         Ab1Gene::RrlMtb => &["23S_SP1F_SP2Rmod"],
         Ab1Gene::PncA => &["pncA_Ber"],
+        Ab1Gene::InhA => &["inhAprom_for_rev", "inhA_for_rev"],
+        Ab1Gene::KatG => &["katG_core"],
     }
 }
 
@@ -822,7 +827,9 @@ fn coordinates(gene: Ab1Gene, hits: &[SeqIdHit]) -> Coordinates {
             Coordinates {
                 label: "M. tuberculosis H37Rv".to_string(),
                 gene_name: tr!("alnpdf-pnca-numbering"),
-                numbering: Numbering::Pnca { offset },
+                numbering: Numbering::Cds {
+                    cds_start: offset + pnca::UPSTREAM_FLANK as usize,
+                },
                 features: vec![Feature {
                     name: "pncA".to_string(),
                     start: offset + pnca::UPSTREAM_FLANK as usize,
@@ -849,6 +856,22 @@ fn coordinates(gene: Ab1Gene, hits: &[SeqIdHit]) -> Coordinates {
             });
             c
         }
+        // The whole gene (promoter flank + CDS), the frame the WHO catalogue numbers in: the
+        // read and both primers of either amplicon sit on it.
+        Ab1Gene::InhA => cds_gene(
+            &inha::INHA_H37RV,
+            inha::UPSTREAM_FLANK,
+            810,
+            "inhA",
+            tr!("alnpdf-inha-numbering"),
+        ),
+        Ab1Gene::KatG => cds_gene(
+            &katg::KATG_H37RV,
+            katg::UPSTREAM_FLANK,
+            2223,
+            "katG",
+            tr!("alnpdf-katg-numbering"),
+        ),
         Ab1Gene::Hsp65 => h37rv(REF_HSP65_H37RV, "hsp65 (groEL2)"),
         Ab1Gene::RrsMtb => h37rv(REF_RRS_H37RV, "rrs (16S rRNA)"),
         Ab1Gene::RrlMtb => h37rv(REF_RRL_H37RV, "rrl (23S rRNA)"),
@@ -951,7 +974,12 @@ fn other_rows(gene: Ab1Gene, hits: &[SeqIdHit]) -> Vec<(String, Vec<u8>)> {
             })
             .map(|h| (row_label(h), ungapped(&h.aligned_ref)))
             .collect(),
-        Ab1Gene::PncA | Ab1Gene::RpoB(_) | Ab1Gene::RrsMtb | Ab1Gene::RrlMtb => Vec::new(),
+        Ab1Gene::PncA
+        | Ab1Gene::InhA
+        | Ab1Gene::KatG
+        | Ab1Gene::RpoB(_)
+        | Ab1Gene::RrsMtb
+        | Ab1Gene::RrlMtb => Vec::new(),
     }
 }
 
@@ -1192,12 +1220,36 @@ fn pnca_offset() -> usize {
     pnca::PNCA_AMPLICON_H37RV.1
 }
 
-fn pnca_sites(hits: &[SeqIdHit]) -> Vec<Site> {
-    let Some(top) = hits.first() else {
-        return Vec::new();
-    };
-    let offset = pnca_offset();
-    top.pnca_snp_calls
+/// The coordinate reference of a WHO-catalogue coding gene: the whole gene as the catalogue
+/// numbers it, promoter flank included, with the CDS as its one feature.
+fn cds_gene(
+    reference: &[u8],
+    flank: usize,
+    cds_len: usize,
+    gene: &str,
+    gene_name: String,
+) -> Coordinates {
+    Coordinates {
+        label: "M. tuberculosis H37Rv".to_string(),
+        gene_name,
+        numbering: Numbering::Cds { cds_start: flank },
+        features: vec![Feature {
+            name: gene.to_string(),
+            start: flank,
+            end: flank + cds_len,
+            kind: FeatureKind::Gene,
+        }],
+        // Every catalogued position: the promoter flank and the CDS, not a downstream flank.
+        called: Some((0, flank + cds_len)),
+        calls_offset: 0,
+        seq: reference.to_vec(),
+    }
+}
+
+/// The sites of one coding gene's calls, whose reference positions start at `offset` in the
+/// PDF's coordinate reference.
+fn cds_sites(calls: &[CdsSnpCall], offset: usize) -> Vec<Site> {
+    calls
         .iter()
         .filter(|c| c.has_tag())
         .map(|c| {
@@ -1214,7 +1266,7 @@ fn pnca_sites(hits: &[SeqIdHit]) -> Vec<Site> {
                     }
                 }
             };
-            let status = if is_susceptible_pnca(std::slice::from_ref(c)) == Some(false) {
+            let status = if c.is_resistant() {
                 Status::Resistant
             } else {
                 Status::Variant
@@ -1270,7 +1322,7 @@ fn pnca_catalogue(hits: &[SeqIdHit]) -> Vec<CatalogueSite> {
                 } => (format!("p.{wt_aa}{codon}"), query_aa.clone()),
                 PncaCallKind::Indel { .. } => return None,
             };
-            let status = match (&read, is_susceptible_pnca(std::slice::from_ref(c))) {
+            let status = match (&read, pnca::is_susceptible_pnca(std::slice::from_ref(c))) {
                 (None, _) => Status::NotRead,
                 (_, Some(false)) => Status::Resistant,
                 (_, Some(true)) => Status::WildType,
@@ -1514,7 +1566,9 @@ fn sites(
     };
     let mut sites = match gene {
         Ab1Gene::Erm41 => erm41_sites(model, hits),
-        Ab1Gene::PncA => pnca_sites(hits),
+        Ab1Gene::PncA => cds_sites(&top.pnca_snp_calls, pnca_offset()),
+        Ab1Gene::InhA => cds_sites(&top.inha_snp_calls, 0),
+        Ab1Gene::KatG => cds_sites(&top.katg_snp_calls, 0),
         Ab1Gene::RpoB(RpoBRegion::Ntm) | Ab1Gene::Hsp65 => Vec::new(),
         Ab1Gene::RpoB(_) => rpob_sites(hits),
         Ab1Gene::Rrl => rrl_sites(model, hits, reference, offset),

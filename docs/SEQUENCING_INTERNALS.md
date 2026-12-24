@@ -42,6 +42,9 @@ opens the browser).
 | [`hsp65.rs`](../tb-sequencing/src/hsp65.rs) | hsp65/groEL2: primer trimming and species ID. |
 | [`rpob.rs`](../tb-sequencing/src/rpob.rs) | rpoB: `RpoBRegion`, species ID per region, rifampicin calls for the Mtb regions. |
 | [`pnca.rs`](../tb-sequencing/src/pnca.rs) | pncA, *M. tuberculosis* complex: pyrazinamide calls from the WHO catalogue. |
+| [`catalogue_cds.rs`](../tb-sequencing/src/catalogue_cds.rs) | The WHO-catalogue engine the coding genes share: catalogue parsing, HGVS naming, `CdsSnpCall`, call loops and verdicts for pncA, inhA and katG. |
+| [`inha.rs`](../tb-sequencing/src/inha.rs) | inhA and the fabG1 promoter, *M. tuberculosis* complex: isoniazid and ethionamide calls. |
+| [`katg.rs`](../tb-sequencing/src/katg.rs) | katG, *M. tuberculosis* complex: isoniazid calls. |
 | [`tb_data.rs`](../tb-sequencing/src/tb_data.rs) | TBProfiler `*.results.json` types, `confidence_rank`, TB → *E. coli* coordinate map. |
 | [`bed.rs`](../tb-sequencing/src/bed.rs) | Parser for 5-column subspecies barcode BED files. |
 | [`kansasii_align_pdf.rs`](../tb-sequencing/src/kansasii_align_pdf.rs) | *M. kansasii* complex alignment PDF for the new-files email. |
@@ -68,7 +71,7 @@ graph LR
     batch --> fname[ab1_filename]
     batch --> dc[disk_cache]
     batch --> core["mod.rs core<br/>AB1 parse · trim · align_to_ref"]
-    batch --> genes["gene modules<br/>erm41 · rrl · rrl_mtb · rrs · rrs3end<br/>rrs_mtb · hsp65 · rpob · pnca"]
+    batch --> genes["gene modules<br/>erm41 · rrl · rrl_mtb · rrs · rrs3end<br/>rrs_mtb · hsp65 · rpob · pnca · inha · katg"]
     genes --> core
     genes --> tb_data
 
@@ -110,9 +113,11 @@ flowchart TD
     D -- Rrl --> RL["rrl::identify_sequence_rrl_ntm"]
     D -- RrlMtb --> RLM["rrl_mtb::identify_sequence_rrl_mtb"]
     D -- PncA --> PN["pnca::identify_sequence_pnca"]
+    D -- InhA --> IN["inha::identify_sequence_inha"]
+    D -- KatG --> KG["katg::identify_sequence_katg"]
     D -- None --> X["no hits"]
 
-    E & H & RP & S16 & S3 & SM & RL & RLM & PN --> HITS["Vec&lt;SeqIdHit&gt;<br/>sorted by identity, top 10 per source<br/>+ hits the calls need"]
+    E & H & RP & S16 & S3 & SM & RL & RLM & PN & IN & KG --> HITS["Vec&lt;SeqIdHit&gt;<br/>sorted by identity, top 10 per source<br/>+ hits the calls need"]
     HITS --> SP["species_call per source<br/>(species, species_gtdb)"]
     HITS --> SUS["susceptibility_from_hits<br/>→ SusceptibilityCalls + verdict"]
     SP & SUS & FN --> REC["SampleSusceptibilityRecord"]
@@ -221,12 +226,14 @@ pncA lists all NCBI hits before the GTDB hits, since only the NCBI hits carry ca
 | hsp65 | `myco_hsp65.fasta`, `ntmdb_hsp65.fasta` + `hsp65_TB11_TB12`, `hsp65_TB11_TB12w` | none |
 | rpob | per region (see `RpoBRegion`); calls on H37Rv rpoB CDS | rifampicin, Mtb regions only |
 | pnca | H37Rv, *M. bovis*, *M. canettii* + `pncA_Ber` (*M. tuberculosis* complex entries) | WHO catalogue, indels |
+| inha | H37Rv inhA (CDS + 1,000 bp promoter + 200 bp downstream) + `inhAprom_for_rev`, `inhA_for_rev` | WHO catalogue, indels |
+| katg | H37Rv katG (CDS + 600 bp promoter) + `katG_core` | WHO catalogue, indels |
 
 Details: [REFERENCES.md](REFERENCES.md#2-which-target-uses-which-references) and
 [RESISTANCE.md](RESISTANCE.md#2-per-gene).
 
 Reference pools and catalogues are `LazyLock` statics, parsed on first use (`RRS_REFS`,
-`RRL_REFS`, `HSP65_REFS`, `RPOB_REFS_*`, `PNCA_RESISTANCE_SNPS`, …; full list in
+`RRL_REFS`, `HSP65_REFS`, `RPOB_REFS_*`, the coding genes' `CATALOGUE`, …; full list in
 [SEQUENCING_CONSTANTS.md](SEQUENCING_CONSTANTS.md#11-lazily-parsed-statics)).
 
 ---
@@ -256,6 +263,8 @@ classDiagram
         rrl_mtb
         pnca
         rpob
+        inha
+        katg
     }
     class SeqIdHit {
         accession / description
