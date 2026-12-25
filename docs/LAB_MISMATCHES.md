@@ -1,67 +1,94 @@
 # Lab-comparison mismatches: manual checklist
 
-The 18 samples where the app and the laboratory name organisms that share no taxon: the `mismatch`
-rows of `target/lab-id-test/lab_comparison.tsv`, analysis version 79, run of 2026-12-21 (after the
-parser change for label-only 16S reads). Each is described in
-[LAB_COMPARISON.md §7.9](LAB_COMPARISON.md#79-what-no-reference-change-explains). 2023333227 and
-2023500011 left the list with that run: a newly analysed 16S read of another culture agrees with the
-laboratory, so they are `app_discordant` now (§7.9).
+The 22 samples where the app and the laboratory name organisms that share no taxon: the `mismatch`
+rows of `target/lab-id-test/lab_comparison.tsv`, analysis version 82, run of 2026-12-24, with the
+*M. jacuzzii* 16S record (DQ137412.1) taken out of the NCBI pool after that run
+([LAB_COMPARISON.md §7.2](LAB_COMPARISON.md#72-a-species-in-neither-source-and-which-record-to-add)).
+That run still had the record, so it counted 2023336023 and 2023500181 as matches and 2026500043
+(laboratory *M. wolinskyi*) as a mismatch; without it the three are back as they were. The first 18
+are described in [LAB_COMPARISON.md §7.9](LAB_COMPARISON.md#79-what-no-reference-change-explains).
+
+Four samples are new with version 82:
+
+- **2023500458** and **2024339484** (laboratory *M. tuberculosis*) used to count as the complex
+  through their pncA reads. MTBC resistance reads no longer identify (they only check for
+  contamination, [PRIMERS.md](PRIMERS.md)), so the 16S read alone names the sample, and it names an
+  NTM. The pncA reads do match the complex, so the 16S read is the one to doubt: a mixed culture or
+  a contaminated 16S PCR.
+- **2026337907** (direct detection) changed from *M. intracellulare* subsp. *chimaera* to
+  *M. spongiae* with the stricter 16S end trimming: the *M. spongiae* record (`NR_178462.1`) covers
+  only 400 of the read's 474 aligned bases and wins at 99.50 % against 99.37 % for the full-length
+  *M. chimaera* records. A short reference outscoring full-length ones, as in §7.3.
+- **2023340098** was the *M. gordonae* complex before and is now *M. nebraskense* at only 97.67 %,
+  with three other species tied within one base; the read has second peaks at 13 positions.
 
 Tick a sample once its history is checked: edit this file (on GitHub, the pencil icon) and change
 `[ ]` to `[x]`. The reason defaults to contamination; replace it with what the check found (for
 example plate transposition, transcription error, mixed culture, reference gap).
 
 Under each sample are its reads: file name, gene, and the read's result from `just lab-id-hits`
-(species call with the best NCBI identity; the GTDB call where it differs). A poor read gets no
-call and shows why.
+(species call with the best NCBI identity; the GTDB call where it differs), run on 2026-12-25 with
+the current references. A poor read gets no call and shows why; an MTBC resistance read names no
+species and shows its best hit.
 
 - [x] **2023336023** — reason: no reference — *'M. jacuzzii'* is not validly published and has no genome or type strain; adding its 16S record (DQ137412) would also turn a confirmed *M. wolinskyi* sample, so the app reports *M. wolinskyi* ([LAB_COMPARISON.md §7.2](LAB_COMPARISON.md#72-a-species-in-neither-source-and-which-record-to-add)) · lab *M. jacuzzii*, app *M. wolinskyi* (16S)
-  - `2023336023 LC19 trocken_Mbak14.ab1` · 16S · *M. wolinskyi* 98.98 %
-  - `2023336023 LC20 schleimig_Mbak14.ab1` · 16S · *M. wolinskyi* 98.98 %
-  - `2023336023 LC2_Mbak14.ab1` · 16S · *M. wolinskyi* 98.86 %
-  - `2023336023 LC6_Mbak14.ab1` · 16S · *M. wolinskyi* 98.98 %
+  - `2023336023 LC19 trocken_Mbak14.ab1` · 16S · *M. wolinskyi* 99.89 %
+  - `2023336023 LC20 schleimig_Mbak14.ab1` · 16S · *M. wolinskyi* 99.89 %
+  - `2023336023 LC2_Mbak14.ab1` · 16S · *M. wolinskyi* 99.65 %
+  - `2023336023 LC6_Mbak14.ab1` · 16S · *M. wolinskyi* 99.89 %
 - [x] **2023337570** — reason: contamination · lab *M. tuberculosis*, app *M. chelonae/abscessus* complex (16S, direct detection)
-  - `2023337570 MTB A6_Mbak14.ab1` · 16S (direct detection) · *M. chelonae/abscessus* complex 99.07 %
+  - `2023337570 MTB A6_Mbak14.ab1` · 16S (direct detection) · *M. chelonae/abscessus* complex 100.00 %
 - [x] **2023339046** — reason: contamination · lab *M. bacteremicum/neoaurum*, app *M. septicum* (16S, rpoB)
-  - `2023339046 LC4 weisslich_Mbak14.ab1` · 16S · *Mycobacterium* sp. 99.22 % (GTDB: *M. fortuitum* complex 99.44 %)
-  - `2023339046 LC5 gelb_Mbak14.ab1` · 16S · *M. neoaurum* 99.10 %
-  - `2023339046 LC9_Mbak14.ab1` · 16S · *Mycobacterium* sp. 98.75 % (GTDB: *M. fortuitum* complex 98.75 %)
+  - `2023339046 LC4 weisslich_Mbak14.ab1` · 16S · *Mycobacterium* sp. 99.55 % (GTDB: *M. fortuitum* complex 99.55 %)
+  - `2023339046 LC5 gelb_Mbak14.ab1` · 16S · *M. neoaurum* 99.77 % (GTDB 99.88 %)
+  - `2023339046 LC9_Mbak14.ab1` · 16S · *Mycobacterium* sp. 99.66 % (GTDB: *M. fortuitum* complex 99.66 %)
   - `2023339046 rpoB_rpoB-2573f.ab1` · rpoB · *M. septicum* 98.46 %
 - [x] **2023339611** — reason: contamination · lab *M. tuberculosis* complex, app *M. chubuense* (16S, direct detection)
-  - `2023339611 MTB B11_Mbak14.ab1` · 16S (direct detection) · *M. chubuense* 97.47 %
+  - `2023339611 MTB B11_Mbak14.ab1` · 16S (direct detection) · *M. chubuense* 99.12 %
+- [ ] **2023340098** — reason: contamination · lab *M. gordonae*, app *M. nebraskense* (16S)
+  - `2023340098 LC6_Mbak-14.ab1` · 16S · *M. nebraskense* 97.67 %
 - [x] **2023500181** — reason: no reference — *'M. jacuzzii'* is not validly published and has no genome or type strain; adding its 16S record (DQ137412) would also turn a confirmed *M. wolinskyi* sample, so the app reports *M. wolinskyi* ([LAB_COMPARISON.md §7.2](LAB_COMPARISON.md#72-a-species-in-neither-source-and-which-record-to-add)) · lab *M. jacuzzii*, app *M. wolinskyi* (16S)
-  - `2023500181 LC9_Mbak14.ab1` · 16S · *M. wolinskyi* 98.99 %
+  - `2023500181 LC9_Mbak14.ab1` · 16S · *M. wolinskyi* 99.77 %
 - [x] **2023500360** — reason: contamination · lab *M. tuberculosis*, app *M. colombiense* (16S, hsp65, rpoB)
-  - `2023500360 LC7_Mbak14.ab1` · 16S · *M. avium* complex (MAC) 99.22 %
+  - `2023500360 LC7_Mbak14.ab1` · 16S · *M. avium* complex (MAC) 99.89 %
   - `2023500360 hsp65_Tb-11.ab1` · hsp65 · *M. colombiense* 98.69 %
   - `2023500360 rpoB_rpoB-2573f.ab1` · rpoB · *M. colombiense* 98.73 %
 - [ ] **2023500377** — reason: contamination · lab *M. fortuitum* complex, app *M. farcinogenes* (16S, rpoB)
   - `2023500377 rpoB_rpoB-2573f.ab1` · rpoB · poor read: no part reaches Phred 20
-  - `2023500377LC-8_Mbak14.ab1` · 16S · *Mycobacterium* sp. 99.32 % (GTDB: *M. houstonense* 99.32 %)
+  - `2023500377LC-8_Mbak14.ab1` · 16S · *Mycobacterium* sp. 99.77 % (GTDB: *M. houstonense* 99.77 %)
   - `2023500377rpoB_rpoB-2573f.ab1` · rpoB · *M. farcinogenes* 98.61 % (GTDB: *M. fortuitum* 96.94 %)
 - [ ] **2023500408** — reason: contamination · lab *M. fortuitum* complex, app *M. syngnathidarum* (16S)
-  - `2023500408 LC6_Mbak14.ab1` · 16S · *M. syngnathidarum* 98.87 %
+  - `2023500408 LC6_Mbak14.ab1` · 16S · *M. syngnathidarum* 99.77 %
+- [ ] **2023500458** — reason: contamination · lab *M. tuberculosis*, app *M. avium* complex (MAC) (16S)
+  - `2023500458 LC1_Mbak14.ab1` · 16S · *M. avium* complex (MAC) 96.16 %, second peak at 143 positions
+  - `2023500458 pncA for_pncA-forward.ab1` · pncA · no species (MTBC resistance read), best hit *M. tuberculosis* 99.34 %
 - [ ] **2024336004** — reason: contamination · lab *M. fortuitum*, app *M. intracellulare* subsp. *chimaera* (16S)
-  - `2024336004 LC A1_Mbak14.ab1` · 16S · *M. intracellulare* subsp. *chimaera* 99.10 %
+  - `2024336004 LC A1_Mbak14.ab1` · 16S · *M. intracellulare* subsp. *chimaera* 99.55 % (GTDB 99.43 %)
+- [ ] **2024339484** — reason: contamination · lab *M. tuberculosis*, app *M. gordonae* complex (16S, direct detection)
+  - `2024339484 MTB_Mbak14.ab1` · 16S (direct detection) · *M. gordonae* complex 98.97 %, second peak at 38 positions
+  - `2024339484 pncA_pncA-forward.ab1` · pncA · no species (MTBC resistance read), best hit *M. tuberculosis* 99.84 %
+  - `2024339484 pncA_pncA-reverse.ab1` · pncA · no species (MTBC resistance read), best hit *M. tuberculosis* 99.82 %
 - [ ] **2025500165** — reason: contamination · lab *M. gordonae*, app *M. avium* (rrl)
-  - `2025500165 rrl_MCLR21R.ab1` · rrl · *M. avium* 99.61 %
+  - `2025500165 rrl_MCLR21R.ab1` · rrl · *M. avium* 99.61 % (GTDB 99.74 %)
 - [ ] **2026333589** — reason: contamination · lab *M. tuberculosis* subsp. *bovis* (BCG), app *M. chelonae/abscessus* complex (16S)
-  - `2026333589 LC2_Mbak14.ab1` · 16S · *M. chelonae/abscessus* complex 99.55 %
+  - `2026333589 LC2_Mbak14.ab1` · 16S · *M. chelonae/abscessus* complex 99.89 %
+- [ ] **2026337907** — reason: short reference — *M. spongiae* `NR_178462.1` covers 400 of the read's 474 aligned bases and outscores the full-length *M. chimaera* records (§7.3) · lab *M. intracellulare* subsp. *chimaera*, app *M. spongiae* (16S, direct detection)
+  - `2026337907 MTB_Mbak14.ab1` · 16S (direct detection) · *M. spongiae* 99.50 % over 400 bases; *M. intracellulare* subsp. *chimaera* 99.37 % over 474
 - [ ] **2026339199** — reason: contamination · lab *M. abscessus* subsp. *abscessus*, app MAC (culture) / *M. chelonae/abscessus* complex (direct) (16S)
-  - `2026339199 LC6_Mbak14.ab1` · 16S · *M. avium* complex (MAC) 99.23 %
-  - `2026339199 MTB_Mbak14.ab1` · 16S (direct detection) · *M. chelonae/abscessus* complex 98.51 %
+  - `2026339199 LC6_Mbak14.ab1` · 16S · *M. avium* complex (MAC) 99.67 %
+  - `2026339199 MTB_Mbak14.ab1` · 16S (direct detection) · *M. chelonae/abscessus* complex 99.56 %
 - [ ] **2026500314** — reason: contamination · lab *M. abscessus* subsp. *massiliense*, app *M. chelonae* (16S, rpoB)
-  - `2026500314 LC10_Mbak14.ab1` · 16S · *M. chelonae/abscessus* complex 99.32 %
+  - `2026500314 LC10_Mbak14.ab1` · 16S · *M. chelonae/abscessus* complex 99.77 %
   - `2026500314 erm41-2_erm41-f2.ab1` · erm(41) · poor read: no part reaches Phred 20
   - `2026500314 erm41-2_erm41-r2.ab1` · erm(41) · poor read: no part reaches Phred 20
   - `2026500314 rpoB-S._2573f.ab1` · rpoB · *M. chelonae* 98.87 %
 - [ ] **2026500567** — reason: plate transposition · lab *M. colombiense*, app *M. fortuitum* (16S)
-  - `2026500567 LC7_Mbak14.ab1` · 16S · *M. fortuitum* 99.10 %
+  - `2026500567 LC7_Mbak14.ab1` · 16S · *M. fortuitum* 99.89 %
 - [ ] **2026500572** — reason: plate transposition · lab *M. intracellulare* subsp. *intracellulare*, app *M. fortuitum* (16S)
-  - `2026500572 LC12_Mbak14.ab1` · 16S · *M. fortuitum* 98.98 %
+  - `2026500572 LC12_Mbak14.ab1` · 16S · *M. fortuitum* 99.89 %
 - [ ] **2026500575** — reason: plate transposition · lab *M. fortuitum*, app *M. avium* (16S)
-  - `2026500575 LC15_Mbak14.ab1` · 16S · *M. avium* 99.00 %
+  - `2026500575 LC15_Mbak14.ab1` · 16S · *M. avium* 99.55 %
 - [ ] **2026500579** — reason: plate transposition · lab *M. intracellulare* subsp. *intracellulare*, app *M. avium* (16S)
-  - `2026500579 LC18_Mbak14.ab1` · 16S · *M. avium* 99.00 %
+  - `2026500579 LC18_Mbak14.ab1` · 16S · *M. avium* 99.66 %
 - [ ] **2026500587** — reason: plate transposition · lab *M. abscessus* subsp. *abscessus*, app *M. kansasii* (hsp65)
   - `2026500587 hsp65_Tb-11.ab1` · hsp65 · *M. kansasii* 99.48 % (GTDB 99.22 %)

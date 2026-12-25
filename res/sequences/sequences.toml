@@ -663,11 +663,10 @@ fasta     = "myco_rpob.fasta"
 accession = "AY262736.1"
 fasta     = "myco_rpob.fasta"
 
-# M. jacuzzii (2 samples, 2023336023 and 2023500181): no genome at NCBI; the 16S, hsp65 and
-# rpoB records of the species description
-[[append]]
-accession = "DQ137412.1"
-fasta     = "myco_rrs.fasta"
+# M. jacuzzii (2 samples, 2023336023 and 2023500181): no genome at NCBI; the hsp65 and rpoB
+# records of the species description. Its 16S record (DQ137412.1) is deliberately left out: it
+# is one base from M. wolinskyi in the Mbak14 stretch and turned the confirmed M. wolinskyi
+# sample 2026500043 as well as the two M. jacuzzii samples (docs/LAB_COMPARISON.md §7.2).
 [[append]]
 accession = "DQ137415.1"
 fasta     = "myco_hsp65.fasta"

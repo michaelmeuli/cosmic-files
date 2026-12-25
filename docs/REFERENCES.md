@@ -52,9 +52,11 @@ the calls need, `truncate_per_source`) and turned into its own species call.
   amplicons are their only references, which the sample summary does not identify from.
 - **Species the laboratory names** but the NCBI queries missed have their own `sequences.toml`
   block ("Species the laboratory names that the NCBI pools lacked"): the rpoB or hsp65 of 13
-  species from their type-strain genomes, *M. wolinskyi* and *M. goodii* rpoB, and the 16S, hsp65
-  and rpoB records of *M. jacuzzii*. Added one by one from the lab-comparison set, since the
-  sample summary identifies from NCBI alone.
+  species from their type-strain genomes, *M. wolinskyi* and *M. goodii* rpoB, and the hsp65 and
+  rpoB records of *M. jacuzzii*. Added one by one from the lab-comparison set, since the
+  sample summary identifies from NCBI alone. The *M. jacuzzii* 16S record (DQ137412.1) is left
+  out on purpose: it flips a confirmed *M. wolinskyi* sample as well as the two *M. jacuzzii*
+  ones ([LAB_COMPARISON.md §7.2](LAB_COMPARISON.md#72-a-species-in-neither-source-and-which-record-to-add)).
 - **The two calls can differ**, because the reference sets and species boundaries differ. Both
   are shown; the module does not choose between them. Records store them as `species` /
   `identity` (NCBI) and `species_gtdb` / `identity_gtdb`.

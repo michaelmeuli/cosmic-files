@@ -328,7 +328,15 @@ have been a full `mismatch`, not a less specific answer, because *'M. jacuzzii'*
 and shares no taxon with *M. wolinskyi*. GTDB cannot help, since it has nothing to cut an amplicon
 from; a deposited genome could go into `tb-refs/data/extra_genomes.tsv`, and a refining gene
 (rpoB or hsp65, both of which the outbreak isolate has records for: `DQ137416`, `DQ137415`) is the
-better place to separate the two if the laboratory sequences one.
+better place to separate the two if the laboratory sequences one. Those two records are in the NCBI
+pool (`sequences.toml`, block "Species the laboratory names that the NCBI pools lacked"); the 16S
+record is not.
+
+The identities in the table are from before analysis version 82. The stricter 16S end trimming of version 82
+(`TrimRule::STRICT_16S`) raises them: without the record the reads now reach 99.65–99.89 % against
+the *M. wolinskyi* type strain's `AY457083.1`. The record was in the pool for the version 82 run of
+2026-12-24 and flipped the same three samples (2023336023 and 2023500181 to `match`, 2026500043 to
+`mismatch`), so it stays out.
 
 Whole-genome sequencing would not confirm the name either. The laboratory does not sequence NTM
 genomes routinely, but if it did, the institute's NGS pipeline
