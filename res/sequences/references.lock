@@ -13,7 +13,7 @@ dde167d21b23ea0a1a25a82e21542d9d589395f5ca9ce1b0e7cdc59f53d4c9c4       1  res/se
 cfed51fa3e581c40283c79631a54b720a8e91e5286d6b9f2b29470a6e041383b     498  res/sequences/myco_hsp65.fasta
 cc5cd8e0a24bec22cd707a2438e5726e370767ce6d2f79e186dede4c062f472a     430  res/sequences/myco_rpob.fasta
 31b5c1c5af48b672b97710dad67f2a0d5fc5f931ec803b9c3822c4f73c4a64fe      44  res/sequences/myco_rrl.fasta
-c2dec55c6fdc2ff366a3fff8906b407120d87f8efdc18c0c7065ded4efdef5ca    2207  res/sequences/myco_rrs.fasta
+160f6cdcf9798ead1a4743d349ee236a39a61a3c19ce09c6e2a600910dca63cb    2206  res/sequences/myco_rrs.fasta
 cf82615b136229515d1bd813967f97c67d83685e079eef382d9ea2534c01f56f      29  res/sequences/ntm-db/db/Mycobacterium_abscessus/variants.csv
 010dfa4a94fc3a2c23a00be9a61b26627db5845d85c21a161df4b35079addd55      25  res/sequences/ntm-db/db/Mycobacterium_avium/variants.csv
 e9e727197f1e4239f8defa8fced736cbd1c18b53c803494e0e5611865846765a       2  res/sequences/ntm-db/db/Mycobacterium_fortuitum/variants.csv
