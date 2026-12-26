@@ -79,8 +79,10 @@ pub mod batch;
 pub mod bed;
 pub mod blast;
 pub(crate) mod catalogue_cds;
+pub mod ddn;
 pub(crate) mod disk_cache;
 pub mod erm41;
+pub mod etha;
 #[cfg(test)]
 mod golden_calls;
 pub mod hsp65;
@@ -352,6 +354,18 @@ const REF_AMPLICON_RV0678: &str = concat!(
 /// Amplicon-level atpE references (atpE Forward/Reverse primers), merged into the [`atpe`]
 /// pool for the contamination check.
 const REF_AMPLICON_ATPE: &str = include_str!("../../res/sequences/references/atpE_F_R.fasta");
+/// Amplicon-level ethA references, merged into the [`etha`] pool for the contamination check:
+/// the two products the lab sequences, which tile the gene (ethAf1_mod/ethAr1_mod and
+/// ethAf2_mod/ethAr2_mod).
+const REF_AMPLICON_ETHA: &str = concat!(
+    include_str!("../../res/sequences/references/ethA_f1_r1.fasta"),
+    "\n",
+    include_str!("../../res/sequences/references/ethA_f2_r2.fasta"),
+);
+/// Amplicon-level ddn references (Rv3547_F/_R primers), merged into the [`ddn`] pool for the
+/// contamination check.
+const REF_AMPLICON_DDN: &str =
+    include_str!("../../res/sequences/references/ddn_Rv3547_F_R.fasta");
 /// Amplicon-level erm(41) references (erm41f2/erm41r2 primers). In no reference pool: only the
 /// *M. abscessus* ATCC 19977 entry is used, as the coordinate reference of the erm(41)
 /// alignment PDFs ([`erm41::ERM41_AMPLICON_ABSCESSUS`]), since the primers bind outside the gene.
@@ -605,6 +619,16 @@ const REF_RV0678_H37RV: &str = include_str!("../../res/sequences/rv0678/rv0678_h
 /// WHO catalogue numbers atpE relative to this sequence (see [`atpe::UPSTREAM_FLANK`]).
 const REF_ATPE_H37RV: &str = include_str!("../../res/sequences/atpe/atpe_h37rv.fasta");
 
+/// *M. tuberculosis* H37Rv ethA (promoter flank + CDS + downstream flank), fetched from NCBI at
+/// build time. The WHO catalogue numbers ethA relative to this sequence (see
+/// [`etha::UPSTREAM_FLANK`]).
+const REF_ETHA_H37RV: &str = include_str!("../../res/sequences/etha/etha_h37rv.fasta");
+
+/// *M. tuberculosis* H37Rv ddn / Rv3547 (promoter flank + CDS + downstream flank), fetched from
+/// NCBI at build time. The WHO catalogue numbers the gene relative to this sequence (see
+/// [`ddn::UPSTREAM_FLANK`]).
+const REF_DDN_H37RV: &str = include_str!("../../res/sequences/ddn/ddn_h37rv.fasta");
+
 /// *M. tuberculosis* H37Rv rrs (1537 bp), fetched from NCBI at build time. The WHO catalogue's
 /// rrs nucleotide numbering is relative to this sequence.
 const REF_RRS_H37RV: &str = include_str!("../../res/sequences/rrs/rrs_h37rv.fasta");
@@ -669,6 +693,12 @@ pub struct SusceptibilityCalls {
     /// atpE bedaquiline calls ([`atpe`]).
     #[serde(default)]
     pub atpe: CdsSusceptibilityCalls,
+    /// ethA ethionamide calls ([`etha`]).
+    #[serde(default)]
+    pub etha: CdsSusceptibilityCalls,
+    /// ddn (Rv3547) delamanid/pretomanid calls ([`ddn`]).
+    #[serde(default)]
+    pub ddn: CdsSusceptibilityCalls,
     #[serde(default)]
     pub rpob: RpobSusceptibilityCalls,
 }
@@ -694,6 +724,8 @@ impl SusceptibilityCalls {
             self.katg.warning_in(lang),
             self.rv0678.warning_in(lang),
             self.atpe.warning_in(lang),
+            self.etha.warning_in(lang),
+            self.ddn.warning_in(lang),
             self.rpob.warning_in(lang),
         ]
         .into_iter()
@@ -808,6 +840,8 @@ impl SusceptibilityCalls {
             (&self.katg, self.katg.species_validated),
             (&self.rv0678, self.rv0678.species_validated),
             (&self.atpe, self.atpe.species_validated),
+            (&self.etha, self.etha.species_validated),
+            (&self.ddn, self.ddn.species_validated),
         ] {
             let mut tags = calls.report_tags_in(lang);
             if !calls.snp_calls.is_empty() && !validated {
@@ -2339,6 +2373,12 @@ pub struct SeqIdHit {
     /// atpE bedaquiline calls (see [`atpe`]), on the top hit of an atpE read only.
     #[serde(default)]
     pub atpe_snp_calls: Vec<CdsSnpCall>,
+    /// ethA ethionamide calls (see [`etha`]), on the top hit of an ethA read only.
+    #[serde(default)]
+    pub etha_snp_calls: Vec<CdsSnpCall>,
+    /// ddn delamanid/pretomanid calls (see [`ddn`]), on the top hit of a ddn read only.
+    #[serde(default)]
+    pub ddn_snp_calls: Vec<CdsSnpCall>,
     /// katG isoniazid calls (see [`katg`]), on the top hit of a katG read only.
     #[serde(default)]
     pub katg_snp_calls: Vec<CdsSnpCall>,

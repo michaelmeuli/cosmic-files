@@ -128,3 +128,17 @@ Erm41Position28  // C28 | T28 | G28 | A28 | Undetermined
 `TESTING.md` contains a manual QA regression checklist. Unit tests exist in `tab.rs` and `mime_app.rs`. The `tb-sequencing` crate has inline tests for alignment and resistance calls (`cargo test -p tb-sequencing`, no GUI build).
 
 CI (`ci.yml`) runs the app's tests with `--no-default-features`, default features, and `--all-features` on Ubuntu, plus `cargo test -p tb-sequencing` (a plain `cargo test` at the root tests only the app package).
+
+## Agent skills
+
+### Issue tracker
+
+Issues and specs are local markdown files under `.scratch/<feature-slug>/`. See `docs/agents/issue-tracker.md`.
+
+### Triage labels
+
+The five default roles, recorded on each issue's `Status:` line. See `docs/agents/triage-labels.md`.
+
+### Domain docs
+
+Single-context: `GLOSSARY.md` and `docs/adr/` at the repo root. See `docs/agents/domain.md`.

@@ -29,9 +29,11 @@ use super::{
     atpe::{atpe_susceptibility_calls, identify_sequence_atpe},
     best_snp_hit, canonical_binomial,
     catalogue_cds::CdsSusceptibilityCalls,
+    ddn::{ddn_susceptibility_calls, identify_sequence_ddn},
     disk_cache::DiskCache,
     display_description,
     erm41::{Erm41SusceptibilityCalls, identify_sequence_erm41, is_susceptible_erm41},
+    etha::{etha_susceptibility_calls, identify_sequence_etha},
     hits_from,
     hsp65::identify_sequence_hsp65,
     inha::{identify_sequence_inha, inha_susceptibility_calls},
@@ -562,10 +564,14 @@ impl std::fmt::Display for PoorRead {
 /// 85: a 5'-part 16S read whose best hit is below [`MIN_SPECIES_IDENTITY_16S`] (99 %) names the
 ///     genus only ([`genus_call`]), and hits within half a mismatch of the best are tied
 ///     ([`TIE_MISMATCHES`]), not only those of exactly the best identity.
+/// 86: ethA and ddn / Rv3547 reads are analysed ([`crate::etha`], [`crate::ddn`]), and every
+///     WHO-catalogue coding gene calls the catalogue's loss-of-function classes
+///     ([`crate::catalogue_cds::LofKind`]): an unlisted frameshift, premature stop or lost start
+///     codon now carries the grade the catalogue gives that class.
 ///
 /// Changes to the embedded reference data (FASTAs, ntm-db `variants.csv`, the WHO catalogue)
 /// don't need a bump: [`REF_FINGERPRINT`] covers them. Bump for changes to the calls' code.
-pub(crate) const ANALYSIS_VERSION: u32 = 85;
+pub(crate) const ANALYSIS_VERSION: u32 = 86;
 
 /// Hash of the reference data the analysis embeds, computed by `build.rs`
 /// (`reference_fingerprint`). Part of the disk-cache key next to [`ANALYSIS_VERSION`], so a
@@ -864,6 +870,8 @@ fn needs_covering_hits(gene: Option<Ab1Gene>) -> bool {
                 | Ab1Gene::KatG
                 | Ab1Gene::Rv0678
                 | Ab1Gene::AtpE
+                | Ab1Gene::EthA
+                | Ab1Gene::Ddn
         )
     )
 }
@@ -1203,6 +1211,8 @@ pub fn susceptibility_from_hits(hits: &[SeqIdHit]) -> (Option<bool>, Susceptibil
         katg: katg_susceptibility_calls(hit, top_is_mtbc),
         rv0678: rv0678_susceptibility_calls(hit, top_is_mtbc),
         atpe: atpe_susceptibility_calls(hit, top_is_mtbc),
+        etha: etha_susceptibility_calls(hit, top_is_mtbc),
+        ddn: ddn_susceptibility_calls(hit, top_is_mtbc),
         rpob: rpob_susceptibility_calls(hit),
     };
     let verdict = calls
@@ -1218,6 +1228,8 @@ pub fn susceptibility_from_hits(hits: &[SeqIdHit]) -> (Option<bool>, Susceptibil
         .or(calls.katg.is_susceptible)
         .or(calls.rv0678.is_susceptible)
         .or(calls.atpe.is_susceptible)
+        .or(calls.etha.is_susceptible)
+        .or(calls.ddn.is_susceptible)
         .or(calls.rpob.is_susceptible);
     (verdict, calls)
 }
@@ -1819,6 +1831,8 @@ pub(crate) fn hits_for_read(gene: Ab1Gene, read: &[u8]) -> Vec<SeqIdHit> {
         Ab1Gene::KatG => identify_sequence_katg(read),
         Ab1Gene::Rv0678 => identify_sequence_rv0678(read),
         Ab1Gene::AtpE => identify_sequence_atpe(read),
+        Ab1Gene::EthA => identify_sequence_etha(read),
+        Ab1Gene::Ddn => identify_sequence_ddn(read),
     };
     // pncA calls (~190 catalogue sites per hit) are only ever read from the top hit — here and
     // in the preview's `ab1_susceptibility` — so drop them from the rest.
@@ -1828,6 +1842,8 @@ pub(crate) fn hits_for_read(gene: Ab1Gene, read: &[u8]) -> Vec<SeqIdHit> {
         hit.katg_snp_calls = Vec::new();
         hit.rv0678_snp_calls = Vec::new();
         hit.atpe_snp_calls = Vec::new();
+        hit.etha_snp_calls = Vec::new();
+        hit.ddn_snp_calls = Vec::new();
     }
     hits
 }
@@ -2188,7 +2204,7 @@ pub fn within_report_age(created: Option<SystemTime>, max_age_days: u32, now: Sy
 }
 
 /// The columns of [`write_ab1_csv`], one per cell of [`ab1_csv_row`].
-pub(crate) const AB1_CSV_HEADER: [&str; 49] = [
+pub(crate) const AB1_CSV_HEADER: [&str; 55] = [
     "file_name",
     "sample_id",
     "gene",
@@ -2238,10 +2254,16 @@ pub(crate) const AB1_CSV_HEADER: [&str; 49] = [
     "atpe_snp_calls",
     "atpe_susceptible",
     "atpe_species_validated",
+    "etha_snp_calls",
+    "etha_susceptible",
+    "etha_species_validated",
+    "ddn_snp_calls",
+    "ddn_susceptible",
+    "ddn_species_validated",
 ];
 
 /// One record's row of [`write_ab1_csv`], under [`AB1_CSV_HEADER`].
-pub(crate) fn ab1_csv_row(rec: &SampleSusceptibilityRecord) -> [String; 49] {
+pub(crate) fn ab1_csv_row(rec: &SampleSusceptibilityRecord) -> [String; 55] {
     let file_created = rec
         .file_created
         .map(system_time_to_iso8601)
@@ -2337,11 +2359,15 @@ pub(crate) fn ab1_csv_row(rec: &SampleSusceptibilityRecord) -> [String; 49] {
         (katg_snps, katg_sus, katg_validated),
         (rv0678_snps, rv0678_sus, rv0678_validated),
         (atpe_snps, atpe_sus, atpe_validated),
+        (etha_snps, etha_sus, etha_validated),
+        (ddn_snps, ddn_sus, ddn_validated),
     ] = [
         &rec.susceptibility_calls.inha,
         &rec.susceptibility_calls.katg,
         &rec.susceptibility_calls.rv0678,
         &rec.susceptibility_calls.atpe,
+        &rec.susceptibility_calls.etha,
+        &rec.susceptibility_calls.ddn,
     ]
     .map(cds_csv_cells);
 
@@ -2413,6 +2439,12 @@ pub(crate) fn ab1_csv_row(rec: &SampleSusceptibilityRecord) -> [String; 49] {
         atpe_snps.as_str(),
         atpe_sus.as_str(),
         atpe_validated,
+        etha_snps.as_str(),
+        etha_sus.as_str(),
+        etha_validated,
+        ddn_snps.as_str(),
+        ddn_sus.as_str(),
+        ddn_validated,
     ]
     .map(str::to_owned)
 }
@@ -2966,6 +2998,8 @@ mod tests {
             katg_snp_calls: Vec::new(),
             rv0678_snp_calls: Vec::new(),
             atpe_snp_calls: Vec::new(),
+            etha_snp_calls: Vec::new(),
+            ddn_snp_calls: Vec::new(),
             rpob_snp_calls: Vec::new(),
             aligned_query: Vec::new(),
             // Long enough to count for species calls (`MIN_SPECIES_SPAN`).
@@ -4212,6 +4246,8 @@ mod tests {
                 katg_snp_calls: Vec::new(),
                 rv0678_snp_calls: Vec::new(),
                 atpe_snp_calls: Vec::new(),
+                etha_snp_calls: Vec::new(),
+                ddn_snp_calls: Vec::new(),
                 rpob_snp_calls: Vec::new(),
                 aligned_query: b"ACGT".to_vec(),
                 aligned_ref: b"ACGT".to_vec(),

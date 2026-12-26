@@ -36,6 +36,8 @@ pub enum CdsGene {
     KatG,
     Rv0678,
     AtpE,
+    EthA,
+    Ddn,
 }
 
 impl CdsGene {
@@ -47,6 +49,8 @@ impl CdsGene {
             Self::KatG => &super::katg::SPEC,
             Self::Rv0678 => &super::rv0678::SPEC,
             Self::AtpE => &super::atpe::SPEC,
+            Self::EthA => &super::etha::SPEC,
+            Self::Ddn => &super::ddn::SPEC,
         }
     }
 
@@ -92,6 +96,50 @@ pub(super) struct Catalogue {
     pub aa: AaSnpMap,
     /// Rows naming one specific indel.
     pub indels: IndelMap,
+    /// The rows grading loss of function as a class, instead of naming a position.
+    pub lof: LofMap,
+}
+
+/// Maps a loss-of-function class to `(drugs, WHO confidence label)`.
+pub(super) type LofMap = BTreeMap<LofKind, (Vec<String>, String)>;
+
+/// A loss-of-function class the WHO catalogue grades for a whole gene instead of naming one
+/// position, and that a read can show. For the genes whose resistance mechanism *is* loss of
+/// function the catalogue grades the class far above most of the individual variants it lists:
+/// "Assoc w R" for pncA, katG, Rv0678 and ethA, "Assoc w R - Interim" for ddn.
+///
+/// The catalogue's two further classes, `feature_ablation` and `transcript_ablation` (the gene
+/// or its transcript gone), are left out: a read of an amplicon cannot show them, since a
+/// deleted template amplifies no product at all.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub enum LofKind {
+    /// An indel inside the coding sequence that shifts the reading frame.
+    Frameshift,
+    /// A codon the read turns into a stop codon, ending the protein early.
+    StopGained,
+    /// A changed start codon, leaving the protein untranslated.
+    StartLost,
+}
+
+impl LofKind {
+    /// The class a catalogue row names, if it is one of these.
+    fn from_catalogue(mutation: &str) -> Option<Self> {
+        match mutation {
+            "frameshift_variant" => Some(Self::Frameshift),
+            "stop_gained" => Some(Self::StopGained),
+            "start_lost" => Some(Self::StartLost),
+            _ => None,
+        }
+    }
+
+    /// How a call tag names this class, in `lang`.
+    fn label_in(self, lang: Lang) -> String {
+        match self {
+            Self::Frameshift => fl_in!(lang, "call-lof-frameshift"),
+            Self::StopGained => fl_in!(lang, "call-lof-stop-gained"),
+            Self::StartLost => fl_in!(lang, "call-lof-start-lost"),
+        }
+    }
 }
 
 /// Grades below this [`confidence_rank`] ("Assoc w R", "Assoc w R - Interim") make a read
@@ -208,8 +256,9 @@ pub(super) fn promoter_indel_name(
 /// (`c.POS[wt]>[alt]`, promoter or coding), single-codon amino acid substitutions and nonsense
 /// calls (`p.WtNNNAlt` / `p.WtNNN*`), and the rows naming one specific indel.
 ///
-/// Generic indel rows (`frameshift_variant`, gene ablations) are not sites with a position and
-/// are left out, as are stop-codon extensions (`ext`). Rows whose wild type doesn't match
+/// The rows grading loss of function as a class are kept apart from the sites, in
+/// [`Catalogue::lof`] ([`LofKind`]); the gene ablations among them, and stop-codon extensions
+/// (`ext`), are left out altogether. Rows whose wild type doesn't match
 /// `reference`, or whose position lies outside it, are skipped with a warning, as are
 /// unreadable rows and rows without a confidence label (which carry no resistance evidence).
 pub(super) fn parse_catalogue(csv: &str, gene: &str, reference: &[u8], flank: usize) -> Catalogue {
@@ -227,6 +276,7 @@ pub(super) fn parse_catalogue(csv: &str, gene: &str, reference: &[u8], flank: us
     let mut nt: NtSnpMap = BTreeMap::new();
     let mut aa: AaSnpMap = BTreeMap::new();
     let mut indels: IndelMap = BTreeMap::new();
+    let mut lof: LofMap = BTreeMap::new();
 
     for row in csv::Reader::from_reader(csv.as_bytes()).deserialize::<MutationRow>() {
         let row = match row {
@@ -315,9 +365,19 @@ pub(super) fn parse_catalogue(csv: &str, gene: &str, reference: &[u8], flank: us
                     .entry(m.to_string())
                     .or_insert_with(|| (Vec::new(), confidence.clone())),
             );
+        } else if let Some(kind) = LofKind::from_catalogue(m) {
+            record(
+                lof.entry(kind)
+                    .or_insert_with(|| (Vec::new(), confidence.clone())),
+            );
         }
     }
-    Catalogue { nt, aa, indels }
+    Catalogue {
+        nt,
+        aa,
+        indels,
+        lof,
+    }
 }
 
 /// Re-keys a nucleotide site's alts by 1-character base string.
@@ -618,6 +678,76 @@ impl CdsSnpCall {
             .min_by_key(|(_, conf)| confidence_rank(conf))
     }
 
+    /// The loss-of-function class this call shows, if it is one: a frameshift inside the coding
+    /// sequence, a codon the read turns into a stop, or a changed start codon. A mixed call
+    /// counts when one of the amino acids it can encode is the loss of function, as a mixed
+    /// basecall counts at a catalogued site.
+    pub(super) fn lof(&self) -> Option<LofKind> {
+        match &self.kind {
+            CdsCallKind::Indel {
+                deletion, bases, ..
+            } => (!bases.len().is_multiple_of(3) && self.is_coding_indel(*deletion, bases))
+                .then_some(LofKind::Frameshift),
+            CdsCallKind::Codon {
+                codon,
+                wt_aa,
+                query_aa: Some(aa),
+            } => {
+                let alleles = || aa.split('/');
+                if wt_aa != "*" && alleles().any(|a| a == "*") {
+                    Some(LofKind::StopGained)
+                } else if *codon == 1
+                    && aa != UNRESOLVED_AA
+                    && alleles().all(|a| a != wt_aa.as_str())
+                {
+                    Some(LofKind::StartLost)
+                } else {
+                    None
+                }
+            }
+            _ => None,
+        }
+    }
+
+    /// The catalogue's grade for [`Self::lof`], if the gene has one for that class. A listed
+    /// indel is judged by its own row instead, however the class is graded.
+    fn lof_grade(&self) -> Option<(LofKind, &'static (Vec<String>, String))> {
+        if let CdsCallKind::Indel {
+            catalogue: Some(_), ..
+        } = &self.kind
+        {
+            return None;
+        }
+        let kind = self.lof()?;
+        let entry = (self.gene.spec().catalogue)().lof.get(&kind)?;
+        Some((kind, entry))
+    }
+
+    /// Whether an indel of `bases` here touches the coding sequence. The first coding base
+    /// (`c.1`) follows the upstream flank: a deletion is coding when any deleted base is, an
+    /// insertion when it lies after `c.1`.
+    fn is_coding_indel(&self, deletion: bool, bases: &str) -> bool {
+        let flank = self.gene.flank();
+        if deletion {
+            self.ref_pos + bases.len() > flank
+        } else {
+            self.ref_pos > flank
+        }
+    }
+
+    /// The grade that decides this call: the catalogue entry of the allele the read shows, or
+    /// the gene's loss-of-function class where that is graded stronger — or is, as for an
+    /// unlisted frameshift, the only grade there is.
+    fn grade(&self, alleles: &[String]) -> Option<Grade<'_>> {
+        let listed = self.strongest(alleles).map(Grade::Allele);
+        let lof = self.lof_grade().map(|(kind, e)| Grade::Lof(kind, e));
+        match (listed, lof) {
+            (Some(listed), Some(lof)) if lof.rank() < listed.rank() => Some(lof),
+            (Some(listed), _) => Some(listed),
+            (None, lof) => lof,
+        }
+    }
+
     /// The drugs the catalogue names for the allele the read shows here, if that allele is
     /// graded as conferring resistance.
     pub(super) fn resistance_drugs(&self) -> Vec<String> {
@@ -632,8 +762,8 @@ impl CdsSnpCall {
             } => vec![name.clone()],
             _ => self.non_wt_alleles().unwrap_or_default(),
         };
-        self.strongest(&alleles)
-            .map(|(drugs, _)| drugs.clone())
+        self.grade(&alleles)
+            .map(|grade| grade.entry().0.clone())
             .unwrap_or_default()
     }
 
@@ -675,14 +805,11 @@ impl CdsSnpCall {
                 let catalogue = fl_in!(lang, "call-catalogue", name = name.as_str());
                 return format!("({}, {}, {catalogue})", drugs.join(", "), confidence);
             }
-            // The first coding base (`c.1`) follows the upstream flank. A deletion is
-            // coding when any deleted base is; an insertion when it lies after `c.1`.
-            let flank = self.gene.flank();
-            let coding = if *deletion {
-                self.ref_pos + bases.len() > flank
-            } else {
-                self.ref_pos > flank
-            };
+            // A frameshift the catalogue doesn't list by name is still graded as a class.
+            if let Some(grade) = self.grade(&[]) {
+                return format!("({})", grade.annotation_in(lang));
+            }
+            let coding = self.is_coding_indel(*deletion, bases);
             return if !coding {
                 fl_in!(lang, "call-promoter-indel")
             } else if bases.len() % 3 == 0 {
@@ -713,9 +840,7 @@ impl CdsSnpCall {
         if alleles.is_empty() {
             return String::new();
         }
-        let catalogued = self
-            .strongest(&alleles)
-            .map(|(drugs, confidence)| format!("{}, {}", drugs.join(", "), confidence));
+        let catalogued = self.grade(&alleles).map(|grade| grade.annotation_in(lang));
         if self.is_mixed() {
             let mixed = match &self.kind {
                 CdsCallKind::Nucleotide {
@@ -748,13 +873,15 @@ impl CdsSnpCall {
     /// rank < 2 if any is, otherwise uncatalogued if any is, otherwise catalogued at the
     /// strongest rank.
     pub(super) fn evidence(&self) -> Option<CdsEvidence> {
+        let lof_rank = self.lof_grade().map(|(_, (_, conf))| confidence_rank(conf));
         if let CdsCallKind::Indel { catalogue, .. } = &self.kind {
             let entry = catalogue
                 .as_ref()
                 .and_then(|name| self.resistance_alts.get(name));
-            return Some(match entry {
-                Some((_, conf)) => CdsEvidence::Catalogued(confidence_rank(conf)),
-                None => CdsEvidence::Uncatalogued,
+            return Some(match (entry, lof_rank) {
+                (Some((_, conf)), _) => CdsEvidence::Catalogued(confidence_rank(conf)),
+                (None, Some(rank)) => CdsEvidence::Catalogued(rank),
+                (None, None) => CdsEvidence::Uncatalogued,
             });
         }
         if self.is_unresolved() {
@@ -772,7 +899,7 @@ impl CdsSnpCall {
                     .map(|(_, conf)| confidence_rank(conf))
             })
             .collect();
-        let strongest = ranks.iter().flatten().copied().min();
+        let strongest = ranks.iter().flatten().copied().chain(lof_rank).min();
         Some(match strongest {
             Some(rank) if rank < RESISTANT_RANK_BELOW => CdsEvidence::Catalogued(rank),
             _ if ranks.contains(&None) => CdsEvidence::Uncatalogued,
@@ -784,6 +911,40 @@ impl CdsSnpCall {
     /// `true` when the read shows a catalogued resistance-conferring allele here.
     pub fn is_resistant(&self) -> bool {
         matches!(self.evidence(), Some(CdsEvidence::Catalogued(rank)) if rank < RESISTANT_RANK_BELOW)
+    }
+}
+
+/// The catalogue grade one call is judged by: the entry of the allele the read shows, or the
+/// gene's loss-of-function class ([`CdsSnpCall::grade`]).
+enum Grade<'a> {
+    Allele(&'a (Vec<String>, String)),
+    Lof(LofKind, &'a (Vec<String>, String)),
+}
+
+impl Grade<'_> {
+    /// The drugs and the WHO confidence label.
+    fn entry(&self) -> &(Vec<String>, String) {
+        match self {
+            Self::Allele(entry) | Self::Lof(_, entry) => entry,
+        }
+    }
+
+    /// The [`confidence_rank`] of the grade (lower = stronger resistance evidence).
+    fn rank(&self) -> u8 {
+        confidence_rank(&self.entry().1)
+    }
+
+    /// The drugs and confidence as a call tag writes them, the loss-of-function class named.
+    fn annotation_in(&self, lang: Lang) -> String {
+        let (drugs, confidence) = self.entry();
+        match self {
+            Self::Allele(_) => format!("{}, {confidence}", drugs.join(", ")),
+            Self::Lof(kind, _) => format!(
+                "{}, {confidence}, {}",
+                drugs.join(", "),
+                kind.label_in(lang)
+            ),
+        }
     }
 }
 
@@ -1170,6 +1331,8 @@ pub(super) fn identify_sequence(
                 katg_snp_calls: vec![],
                 rv0678_snp_calls: vec![],
                 atpe_snp_calls: vec![],
+                etha_snp_calls: Vec::new(),
+                ddn_snp_calls: Vec::new(),
                 rpob_snp_calls: vec![],
                 aligned_query: ga.gapped_query,
                 aligned_ref: ga.gapped_ref,
