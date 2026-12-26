@@ -361,9 +361,8 @@ fn call_pnca_aa_snps(map: &AaSnpMap, ga: &GappedAlignment) -> Vec<PncaSnpCall> {
     map.iter()
         .filter_map(|(&codon, (wt_aa, alts))| {
             let ref_pos = codon_to_ref_idx(codon)?;
-            let query_aa =
-                codon_at_ref_pos(&ga.gapped_query, &ga.gapped_ref, ga.ref_start, ref_pos)
-                    .map(|bases| translate_read_codon(&bases));
+            let bases = codon_at_ref_pos(&ga.gapped_query, &ga.gapped_ref, ga.ref_start, ref_pos);
+            let query_aa = bases.map(|b| translate_read_codon(&b));
             Some(PncaSnpCall {
                 gene: CdsGene::PncA,
                 ref_pos,
@@ -371,6 +370,7 @@ fn call_pnca_aa_snps(map: &AaSnpMap, ga: &GappedAlignment) -> Vec<PncaSnpCall> {
                     codon,
                     wt_aa: wt_aa.clone(),
                     query_aa,
+                    query_bases: bases.map(|b| String::from_utf8_lossy(&b).to_uppercase()),
                 },
                 resistance_alts: alts.clone(),
             })
@@ -427,6 +427,7 @@ fn call_pnca_unlisted(
                     codon,
                     wt_aa: wt_aa.to_string(),
                     query_aa: Some(query_aa),
+                    query_bases: Some(String::from_utf8_lossy(&bases).to_uppercase()),
                 },
                 resistance_alts: BTreeMap::new(),
             })
@@ -575,6 +576,10 @@ pub fn identify_sequence_pnca(query: &[u8]) -> Vec<SeqIdHit> {
                     pnca_snp_calls.extend(call_pnca_aa_snps(aa_map, &ga));
                     pnca_snp_calls.extend(call_pnca_indels(refseq, &ga));
                     pnca_snp_calls.extend(call_pnca_unlisted(&PNCA_H37RV, nt_map, aa_map, &ga));
+                    catalogue_cds::drop_alternative_start_nucleotides(
+                        &mut pnca_snp_calls,
+                        UPSTREAM_FLANK as usize,
+                    );
                     pnca_snp_calls.sort_by_key(|c| c.ref_pos);
                 }
 
@@ -695,6 +700,7 @@ mod tests {
                 codon: 102,
                 wt_aa: "Ala".to_string(),
                 query_aa: Some("Pro".to_string()),
+                query_bases: Some("CCG".to_string()),
             },
             resistance_alts: BTreeMap::new(),
         };
@@ -875,6 +881,64 @@ mod tests {
     #[test]
     fn wildtype_read_is_susceptible() {
         assert_eq!(call_edited(|_| {}), (Some(true), vec![]));
+    }
+
+    /// Replaces codon 1 (`c.1..c.3`) with `codon`.
+    fn start_codon(codon: &[u8; 3]) -> impl Fn(&mut Vec<u8>) + use<'_> {
+        move |r: &mut Vec<u8>| r[at(1)..at(1) + 3].copy_from_slice(codon)
+    }
+
+    #[test]
+    fn an_alternative_start_codon_stays_susceptible() {
+        // GTG starts about 35 % of the H37Rv proteins, so ATG -> GTG is no loss of function —
+        // and the read must keep its susceptible verdict, not fall to "no verdict" through the
+        // catalogued `c.1` and `c.3` sites.
+        let (verdict, calls) = call_edited(start_codon(b"GTG"));
+        assert_eq!(verdict, Some(true), "{calls:?}");
+        assert_eq!(calls.len(), 1, "{calls:?}");
+        assert_eq!(calls[0].0, "p.Met1Val");
+        assert!(
+            calls[0].1.contains("alternative start codon GTG"),
+            "{}",
+            calls[0].1
+        );
+    }
+
+    #[test]
+    fn a_lost_start_codon_is_resistant() {
+        // ATG -> AGG (Arg): no start codon, and no catalogue row names `c.2A>G`, so the
+        // loss-of-function class stands.
+        let (verdict, calls) = call_edited(start_codon(b"AGG"));
+        assert_eq!(verdict, Some(false), "{calls:?}");
+        assert!(
+            calls.iter().any(|(site, tag)| site == "p.Met1Arg"
+                && tag.contains("start codon lost")
+                && tag.contains("pyrazinamide")),
+            "{calls:?}"
+        );
+    }
+
+    #[test]
+    fn a_catalogued_not_associated_base_beats_the_start_lost_class() {
+        // `c.3G>A` makes ATA, which starts nothing — but WHO grades that exact row
+        // "Not assoc w R - Interim", and a row naming the base is more specific than a class
+        // covering the gene. So no resistant verdict.
+        let (verdict, calls) = call_edited(start_codon(b"ATA"));
+        assert!(
+            calls
+                .iter()
+                .all(|(_, tag)| !tag.contains("start codon lost")),
+            "{calls:?}"
+        );
+        // The graded base also spares the derived codon change the doubt of an uncatalogued
+        // missense, so the read keeps its susceptible verdict.
+        assert_eq!(verdict, Some(true), "{calls:?}");
+        assert!(
+            calls.iter().any(|(site, tag)| site == "c.3G>A"
+                && tag.contains("Not assoc w R")
+                && tag.contains("pyrazinamide")),
+            "{calls:?}"
+        );
     }
 
     #[test]

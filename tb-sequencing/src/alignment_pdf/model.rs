@@ -1359,6 +1359,7 @@ fn pnca_catalogue(hits: &[SeqIdHit]) -> Vec<CatalogueSite> {
                     codon,
                     wt_aa,
                     query_aa,
+                    ..
                 } => (format!("p.{wt_aa}{codon}"), query_aa.clone()),
                 PncaCallKind::Indel { .. } => return None,
             };

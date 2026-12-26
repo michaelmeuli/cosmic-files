@@ -166,6 +166,7 @@ call-indel-no-trace = catalogue {$name} not supported by the trace (check read)
 call-lof-frameshift = loss of function: frameshift
 call-lof-stop-gained = loss of function: premature stop
 call-lof-start-lost = loss of function: start codon lost
+call-alternative-start = alternative start codon {$codon}
 call-unresolved-codon = unresolved codon (check read)
 call-unresolved-base = unresolved base, check read
 call-stop-codon = stop codon (check read)

@@ -166,6 +166,7 @@ call-indel-no-trace = Katalog {$name} im Elektropherogramm nicht bestätigt (Rea
 call-lof-frameshift = Funktionsverlust: Leserasterverschiebung
 call-lof-stop-gained = Funktionsverlust: vorzeitiges Stopcodon
 call-lof-start-lost = Funktionsverlust: Startcodon verloren
+call-alternative-start = alternatives Startcodon {$codon}
 call-unresolved-codon = unklares Codon (Read prüfen)
 call-unresolved-base = unklare Base, Read prüfen
 call-stop-codon = Stopcodon (Read prüfen)

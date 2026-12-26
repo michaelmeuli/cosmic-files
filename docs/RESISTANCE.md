@@ -254,12 +254,45 @@ class carries more of the catalogue’s resistance evidence than the individual 
 - An indel the catalogue names is judged by its own row, whatever the class is graded. Elsewhere
   `CdsSnpCall::grade` takes whichever of the two grades is stronger, so a site listed only as
   "Uncertain significance" that is also a premature stop is still resistant.
+- A row graded "Not assoc w R" or "Not assoc w R - Interim" is the exception: it beats the class
+  (`NOT_ASSOCIATED_RANK_FROM`, `CdsSnpCall::bases_not_associated`). The catalogue there states
+  that this very change is not resistance, rather than being unsure of it, and a row naming the
+  base is more specific than a class covering the gene. It also spares the derived amino-acid
+  change the doubt of an uncatalogued missense, so an otherwise wild-type pncA read keeps its
+  susceptible verdict. All seven rows inside codon 1 of these genes are graded that way.
 - The catalogue’s two further classes, `feature_ablation` and `transcript_ablation` (the gene or
   its transcript gone), are **not** applied: a deleted template amplifies no product, so no read
   can show them. ethA’s deep-upstream rows (down to `c.-2501`) are such kilobase deletions, from
   the literature and ungraded.
 - An in-frame indel, an unlisted missense change and a premature stop in a gene whose class the
   catalogue does not grade are findings without a verdict, as before.
+
+##### A non-Met start codon is not a loss of function
+
+`ATG` begins about 61 % of the H37Rv coding sequences, `GTG` about 35 % and `TTG` about 4 %, and
+katG and Rv0678 themselves begin with `GTG`. A read showing one of the three at codon 1 therefore
+still starts a protein, whatever the reference's own start codon is (`START_CODONS`,
+`CdsSnpCall::start_codon_lost`, ADR [0001](adr/0001-start-codons-and-loss-of-function.md)):
+
+- The test is on the read's **nucleotides**, not on the amino acid: Val also comes from GTA, GTC and
+  GTT and Leu from CTT, CTC and CTA, none of which start anything, so an amino-acid rule would spare
+  a genuine start loss. The codon call carries its bases (`CdsCallKind::Codon::query_bases`).
+- Codon 1 is also compared base by base when deciding whether a read differs from the reference at
+  all (`codon_is_wildtype`), since a synonymous change can lose the start: Rv0678 `GTG`→`GTA` keeps
+  Val and starts nothing.
+- A mixed basecall is a start loss only when **none** of the codons it can encode is a start codon —
+  deliberately stricter than `stop_gained`, where any allele that is the loss of function carries
+  it, because a surviving start codon means a protein is still made.
+- An **alternative start codon** (`CdsSnpCall::alternative_start`) is reported, since the read does
+  differ from the reference, but carries no grade and counts as wild type for the verdict: the one
+  call that is shown yet does not cost pncA its susceptible verdict. Its tag names the codon, e.g.
+  `Met (alternative start codon ATG)`. The nucleotide calls inside codon 1 are dropped with it
+  (`drop_alternative_start_nucleotides`), so the codon is stated once.
+- The catalogue's own `p.Met1?` rows are read as the `start_lost` class (`MET1_UNKNOWN`), not as
+  codon entries: `Met` is not the start of every one of these genes, so such a row could never match
+  a `GTG`-starting reference. Its `p.Ter…ext*?` stop-loss rows stay excluded, as before.
+- Without the bases — an unresolved base, a codon the read doesn't cover, or a call cached before
+  `query_bases` existed — no grade is given. Like the trace check, this one only ever withholds one.
 
 ##### A one-base gap must be supported by the trace
 

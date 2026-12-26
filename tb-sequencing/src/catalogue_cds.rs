@@ -146,8 +146,25 @@ impl LofKind {
 /// resistant; the alignment PDF's catalogue grid lists the same sites.
 pub(crate) const RESISTANT_RANK_BELOW: u8 = 2;
 
+/// From this [`confidence_rank`] on ("Not assoc w R - Interim", "Not assoc w R") the catalogue
+/// states that an allele is *not* associated with resistance, rather than being unsure of it.
+/// Such a row beats a loss-of-function class covering the whole gene, since it names the exact
+/// change ([`CdsSnpCall::start_loss_excused`]).
+const NOT_ASSOCIATED_RANK_FROM: u8 = 3;
+
 /// [`CdsCallKind::Codon::query_aa`] of a covered codon with an unresolved base.
 pub(super) const UNRESOLVED_AA: &str = "?";
+
+/// The codons that start a mycobacterial protein. `ATG` begins about 61 % of the H37Rv coding
+/// sequences, `GTG` about 35 % and `TTG` about 4 %; katG and Rv0678 begin with `GTG`. So codon 1
+/// is judged by its bases, not by the amino acid it translates to: Val also comes from GTA, GTC
+/// and GTT, which start nothing ([`CdsSnpCall::start_codon_lost`]).
+pub(super) const START_CODONS: [&[u8; 3]; 3] = [b"ATG", b"GTG", b"TTG"];
+
+/// The WHO catalogue's own notation for a lost start codon, read as [`LofKind::StartLost`]. Only
+/// this exact row: the catalogue's other `?` rows are stop-codon extensions
+/// (`p.Ter166Argext*?`), which a read of an amplicon is not judged on.
+const MET1_UNKNOWN: &str = "p.Met1?";
 
 /// Standard 3-letter amino acid codes used by the WHO catalogue `p.` notation.
 pub(super) const AA3: [&str; 20] = [
@@ -307,7 +324,15 @@ pub(super) fn parse_catalogue(csv: &str, gene: &str, reference: &[u8], flank: us
             }
         };
 
-        if let Some(caps) = NT_SNP_RE.captures(m) {
+        if m == MET1_UNKNOWN {
+            // HGVS for a lost start codon. Its own grade joins the class's, since `Met` is not
+            // the start of every one of these genes (katG and Rv0678 begin with `GTG`), so the
+            // row could never match as a codon entry.
+            record(
+                lof.entry(LofKind::StartLost)
+                    .or_insert_with(|| (Vec::new(), confidence.clone())),
+            );
+        } else if let Some(caps) = NT_SNP_RE.captures(m) {
             let Ok(c_pos) = caps[1].parse::<isize>() else {
                 continue;
             };
@@ -441,6 +466,11 @@ pub enum CdsCallKind {
         /// codon gives its possible amino acids joined by `/` (e.g. `"His/Pro"`), an unresolved
         /// one [`UNRESOLVED_AA`] (see [`pnca::translate_read_codon`]).
         query_aa: Option<String>,
+        /// The query's three bases, uppercase, as they were translated — the amino acid alone
+        /// cannot say whether codon 1 is still a start codon ([`START_CODONS`]). `None` in a
+        /// call cached before this field existed, and in one the read doesn't cover.
+        #[serde(default)]
+        query_bases: Option<String>,
     },
     /// An insertion or deletion relative to the reference.
     Indel {
@@ -626,6 +656,7 @@ impl CdsSnpCall {
                 codon,
                 wt_aa,
                 query_aa,
+                ..
             } => format!("p.{}{}{}", wt_aa, codon, query_aa.as_deref().unwrap_or("?")),
             CdsCallKind::Indel {
                 deletion, bases, ..
@@ -760,13 +791,14 @@ impl CdsSnpCall {
                 codon,
                 wt_aa,
                 query_aa: Some(aa),
+                query_bases,
             } => {
                 let alleles = || aa.split('/');
                 if wt_aa != "*" && alleles().any(|a| a == "*") {
                     Some(LofKind::StopGained)
                 } else if *codon == 1
-                    && aa != UNRESOLVED_AA
-                    && alleles().all(|a| a != wt_aa.as_str())
+                    && self.start_codon_lost(query_bases.as_deref())
+                    && !self.codon_not_associated()
                 {
                     Some(LofKind::StartLost)
                 } else {
@@ -775,6 +807,97 @@ impl CdsSnpCall {
             }
             _ => None,
         }
+    }
+
+    /// Whether `bases` at codon 1 leave the gene without a start codon: `true` when none of the
+    /// codons the read can encode there is one of [`START_CODONS`]. A mixed basecall counts as a
+    /// surviving start whenever one of its codons is a start codon, since a start codon still
+    /// starts a protein — stricter than [`LofKind::StopGained`], where any allele that is the
+    /// loss of function carries it.
+    ///
+    /// Without the bases (an unresolved base, a codon the read doesn't cover, or a call cached
+    /// before [`CdsCallKind::Codon::query_bases`] existed) no grade is given: the check only ever
+    /// withholds one.
+    fn start_codon_lost(&self, bases: Option<&str>) -> bool {
+        let Some(bases) = bases.filter(|b| b.len() == 3) else {
+            return false;
+        };
+        let options: Vec<&[u8]> = bases.bytes().map(iupac_bases).collect();
+        if options.iter().any(|o| o.is_empty()) {
+            return false;
+        }
+        !options[0].iter().any(|&a| {
+            options[1].iter().any(|&b| {
+                options[2]
+                    .iter()
+                    .any(|&c| START_CODONS.contains(&&[a, b, c]))
+            })
+        })
+    }
+
+    /// Whether the catalogue speaks for every base this codon changes: each one is a listed
+    /// nucleotide site whose observed alt is graded "Not assoc w R" or "Not assoc w R - Interim"
+    /// ([`NOT_ASSOCIATED_RANK_FROM`]) — the catalogue stating that this very change is not
+    /// resistance, rather than being unsure of it, so an allele of "Uncertain significance" does
+    /// not count.
+    ///
+    /// Such a row is the more specific evidence, so it beats a loss-of-function class covering
+    /// the whole gene, and it spares the read the doubt of an uncatalogued amino-acid change.
+    /// WHO grades all seven rows inside codon 1 of these genes that way — pncA `c.3G>A` makes
+    /// `ATA`, which starts nothing — while grading the `start_lost` class "Assoc w R".
+    fn bases_not_associated(&self, bases: &str) -> bool {
+        let spec = self.gene.spec();
+        let Some(wt) = (spec.reference)().get(self.ref_pos..self.ref_pos + 3) else {
+            return false;
+        };
+        let nt = &(spec.catalogue)().nt;
+        let mut changed = 0;
+        for (i, (&w, q)) in wt.iter().zip(bases.bytes()).enumerate() {
+            if q.eq_ignore_ascii_case(&w) {
+                continue;
+            }
+            changed += 1;
+            let stated = ref_idx_to_nt_pos(self.ref_pos + i, spec.flank)
+                .and_then(|c_pos| nt.get(&c_pos))
+                .and_then(|(_, alts)| alts.get(&q))
+                .is_some_and(|(_, conf)| confidence_rank(conf) >= NOT_ASSOCIATED_RANK_FROM);
+            if !stated {
+                return false;
+            }
+        }
+        changed > 0
+    }
+
+    /// [`Self::bases_not_associated`] for a codon call that carries its bases.
+    fn codon_not_associated(&self) -> bool {
+        matches!(
+            &self.kind,
+            CdsCallKind::Codon {
+                query_bases: Some(bases),
+                ..
+            } if self.bases_not_associated(bases)
+        )
+    }
+
+    /// `true` for a codon 1 the read leaves without a start codon. Checked apart from the
+    /// alleles, since a synonymous change can lose the start: katG and Rv0678 begin with `GTG`,
+    /// so a `GTA` read still reads Val.
+    pub(super) fn start_lost(&self) -> bool {
+        self.lof() == Some(LofKind::StartLost)
+    }
+
+    /// `true` for a codon 1 that differs from the reference but is still a start codon: reported,
+    /// since the read does differ, but graded as nothing and counted as wild type for the verdict.
+    pub(super) fn alternative_start(&self) -> bool {
+        matches!(
+            &self.kind,
+            CdsCallKind::Codon {
+                codon: 1,
+                query_aa: Some(aa),
+                query_bases: bases @ Some(_),
+                ..
+            } if aa != UNRESOLVED_AA && !self.start_codon_lost(bases.as_deref())
+        )
     }
 
     /// The catalogue's grade for [`Self::lof`], if the gene has one for that class. A listed
@@ -851,7 +974,11 @@ impl CdsSnpCall {
                 query_base: None, ..
             }
             | CdsCallKind::Codon { query_aa: None, .. } => false,
-            _ => self.is_unresolved() || self.non_wt_alleles().is_some_and(|a| !a.is_empty()),
+            _ => {
+                self.is_unresolved()
+                    || self.start_lost()
+                    || self.non_wt_alleles().is_some_and(|a| !a.is_empty())
+            }
         }
     }
 
@@ -906,11 +1033,28 @@ impl CdsSnpCall {
                 _ => format!("{observed} ({})", fl_in!(lang, "call-unresolved-base")),
             };
         }
+        if self.alternative_start()
+            && let CdsCallKind::Codon {
+                query_bases: Some(bases),
+                ..
+            } = &self.kind
+        {
+            // The read differs from the reference, but the protein still starts.
+            return format!(
+                "{observed} ({})",
+                fl_in!(lang, "call-alternative-start", codon = bases.as_str())
+            );
+        }
         let Some(alleles) = self.non_wt_alleles() else {
             return String::new();
         };
         if alleles.is_empty() {
-            return String::new();
+            // A synonymous codon 1 that is no start codon is judged by the class, not by an
+            // allele, so it carries a tag even though the amino acid is wild type.
+            return match self.grade(&[]).filter(|_| self.start_lost()) {
+                Some(grade) => format!("{observed} ({})", grade.annotation_in(lang)),
+                None => String::new(),
+            };
         }
         let catalogued = self.grade(&alleles).map(|grade| grade.annotation_in(lang));
         if self.is_mixed() {
@@ -957,9 +1101,18 @@ impl CdsSnpCall {
         if self.is_unresolved() {
             return Some(CdsEvidence::Uncatalogued);
         }
+        if self.alternative_start() {
+            // A start codon is a start codon: nothing here says the product changed.
+            return Some(CdsEvidence::Wildtype);
+        }
         let alleles = self.non_wt_alleles()?;
         if alleles.is_empty() {
-            return Some(CdsEvidence::Wildtype);
+            // A codon 1 that keeps its amino acid can still have lost the start codon.
+            return Some(match (lof_rank, self.start_lost()) {
+                (Some(rank), true) => CdsEvidence::Catalogued(rank),
+                (None, true) => CdsEvidence::Uncatalogued,
+                _ => CdsEvidence::Wildtype,
+            });
         }
         let ranks: Vec<Option<u8>> = alleles
             .iter()
@@ -972,6 +1125,9 @@ impl CdsSnpCall {
         let strongest = ranks.iter().flatten().copied().chain(lof_rank).min();
         Some(match strongest {
             Some(rank) if rank < RESISTANT_RANK_BELOW => CdsEvidence::Catalogued(rank),
+            // The amino acid is not listed, but the catalogue grades every base this codon
+            // changes as not associated with resistance: it has judged this very change.
+            _ if self.codon_not_associated() => CdsEvidence::Wildtype,
             _ if ranks.contains(&None) => CdsEvidence::Uncatalogued,
             Some(rank) => CdsEvidence::Catalogued(rank),
             None => CdsEvidence::Uncatalogued,
@@ -1075,13 +1231,14 @@ pub(super) fn call_read(gene: CdsGene, refseq: &[u8], ga: &GappedAlignment) -> V
         let Some(ref_pos) = codon_to_ref_idx(codon, spec.flank) else {
             continue;
         };
-        let Some(query_aa) =
+        let Some(bases) =
             pnca::codon_at_ref_pos(&ga.gapped_query, &ga.gapped_ref, ga.ref_start, ref_pos)
-                .map(|bases| pnca::translate_read_codon(&bases))
         else {
             continue;
         };
-        if query_aa == *wt_aa {
+        let query_aa = pnca::translate_read_codon(&bases);
+        let wt_codon = reference.get(ref_pos..ref_pos + 3).unwrap_or_default();
+        if codon_is_wildtype(codon, wt_codon, &bases, &query_aa, wt_aa) {
             continue;
         }
         calls.push(CdsSnpCall {
@@ -1091,6 +1248,7 @@ pub(super) fn call_read(gene: CdsGene, refseq: &[u8], ga: &GappedAlignment) -> V
                 codon,
                 wt_aa: wt_aa.clone(),
                 query_aa: Some(query_aa),
+                query_bases: Some(String::from_utf8_lossy(&bases).to_uppercase()),
             },
             resistance_alts: alts.clone(),
         });
@@ -1098,8 +1256,41 @@ pub(super) fn call_read(gene: CdsGene, refseq: &[u8], ga: &GappedAlignment) -> V
 
     calls.extend(call_indels(gene, refseq, ga));
     calls.extend(call_unlisted(gene, reference, catalogue, ga));
+    drop_alternative_start_nucleotides(&mut calls, spec.flank);
     calls.sort_by_key(|c| c.ref_pos);
     calls
+}
+
+/// Drops the nucleotide calls inside codon 1 when the codon call there reports an alternative
+/// start codon: one statement per codon, rather than two about the same base. It also keeps a
+/// pncA read its susceptible verdict, since `c.1` and `c.3` are listed sites whose observed alt
+/// the catalogue doesn't name, and an uncatalogued call counts as a problem.
+pub(super) fn drop_alternative_start_nucleotides(calls: &mut Vec<CdsSnpCall>, flank: usize) {
+    if !calls.iter().any(CdsSnpCall::alternative_start) {
+        return;
+    }
+    calls.retain(|c| {
+        !matches!(c.kind, CdsCallKind::Nucleotide { .. })
+            || !(flank..flank + 3).contains(&c.ref_pos)
+    });
+}
+
+/// Whether a read's codon is wild type, and so no call at all. Codon 1 is compared base by base:
+/// a change among synonymous codons can still cost the gene its start codon, since katG and
+/// Rv0678 begin with `GTG`, so `GTG`→`GTA` keeps Val and starts nothing. Every other codon is
+/// compared by amino acid, a synonymous change there having no effect.
+fn codon_is_wildtype(
+    codon: usize,
+    wt_codon: &[u8],
+    bases: &[u8],
+    query_aa: &str,
+    wt_aa: &str,
+) -> bool {
+    if codon == 1 && wt_codon.len() == 3 {
+        bases.eq_ignore_ascii_case(wt_codon)
+    } else {
+        query_aa == wt_aa
+    }
 }
 
 /// Calls for the changes the read shows at positions the catalogue doesn't list: promoter bases
@@ -1149,7 +1340,7 @@ fn call_unlisted(
             let bases =
                 pnca::codon_at_ref_pos(&ga.gapped_query, &ga.gapped_ref, ga.ref_start, ref_pos)?;
             let query_aa = pnca::translate_read_codon(&bases);
-            (query_aa != wt_aa).then(|| {
+            (!codon_is_wildtype(codon, wt_codon, &bases, &query_aa, wt_aa)).then(|| {
                 CdsSnpCall::unlisted(
                     gene,
                     ref_pos,
@@ -1157,6 +1348,7 @@ fn call_unlisted(
                         codon,
                         wt_aa: wt_aa.to_string(),
                         query_aa: Some(query_aa),
+                        query_bases: Some(String::from_utf8_lossy(&bases).to_uppercase()),
                     },
                 )
             })

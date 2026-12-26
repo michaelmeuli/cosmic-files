@@ -215,6 +215,88 @@ mod tests {
         );
     }
 
+    /// Replaces codon 1 of the product read with `codon`.
+    fn start_codon_read(codon: &[u8; 3]) -> Vec<u8> {
+        product_read(|r| {
+            let i = codon_in_read(1);
+            r[i..i + 3].copy_from_slice(codon);
+        })
+    }
+
+    #[test]
+    fn an_atg_start_is_no_loss_of_function() {
+        // H37Rv Rv0678 starts with GTG, so an ATG read differs from the reference — but ATG is
+        // a start codon, so the protein still starts and nothing is graded.
+        let (verdict, calls) = call_read(&start_codon_read(b"ATG"));
+        assert_eq!(verdict, None, "{calls:?}");
+        assert_eq!(calls.len(), 1, "{calls:?}");
+        assert_eq!(calls[0].0, "p.Val1Met");
+        assert!(
+            calls[0].1.contains("alternative start codon ATG"),
+            "{}",
+            calls[0].1
+        );
+        assert!(!calls[0].1.contains("loss of function"), "{}", calls[0].1);
+    }
+
+    #[test]
+    fn a_synonymous_codon_1_change_still_loses_the_start() {
+        // GTG -> GTA keeps Val, so the amino acid says wild type, but GTA starts nothing.
+        let (verdict, calls) = call_read(&start_codon_read(b"GTA"));
+        assert_eq!(verdict, Some(false), "{calls:?}");
+        assert!(
+            calls.iter().any(|(site, tag)| site == "p.Val1Val"
+                && tag.contains("start codon lost")
+                && tag.contains("bedaquiline")),
+            "{calls:?}"
+        );
+    }
+
+    #[test]
+    fn a_non_start_codon_1_is_a_loss_of_function() {
+        let (verdict, calls) = call_read(&start_codon_read(b"ATA"));
+        assert_eq!(verdict, Some(false), "{calls:?}");
+        assert!(
+            calls
+                .iter()
+                .any(|(site, tag)| site == "p.Val1Ile" && tag.contains("start codon lost")),
+            "{calls:?}"
+        );
+    }
+
+    #[test]
+    fn a_mixed_codon_1_counts_a_surviving_start_codon() {
+        // R = A/G, so the codon reads ATG or GTG: both start a protein.
+        let (verdict, calls) = call_read(&start_codon_read(b"RTG"));
+        assert_eq!(verdict, None, "{calls:?}");
+        assert!(
+            calls
+                .iter()
+                .all(|(_, tag)| !tag.contains("start codon lost")),
+            "{calls:?}"
+        );
+        // M = A/C, so ATA or CTA: neither does.
+        let (verdict, calls) = call_read(&start_codon_read(b"MTA"));
+        assert_eq!(verdict, Some(false), "{calls:?}");
+        assert!(
+            calls
+                .iter()
+                .any(|(_, tag)| tag.contains("start codon lost")),
+            "{calls:?}"
+        );
+    }
+
+    #[test]
+    fn the_catalogue_reads_p_met1_as_the_start_lost_class() {
+        // `p.Met1?` is HGVS for a lost start codon. Rv0678 starts with GTG, so the row could
+        // never match as a codon entry; its grade joins the class instead.
+        let (drugs, confidence) = &CATALOGUE.lof[&catalogue_cds::LofKind::StartLost];
+        assert!(drugs.iter().any(|d| d == "bedaquiline"), "{drugs:?}");
+        assert!(confidence.contains("Assoc w R"), "{confidence}");
+        // The stop-loss extension rows keep out of every map.
+        assert!(CATALOGUE.indels.keys().all(|k| !k.contains("ext*")));
+    }
+
     #[test]
     fn the_gtdb_amplicons_carry_no_calls() {
         let hits = identify_sequence_rv0678(&product_read(|_| {}));

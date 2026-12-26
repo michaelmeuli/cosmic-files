@@ -354,6 +354,8 @@ ddn delamanid and pretomanid.
 | `c.457del (pyrazinamide, Assoc w R, loss of function: frameshift)` | the same for a frameshift the catalogue doesn't name, where the chromatogram supports the gap |
 | `frameshift not supported by the trace (check read)` | a one-base gap the peak spacing says the basecaller produced itself: a finding, no verdict ([RESISTANCE.md](RESISTANCE.md#a-one-base-gap-must-be-supported-by-the-trace)) |
 | `catalogue p.His101fs not supported by the trace (check read)` | the same where the gap matches a catalogue indel row: the row's grade is withheld too |
+| `Val1Val (pyrazinamide, Assoc w R, loss of function: start codon lost)` | codon 1 is no start codon — `ATG`, `GTG` and `TTG` all start a mycobacterial protein, so the test is on the bases, and a synonymous change can still lose the start ([RESISTANCE.md](RESISTANCE.md#a-non-met-start-codon-is-not-a-loss-of-function)) |
+| `Met (alternative start codon ATG)` | codon 1 differs from the reference but still starts the protein: reported, no grade, and counted as wild type for the verdict. The nucleotide calls inside codon 1 are dropped with it |
 | `… (mutation, untested)`, `… premature stop (check read)`, `… unresolved codon (check read)` | as for pncA |
 
 `[catalogue not validated for this species]` is added when the best hit is not the complex.
