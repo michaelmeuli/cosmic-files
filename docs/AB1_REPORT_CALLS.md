@@ -80,18 +80,22 @@ gets no calls or verdict there either ([PREVIEWS.md](PREVIEWS.md#3-common-layout
 
 ### Warnings: `(!)`
 
-A row with a mixed-read warning is red: `S (!)`, `R (!)` or `(!)` under "Susceptible", and the text starting with
-`WARNING` first under "Calls" (CSV column `warning`; the preview pane shows it in front of the verdict). **Check the
-chromatogram** before using such a result. The verdict itself is not changed.
+A row with a warning is red: `S (!)`, `R (!)` or `(!)` under "Susceptible", and the warning text first under "Calls"
+(CSV column `warning`; the preview pane shows it too). **Check the chromatogram** before using such a result. A warning
+does not change the verdict. A read can have several warnings, listed in the order of the table.
 
 | Warning | Given for | When |
 |---|---|---|
+| `POOR READ: …` | every gene | the read is too poor to use ([Poor reads](#poor-reads)); no other warning is given |
+| `NOT THE M. TUBERCULOSIS COMPLEX: best match …` | the *M. tuberculosis* complex resistance assays: rpoB (Mtb regions), rrs Mtb, rrl Mtb, pncA, inhA, katG, Rv0678, atpE, ethA, ddn | no complex member is among the best matches, or the best match is below 96 %: possible contamination |
+| `MIXED TRACE: second peak at … positions` | every gene | second peaks (at least 25 % of the stronger signal) or mixed basecalls at 5 or more positions of the good-quality part of the read: mixed culture, contamination or a noisy read ([RESISTANCE.md](RESISTANCE.md#mixed-trace-whole-read-every-gene)) |
 | `WARNING mixed read: resistance rests on a mixed basecall …` | rrl, 16S, 16S 3'-End, rrs Mtb, rrl Mtb, pncA, inhA, katG, Rv0678, atpE, ethA, ddn, rpoB | `R`, and every resistance finding is a mixed call that also includes a susceptible allele |
 | `WARNING possible mixed read: second peak …` | rrl (NTM) only | `S`, but the trace has a second peak at *E. coli* 2058 or 2059 (at least 25 % of the stronger signal) |
 | `WARNING mixed read: erm(41) position 28 …` | erm(41) | empty verdict, position 28 mixed including T |
 
-**No warning does not prove a pure population.** The second-peak check covers only *rrl* 2058/2059, needs at least one
-flanking sequence to be found, and its 25 % limit was set on only six reads.
+**No warning does not prove a pure population.** A single hidden second peak is only checked at *rrl* 2058/2059. That check
+needs at least one flanking sequence to be found, and its 25 % limit was set on only six reads. At any other site, a
+second peak gives no warning unless the read reaches the 5 positions of `MIXED TRACE`.
 
 ### Calls
 
