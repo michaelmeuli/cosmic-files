@@ -636,7 +636,8 @@ mod tests {
                 ),
             ])
         };
-        assert!(align_record(&hits(100.0, 96.5)).is_none());
+        // Ten bases: one mismatch is 10 points, half a mismatch (the tie window) 5.
+        assert!(align_record(&hits(100.0, 90.0)).is_none());
         let tied = align_record(&hits(100.0, 100.0)).unwrap();
         assert_eq!(tied.by_quality.len(), 1);
     }

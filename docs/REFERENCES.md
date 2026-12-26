@@ -345,7 +345,7 @@ other genes name the best hit only.
 
 | Target | Species call (per source) |
 |---|---|
-| 16S (5′ part) | Hits with the same identity as the best (`TIE_IDENTITY` = 0) are tied. Tied species with a group get the group name; a tie across groups reads "Mycobacterium sp.". Ties without a group are joined by epithet. Needs an alignment of 400 bases. |
+| 16S (5′ part) | Below 99 % (`MIN_SPECIES_IDENTITY_16S`) the read names the genus only ("Mycobacterium sp."). Hits within half a mismatch of the best (`TIE_MISMATCHES`) are tied. Tied species with a group get the group name; a tie across groups reads "Mycobacterium sp.". Ties without a group are joined by epithet. Needs an alignment of 400 bases. |
 | 16S 3′ end | *M. marinum* or *M. ulcerans* from position 1248, if supported ([details](RESISTANCE.md#rrs-and-the-16s-3-end-aminoglycosides)); otherwise "not diagnostic (top: M. …)". |
 | rpoB Mtb regions, rrs Mtb, rrl Mtb, pncA | None: "not used for identification" (`NO_SPECIES_ASSAY`); the hits feed the contamination check. |
 | rrl | The 16S rule over all hits (not only the top 10). The preview pane lists the single hits. |
@@ -371,8 +371,8 @@ name no species, see the start of this section.) Examples of labels:
 
 Rules:
 
-- The MAC and *M. fortuitum* complex labels are only the fallback for an exact tie between
-  different species of the complex. If all tied hits are one species of it, that species is
+- The MAC and *M. fortuitum* complex labels are only the fallback for a tie between
+  different species of the complex (hits within half a mismatch of the best, `TIE_MISMATCHES`). If all tied hits are one species of it, that species is
   named, e.g. "Mycobacterium colombiense" or "Mycobacterium smegmatis"
   (`batch::mycobacterial_call`, `FALLBACK_ONLY_GROUPS`; *M. avium* and *M. intracellulare* count
   as one species whatever subspecies the defline names, other species by genus and epithet, so

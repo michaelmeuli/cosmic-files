@@ -199,7 +199,8 @@ applied each time the report is written.
 
 | Constant | Value | File | Effect | Bump |
 |---|---|---|---|---|
-| `TIE_IDENTITY` | 0 | [batch.rs](../tb-sequencing/src/batch.rs) | Hits this close to the best one count as tied and are named together. | yes |
+| `TIE_MISMATCHES` | 0.5 | [batch.rs](../tb-sequencing/src/batch.rs) | Hits within half a mismatch of the best one (over its aligned reference span) count as tied and are named together. | yes |
+| `MIN_SPECIES_IDENTITY_16S` | 99 | [batch.rs](../tb-sequencing/src/batch.rs) | Identity a 5′-part 16S read needs to name a species or complex; between 96 % and this the read names the genus only ("Mycobacterium sp."). | yes |
 | `MIN_SPECIES_SPAN` | 100 | [batch.rs](../tb-sequencing/src/batch.rs) | Reference bases a hit's alignment must cover to count for a species name (every gene but the 5′-part 16S). `no_species_span` repeats the value. | yes |
 | `MIN_SPECIES_SPAN_16S` | 400 | [batch.rs](../tb-sequencing/src/batch.rs) | The same for a 5′-part 16S read (`min_species_span`). | yes |
 | `NO_SPECIES_ASSAY` | `not used for identification` | [batch.rs](../tb-sequencing/src/batch.rs) | Species columns of a read whose assay doesn't identify (`identifying_assay`): rrs Mtb. | yes |
