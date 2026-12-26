@@ -212,8 +212,8 @@ mod tests {
 
     #[test]
     fn an_unlisted_missense_change_is_reported_without_a_verdict() {
-        // TGG (Trp) -> TGC (Cys): a single amino acid the catalogue doesn't list is a finding,
-        // not a verdict.
+        // TGG (Trp) -> TGC (Cys): a single amino acid the catalogue doesn't list is reported
+        // without a verdict.
         let (verdict, calls) = call_read(&product_read(|r| {
             r[codon_in_read(27) + 2] = b'C';
         }));

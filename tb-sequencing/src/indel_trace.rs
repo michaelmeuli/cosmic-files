@@ -1,7 +1,7 @@
-//! Does the chromatogram support a single-base gap the alignment shows?
+//! Does the chromatogram support a single-base indel the alignment shows?
 //!
-//! A one-base gap is the shape a dropped or duplicated basecall takes, and it is also the shape
-//! of a genuine single-base indel — which in the WHO-catalogue coding genes is a strong
+//! A one-column alignment gap is the shape a dropped or duplicated basecall takes, and it is also
+//! the shape of a genuine single-base indel — which in the WHO-catalogue coding genes is a strong
 //! resistance mechanism ([`crate::catalogue_cds::LofKind::Frameshift`]). The basecalls alone
 //! cannot tell the two apart; the trace can, through the scan positions of the peaks (`PLOC`,
 //! [`Ab1Channels::peak_locs`]):
@@ -89,7 +89,7 @@ fn run_flanks(bases: &[u8], mut first: usize, mut last: usize, base: u8) -> (usi
     (first, last)
 }
 
-/// Whether the trace supports a one-base deletion of `base` (as the read's own strand would show
+/// Whether the trace supports a single-base deletion of `base` (as the read's own strand would show
 /// it) between the calls `left` and `left + 1` of the read. Next to calls of the same base the
 /// whole run is judged, since the missing one may be any of them ([`run_flanks`]).
 ///
@@ -124,8 +124,8 @@ pub(crate) fn supports_deletion(
         && f32::from(peaks[peaks.len() - 1] - peaks[0]) - expected_elsewhere < limit
 }
 
-/// Whether the trace supports the one-base insertion the read carries at call `at`. Next to calls
-/// of the same base the whole run is judged, since the extra one may be any of them
+/// Whether the trace supports the single-base insertion the read carries at call `at`. Next
+/// to calls of the same base the whole run is judged, since the extra one may be any of them
 /// ([`run_flanks`]).
 ///
 /// `false` when one of those peaks stands less than [`INSERTION_MIN_SPACING`] local base periods

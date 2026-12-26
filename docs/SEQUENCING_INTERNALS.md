@@ -49,7 +49,7 @@ opens the browser).
 | [`atpe.rs`](../tb-sequencing/src/atpe.rs) | atpE, *M. tuberculosis* complex: bedaquiline calls. |
 | [`etha.rs`](../tb-sequencing/src/etha.rs) | ethA, *M. tuberculosis* complex: ethionamide calls. |
 | [`ddn.rs`](../tb-sequencing/src/ddn.rs) | ddn (Rv3547), *M. tuberculosis* complex: delamanid and pretomanid calls. |
-| [`indel_trace.rs`](../tb-sequencing/src/indel_trace.rs) | Whether the chromatogram supports a one-base gap, from the spacing of the peaks around it ([RESISTANCE.md](RESISTANCE.md#a-one-base-gap-must-be-supported-by-the-trace)). |
+| [`indel_trace.rs`](../tb-sequencing/src/indel_trace.rs) | Whether the chromatogram supports a single-base indel, from the spacing of the peaks around it ([RESISTANCE.md](RESISTANCE.md#a-single-base-indel-must-be-supported-by-the-trace)). |
 | [`tb_data.rs`](../tb-sequencing/src/tb_data.rs) | TBProfiler `*.results.json` types, `confidence_rank`, TB → *E. coli* coordinate map. |
 | [`bed.rs`](../tb-sequencing/src/bed.rs) | Parser for 5-column subspecies barcode BED files. |
 | [`kansasii_align_pdf.rs`](../tb-sequencing/src/kansasii_align_pdf.rs) | *M. kansasii* complex alignment PDF for the new-files email. |
@@ -226,7 +226,7 @@ pncA lists all NCBI hits before the GTDB hits, since only the NCBI hits carry ca
 
 | Module | References (NCBI feeds + GTDB) | Calls |
 |---|---|---|
-| erm41 | three subspecies FASTAs; GTDB call = NCBI call | position 28, LOF SNPs |
+| erm41 | three subspecies FASTAs; GTDB call = NCBI call | position 28, loss-of-function variants |
 | rrl | `myco_rrl.fasta`, `ntmdb_rrl.fasta` + `23S_MCLR19F_MCLR21R` | 2058/2059, ntm-db SNPs |
 | rrl_mtb | `myco_rrl.fasta`, `ntmdb_rrl.fasta` + `23S_SP1F_SP2Rmod`; calls on H37Rv rrl | linezolid (WHO, protocol) |
 | rrs | `myco_rrs.fasta`, `ntmdb_rrs.fasta` + `16S_IMMF_IMMR2`, `16S_Mbak283f_*` | ntm-db SNPs |

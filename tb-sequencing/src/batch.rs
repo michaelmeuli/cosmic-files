@@ -570,10 +570,10 @@ impl std::fmt::Display for PoorRead {
 ///     WHO-catalogue coding gene calls the catalogue's loss-of-function classes
 ///     ([`crate::catalogue_cds::LofKind`]): an unlisted frameshift, premature stop or lost start
 ///     codon now carries the grade the catalogue gives that class.
-/// 87: a one-base gap carries the frameshift grade only where the chromatogram supports it
+/// 87: a single-base indel carries the frameshift grade only where the chromatogram supports it
 ///     ([`crate::indel_trace`], [`check_gap_traces`]). Cached records of version 86 hold such
 ///     calls unchecked, so they would keep a grade the trace speaks against.
-/// 88: the same check now also covers a one-base gap that matches a catalogue indel row, which
+/// 88: the same check now also covers a single-base indel that matches a catalogue indel row, which
 ///     then carries neither its row's grade nor the frameshift class's. Version 87 left those
 ///     unchecked. A gap in a run of one base is judged over the whole run, an insertion also by
 ///     the quality of the calls beside it, and pncA reads cut at a primer at the right peaks.
@@ -1803,7 +1803,7 @@ fn align_ab1(
                 None => 0..seq.len(),
             };
             let mut hits = hits_for_read(gene, &seq[kept.clone()]);
-            // Only here is the trace at hand, so this is where a one-base gap is judged.
+            // Only here is the trace at hand, so this is where a single-base indel is judged.
             if let Some(chrom) = chrom.as_ref() {
                 check_gap_traces(&mut hits, chrom, ab1_qual.as_deref(), &kept);
             }
@@ -1828,7 +1828,7 @@ fn align_ab1(
     ))
 }
 
-/// Asks the chromatogram about every one-base gap the catalogue-gene calls of `hits` rest on,
+/// Asks the chromatogram about every single-base indel the catalogue-gene calls of `hits` rest on,
 /// whether or not the catalogue lists the gap by name, and records its verdict on the call
 /// ([`crate::indel_trace`], [`crate::catalogue_cds::CdsSnpCall::set_gap_trace`]).
 ///
@@ -4708,7 +4708,7 @@ mod tests {
         path
     }
 
-    /// The ethA product with the base at `drop` taken out: a one-base deletion, which without
+    /// The ethA product with the base at `drop` taken out: a single-base deletion, which without
     /// the trace check is a graded frameshift.
     fn etha_read_with_a_dropped_base(drop: usize) -> Vec<u8> {
         let mut read = etha_product();

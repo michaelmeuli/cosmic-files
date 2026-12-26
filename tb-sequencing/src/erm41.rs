@@ -100,13 +100,13 @@ impl Erm41Position28 {
     }
 }
 
-/// Returns susceptibility for an erm(41) call given the observed LOF SNP calls.
+/// Returns susceptibility for an erm(41) call given the observed loss-of-function variant calls.
 ///
 /// Returns `Some(true)` if any call is a loss-of-function change ([`Erm41LofCall::is_lof`]) — a
 /// single one is sufficient to render erm(41) non-functional, making the organism susceptible.
 /// Otherwise delegates to `pos_opt.is_susceptible()`, preserving `None` for ambiguous,
-/// undetermined, or absent positions. `pos_opt: None` (anchor not found) still allows LOF SNPs
-/// to return `Some(true)`.
+/// undetermined, or absent positions. `pos_opt: None` (anchor not found) still allows
+/// loss-of-function variants to return `Some(true)`.
 pub fn is_susceptible_erm41(
     pos_opt: Option<&Erm41Position28>,
     snp_calls: &[Erm41LofCall],
@@ -128,7 +128,7 @@ pub struct Erm41SusceptibilityCalls {
     /// Every known loss-of-function SNP position, with whatever base (if any) was observed.
     pub lof_snp_calls: Vec<Erm41LofCall>,
     /// Combined verdict from [`is_susceptible_erm41`]: position 28 overridden by any observed
-    /// LOF SNP.
+    /// loss-of-function variant.
     pub is_susceptible: Option<bool>,
 }
 
@@ -608,8 +608,8 @@ pub(super) fn find_erm41_display_window(
 ///
 /// Unlike [`identify_sequence_hsp65`](super::hsp65::identify_sequence_hsp65), this only aligns
 /// against the three subspecies references extracted via `sequences.toml` (`build.rs`), not the
-/// broader NCBI-fetched database — erm(41) is used for LOF/position-28 resistance calling within
-/// *M. abscessus* complex, not general species identification.
+/// broader NCBI-fetched database — erm(41) is used for loss-of-function and position-28
+/// resistance calling within *M. abscessus* complex, not general species identification.
 ///
 /// The hits are tagged [`RefSource::Ncbi`](super::RefSource::Ncbi); the record's GTDB call is
 /// taken from the same hits (`batch::gtdb_hits_for`), and the erm41 amplicons of

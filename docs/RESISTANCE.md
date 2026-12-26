@@ -177,7 +177,7 @@ the translated sequence; promoter: 3′-most position) and looked up among the c
 specific indel rows. The generic `frameshift_variant` and ablation rows are not applied.
 
 - **Resistant** if any site carries a catalogued allele with confidence rank < 2 ("Assoc w R" or
-  "Assoc w R - Interim"). A listed indel counts like a listed substitution (a one-base gap only
+  "Assoc w R - Interim"). A listed indel counts like a listed substitution (a single-base indel only
   where the trace supports it, below). A mixed basecall counts when one of the alleles it
   includes is such an allele: a mixed base at a listed
   nucleotide (tagged e.g. `R (mixed A/G; pyrazinamide, Assoc w R)`), or a codon whose possible
@@ -213,14 +213,14 @@ products of Rv0678, atpE and ddn do cover their genes — but bedaquiline resist
 the F420 pathway (*fbiA*, *fbiB*, *fbiC*, *fgd1*), and ethionamide resistance in the fabG1 promoter
 and inhA:
 
-- **Resistant** exactly as for pncA: a catalogued allele at rank < 2, a listed indel (a one-base
-  gap only where the trace supports it), or a mixed basecall one of whose alleles is such an
+- **Resistant** exactly as for pncA: a catalogued allele at rank < 2, a listed indel (a single-base
+  indel only where the trace supports it), or a mixed basecall one of whose alleles is such an
   allele.
 - **Never susceptible.** A read that covers its sites and shows only wild-type bases gets **no**
   verdict, only "no catalogued resistance mutation found" plus the number of catalogue sites read.
   This is the rule of the other MTBC assays that read part of what their drug's resistance rests on
   (rrs Mtb, rrl Mtb).
-- Only findings are reported: wild-type sites produce no call at all, which also keeps the disk
+- Only changes are reported: wild-type sites produce no call at all, which also keeps the disk
   cache small. Unlisted changes are shown as untested, unresolved codons as "check read", as for
   pncA.
 
@@ -265,7 +265,7 @@ class carries more of the catalogue’s resistance evidence than the individual 
   can show them. ethA’s deep-upstream rows (down to `c.-2501`) are such kilobase deletions, from
   the literature and ungraded.
 - An in-frame indel, an unlisted missense change and a premature stop in a gene whose class the
-  catalogue does not grade are findings without a verdict, as before.
+  catalogue does not grade are reported without a grade, and so without a verdict, as before.
 
 ##### A non-Met start codon is not a loss of function
 
@@ -294,7 +294,7 @@ still starts a protein, whatever the reference's own start codon is (`START_CODO
 - Without the bases — an unresolved base, a codon the read doesn't cover, or a call cached before
   `query_bases` existed — no grade is given. Like the trace check, this one only ever withholds one.
 
-##### A one-base gap must be supported by the trace
+##### A single-base indel must be supported by the trace
 
 A one-base alignment gap is also the shape of a dropped or duplicated basecall — a homopolymer
 compression, a dye blob, two peaks the caller merged — and in an otherwise clean read nothing in
@@ -322,9 +322,9 @@ against the chromatogram ([indel_trace.rs](../tb-sequencing/src/indel_trace.rs),
   gap in a stretch the caller was unsure of is no evidence about the template.
 - An unsupported gap carries **no grade at all** — neither the class's nor that of the catalogue
   row it matches, since an artefact falls on a catalogued position as readily as anywhere else.
-  The read is a finding again, tagged `frameshift not supported by the trace (check read)`, or
-  `catalogue <row> not supported by the trace (check read)` where a row names the gap. The check
-  only ever withholds a grade; it never adds one.
+  The call is reported without a grade, tagged `frameshift not supported by the trace (check
+  read)`, or `catalogue <row> not supported by the trace (check read)` where a row names the gap.
+  The check only ever withholds a grade; it never adds one.
 - Not checked, and so unchanged: an indel of more than one base (not a shape the caller produces
   by itself), and a read with no trace or no `PLOC` — a synthetic read, or a cell of
   [golden_calls.txt](../tb-sequencing/src/testdata/golden_calls.txt), where the grade stands.

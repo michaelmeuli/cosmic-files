@@ -134,7 +134,7 @@ code builds it.
 
 ### 2.1 erm(41): inducible macrolide resistance, *M. abscessus* complex
 
-**Calls**: the position 28 call, then every loss-of-function (LOF) site that was read and is not wild type. Sites that
+**Calls**: the position 28 call, then every loss-of-function variant site that was read and is not wild type. Sites that
 were not read are not listed: those the read does not cover, and p.Arg7\* (C19T), which lies in the forward primer and
 can never be tested.
 
@@ -144,7 +144,7 @@ can never be tested.
 | `T28` | inducible resistance variant |
 | `Position 28 mixed, includes T` | mixed base with T, e.g. C/T (warning) |
 | `Position 28 undetermined` | flanks found, but the base is `N` or a mixed base without T |
-| `T28C (p.Trp10Arg: loss of function)` | LOF change; the whole codon translates to the catalogued amino acid |
+| `T28C (p.Trp10Arg: loss of function)` | a loss-of-function variant; the whole codon translates to the catalogued amino acid |
 | `…(other change in the codon, not p.…)` | listed base, but the codon does not give the catalogued amino acid |
 
 Example: `T28` → `R`.
@@ -152,7 +152,7 @@ Example: `T28` → `R`.
 **Susceptible**
 
 1. *M. abscessus* subsp. *massiliense* as top hit: always `S` (non-functional erm(41)), even if `T28` is printed.
-2. Otherwise any LOF call: `S`, even with T at position 28.
+2. Otherwise any loss-of-function variant call: `S`, even with T at position 28.
 3. Otherwise position 28: C/G/A = `S`, T = `R`.
 4. Otherwise (mixed, undetermined or flanks not found): empty. Unlike *rrl*, a mixed base here gives **no** verdict;
    with T in the mix the row carries a warning.
@@ -301,7 +301,7 @@ listed resistance allele. Otherwise empty; never `S`. No macrolide statement is 
 | `p.His57Asp/His Asp/His (mixed; pyrazinamide, …)` | mixed codon (the alleles are repeated after the site) |
 | `… (mutation, untested)` | change not in the catalogue |
 | `… premature stop (check read)`, `… frameshift (check read)` | probable read error or unlisted change |
-| `frameshift not supported by the trace (check read)`, `catalogue p.… not supported by the trace (check read)` | a one-base gap the peak spacing says the basecaller produced itself, unlisted or matching a catalogue row: a finding, no grade ([RESISTANCE.md](RESISTANCE.md#a-one-base-gap-must-be-supported-by-the-trace)) |
+| `frameshift not supported by the trace (check read)`, `catalogue p.… not supported by the trace (check read)` | a single-base indel the peak spacing says the basecaller produced itself, unlisted or matching a catalogue row: reported without a grade ([RESISTANCE.md](RESISTANCE.md#a-single-base-indel-must-be-supported-by-the-trace)) |
 | `… in-frame indel (not assessed)`, `… promoter indel (not assessed)` | unlisted indel |
 | `… unresolved codon (check read)`, `… (unresolved base, check read)` | `N` or unclear base |
 
@@ -310,7 +310,7 @@ The CSV writes the same entries as `site: note`, separated by `;`.
 **Susceptible**
 
 - `R`: a catalogued allele or indel graded "Assoc w R" or "Assoc w R - Interim", also within a mixed base. A
-  one-base gap counts only where the chromatogram supports it.
+  single-base indel counts only where the chromatogram supports it.
 - `S`: **every** catalogue site covered and wild type or "Not assoc w R (- Interim)", with no unlisted indel and no
   unlisted amino-acid or promoter change (synonymous changes are allowed). So `S` with an empty cell is normal.
 - empty: anything else (incomplete coverage, uncatalogued or uncertain change, unclear base). An empty cell with an
@@ -352,7 +352,7 @@ ddn delamanid and pretomanid.
 | `p.Asp28Gly (bedaquiline, Assoc w R - Interim)` | the bedaquiline binding site (atpE) |
 | `p.Gly153* (ethionamide, Assoc w R, loss of function: premature stop)` | a premature stop the catalogue doesn't list by position, graded as the gene's loss-of-function class ([RESISTANCE.md](RESISTANCE.md#loss-of-function)) |
 | `c.457del (pyrazinamide, Assoc w R, loss of function: frameshift)` | the same for a frameshift the catalogue doesn't name, where the chromatogram supports the gap |
-| `frameshift not supported by the trace (check read)` | a one-base gap the peak spacing says the basecaller produced itself: a finding, no verdict ([RESISTANCE.md](RESISTANCE.md#a-one-base-gap-must-be-supported-by-the-trace)) |
+| `frameshift not supported by the trace (check read)` | a single-base indel the peak spacing says the basecaller produced itself: reported without a grade ([RESISTANCE.md](RESISTANCE.md#a-single-base-indel-must-be-supported-by-the-trace)) |
 | `catalogue p.His101fs not supported by the trace (check read)` | the same where the gap matches a catalogue indel row: the row's grade is withheld too |
 | `Val1Val (pyrazinamide, Assoc w R, loss of function: start codon lost)` | codon 1 is no start codon — `ATG`, `GTG` and `TTG` all start a mycobacterial protein, so the test is on the bases, and a synonymous change can still lose the start ([RESISTANCE.md](RESISTANCE.md#a-non-met-start-codon-is-not-a-loss-of-function)) |
 | `Met (alternative start codon ATG)` | codon 1 differs from the reference but still starts the protein: reported, no grade, and counted as wild type for the verdict. The nucleotide calls inside codon 1 are dropped with it |
@@ -363,7 +363,7 @@ ddn delamanid and pretomanid.
 **Susceptible**
 
 - `R`: a catalogued allele or indel graded "Assoc w R" or "Assoc w R - Interim", also within a mixed base. A
-  one-base gap counts only where the chromatogram supports it.
+  single-base indel counts only where the chromatogram supports it.
 - empty: anything else. **Never `S`**, even when every site the read covers is wild type: none of these assays reads
   everything its drug's resistance rests on. inhA is sequenced with two non-overlapping primer pairs and katG only over
   codons 291–523; the products of Rv0678, atpE and ddn do cover their genes, but bedaquiline resistance also arises

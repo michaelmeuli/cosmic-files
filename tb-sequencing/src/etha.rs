@@ -221,7 +221,7 @@ mod tests {
 
     #[test]
     fn an_unlisted_missense_change_is_reported_without_a_verdict() {
-        // A single amino acid the catalogue doesn't list is a finding, not a verdict: unlike a
+        // A single amino acid the catalogue doesn't list is reported without a verdict: unlike a
         // loss of function, the catalogue grades no class it belongs to.
         let codon = 153;
         let (verdict, calls) = call_read(&product_read(|r| {

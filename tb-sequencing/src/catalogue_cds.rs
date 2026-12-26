@@ -480,18 +480,18 @@ pub enum CdsCallKind {
         /// Name of the catalogue row this indel matches, if any.
         #[serde(default)]
         catalogue: Option<String>,
-        /// What the chromatogram says about a one-base gap ([`crate::indel_trace`]).
+        /// What the chromatogram says about a single-base indel ([`crate::indel_trace`]).
         #[serde(default)]
         trace: GapTrace,
     },
 }
 
-/// What the chromatogram says about a one-base gap the alignment shows: the only indel the
+/// What the chromatogram says about a single-base indel the alignment shows: the only indel the
 /// basecaller itself produces often enough to be worth doubting ([`crate::indel_trace`]).
 ///
 /// Only [`GapTrace::Unsupported`] changes anything: such a gap carries no grade at all — neither
-/// the [`LofKind::Frameshift`] class nor the catalogue row it matches by name — so the read is
-/// reported as a finding instead of called resistant.
+/// the [`LofKind::Frameshift`] class nor the catalogue row it matches by name — so the call is
+/// reported without a grade instead of making the read resistant.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub enum GapTrace {
     /// Not checked: a longer indel, a read with no trace, or a trace with no peak positions.
@@ -579,7 +579,7 @@ impl CdsSnpCall {
         }
     }
 
-    /// `(ref_pos, deletion)` when this call is a one-base indel — the only call a trace check
+    /// `(ref_pos, deletion)` when this call is a single-base indel — the only call a trace check
     /// can change ([`crate::indel_trace`]), whether or not the catalogue lists it by name, since
     /// a basecaller artefact can fall on a catalogued position as readily as anywhere else. A
     /// longer indel is not a shape the basecaller produces by itself.
@@ -1091,7 +1091,7 @@ impl CdsSnpCall {
     pub(super) fn evidence(&self) -> Option<CdsEvidence> {
         let lof_rank = self.lof_grade().map(|(_, (_, conf))| confidence_rank(conf));
         if matches!(self.kind, CdsCallKind::Indel { .. }) {
-            // A gap the chromatogram speaks against is a finding, whatever row it matches.
+            // A gap the chromatogram speaks against carries no grade, whatever row it matches.
             return Some(match (self.indel_row(), lof_rank) {
                 (Some((_, conf)), _) => CdsEvidence::Catalogued(confidence_rank(conf)),
                 (None, Some(rank)) => CdsEvidence::Catalogued(rank),
