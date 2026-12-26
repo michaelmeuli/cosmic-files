@@ -177,8 +177,9 @@ the translated sequence; promoter: 3′-most position) and looked up among the c
 specific indel rows. The generic `frameshift_variant` and ablation rows are not applied.
 
 - **Resistant** if any site carries a catalogued allele with confidence rank < 2 ("Assoc w R" or
-  "Assoc w R - Interim"). A listed indel counts like a listed substitution. A mixed basecall
-  counts when one of the alleles it includes is such an allele: a mixed base at a listed
+  "Assoc w R - Interim"). A listed indel counts like a listed substitution (a one-base gap only
+  where the trace supports it, below). A mixed basecall counts when one of the alleles it
+  includes is such an allele: a mixed base at a listed
   nucleotide (tagged e.g. `R (mixed A/G; pyrazinamide, Assoc w R)`), or a codon whose possible
   translations include a listed amino acid (shown e.g. `p.His57Asp/His`, tagged `(mixed; …)`).
 - **Susceptible** only if every site is covered and wild type or carries a variant WHO grades
@@ -212,8 +213,9 @@ products of Rv0678, atpE and ddn do cover their genes — but bedaquiline resist
 the F420 pathway (*fbiA*, *fbiB*, *fbiC*, *fgd1*), and ethionamide resistance in the fabG1 promoter
 and inhA:
 
-- **Resistant** exactly as for pncA: a catalogued allele at rank < 2, a listed indel, or a mixed
-  basecall one of whose alleles is such an allele.
+- **Resistant** exactly as for pncA: a catalogued allele at rank < 2, a listed indel (a one-base
+  gap only where the trace supports it), or a mixed basecall one of whose alleles is such an
+  allele.
 - **Never susceptible.** A read that covers its sites and shows only wild-type bases gets **no**
   verdict, only "no catalogued resistance mutation found" plus the number of catalogue sites read.
   This is the rule of the other MTBC assays that read part of what their drug's resistance rests on
@@ -263,9 +265,9 @@ class carries more of the catalogue’s resistance evidence than the individual 
 
 A one-base alignment gap is also the shape of a dropped or duplicated basecall — a homopolymer
 compression, a dye blob, two peaks the caller merged — and in an otherwise clean read nothing in
-the basecalls tells that apart from a genuine single-base indel. Since the class grade makes such
-a gap a resistant verdict on its own, it is checked against the chromatogram
-([indel_trace.rs](../tb-sequencing/src/indel_trace.rs), `GapTrace`):
+the basecalls tells that apart from a genuine single-base indel. Since such a gap is a resistant
+verdict on its own — by the class grade, or by the catalogue row it matches — it is checked
+against the chromatogram ([indel_trace.rs](../tb-sequencing/src/indel_trace.rs), `GapTrace`):
 
 - The yardstick is the **local base period**: the median spacing of the peak scan positions
   (`PLOC`) over `SPACING_WINDOW` (10) calls on each side, the gap itself left out. Mobility
@@ -279,12 +281,13 @@ a gap a resistant verdict on its own, it is checked against the chromatogram
   base of its own.
 - Either way both calls must reach `MIN_FLANK_QUALITY` (Phred 20). A gap in a stretch the caller
   was unsure of is no evidence about the template.
-- An unsupported gap carries **no** class grade: the read is a finding again, tagged `frameshift
-  not supported by the trace (check read)`. The check only ever withholds a grade; it never adds
-  one.
+- An unsupported gap carries **no grade at all** — neither the class's nor that of the catalogue
+  row it matches, since an artefact falls on a catalogued position as readily as anywhere else.
+  The read is a finding again, tagged `frameshift not supported by the trace (check read)`, or
+  `catalogue <row> not supported by the trace (check read)` where a row names the gap. The check
+  only ever withholds a grade; it never adds one.
 - Not checked, and so unchanged: an indel of more than one base (not a shape the caller produces
-  by itself), an indel the catalogue lists by name (judged by its own row, as it was before the
-  classes existed), and a read with no trace or no `PLOC` — a synthetic read, or a cell of
+  by itself), and a read with no trace or no `PLOC` — a synthetic read, or a cell of
   [golden_calls.txt](../tb-sequencing/src/testdata/golden_calls.txt), where the grade stands.
 
 [`batch::check_gap_traces`](../tb-sequencing/src/batch.rs) runs it, since `align_ab1` is the only

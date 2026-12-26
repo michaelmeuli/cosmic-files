@@ -348,6 +348,7 @@ ddn delamanid and pretomanid.
 | `p.Gly153* (ethionamide, Assoc w R, loss of function: premature stop)` | a premature stop the catalogue doesn't list by position, graded as the gene's loss-of-function class ([RESISTANCE.md](RESISTANCE.md#loss-of-function)) |
 | `c.457del (pyrazinamide, Assoc w R, loss of function: frameshift)` | the same for a frameshift the catalogue doesn't name, where the chromatogram supports the gap |
 | `frameshift not supported by the trace (check read)` | a one-base gap the peak spacing says the basecaller produced itself: a finding, no verdict ([RESISTANCE.md](RESISTANCE.md#a-one-base-gap-must-be-supported-by-the-trace)) |
+| `catalogue p.His101fs not supported by the trace (check read)` | the same where the gap matches a catalogue indel row: the row's grade is withheld too |
 | `… (mutation, untested)`, `… premature stop (check read)`, `… unresolved codon (check read)` | as for pncA |
 
 `[catalogue not validated for this species]` is added when the best hit is not the complex.

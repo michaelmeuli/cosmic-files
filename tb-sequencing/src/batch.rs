@@ -573,10 +573,13 @@ impl std::fmt::Display for PoorRead {
 /// 87: a one-base gap carries the frameshift grade only where the chromatogram supports it
 ///     ([`crate::indel_trace`], [`check_gap_traces`]). Cached records of version 86 hold such
 ///     calls unchecked, so they would keep a grade the trace speaks against.
+/// 88: the same check now also covers a one-base gap that matches a catalogue indel row, which
+///     then carries neither its row's grade nor the frameshift class's. Version 87 left those
+///     unchecked.
 ///
 /// Changes to the embedded reference data (FASTAs, ntm-db `variants.csv`, the WHO catalogue)
 /// don't need a bump: [`REF_FINGERPRINT`] covers them. Bump for changes to the calls' code.
-pub(crate) const ANALYSIS_VERSION: u32 = 87;
+pub(crate) const ANALYSIS_VERSION: u32 = 88;
 
 /// Hash of the reference data the analysis embeds, computed by `build.rs`
 /// (`reference_fingerprint`). Part of the disk-cache key next to [`ANALYSIS_VERSION`], so a
@@ -1825,6 +1828,7 @@ fn align_ab1(
 }
 
 /// Asks the chromatogram about every one-base gap the catalogue-gene calls of `hits` rest on,
+/// whether or not the catalogue lists the gap by name,
 /// and records its verdict on the call ([`crate::indel_trace`], [`crate::catalogue_cds::CdsSnpCall::set_gap_trace`]).
 ///
 /// `kept` is the range of the full basecalls that `hits` were aligned from, so a column can be
@@ -1865,7 +1869,7 @@ fn check_gap_traces(
         .map(|run| (run.ref_pos, run.deletion, run.query_pos))
         .collect();
         for call in hit.cds_calls_mut() {
-            let Some((ref_pos, deletion)) = call.unlisted_single_gap() else {
+            let Some((ref_pos, deletion)) = call.single_gap() else {
                 continue;
             };
             let Some(&(_, _, query_pos)) = runs
@@ -4710,9 +4714,12 @@ mod tests {
     }
 
     /// Where the test reads drop a base: `c.331del`, which the catalogue lists no row for, so
-    /// the only grade it can carry is the frameshift class. (Most neighbouring positions *are*
-    /// listed as `p.…fs` rows, and a listed indel is judged by its row, trace or no trace.)
+    /// the only grade it can carry is the frameshift class.
     const DROP: usize = 330;
+
+    /// A base the catalogue *does* list a row for (`c.300del`, the row `p.His101fs`), so the
+    /// grade comes from the row rather than the class.
+    const LISTED_DROP: usize = 299;
 
     /// The verdict and the ethA calls of a read written with the given peak spacing. `poor_flank`
     /// puts the two calls around the gap below [`indel_trace::MIN_FLANK_QUALITY`].
@@ -4720,12 +4727,21 @@ mod tests {
         widen: Option<(usize, f32)>,
         poor_flank: bool,
     ) -> (Option<bool>, Vec<crate::catalogue_cds::CdsSnpCall>) {
+        etha_verdict_at(DROP, widen, poor_flank)
+    }
+
+    /// As [`etha_verdict`], for a read that drops the base at `drop`.
+    fn etha_verdict_at(
+        drop: usize,
+        widen: Option<(usize, f32)>,
+        poor_flank: bool,
+    ) -> (Option<bool>, Vec<crate::catalogue_cds::CdsSnpCall>) {
         let dir = tempfile::tempdir().unwrap();
-        let read = etha_read_with_a_dropped_base(DROP);
+        let read = etha_read_with_a_dropped_base(drop);
         let mut qual = vec![40u8; read.len()];
         if poor_flank {
-            qual[DROP - 1] = 12;
-            qual[DROP] = 12;
+            qual[drop - 1] = 12;
+            qual[drop] = 12;
         }
         let path = ab1_with_spacing(
             dir.path(),
@@ -4748,7 +4764,7 @@ mod tests {
         let (verdict, calls) = etha_verdict(None, false);
         let gap = calls
             .iter()
-            .find(|c| c.unlisted_single_gap().is_some())
+            .find(|c| c.single_gap().is_some())
             .expect("the deletion is called");
         assert_eq!(
             verdict,
@@ -4770,7 +4786,7 @@ mod tests {
         let (verdict, calls) = etha_verdict(Some((DROP - 1, 2.0)), false);
         let gap = calls
             .iter()
-            .find(|c| c.unlisted_single_gap().is_some())
+            .find(|c| c.single_gap().is_some())
             .expect("the deletion is still called");
         assert_eq!(verdict, None, "no verdict rests on an unsupported gap");
         let tag = gap.call_tag_in(Lang::english());
@@ -4801,7 +4817,7 @@ mod tests {
         let tag = hit
             .etha_snp_calls
             .iter()
-            .find(|c| c.unlisted_single_gap().is_some())
+            .find(|c| c.single_gap().is_some())
             .expect("the deletion is called")
             .call_tag_in(Lang::english());
         assert!(tag.contains("not supported by the trace"), "tag: {tag}");
@@ -4813,5 +4829,32 @@ mod tests {
     fn a_gap_between_poor_calls_carries_no_grade() {
         let (verdict, _) = etha_verdict(None, true);
         assert_eq!(verdict, None);
+    }
+
+    /// A gap the catalogue lists by name is judged by its row, as before the check existed.
+    #[test]
+    fn a_listed_gap_the_trace_supports_keeps_its_catalogue_grade() {
+        let (verdict, calls) = etha_verdict_at(LISTED_DROP, None, false);
+        let tag = calls
+            .iter()
+            .find(|c| c.single_gap().is_some())
+            .expect("the deletion is called")
+            .call_tag_in(Lang::english());
+        assert!(tag.contains("catalogue"), "tag: {tag}");
+        assert_eq!(verdict, Some(false), "the row makes the read resistant");
+    }
+
+    /// The same listed gap over a compression: a basecaller artefact falls on a catalogued
+    /// position as readily as anywhere else, so the row's grade is withheld too.
+    #[test]
+    fn a_listed_gap_the_trace_speaks_against_carries_no_grade() {
+        let (verdict, calls) = etha_verdict_at(LISTED_DROP, Some((LISTED_DROP - 1, 2.0)), false);
+        let tag = calls
+            .iter()
+            .find(|c| c.single_gap().is_some())
+            .expect("the deletion is still called")
+            .call_tag_in(Lang::english());
+        assert!(tag.contains("not supported by the trace"), "tag: {tag}");
+        assert_eq!(verdict, None, "no verdict rests on an unsupported gap");
     }
 }

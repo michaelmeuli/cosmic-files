@@ -459,9 +459,9 @@ pub enum CdsCallKind {
 /// What the chromatogram says about a one-base gap the alignment shows: the only indel the
 /// basecaller itself produces often enough to be worth doubting ([`crate::indel_trace`]).
 ///
-/// Only [`GapTrace::Unsupported`] changes anything, and only for an indel the catalogue does not
-/// list by name: such a gap carries no [`LofKind::Frameshift`] grade, so the read is reported as
-/// a finding instead of called resistant.
+/// Only [`GapTrace::Unsupported`] changes anything: such a gap carries no grade at all — neither
+/// the [`LofKind::Frameshift`] class nor the catalogue row it matches by name — so the read is
+/// reported as a finding instead of called resistant.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub enum GapTrace {
     /// Not checked: a longer indel, a read with no trace, or a trace with no peak positions.
@@ -549,28 +549,38 @@ impl CdsSnpCall {
         }
     }
 
-    /// `(ref_pos, deletion)` when this call is a one-base indel the catalogue does not list by
-    /// name — the only call a trace check can change ([`crate::indel_trace`]). A listed indel is
-    /// judged by its own catalogue row, and a longer indel is not a shape the basecaller
-    /// produces by itself.
-    pub(crate) fn unlisted_single_gap(&self) -> Option<(usize, bool)> {
+    /// `(ref_pos, deletion)` when this call is a one-base indel — the only call a trace check
+    /// can change ([`crate::indel_trace`]), whether or not the catalogue lists it by name, since
+    /// a basecaller artefact can fall on a catalogued position as readily as anywhere else. A
+    /// longer indel is not a shape the basecaller produces by itself.
+    pub(crate) fn single_gap(&self) -> Option<(usize, bool)> {
         match &self.kind {
             CdsCallKind::Indel {
-                deletion,
-                bases,
-                catalogue: None,
-                ..
+                deletion, bases, ..
             } if bases.len() == 1 => Some((self.ref_pos, *deletion)),
             _ => None,
         }
     }
 
     /// Records what the chromatogram said about this call's gap, for a call
-    /// [`Self::unlisted_single_gap`] accepts.
+    /// [`Self::single_gap`] accepts.
     pub(crate) fn set_gap_trace(&mut self, verdict: GapTrace) {
         if let CdsCallKind::Indel { trace, .. } = &mut self.kind {
             *trace = verdict;
         }
+    }
+
+    /// `true` for a one-base gap the chromatogram speaks against: it carries no grade, neither
+    /// its catalogue row's nor the frameshift class's.
+    fn gap_unsupported(&self) -> bool {
+        matches!(
+            &self.kind,
+            CdsCallKind::Indel {
+                bases,
+                trace: GapTrace::Unsupported,
+                ..
+            } if bases.len() == 1
+        )
     }
 
     /// Whether any catalogued allele of this site is graded "Assoc w R" or "Assoc w R -
@@ -787,8 +797,12 @@ impl CdsSnpCall {
 
     /// The grade that decides this call: the catalogue entry of the allele the read shows, or
     /// the gene's loss-of-function class where that is graded stronger — or is, as for an
-    /// unlisted frameshift, the only grade there is.
+    /// unlisted frameshift, the only grade there is. A one-base gap the chromatogram speaks
+    /// against has no grade of either kind.
     fn grade(&self, alleles: &[String]) -> Option<Grade<'_>> {
+        if self.gap_unsupported() {
+            return None;
+        }
         let listed = self.strongest(alleles).map(Grade::Allele);
         let lof = self.lof_grade().map(|(kind, e)| Grade::Lof(kind, e));
         match (listed, lof) {
@@ -853,6 +867,10 @@ impl CdsSnpCall {
             if let Some(name) = catalogue
                 && let Some((drugs, confidence)) = self.resistance_alts.get(name)
             {
+                if self.gap_unsupported() {
+                    // The row still names the gap; the trace is why it carries no grade.
+                    return fl_in!(lang, "call-indel-no-trace", name = name.as_str());
+                }
                 let catalogue = fl_in!(lang, "call-catalogue", name = name.as_str());
                 return format!("({}, {}, {catalogue})", drugs.join(", "), confidence);
             }
@@ -929,8 +947,10 @@ impl CdsSnpCall {
     pub(super) fn evidence(&self) -> Option<CdsEvidence> {
         let lof_rank = self.lof_grade().map(|(_, (_, conf))| confidence_rank(conf));
         if let CdsCallKind::Indel { catalogue, .. } = &self.kind {
+            // A gap the chromatogram speaks against is a finding, whatever row it matches.
             let entry = catalogue
                 .as_ref()
+                .filter(|_| !self.gap_unsupported())
                 .and_then(|name| self.resistance_alts.get(name));
             return Some(match (entry, lof_rank) {
                 (Some((_, conf)), _) => CdsEvidence::Catalogued(confidence_rank(conf)),
