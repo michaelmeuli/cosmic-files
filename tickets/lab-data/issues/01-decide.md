@@ -1,6 +1,6 @@
 # Decide what may be public
 
-Status: ready-for-human
+Status: done
 Priority: high
 
 ## Problem
@@ -15,8 +15,19 @@ Tracked files with such numbers on 2026-12-26 (matching lines):
 
 ## Decide
 
-- [ ] May a lab number be public, alone or with a diagnosis? Ask whoever is responsible for data
+- [x] May a lab number be public, alone or with a diagnosis? Ask whoever is responsible for data
       protection at the lab.
-- [ ] Which files move to the private folder, and which get invented numbers?
-- [ ] Does the git history have to be cleaned too? That means a rewrite and a force push, and copies
+- [x] Which files move to the private folder, and which get invented numbers?
+- [x] Does the git history have to be cleaned too? That means a rewrite and a force push, and copies
       made earlier (forks, caches) stay.
+
+## Comments
+
+2026-12-26: Decided by the maintainer. The lab's data protection has not confirmed it yet.
+- Lab numbers: not public, alone or with a diagnosis.
+- Files: LAB_COMPARISON, LAB_MISMATCHES and CASE move to the private folder. Tests, the other docs
+  and the justfile get invented numbers.
+- History: rewrite and force push (`lab-data/03`). Existing forks and caches are accepted as out of
+  reach.
+- Still open for data protection: does it agree, and do the numbers already published need any
+  further step?
