@@ -67,7 +67,8 @@ Never write lab numbers, patient details or anything that identifies a sample in
 messages or branch names. Put them in the private folder, in a file named after the ticket
 (`mtbc-assays-03.md`), and write only "see the private notes" in the ticket. The folder's path is in
 `CLAUDE.local.md`, which git ignores. If that file is missing, ask the user. `just board` reports lab
-numbers it finds, but it can't recognise other identifying details.
+numbers it finds, in the forms of [FILENAME_PARSING.md](../FILENAME_PARSING.md) (`2014900010`,
+`2010_900008`, six digits in a name with a run date), but it can't recognise other identifying details.
 
 ## When a skill says "publish to the issue tracker"
 

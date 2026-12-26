@@ -545,7 +545,9 @@ static PNCA_REFS: LazyLock<RefPool> = LazyLock::new(|| {
 /// descending. Only NCBI hits carry resistance calls, since those need the coordinates of the
 /// flank + CDS references, and callers read the calls from the first hit.
 pub fn identify_sequence_pnca(query: &[u8]) -> Vec<SeqIdHit> {
-    let query = super::trim_start_end(query, super::PNCA_FWD_START, super::PNCA_FWD_END);
+    let read = query;
+    let cut = super::trim_start_end_range(read, super::PNCA_FWD_START, super::PNCA_FWD_END);
+    let query = &read[cut.clone()];
     let rc = reverse_complement(query);
     let (nt_map, aa_map) = (&CATALOGUE.nt, &CATALOGUE.aa);
 
@@ -599,7 +601,14 @@ pub fn identify_sequence_pnca(query: &[u8]) -> Vec<SeqIdHit> {
                     aligned_query: ga.gapped_query,
                     aligned_ref: ga.gapped_ref,
                     ref_start: ga.ref_start,
-                    query_start: ga.query_start,
+                    // In the read as passed in, not in the part between the primers: the trace
+                    // check finds a gap's peaks by it.
+                    query_start: ga.query_start
+                        + if is_reverse {
+                            read.len() - cut.end
+                        } else {
+                            cut.start
+                        },
                     erm41_position_28_opt: None,
                     rrs3end_position_1248_opt: None,
                     rrs_position_403_opt: None,

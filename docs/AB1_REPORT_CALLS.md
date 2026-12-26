@@ -302,6 +302,7 @@ listed resistance allele. Otherwise empty; never `S`. No macrolide statement is 
 | `p.His57Asp/His Asp/His (mixed; pyrazinamide, …)` | mixed codon (the alleles are repeated after the site) |
 | `… (mutation, untested)` | change not in the catalogue |
 | `… premature stop (check read)`, `… frameshift (check read)` | probable read error or unlisted change |
+| `frameshift not supported by the trace (check read)`, `catalogue p.… not supported by the trace (check read)` | a one-base gap the peak spacing says the basecaller produced itself, unlisted or matching a catalogue row: a finding, no grade ([RESISTANCE.md](RESISTANCE.md#a-one-base-gap-must-be-supported-by-the-trace)) |
 | `… in-frame indel (not assessed)`, `… promoter indel (not assessed)` | unlisted indel |
 | `… unresolved codon (check read)`, `… (unresolved base, check read)` | `N` or unclear base |
 
@@ -309,7 +310,8 @@ The CSV writes the same entries as `site: note`, separated by `;`.
 
 **Susceptible**
 
-- `R`: a catalogued allele or indel graded "Assoc w R" or "Assoc w R - Interim", also within a mixed base.
+- `R`: a catalogued allele or indel graded "Assoc w R" or "Assoc w R - Interim", also within a mixed base. A
+  one-base gap counts only where the chromatogram supports it.
 - `S`: **every** catalogue site covered and wild type or "Not assoc w R (- Interim)", with no unlisted indel and no
   unlisted amino-acid or promoter change (synonymous changes are allowed). So `S` with an empty cell is normal.
 - empty: anything else (incomplete coverage, uncatalogued or uncertain change, unclear base). An empty cell with an
@@ -359,7 +361,8 @@ ddn delamanid and pretomanid.
 
 **Susceptible**
 
-- `R`: a catalogued allele or indel graded "Assoc w R" or "Assoc w R - Interim", also within a mixed base.
+- `R`: a catalogued allele or indel graded "Assoc w R" or "Assoc w R - Interim", also within a mixed base. A
+  one-base gap counts only where the chromatogram supports it.
 - empty: anything else. **Never `S`**, even when every site the read covers is wild type: none of these assays reads
   everything its drug's resistance rests on. inhA is sequenced with two non-overlapping primer pairs and katG only over
   codons 291–523; the products of Rv0678, atpE and ddn do cover their genes, but bedaquiline resistance also arises

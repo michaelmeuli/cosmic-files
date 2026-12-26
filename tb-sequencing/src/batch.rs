@@ -575,7 +575,8 @@ impl std::fmt::Display for PoorRead {
 ///     calls unchecked, so they would keep a grade the trace speaks against.
 /// 88: the same check now also covers a one-base gap that matches a catalogue indel row, which
 ///     then carries neither its row's grade nor the frameshift class's. Version 87 left those
-///     unchecked.
+///     unchecked. A gap in a run of one base is judged over the whole run, an insertion also by
+///     the quality of the calls beside it, and pncA reads cut at a primer at the right peaks.
 ///
 /// Changes to the embedded reference data (FASTAs, ntm-db `variants.csv`, the WHO catalogue)
 /// don't need a bump: [`REF_FINGERPRINT`] covers them. Bump for changes to the calls' code.
@@ -1828,8 +1829,8 @@ fn align_ab1(
 }
 
 /// Asks the chromatogram about every one-base gap the catalogue-gene calls of `hits` rest on,
-/// whether or not the catalogue lists the gap by name,
-/// and records its verdict on the call ([`crate::indel_trace`], [`crate::catalogue_cds::CdsSnpCall::set_gap_trace`]).
+/// whether or not the catalogue lists the gap by name, and records its verdict on the call
+/// ([`crate::indel_trace`], [`crate::catalogue_cds::CdsSnpCall::set_gap_trace`]).
 ///
 /// `kept` is the range of the full basecalls that `hits` were aligned from, so a column can be
 /// traced back to the peak it holds: the alignment's `query_start` plus the columns before it
@@ -1858,7 +1859,7 @@ fn check_gap_traces(
             };
             (within < read_len).then_some(start + within)
         };
-        let runs: Vec<(usize, bool, usize)> = crate::gap_runs(
+        let runs: Vec<crate::GapRun> = crate::gap_runs(
             &hit.aligned_query,
             &hit.aligned_ref,
             hit.ref_start,
@@ -1866,25 +1867,31 @@ fn check_gap_traces(
         )
         .into_iter()
         .filter(|run| run.bases.len() == 1)
-        .map(|run| (run.ref_pos, run.deletion, run.query_pos))
         .collect();
         for call in hit.cds_calls_mut() {
             let Some((ref_pos, deletion)) = call.single_gap() else {
                 continue;
             };
-            let Some(&(_, _, query_pos)) = runs
+            let Some(run) = runs
                 .iter()
-                .find(|&&(p, d, _)| p == ref_pos && d == deletion)
+                .find(|run| run.ref_pos == ref_pos && run.deletion == deletion)
             else {
                 continue;
             };
+            let query_pos = run.query_pos;
             let supported = if deletion {
                 // The gap sits between the calls on either side of it.
                 let flanks = query_pos
                     .checked_sub(1)
                     .and_then(|before| Some((to_read(before)?, to_read(query_pos)?)));
+                // The missing base as the read's own strand would show it.
+                let base = if is_reverse {
+                    crate::reverse_complement(run.bases.as_bytes())[0]
+                } else {
+                    run.bases.as_bytes()[0]
+                };
                 match flanks {
-                    Some((a, b)) => indel_trace::supports_deletion(chrom, qual, a.min(b)),
+                    Some((a, b)) => indel_trace::supports_deletion(chrom, qual, a.min(b), base),
                     None => continue,
                 }
             } else {
@@ -4704,13 +4711,17 @@ mod tests {
     /// The ethA product with the base at `drop` taken out: a one-base deletion, which without
     /// the trace check is a graded frameshift.
     fn etha_read_with_a_dropped_base(drop: usize) -> Vec<u8> {
+        let mut read = etha_product();
+        read.remove(drop);
+        read
+    }
+
+    /// The first 600 bases of the H37Rv ethA CDS, the read the ethA tests start from.
+    fn etha_product() -> Vec<u8> {
         let reference = crate::parse_multi_fasta(crate::REF_ETHA_H37RV)
             .swap_remove(0)
             .2;
-        let mut read =
-            reference[crate::etha::UPSTREAM_FLANK..crate::etha::UPSTREAM_FLANK + 600].to_vec();
-        read.remove(drop);
-        read
+        reference[crate::etha::UPSTREAM_FLANK..crate::etha::UPSTREAM_FLANK + 600].to_vec()
     }
 
     /// Where the test reads drop a base: `c.331del`, which the catalogue lists no row for, so
@@ -4856,5 +4867,101 @@ mod tests {
             .call_tag_in(Lang::english());
         assert!(tag.contains("not supported by the trace"), "tag: {tag}");
         assert_eq!(verdict, None, "no verdict rests on an unsupported gap");
+    }
+
+    /// In a run of one base the aligner puts the gap at one end, but the base the caller missed
+    /// may be any of the run: `c.300del` lies in the run `c.300`–`c.301`, and here the trace is
+    /// wide at the junction the gap is not placed at.
+    #[test]
+    fn a_listed_gap_in_a_run_is_judged_over_the_whole_run() {
+        let product = etha_product();
+        assert_eq!(
+            product[LISTED_DROP],
+            product[LISTED_DROP + 1],
+            "a run of two"
+        );
+        let (verdict, calls) = etha_verdict_at(LISTED_DROP, Some((LISTED_DROP, 2.0)), false);
+        let tag = calls
+            .iter()
+            .find(|c| c.single_gap().is_some())
+            .expect("the deletion is still called")
+            .call_tag_in(Lang::english());
+        assert!(tag.contains("not supported by the trace"), "tag: {tag}");
+        assert_eq!(verdict, None);
+    }
+
+    /// The same for each junction of a run of four (`c.338`–`c.341`, the row `p.Asn114fs`).
+    #[test]
+    fn a_compression_anywhere_in_a_run_of_four_withholds_the_grade() {
+        const RUN_DROP: usize = 337;
+        let product = etha_product();
+        assert!(
+            product[RUN_DROP..RUN_DROP + 4]
+                .iter()
+                .all(|&b| b == product[RUN_DROP]),
+            "a run of four"
+        );
+        // Three calls are left of the run; the junctions are before, between and after them.
+        for wide in RUN_DROP - 1..=RUN_DROP + 2 {
+            let (verdict, _) = etha_verdict_at(RUN_DROP, Some((wide, 2.0)), false);
+            assert_eq!(verdict, None, "trace wide after call {wide}");
+        }
+        let (verdict, _) = etha_verdict_at(RUN_DROP, None, false);
+        assert_eq!(verdict, Some(false), "an even run supports the deletion");
+    }
+
+    /// A reverse pncA read reaching past both primers: `identify_sequence_pnca` aligns only the
+    /// part between them, so the gap's peaks are found only when the alignment's start is
+    /// counted in the whole read.
+    #[test]
+    fn a_pnca_gap_is_traced_in_a_read_cut_at_its_primers() {
+        let (amplicon, offset) = &*crate::pnca::PNCA_AMPLICON_H37RV;
+        // c.200 of the CDS, after the 50-base promoter flank.
+        let drop = offset + 50 + 199;
+        let (before, after) = (
+            b"ACGTTGCAAGCTTAGGCATCGATCCGTA".as_slice(),
+            b"TTGACCGGTAACGTTCAGGCATAAGCTCGATCGGAT".as_slice(),
+        );
+        let mut forward = [before, amplicon.as_slice(), after].concat();
+        forward.remove(before.len() + drop);
+        let read = crate::reverse_complement(&forward);
+        let cut = crate::trim_start_end_range(&read, crate::PNCA_FWD_START, crate::PNCA_FWD_END);
+        assert!(
+            cut.start > 0 && cut.end < read.len(),
+            "the read reaches past both primers"
+        );
+        // The gap lies between the forward calls `before.len() + drop - 1` and the next one.
+        let at = read.len() - 1 - (before.len() + drop);
+        let verdict = |widen: Option<(usize, f32)>| {
+            let dir = tempfile::tempdir().unwrap();
+            let path = ab1_with_spacing(
+                dir.path(),
+                "2023900044 pncA_pncA-Ber-rv.ab1",
+                &read,
+                &vec![40u8; read.len()],
+                12,
+                widen,
+            );
+            let (_, _, _, poor, _, hits) = align_ab1(&path).expect("the file parses");
+            assert!(poor.is_none());
+            let hit = hits.into_iter().next().expect("a hit");
+            assert!(hit.is_reverse, "the read is aligned reverse-complemented");
+            let tag = hit
+                .pnca_snp_calls
+                .iter()
+                .find(|c| c.single_gap().is_some())
+                .expect("the deletion is called")
+                .call_tag_in(Lang::english());
+            (crate::pnca::is_susceptible_pnca(&hit.pnca_snp_calls), tag)
+        };
+        let (even, tag) = verdict(None);
+        assert_eq!(
+            even,
+            Some(false),
+            "a supported frameshift is resistant; tag: {tag}"
+        );
+        let (wide, tag) = verdict(Some((at, 2.0)));
+        assert!(tag.contains("not supported by the trace"), "tag: {tag}");
+        assert_eq!(wide, None);
     }
 }

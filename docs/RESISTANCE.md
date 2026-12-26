@@ -279,8 +279,14 @@ against the chromatogram ([indel_trace.rs](../tb-sequencing/src/indel_trace.rs),
 - An **insertion** is supported while its peak stands at least `INSERTION_MIN_SPACING` (0.5) local
   periods from both neighbours. Closer than that it is a spike or a neighbour's shoulder, not a
   base of its own.
-- Either way both calls must reach `MIN_FLANK_QUALITY` (Phred 20). A gap in a stretch the caller
-  was unsure of is no evidence about the template.
+- In a **run of one base** (`CCCC`) the aligner places the gap at one end, but the base the caller
+  missed or invented may be any of the run. The whole run and the calls beside it are judged
+  there: a deletion is unsupported if any spacing among them reaches `DELETION_MAX_SPACING`, or if
+  the run as a whole is that much wider than its calls less one period (a missed base spread over
+  the run); an insertion if any of its peaks stands too close to the next.
+- Either way every call judged — the two beside a deletion, or the inserted call and its
+  neighbours, or the run and the calls beside it — must reach `MIN_FLANK_QUALITY` (Phred 20). A
+  gap in a stretch the caller was unsure of is no evidence about the template.
 - An unsupported gap carries **no grade at all** — neither the class's nor that of the catalogue
   row it matches, since an artefact falls on a catalogued position as readily as anywhere else.
   The read is a finding again, tagged `frameshift not supported by the trace (check read)`, or
@@ -295,6 +301,8 @@ place holding both the hits and the file. It maps a column back to its peak thro
 `GappedAlignment::query_start` (the query bases the semiglobal clip and `trim_alignment_ends` left
 outside the alignment, carried onto `SeqIdHit::query_start`), the Q20 trim offset, and
 `is_reverse` — the trace runs the other way from the alignment in a reverse-complemented read.
+pncA aligns only the part of the read between its primers, so its hits count `query_start` from
+the uncut read.
 `gap_runs` is the one walk over the gap columns that both the calling and the check use, so a call
 and its trace verdict can never be about different gaps.
 

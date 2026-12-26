@@ -56,10 +56,52 @@ fn parse(text: &str) -> (String, BTreeMap<String, String>) {
     (title, fields)
 }
 
-/// Whether `text` holds a lab number: ten digits on their own, starting with a year 20xx.
+/// Whether `text` holds a lab number in one of the forms of `docs/FILENAME_PARSING.md`: ten digits
+/// starting with a year 20xx (`2014900010`), such a year and six digits apart (`2010_900008`,
+/// `2010 900008`), or six digits in a word with a run date after `_` (`900002-08rpob_2008-08-11`).
+/// A digit run counts only on its own, not as part of a longer one.
 fn has_lab_number(text: &str) -> bool {
-    text.split(|c: char| !c.is_ascii_digit())
-        .any(|run| run.len() == 10 && run.starts_with("20"))
+    let bytes = text.as_bytes();
+    let mut runs = Vec::new();
+    let mut i = 0;
+    while i < bytes.len() {
+        let start = i;
+        while i < bytes.len() && bytes[i].is_ascii_digit() {
+            i += 1;
+        }
+        if i > start {
+            runs.push((start, i));
+        } else {
+            i += 1;
+        }
+    }
+    let is_year = |(s, e): (usize, usize)| e - s == 4 && text[s..e].starts_with("20");
+    runs.iter().enumerate().any(|(k, &(s, e))| match e - s {
+        10 => text[s..e].starts_with("20"),
+        6 => {
+            let after_year = k > 0
+                && is_year(runs[k - 1])
+                && runs[k - 1].1 + 1 == s
+                && matches!(bytes[s - 1], b'_' | b' ');
+            after_year || has_run_date(&text[e..])
+        }
+        _ => false,
+    })
+}
+
+/// Whether the word `rest` starts carries a run date, `_YYYY-MM-DD` with a year 20xx.
+fn has_run_date(rest: &str) -> bool {
+    let word = rest.split(char::is_whitespace).next().unwrap_or_default().as_bytes();
+    let digits = |w: &[u8]| w.iter().all(u8::is_ascii_digit);
+    word.windows(11).any(|w| {
+        w[0] == b'_'
+            && w[1..3] == *b"20"
+            && digits(&w[3..5])
+            && w[5] == b'-'
+            && digits(&w[6..8])
+            && w[8] == b'-'
+            && digits(&w[9..11])
+    })
 }
 
 /// `Blocked by: 01, other-epic/02` as full ids; a bare number is in the ticket's own epic.
@@ -268,7 +310,13 @@ mod tests {
 
     #[test]
     fn finds_lab_numbers_only() {
+        // Split, so this file holds no number of the forms itself.
         assert!(has_lab_number(concat!("sample 2099", "123456 LC1")));
+        assert!(has_lab_number(concat!("2099", "_123456_rpoB.ab1")));
+        assert!(has_lab_number(concat!("see 2099", " 123456 hsp65")));
+        assert!(has_lab_number(concat!("123", "456-08rpob_2008-08-11_42_B06.ab1")));
+        assert!(has_lab_number(concat!("123", "456k_2008-08-11_42_H04.ab1")));
         assert!(!has_lab_number("2026-12-26, protocol 32.43603, NR_178462.1, 20991234567"));
+        assert!(!has_lab_number("QC_2099_1_123456_rpoB.ab1, 123456 on 2026-12-26, 2099_1234567"));
     }
 }

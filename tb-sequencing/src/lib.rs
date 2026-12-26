@@ -916,7 +916,16 @@ pub(crate) fn complement_base(b: u8) -> u8 {
 /// start primer, the corresponding end of `seq` is used as a fallback, leaving that side
 /// untrimmed.
 pub fn trim_start_end<'a>(seq: &'a [u8], fwd_start: &[u8], fwd_end: &[u8]) -> &'a [u8] {
-    trim_between_primers(seq, &[fwd_start], &[fwd_end])
+    &seq[trim_start_end_range(seq, fwd_start, fwd_end)]
+}
+
+/// The range of `seq` that [`trim_start_end`] keeps.
+pub(crate) fn trim_start_end_range(
+    seq: &[u8],
+    fwd_start: &[u8],
+    fwd_end: &[u8],
+) -> std::ops::Range<usize> {
+    range_between_primers(seq, &[fwd_start], &[fwd_end])
 }
 
 /// [`trim_start_end`] with several candidate primers per boundary (e.g. two primer pairs for
@@ -930,6 +939,15 @@ pub fn trim_between_primers<'a>(
     fwd_starts: &[&[u8]],
     fwd_ends: &[&[u8]],
 ) -> &'a [u8] {
+    &seq[range_between_primers(seq, fwd_starts, fwd_ends)]
+}
+
+/// The range of `seq` that [`trim_between_primers`] keeps.
+fn range_between_primers(
+    seq: &[u8],
+    fwd_starts: &[&[u8]],
+    fwd_ends: &[&[u8]],
+) -> std::ops::Range<usize> {
     let rc = |primers: &[&[u8]]| -> Vec<Vec<u8>> {
         primers.iter().map(|p| reverse_complement(p)).collect()
     };
@@ -960,7 +978,7 @@ pub fn trim_between_primers<'a>(
         .filter(|&end| end > start)
         .max()
         .unwrap_or(seq.len());
-    &seq[start..end.min(seq.len())]
+    start..end.min(seq.len())
 }
 
 /// Trim leading and trailing low-quality bases using a sliding-window average.

@@ -570,17 +570,28 @@ impl CdsSnpCall {
         }
     }
 
-    /// `true` for a one-base gap the chromatogram speaks against: it carries no grade, neither
-    /// its catalogue row's nor the frameshift class's.
+    /// `true` for a gap the chromatogram speaks against: it carries no grade, neither its
+    /// catalogue row's ([`Self::indel_row`]) nor the frameshift class's ([`Self::lof`]).
     fn gap_unsupported(&self) -> bool {
         matches!(
             &self.kind,
             CdsCallKind::Indel {
-                bases,
                 trace: GapTrace::Unsupported,
                 ..
-            } if bases.len() == 1
+            }
         )
+    }
+
+    /// The catalogue row that grades this indel: the one it matches by name, unless the
+    /// chromatogram speaks against the gap.
+    fn indel_row(&self) -> Option<&(Vec<String>, String)> {
+        match &self.kind {
+            CdsCallKind::Indel {
+                catalogue: Some(name),
+                ..
+            } if !self.gap_unsupported() => self.resistance_alts.get(name),
+            _ => None,
+        }
     }
 
     /// Whether any catalogued allele of this site is graded "Assoc w R" or "Assoc w R -
@@ -740,14 +751,11 @@ impl CdsSnpCall {
     pub(super) fn lof(&self) -> Option<LofKind> {
         match &self.kind {
             CdsCallKind::Indel {
-                deletion,
-                bases,
-                trace,
-                ..
+                deletion, bases, ..
             } => (!bases.len().is_multiple_of(3)
                 && self.is_coding_indel(*deletion, bases)
-                && *trace != GapTrace::Unsupported)
-                .then_some(LofKind::Frameshift),
+                && !self.gap_unsupported())
+            .then_some(LofKind::Frameshift),
             CdsCallKind::Codon {
                 codon,
                 wt_aa,
@@ -795,15 +803,14 @@ impl CdsSnpCall {
         }
     }
 
-    /// The grade that decides this call: the catalogue entry of the allele the read shows, or
-    /// the gene's loss-of-function class where that is graded stronger — or is, as for an
-    /// unlisted frameshift, the only grade there is. A one-base gap the chromatogram speaks
-    /// against has no grade of either kind.
+    /// The grade that decides this call: the catalogue entry of the allele the read shows (one
+    /// of `alleles`, or the row an indel matches), or the gene's loss-of-function class where
+    /// that is graded stronger — or is, as for an unlisted frameshift, the only grade there is.
     fn grade(&self, alleles: &[String]) -> Option<Grade<'_>> {
-        if self.gap_unsupported() {
-            return None;
-        }
-        let listed = self.strongest(alleles).map(Grade::Allele);
+        let listed = self
+            .indel_row()
+            .or_else(|| self.strongest(alleles))
+            .map(Grade::Allele);
         let lof = self.lof_grade().map(|(kind, e)| Grade::Lof(kind, e));
         match (listed, lof) {
             (Some(listed), Some(lof)) if lof.rank() < listed.rank() => Some(lof),
@@ -819,14 +826,7 @@ impl CdsSnpCall {
         {
             return Vec::new();
         }
-        let alleles = match &self.kind {
-            CdsCallKind::Indel {
-                catalogue: Some(name),
-                ..
-            } => vec![name.clone()],
-            _ => self.non_wt_alleles().unwrap_or_default(),
-        };
-        self.grade(&alleles)
+        self.grade(&self.non_wt_alleles().unwrap_or_default())
             .map(|grade| grade.entry().0.clone())
             .unwrap_or_default()
     }
@@ -861,16 +861,16 @@ impl CdsSnpCall {
             deletion,
             bases,
             catalogue,
-            trace,
+            ..
         } = &self.kind
         {
             if let Some(name) = catalogue
-                && let Some((drugs, confidence)) = self.resistance_alts.get(name)
+                && self.resistance_alts.contains_key(name)
             {
-                if self.gap_unsupported() {
+                let Some((drugs, confidence)) = self.indel_row() else {
                     // The row still names the gap; the trace is why it carries no grade.
                     return fl_in!(lang, "call-indel-no-trace", name = name.as_str());
-                }
+                };
                 let catalogue = fl_in!(lang, "call-catalogue", name = name.as_str());
                 return format!("({}, {}, {catalogue})", drugs.join(", "), confidence);
             }
@@ -883,7 +883,7 @@ impl CdsSnpCall {
                 fl_in!(lang, "call-promoter-indel")
             } else if bases.len() % 3 == 0 {
                 fl_in!(lang, "call-inframe-indel")
-            } else if *trace == GapTrace::Unsupported {
+            } else if self.gap_unsupported() {
                 // The gap would be a graded frameshift; the trace is why it isn't.
                 fl_in!(lang, "call-frameshift-no-trace")
             } else {
@@ -946,13 +946,9 @@ impl CdsSnpCall {
     /// strongest rank.
     pub(super) fn evidence(&self) -> Option<CdsEvidence> {
         let lof_rank = self.lof_grade().map(|(_, (_, conf))| confidence_rank(conf));
-        if let CdsCallKind::Indel { catalogue, .. } = &self.kind {
+        if matches!(self.kind, CdsCallKind::Indel { .. }) {
             // A gap the chromatogram speaks against is a finding, whatever row it matches.
-            let entry = catalogue
-                .as_ref()
-                .filter(|_| !self.gap_unsupported())
-                .and_then(|name| self.resistance_alts.get(name));
-            return Some(match (entry, lof_rank) {
+            return Some(match (self.indel_row(), lof_rank) {
                 (Some((_, conf)), _) => CdsEvidence::Catalogued(confidence_rank(conf)),
                 (None, Some(rank)) => CdsEvidence::Catalogued(rank),
                 (None, None) => CdsEvidence::Uncatalogued,
