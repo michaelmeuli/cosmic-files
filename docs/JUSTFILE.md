@@ -79,6 +79,13 @@ that caused it ([MAINTENANCE.md](MAINTENANCE.md), [REFERENCES.md](REFERENCES.md)
 Usual order after a reference change: `just refs export` (or `just refetch-sequences`) → review →
 `just references-lock` → `just golden-calls` → `just test`.
 
+### Tickets
+
+| Recipe | Does |
+|---|---|
+| `just board` | Compiles `scripts/board.rs` with `rustc` and rewrites `tickets/BOARD.md`; fails when a ticket has a mistake ([issue-tracker.md](agents/issue-tracker.md)) |
+| `just board-test` | The tests of that script; `just test` does not include them |
+
 ### Profiling (Linux)
 
 | Recipe | Does |

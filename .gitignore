@@ -12,3 +12,5 @@
 /vendor/
 # Work directory of `just refs` (NCBI answers, intermediate tables)
 /tb-refs/work/
+# Personal notes for Claude Code: the path of the private ticket folder
+/CLAUDE.local.md

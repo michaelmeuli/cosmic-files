@@ -1,0 +1,22 @@
+# Decide what may be public
+
+Status: ready-for-human
+Priority: high
+
+## Problem
+
+The repository is public and names samples by lab number, in places together with the diagnosis.
+Tracked files with such numbers on 2026-12-26 (matching lines):
+
+- Docs: LAB_COMPARISON (89), LAB_MISMATCHES (59), FILENAME_PARSING (8), PRIMERS (5), CASE (2, also in its
+  file name), REPORTS, RESISTANCE and SEQUENCING_INTERNALS (1 each).
+- Code, mostly tests: `ab1_filename.rs` (83), `sample_summary.rs` (29) and ten others, plus the
+  `justfile`. Some of these may be invented numbers.
+
+## Decide
+
+- [ ] May a lab number be public, alone or with a diagnosis? Ask whoever is responsible for data
+      protection at the lab.
+- [ ] Which files move to the private folder, and which get invented numbers?
+- [ ] Does the git history have to be cleaned too? That means a rewrite and a force push, and copies
+      made earlier (forks, caches) stay.

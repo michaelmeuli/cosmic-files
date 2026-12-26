@@ -1,15 +1,16 @@
-# Triage Labels
+# Ticket statuses
 
-The skills speak in terms of five canonical triage roles. This file maps those roles to the actual label strings used in this repo's issue tracker.
+The `Status:` line of a ticket holds one of these. The first four and `wontfix` are the skills' triage
+roles, under the same names; `in-progress` and `done` are this repo's additions.
 
-| Label in mattpocock/skills | Label in our tracker | Meaning                                  |
-| -------------------------- | -------------------- | ---------------------------------------- |
-| `needs-triage`             | `needs-triage`       | Maintainer needs to evaluate this issue  |
-| `needs-info`               | `needs-info`         | Waiting on reporter for more information |
-| `ready-for-agent`          | `ready-for-agent`    | Fully specified, ready for an AFK agent  |
-| `ready-for-human`          | `ready-for-human`    | Requires human implementation            |
-| `wontfix`                  | `wontfix`            | Will not be actioned                     |
+| Status            | Meaning                                                          |
+| ----------------- | ---------------------------------------------------------------- |
+| `needs-triage`    | Inbox: not yet decided whether or how to do it                   |
+| `needs-info`      | Waiting for information, named in the ticket                     |
+| `ready-for-agent` | Fully specified, an agent can do it without asking               |
+| `ready-for-human` | Needs a person: a decision, lab records or looking at the screen |
+| `in-progress`     | Being worked on; at most two tickets at a time                   |
+| `done`            | Finished and checked                                             |
+| `wontfix`         | Will not be done; the ticket says why                            |
 
-When a skill mentions a role (e.g. "apply the AFK-ready triage label"), use the corresponding label string from this table.
-
-Edit the "Label in our tracker" column to match whatever vocabulary you actually use.
+Usual path: `needs-triage` → `ready-for-agent` or `ready-for-human` → `in-progress` → `done`.

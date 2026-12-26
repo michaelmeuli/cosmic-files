@@ -201,3 +201,14 @@ lab-id-hits reads:
 [unix]
 lab-id-hits reads:
     TB_LAB_ID_READS='{{reads}}' cargo test --release -p tb-sequencing print_read_hits -- --ignored --nocapture
+
+# Rewrites tickets/BOARD.md from the ticket files and reports mistakes in them
+# (docs/agents/issue-tracker.md). Plain rustc: no dependencies, no cargo build
+board:
+    rustc --edition 2024 --out-dir target/board scripts/board.rs
+    ./target/board/board
+
+# Tests of the board script
+board-test:
+    rustc --edition 2024 --test --out-dir target/board/test scripts/board.rs
+    ./target/board/test/board

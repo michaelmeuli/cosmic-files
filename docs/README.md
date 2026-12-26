@@ -32,6 +32,7 @@ files). The code is in [`tb-sequencing/src/`](../tb-sequencing/src/), and the pr
 | Browse a server over SSH, or run TB-Profiler on a Slurm cluster | [SSH.md](SSH.md) |
 | Publish a new Windows `.exe`, or keep it running on a PC | [RELEASE.md](RELEASE.md) |
 | See the log, or keep it in a file | [LOGGING.md](LOGGING.md) |
+| See what is being worked on, or write a ticket | [BOARD.md](../tickets/BOARD.md), [issue-tracker.md](agents/issue-tracker.md) |
 
 ## All pages
 

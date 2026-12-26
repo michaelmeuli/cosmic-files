@@ -37,6 +37,9 @@ just refs update-gtdb --release N --dry-run   # new GTDB release -> tb-refs/data
 
 # Docs
 cargo doc --document-private-items --open  # Also used in CI (docs.yml)
+
+# Tickets
+just board                # Rewrite tickets/BOARD.md from the ticket files and report mistakes in them
 ```
 
 **Feature flags:** Default features include `russh`. Other notable flags: `dbus-config`, `desktop`, `gvfs`, `io-uring`, `jemalloc`, `notify`, `wayland`, `wgpu`.
@@ -133,11 +136,11 @@ CI (`ci.yml`) runs the app's tests with `--no-default-features`, default feature
 
 ### Issue tracker
 
-Issues and specs are local markdown files under `.scratch/<feature-slug>/`. See `docs/agents/issue-tracker.md`.
+Epics and tickets are markdown files under `tickets/<epic>/`; the overview is `tickets/BOARD.md` (`just board`). Commits name their ticket (`Ticket: <epic>/<NN>`), and tickets never contain lab numbers. See `docs/agents/issue-tracker.md`.
 
 ### Triage labels
 
-The five default roles, recorded on each issue's `Status:` line. See `docs/agents/triage-labels.md`.
+The five default roles plus `in-progress` and `done`, on each ticket's `Status:` line. See `docs/agents/triage-labels.md`.
 
 ### Domain docs
 
