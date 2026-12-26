@@ -1,6 +1,6 @@
 # Check single-base gaps against the chromatogram
 
-Status: in-progress
+Status: done
 Priority: high
 
 ## Problem
@@ -10,12 +10,15 @@ resistance in several genes. A basecalling error can therefore produce a false r
 
 ## Done when
 
-- [ ] The loss-of-function grade is withheld when the trace does not support a one-base gap.
-- [ ] An indel the catalogue lists by name is called as before.
-- [ ] Tests cover a real and an artefactual deletion and insertion.
-- [ ] `ANALYSIS_VERSION` is raised, and `just test` passes.
+- [x] The loss-of-function grade is withheld when the trace does not support a one-base gap.
+- [x] An indel the catalogue lists by name is called as before.
+- [x] Tests cover a real and an artefactual deletion and insertion.
+- [x] `ANALYSIS_VERSION` is raised, and `just test` passes.
 
 ## Comments
 
 2026-12-26: ticket written from the work in progress. Committed the same day as 26e8f155, which raises
-`ANALYSIS_VERSION` to 87. Still open: tick the list and set `done` once `just test` has passed.
+`ANALYSIS_VERSION` to 87.
+
+2026-12-26: closed. `just test` passes: 398 tests in tb-sequencing and 98 in the app, run in two parts. The
+working tree already held the uncommitted follow-up `mtbc-assays/10`, so the run covers both together.
