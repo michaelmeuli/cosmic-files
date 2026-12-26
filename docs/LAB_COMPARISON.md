@@ -504,6 +504,21 @@ The last group is not a disagreement about a sequence but about what an assay is
   within half a mismatch of the best over its reference span are tied (`TIE_MISMATCHES`), not only
   hits of exactly the best identity: 840 of 860 bases (97.674 %) and 839 of 859 (97.672 %) are the
   same evidence, and the exact rule had named the first alone.
+- **No harder trimming of culture reads.** Trimming 16S culture reads more aggressively was
+  considered with version 85 and rejected. It cannot reach the cases that are left: every remaining
+  16S contradiction (section 7.9) and every 16S read behind a discordant sample (section 7.10)
+  already reads at 99 % or more, and a clean read names the same organism however much of its end
+  is cut. It would also undo the identity floor. In 2023340098 the differences sit in the read's
+  first ~200 bases, where its quality is lowest (mean Q 20–30 per 50 bases) and which align to the
+  hypervariable stretch around reference positions 130–200, the part of the read that separates
+  species. Cutting it would lift the read above 99 % and let the conserved remainder name a species
+  — a low identity is often the honest sign of a poor read, and trimming hides it. And it runs into
+  the 600-base floor: 48 of 2,022 culture reads already fall below it, and the part a harder trim
+  removes is the part that discriminates. The Phred-20 window and `TrimRule::STRICT_16S` stay the
+  only trimming. One check remains worth making: if the 16 former exact matches that version 85
+  turned into the genus (section 6) differ from their reference only within the last few dozen
+  bases, a better end rule would rightly restore them; if their differences lie inside the read,
+  as in 2023340098, the genus call stands.
 
 Each is a scope decision, and none can be read off a sequence: an assay's purpose and its routine
 read length come from the handbook, and how many differences still name a species from how far
@@ -672,6 +687,47 @@ amplicons, which do span the read, put *M. avium* (the laboratory's answer) firs
 five other species one mismatch behind. `just lab-id-hits` prints each hit's reference span and
 whether the call rests on it, so cases of this shape are visible at a glance.
 
+### 7.10 Reads of one sample that disagree
+
+The 18 `app_discordant` samples (section 6) are not a failure of the analysis. The sample summary
+pools a lab number's culture reads into one unit whatever their LC number
+([REPORTS.md](REPORTS.md#7-sample-summary)); when two of them share no taxon it names no winner and
+reports no identification, with a flag naming the reads, because only the laboratory can say which
+culture belongs to the patient.
+
+In 15 of the 18 the disagreement is between 16S reads of different cultures of one lab number, and
+the reads themselves are clean: 99.5–100 % identity, most without a second peak. Each is a good
+sequence of a different organism, often of another genus or complex:
+
+| `TNR` | Reads |
+|---|---|
+| 2026500081 | LC2, LC4, `fein` LC8: *M. avium* 99.7–100 % · `weiss` LC7: *M. mageritense* 99.89 % |
+| 2024338534 | LC3, LC8: *M. chelonae/abscessus* complex 99.89 % · LC9: *M. xenopi* 99.78 % |
+| 2023335495 | LC7, `feine Kol` LC12: *M. intracellulare* subsp. *chimaera* · `trockene Kol` LC13: *M. kansasii* complex 99.77 % |
+| 2025342046 | `7H11` LC11: *M. chimaera* · `MGIT` LC10: *M. spongiae* · `wdh` LC1: *M. gordonae* complex |
+| 2024500265 | LC3: *M. gordonae* complex · LC5: *M. tuberculosis* complex |
+| 2023500208 | LC19: *M. avium* · LC10: *M. kansasii* complex |
+
+The file names often say why: different colony morphologies picked from one plate (`weiss`/`fein`,
+`trockene`/`feine Kol`), different media (7H11, MGIT), a repeat (`wdh`), and repeat specimens share
+a lab number (section 8). So these are mixed cultures, several isolates under one number, or a
+contamination or mix-up in the laboratory — questions for the sample's history, not for the
+references. A read-quality rule cannot settle them either, since neither read is the weaker one.
+
+The other three are gene pairs, and there one read usually is the weak one:
+
+- **2024500640**: 16S *M. kansasii* complex at 99.89 %, against hsp65 reads at 96.85 % and
+  95.55 % with second peaks at 20 and 30 positions.
+- **2024500096**: 16S MAC at 99.77 %, against an rpoB read whose best hit is *Turicella* at
+  96.02 % with second peaks at 107 positions — a contaminated rpoB PCR rather than a second
+  mycobacterium.
+- **2023500174**: 16S *M. syngnathidarum* at 100 % against rpoB *M. senegalense* at 99.16 %, both
+  good reads; neither species has an NCBI subgenus, so the two share no taxon (sections 7.2, 7.7).
+
+The mixed-trace warning (`summary-flag-mixed-trace`) already marks the weak reads of the gene
+pairs. Leaving such a read out automatically would decide these samples, but it would also hide a
+real second organism in a mixed culture, so they stay discordant.
+
 ## 8. Limits of the comparison
 
 - **The export is the reference, not a truth.** It holds the result the laboratory reported, by
@@ -687,7 +743,7 @@ whether the call rests on it, so cases of this shape are visible at a glance.
   identification when the reads of one sample contradict each other, and the 18 such samples need a
   person to look at them. Fifteen of the 18 are 16S reads of one sample's cultures naming different
   organisms, which is a question for the laboratory rather than for the analysis; the other three
-  are a gene pair disagreeing (16S against rpoB twice, 16S against hsp65).
+  are a gene pair disagreeing (16S against rpoB twice, 16S against hsp65; section 7.10).
 
 ## 9. Files
 
