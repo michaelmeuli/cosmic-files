@@ -890,7 +890,7 @@ mod tests {
 
     #[test]
     fn an_alternative_start_codon_stays_susceptible() {
-        // GTG starts about 35 % of the H37Rv proteins, so ATG -> GTG is no loss of function —
+        // GTG starts a third of the H37Rv proteins, so ATG -> GTG is no loss of function —
         // and the read must keep its susceptible verdict, not fall to "no verdict" through the
         // catalogued `c.1` and `c.3` sites.
         let (verdict, calls) = call_edited(start_codon(b"GTG"));

@@ -269,10 +269,11 @@ class carries more of the catalogue’s resistance evidence than the individual 
 
 ##### A non-Met start codon is not a loss of function
 
-`ATG` begins about 61 % of the H37Rv coding sequences, `GTG` about 35 % and `TTG` about 4 %, and
-katG and Rv0678 themselves begin with `GTG`. A read showing one of the three at codon 1 therefore
-still starts a protein, whatever the reference's own start codon is (`START_CODONS`,
-`CdsSnpCall::start_codon_lost`, ADR [0001](adr/0001-start-codons-and-loss-of-function.md)):
+`ATG` begins 2,406 of the 3,906 RefSeq H37Rv coding sequences (61.6 %), `GTG` 1,319 (33.8 %) and
+`TTG` 176 (4.5 %), and katG and Rv0678 themselves begin with `GTG`. A read showing one of the three
+at codon 1 therefore still starts a protein, whatever the reference's own start codon is
+(`START_CODONS`, `CdsSnpCall::start_codon_lost`,
+ADR [0001](adr/0001-start-codons-and-loss-of-function.md)):
 
 - The test is on the read's **nucleotides**, not on the amino acid: Val also comes from GTA, GTC and
   GTT and Leu from CTT, CTC and CTA, none of which start anything, so an amino-acid rule would spare
@@ -293,6 +294,12 @@ still starts a protein, whatever the reference's own start codon is (`START_CODO
   a `GTG`-starting reference. Its `p.Ter…ext*?` stop-loss rows stay excluded, as before.
 - Without the bases — an unresolved base, a codon the read doesn't cover, or a call cached before
   `query_bases` existed — no grade is given. Like the trace check, this one only ever withholds one.
+- **Three codons are a floor, not the whole truth.** Five H37Rv genes begin with something else —
+  `ATT` (*mazE1*), `ATA` (Rv0742), `ATC` (*infC* and *vapB23*) and `CTG` (Rv2224d) — and `AUA`, `AUC`
+  and `CUG` do initiate translation, at the same low efficiency as the `AUU` of *infC*
+  ([`sacerdot-1996-abnormal-start-codons`](PAPERS.md)). None of the seven genes read here uses one,
+  so the rule is right for them, and where it would matter the catalogue's own "Not assoc w R" rows
+  carry the exception: pncA `c.1A>C` makes `CTG` and `c.3G>A` makes `ATA`, both graded that way.
 
 ##### A single-base indel must be supported by the trace
 

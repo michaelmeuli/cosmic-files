@@ -155,10 +155,13 @@ const NOT_ASSOCIATED_RANK_FROM: u8 = 3;
 /// [`CdsCallKind::Codon::query_aa`] of a covered codon with an unresolved base.
 pub(super) const UNRESOLVED_AA: &str = "?";
 
-/// The codons that start a mycobacterial protein. `ATG` begins about 61 % of the H37Rv coding
-/// sequences, `GTG` about 35 % and `TTG` about 4 %; katG and Rv0678 begin with `GTG`. So codon 1
-/// is judged by its bases, not by the amino acid it translates to: Val also comes from GTA, GTC
-/// and GTT, which start nothing ([`CdsSnpCall::start_codon_lost`]).
+/// The codons that start a mycobacterial protein. Of the 3,906 RefSeq H37Rv coding sequences
+/// `ATG` begins 2,406 (61.6 %), `GTG` 1,319 (33.8 %) and `TTG` 176 (4.5 %); katG and Rv0678 begin
+/// with `GTG`. So codon 1 is judged by its bases, not by the amino acid it translates to: Val also
+/// comes from GTA, GTC and GTT, which start nothing ([`CdsSnpCall::start_codon_lost`]).
+///
+/// Five H37Rv genes do begin with `ATT`, `ATA`, `ATC` or `CTG`, none of them read here; see
+/// `docs/adr/0001-start-codons-and-loss-of-function.md`.
 pub(super) const START_CODONS: [&[u8; 3]; 3] = [b"ATG", b"GTG", b"TTG"];
 
 /// The WHO catalogue's own notation for a lost start codon, read as [`LofKind::StartLost`]. Only
