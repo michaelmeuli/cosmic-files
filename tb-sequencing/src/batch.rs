@@ -559,10 +559,13 @@ impl std::fmt::Display for PoorRead {
 /// 83: inhA (with the fabG1 promoter) and katG reads are analysed, with WHO-catalogue calls of
 ///     their own ([`crate::inha`], [`crate::katg`]); resistant or undetermined only.
 /// 84: the same for Rv0678 / mmpR5 and atpE ([`crate::rv0678`], [`crate::atpe`]).
+/// 85: a 5'-part 16S read whose best hit is below [`MIN_SPECIES_IDENTITY_16S`] (99 %) names the
+///     genus only ([`genus_call`]), and hits within half a mismatch of the best are tied
+///     ([`TIE_MISMATCHES`]), not only those of exactly the best identity.
 ///
 /// Changes to the embedded reference data (FASTAs, ntm-db `variants.csv`, the WHO catalogue)
 /// don't need a bump: [`REF_FINGERPRINT`] covers them. Bump for changes to the calls' code.
-pub(crate) const ANALYSIS_VERSION: u32 = 84;
+pub(crate) const ANALYSIS_VERSION: u32 = 85;
 
 /// Hash of the reference data the analysis embeds, computed by `build.rs`
 /// (`reference_fingerprint`). Part of the disk-cache key next to [`ANALYSIS_VERSION`], so a
@@ -696,6 +699,14 @@ pub(crate) const MIN_SPECIES_SPAN: usize = 100;
 /// have silenced a sixth of them. A floor under the routine read, not a diagnostic threshold:
 /// a shorter 16S read names no species rather than the wrong one.
 pub(crate) const MIN_SPECIES_SPAN_16S: usize = 400;
+
+/// Identity (percent) the best hit of a 5'-part 16S read needs for a species or complex call;
+/// below it, down to [`MIN_SEQ_ID_IDENTITY`], the read names the genus only ([`genus_call`]).
+/// The usual 16S convention (99 % for a species). In the laboratory comparison
+/// (`docs/LAB_COMPARISON.md`) the reads below it were mostly reads whose first ~200 bases, the
+/// hypervariable stretch that separates the species, are of poor quality, and that tie
+/// several unrelated species there.
+pub const MIN_SPECIES_IDENTITY_16S: f32 = 99.0;
 
 /// Fewest reference bases a 16S hit of a **culture** read (`LC…`, [`Ab1Origin::Culture`]) must
 /// cover ([`min_species_span_for`]). Culture reads of the 1026 bp Mbak283f/Mbak264r product run
@@ -987,6 +998,7 @@ pub(crate) fn species_call_spanning(
         return Some(NO_SPECIES_MATCH.to_string());
     }
     match gene {
+        Some(Ab1Gene::Rrs16S) if first.identity < MIN_SPECIES_IDENTITY_16S => genus_call(hits),
         Some(Ab1Gene::Rrs16S) => {
             m_intracellulare_call(hits).or_else(|| species_from_16s_hits(hits))
         }
@@ -1210,18 +1222,26 @@ pub fn susceptibility_from_hits(hits: &[SeqIdHit]) -> (Option<bool>, Susceptibil
     (verdict, calls)
 }
 
-/// Identity window of a tie: hits within this many percentage points of the best hit are
-/// reported together (0: only hits with exactly the best identity).
-const TIE_IDENTITY: f32 = 0.0;
+/// Identity window of a tie, in mismatches over the best hit's aligned reference span
+/// ([`SeqIdHit::ref_span`]): hits within half a mismatch of the best identity are reported
+/// together. Identity is matches / reference span, so two references with the same number of
+/// differences from the read but spans one base apart differ in the third decimal (840/860 =
+/// 97.674 %, 839/859 = 97.672 %) and an exact comparison would name one of them alone. Half a
+/// mismatch joins those, and a hit over the same span with one difference more stays out.
+pub(crate) const TIE_MISMATCHES: f32 = 0.5;
 
 /// The best hit and the hits tied with it (`hits` sorted by identity, best first).
 pub(crate) fn tied_hits<'a>(hits: &[&'a SeqIdHit]) -> Vec<&'a SeqIdHit> {
     let Some(first) = hits.first() else {
         return Vec::new();
     };
+    let window = match first.ref_span() {
+        0 => 0.0,
+        span => 100.0 * TIE_MISMATCHES / span as f32,
+    };
     hits.iter()
         .copied()
-        .take_while(|hit| (hit.identity - first.identity).abs() <= TIE_IDENTITY)
+        .take_while(|hit| (hit.identity - first.identity).abs() <= window)
         .collect()
 }
 
@@ -1274,6 +1294,28 @@ pub(crate) fn species_from_16s_hits(hits: &[&SeqIdHit]) -> Option<String> {
     (!names.is_empty()).then(|| names.join("/"))
 }
 
+/// Genus call of a 16S read below [`MIN_SPECIES_IDENTITY_16S`]: "Mycobacterium sp." for tied
+/// Mycobacteriaceae hits (the genus of `species_groups.tsv`, which spells NCBI's split genera
+/// *Mycobacterium*), other families' tied hits by their own genus ([`display_description`]),
+/// joined by "/", Mycobacteriaceae first, as in [`species_from_16s_hits`].
+fn genus_call(hits: &[&SeqIdHit]) -> Option<String> {
+    let mut names: Vec<String> = Vec::new();
+    let ties = tied_hits(hits);
+    let (family, others): (Vec<&SeqIdHit>, Vec<&SeqIdHit>) = ties
+        .into_iter()
+        .partition(|hit| is_mycobacteriaceae(&hit.description));
+    if !family.is_empty() {
+        names.push("Mycobacterium sp.".to_string());
+    }
+    for hit in others {
+        let name = display_description(&hit.description).into_owned();
+        if !names.contains(&name) {
+            names.push(name);
+        }
+    }
+    (!names.is_empty()).then(|| names.join("/"))
+}
+
 /// Species of a hit for telling tied species apart: *M. avium* (taxid 1764) and
 /// *M. intracellulare* (taxid 1767) count as one species whatever subspecies or former species
 /// name the defline uses; others by [`canonical_binomial`].
@@ -1288,10 +1330,10 @@ fn species_key(hit: &SeqIdHit) -> Option<String> {
 }
 
 /// Species groups (each given by one member species) whose label is only the fallback for an
-/// exact tie between different species: a single species of the group is named.
+/// tie ([`tied_hits`]) between different species: a single species of the group is named.
 const FALLBACK_ONLY_GROUPS: &[&str] = &["Mycobacterium avium", "Mycobacterium fortuitum"];
 
-/// Name of tied Mycobacteriaceae hits (exact ties, [`TIE_IDENTITY`]). If they are all one
+/// Name of tied Mycobacteriaceae hits (ties within [`TIE_MISMATCHES`]). If they are all one
 /// species ([`species_key`]) of the *M. avium* or *M. fortuitum* complex
 /// ([`FALLBACK_ONLY_GROUPS`]), that species is named, e.g. "Mycobacterium colombiense": these
 /// complex labels are only the fallback for a tie between different species. Otherwise, since 16S does not separate the members of a complex, if any of them
@@ -3615,6 +3657,63 @@ mod tests {
     }
 
     #[test]
+    fn a_16s_read_below_99_percent_names_the_genus_only() {
+        let call = |gene: Ab1Gene, hits: &[(&str, f32)]| {
+            let hits: Vec<SeqIdHit> = hits.iter().map(|&(d, i)| hit(d, i)).collect();
+            species_call(Some(gene), &hits.iter().collect::<Vec<_>>())
+        };
+        let nebraskense = [("Mycobacterium nebraskense", 97.67)];
+        assert_eq!(
+            call(Ab1Gene::Rrs16S, &nebraskense).as_deref(),
+            Some("Mycobacterium sp.")
+        );
+        // NCBI's split genera are Mycobacteriaceae too.
+        assert_eq!(
+            call(Ab1Gene::Rrs16S, &[("Mycolicibacterium fortuitum", 98.9)]).as_deref(),
+            Some("Mycobacterium sp.")
+        );
+        assert_eq!(
+            call(Ab1Gene::Rrs16S, &[("Corynebacterium amycolatum", 98.5)]).as_deref(),
+            Some("Corynebacterium sp.")
+        );
+        assert_eq!(
+            call(
+                Ab1Gene::Rrs16S,
+                &[("Mycobacterium nebraskense", MIN_SPECIES_IDENTITY_16S)]
+            )
+            .as_deref(),
+            call(Ab1Gene::Rrs16S, &[("Mycobacterium nebraskense", 99.5)]).as_deref()
+        );
+        // Below 96 % there is no call at all, as before.
+        assert_eq!(
+            call(Ab1Gene::Rrs16S, &[("Mycobacterium nebraskense", 95.9)]).as_deref(),
+            Some(NO_SPECIES_MATCH)
+        );
+        // Other genes keep naming the species.
+        assert_eq!(
+            call(Ab1Gene::Rrl, &nebraskense),
+            call(Ab1Gene::Rrl, &[("Mycobacterium nebraskense", 99.5)])
+        );
+    }
+
+    #[test]
+    fn hits_within_half_a_mismatch_are_tied() {
+        // The test hits span 500 bases: one mismatch is 0.2 points, half a mismatch 0.1.
+        let hits = [
+            hit("Mycobacterium colombiense", 99.60),
+            hit("Mycobacterium marseillense", 99.55),
+            hit("Mycobacterium arosiense", 99.40),
+        ];
+        let refs: Vec<&SeqIdHit> = hits.iter().collect();
+        let ties = tied_hits(&refs);
+        assert_eq!(ties.len(), 2);
+        assert_eq!(
+            species_call(Some(Ab1Gene::Rrs16S), &refs).as_deref(),
+            Some("M. avium complex (MAC)")
+        );
+    }
+
+    #[test]
     fn mac_label_only_for_ties_of_different_species() {
         let mac = Some("M. avium complex (MAC)");
         for gene in [Ab1Gene::Rrs16S, Ab1Gene::Rrl] {
@@ -3638,9 +3737,10 @@ mod tests {
                     Some(species),
                     "{gene:?}"
                 );
-                // A weaker second MAC species doesn't make a tie.
+                // A weaker second MAC species doesn't make a tie (one mismatch over the
+                // test hits' 500 bases is 0.2 points; half a mismatch still ties).
                 assert_eq!(
-                    call(&[(species, 99.5), ("Mycobacterium arosiense", 99.4)]).as_deref(),
+                    call(&[(species, 99.5), ("Mycobacterium arosiense", 99.3)]).as_deref(),
                     Some(species),
                     "{gene:?}"
                 );

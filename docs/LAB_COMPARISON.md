@@ -2,8 +2,8 @@
 
 The sample summary names one species per lab number from the reads of a run
 ([REPORTS.md](REPORTS.md#7-sample-summary)). This page describes the test that compares those
-names with the laboratory's own results, what it found on 1,828 samples of the strain collection
-(96.6 % concordant), and what the comparison shows about the reference data a species call rests
+names with the laboratory's own results, what it found on 1,673 compared samples of the strain
+collection (95.6 % concordant), and what the comparison shows about the reference data a species call rests
 on.
 
 The test is **report only**: a disagreement never fails it. It aligns thousands of reads, so it
@@ -189,12 +189,27 @@ golden calls showed that nothing else moved.
 
 ## 6. Results
 
-10,305 AB1 files, of which 3,891 are reads of a gene the app analyses; the rest are other assays
-(DPO, FungiQuant, ITS, gyrA) and are skipped. 2,541 samples had a usable read, 1,828 of them were
-in the export. One scan of the whole folder takes five to seven hours in release mode (19,717 s on
-the last full run).
+10,305 AB1 files, of which 4,019 are reads of a gene the app analyses; the rest are other assays
+(DPO, FungiQuant, ITS, gyrA) and are skipped. 2,563 samples had a usable read, 1,838 of them were
+in the export. 165 of those have only reads of an MTBC resistance assay, which name no species
+(section 7.8), and are counted `resistance_only` and left out, so 1,673 are compared. One scan of
+the whole folder takes about nine hours in release mode.
 
-The figures are from the run of 2026-12-21 after the file-name parser learned the 2022–2023 16S
+The figures are from analysis version 85: the full run of 2026-12-24 (version 82), without the
+*'M. jacuzzii'* 16S record (section 7.2), with every read's call recomputed from its cached hits
+under the genus rule and the tie window of version 85 (section 7.8). Those two rules change only
+how hits become a call, not the alignments, so the recomputation gives what a full scan gives.
+
+Version 85 moved 5 samples into agreement (1,595 → 1,600 concordant). Three contradictions became
+"Mycobacterium sp." (2023340098, 2023500458, 2024339484, section 7.9), and two samples whose reads
+had contradicted each other are now decided by their rpoB or hsp65 read (2023500135
+*M. marseillense*, 2024335461 *M. avium*), since their low-identity 16S read no longer names a
+species. Twelve samples the laboratory reports as "Mycobacterium sp." now `match` instead of
+counting as `app_more_specific`. The cost is 16 former exact matches, mostly *M. avium*,
+*M. chimaera* and *M. fortuitum* 16S reads at 97–99 % with no refining read, that now count
+`app_less_specific`.
+
+Before that, the run of 2026-12-21 came after the file-name parser learned the 2022–2023 16S
 reads named by a label only (`2023333980_LC1_…`, `2023342045 LC5`, `MTB A5`) and a primer joined
 to the tag (`LC2-Mbak259r`) ([FILENAME_PARSING.md](FILENAME_PARSING.md#step-4-gene) rule 15,
 [PRIMERS.md](PRIMERS.md#checked-against-the-lab-comparison-reads-2026-12-21)). That added 191
@@ -215,26 +230,31 @@ another organism (section 4): 2026336222 (*M. avium* in INH LC1), and 2023500391
 
 | Outcome | Samples | % |
 |---|---:|---:|
-| `match` | 1,123 | 61.4 |
-| `app_less_specific` | 404 | 22.1 |
-| `mtbc_not_differentiated` | 159 | 8.7 |
-| `app_more_specific` | 77 | 4.2 |
+| `match` | 1,104 | 66.0 |
+| `app_less_specific` | 415 | 24.8 |
+| `app_more_specific` | 66 | 3.9 |
+| `mtbc_not_differentiated` | 12 | 0.7 |
 | `mtbc_contaminated` | 3 | 0.2 |
-| **Concordant** | **1,766** | **96.6** |
-| `mismatch` | 18 | 1.0 |
-| `app_discordant` | 22 | 1.2 |
-| `app_no_call` | 21 | 1.1 |
+| **Concordant** | **1,600** | **95.6** |
+| `mismatch` | 19 | 1.1 |
+| `app_discordant` | 18 | 1.1 |
+| `app_no_call` | 35 | 2.1 |
 | `overlap` | 1 | 0.1 |
 
+Percentages are of the 1,673 compared samples. On 2026-12-21, before MTBC resistance reads stopped
+identifying, the samples now counted `resistance_only` were compared too, most of them as
+`mtbc_not_differentiated` (159 then, 12 now), and the concordant share was 96.6 % of 1,828.
+
 `app_less_specific` is the largest non-identical outcome and is where the method's real limit sits:
-the app reports a complex label where the laboratory reports a species. 165 of the 404 are
-*M. avium* complex, 140 the *M. gordonae* complex, 45 *M. simiae*, 19 *M. kansasii*, nine the
-*M. marinum/ulcerans* group, six *M. chelonae/abscessus*, and 18 are the bare genus (section 7.7).
+the app reports a complex label or the genus where the laboratory reports a species. 159 of the 415
+are *M. avium* complex, 135 the *M. gordonae* complex, 46 the bare genus (sections 7.7 and 7.8),
+44 *M. simiae*, 14 *M. kansasii*, nine the *M. marinum/ulcerans* group, six
+*M. chelonae/abscessus*, and two others.
 In each the 16S read cannot separate the members, and the laboratory's name comes from a method the
 app does not run. A read of the refining gene — NTM rpoB or hsp65 — resolves them, and the pipeline
 already uses it when it is there; these samples were sequenced for 16S only.
 
-The 18 `mismatch` samples are listed one by one, with their lab numbers, in section 7.9.
+The 19 `mismatch` samples are listed one by one, with their lab numbers, in section 7.9.
 
 Counting those samples as concordant is a statement about the scope of the method, not about its
 accuracy. The honest reading of the table is row by row.
@@ -438,7 +458,8 @@ group named the group, although the read cannot exclude the ungrouped species.
 species: the GTDB *M. europaeum_A* accession of `UNGROUPED_16S_ACCESSIONS`, and GTDB `sp<digits>`
 placeholders.
 
-18 samples carry the bare genus, 16 of them counted `app_less_specific` and 2 matching a laboratory
+On the 2026-12-21 run 18 samples carried the bare genus from this rule. With the genus rule of
+section 7.8 (version 85) 59 do: 46 counted `app_less_specific` and 13 matching a laboratory
 "Mycobacterium sp.". The gain is at sample level: a genus call still intersects with a species call
 from another gene, so five samples whose reads had contradicted each other are decided by their
 refining read — among them three of the *M. farcinogenes* samples of section 7.2, which the app could
@@ -470,15 +491,29 @@ The last group is not a disagreement about a sequence but about what an assay is
   566 bp IMM F/IMM R2 product, 450–500 bases aligned). Since `ANALYSIS_VERSION` 82 a culture read
   (`LC…`) needs 600 (`MIN_SPECIES_SPAN_16S_CULTURE`; 48 of 2,022 culture reads fall below), and the
   5′-part 16S alignments are end-trimmed more strictly (`TrimRule::STRICT_16S`).
+- **A minimum identity for a 16S species call.** A Mbak14 read separates neighbouring species by a
+  few bases in 900, so a best hit at 97.67 % (about 20 differences) names no species, however it
+  ranks. Since `ANALYSIS_VERSION` 85 a 5′-part 16S read whose best hit is below 99 %
+  (`MIN_SPECIES_IDENTITY_16S`) names the genus only, "Mycobacterium sp." (`genus_call`; another
+  family "Genus sp."); below 96 % (`MIN_SEQ_ID_IDENTITY`) there is still no call. The case that
+  exposed it, 2023340098, read *M. nebraskense* at 97.67 % against a laboratory *M. gordonae*, with
+  three other species within one base and second peaks at 13 positions. The floor applies to 16S
+  only: NTM rpoB, hsp65 and erm(41) reads name species the laboratory confirms at 98–99 %, and a
+  blanket 99 % minimum for every gene was simulated and rejected (as a no-call floor for 16S it
+  would have cost 34 concordant samples to fix three contradictions). With the same version, hits
+  within half a mismatch of the best over its reference span are tied (`TIE_MISMATCHES`), not only
+  hits of exactly the best identity: 840 of 860 bases (97.674 %) and 839 of 859 (97.672 %) are the
+  same evidence, and the exact rule had named the first alone.
 
-Both are scope decisions, and neither can be read off a sequence: an assay's purpose and its routine
-read length come from the handbook. The 16S 3′-end assay (Bact-1098s/1525a, 32.43506) was examined in
+Each is a scope decision, and none can be read off a sequence: an assay's purpose and its routine
+read length come from the handbook, and how many differences still name a species from how far
+apart the species of the pool lie. The 16S 3′-end assay (Bact-1098s/1525a, 32.43506) was examined in
 the same pass and **keeps** its call, because it is the handbook's own identification protocol —
 silencing it would have silenced eleven *M. marinum* identifications the laboratory confirms.
 
 ### 7.9 What no reference change explains
 
-Eighteen samples are left where the two sides name organisms that share no taxon and no reference
+Nineteen samples are left where the two sides name organisms that share no taxon and no reference
 or ranking change closes the gap. Almost all are between distant species (*M. tuberculosis* against
 *M. avium*, *M. abscessus* against *M. kansasii*): a read and a laboratory result that far apart
 point to a mix-up, a contamination or a transcription error on either side, and each needs the
@@ -486,14 +521,28 @@ sample's history. They stay in the report, listed by `KEIM` → app identificati
 the laboratory. [LAB_MISMATCHES.md](LAB_MISMATCHES.md) is the checklist for that review, one
 checkbox and reason per sample.
 
-The whole list, from the run of 2026-12-21 (version 79, the `mismatch` rows of
-`lab_comparison.tsv`). Two former entries left it with that run, when their label-only 16S reads
-were first analysed (section 6): **2023333227** (laboratory *M. tuberculosis*, app *M. abscessus*
-from erm(41) and rpoB) has an LC9 16S read of the *M. tuberculosis* complex beside an LC4 one of
-the *M. chelonae/abscessus* complex, and **2023500011** (laboratory *M. monacense*) has an LC3 16S
-read of *M. monacense* beside the LC11 one of the *M. chelonae/abscessus* complex. Both are now
+The whole list, analysis version 85 (the `mismatch` rows of `lab_comparison.tsv`, section 6). Two
+former entries left it with the run of 2026-12-21, when their label-only 16S reads were first
+analysed (section 6): **2023333227** (laboratory *M. tuberculosis*, app *M. abscessus* from erm(41)
+and rpoB) has an LC9 16S read of the *M. tuberculosis* complex beside an LC4 one of the
+*M. chelonae/abscessus* complex, and **2023500011** (laboratory *M. monacense*) has an LC3 16S read
+of *M. monacense* beside the LC11 one of the *M. chelonae/abscessus* complex. Both are now
 `app_discordant`, with a flag naming the two cultures, and each has a read that agrees with the
 laboratory — a second organism in one culture, not a wrong call.
+
+Version 82 added four, and version 85 took three of them out again:
+
+- **2023500458** and **2024339484** (laboratory *M. tuberculosis*) had counted as the complex
+  through their pncA reads, which no longer identify (section 7.8), so their 16S read alone named
+  an NTM. Both 16S reads are weak (*M. avium* complex at 96.16 % with second peaks at 143
+  positions; *M. gordonae* complex at 98.97 % with 38), and with version 85 both name the genus
+  only, which shares a taxon with the complex. The pncA reads match the complex at 99.3–99.8 %, so a
+  mixed culture or a contaminated 16S PCR remains the likely story.
+- **2023340098** (laboratory *M. gordonae*) read *M. nebraskense* at 97.67 % and is now
+  "Mycobacterium sp." (section 7.8).
+- **2026337907** (direct detection, laboratory *M. chimaera*) stays: *M. spongiae* `NR_178462.1`
+  covers 400 of the read's 474 aligned bases and wins at 99.50 % against 99.37 % for the full-length
+  *M. chimaera* records, a short reference outscoring full-length ones as in section 7.3.
 
 | `TNR` | Laboratory (`KEIM`) | App identification | Called from | Reads |
 |---|---|---|---|---:|
@@ -508,6 +557,7 @@ laboratory — a second organism in one culture, not a wrong call.
 | 2024336004 | *M. fortuitum* | *M. intracellulare* subsp. *chimaera* | 16S | 1 |
 | 2025500165 | *M. gordonae* | *M. avium* | rrl | 1 |
 | 2026333589 | *M. tuberculosis* subsp. *bovis* (BCG) | *M. chelonae/abscessus* complex | 16S | 1 |
+| 2026337907 | *M. intracellulare* subsp. *chimaera* | *M. spongiae* | 16S, direct detection | 1 |
 | 2026339199 | *M. abscessus* subsp. *abscessus* | MAC (culture), *M. chelonae/abscessus* complex (direct) | 16S | 2 |
 | 2026500314 | *M. abscessus* subsp. *massiliense* | *M. chelonae* | 16S, rpoB | 4 (2 with no call) |
 | 2026500567 | *M. colombiense* | *M. fortuitum* | 16S | 1 |
@@ -516,46 +566,48 @@ laboratory — a second organism in one culture, not a wrong call.
 | 2026500579 | *M. intracellulare* subsp. *intracellulare* | *M. avium* | 16S | 1 |
 | 2026500587 | *M. abscessus* subsp. *abscessus* | *M. kansasii* | hsp65 | 1 |
 
-The reads behind them, one row each (`just lab-id-hits`): the read's call with the best NCBI
-identity, the GTDB call where it differs, and for a poor read the reason it has none. "No Q20" is
-"no part of the read reaches Phred 20".
+The reads behind them, one row each (`just lab-id-hits`, 2026-12-25, with the version 82 end
+trimming): the read's call with the best NCBI identity, the GTDB call where it differs, and for a
+poor read the reason it has none. "No Q20" is "no part of the read reaches Phred 20". Every 16S
+call here rests on a best hit of 99 % or more, so the genus rule leaves them as they are.
 
 | `TNR` | File | Gene | Result |
 |---|---|---|---|
-| 2023336023 | `2023336023 LC19 trocken_Mbak14.ab1` | 16S | *M. wolinskyi* 98.98 % |
-| 2023336023 | `2023336023 LC20 schleimig_Mbak14.ab1` | 16S | *M. wolinskyi* 98.98 % |
-| 2023336023 | `2023336023 LC2_Mbak14.ab1` | 16S | *M. wolinskyi* 98.86 % |
-| 2023336023 | `2023336023 LC6_Mbak14.ab1` | 16S | *M. wolinskyi* 98.98 % |
-| 2023337570 | `2023337570 MTB A6_Mbak14.ab1` | 16S, direct | *M. chelonae/abscessus* complex 99.07 % |
-| 2023339046 | `2023339046 LC4 weisslich_Mbak14.ab1` | 16S | *Mycobacterium* sp. 99.22 % (GTDB *M. fortuitum* complex 99.44 %) |
-| 2023339046 | `2023339046 LC5 gelb_Mbak14.ab1` | 16S | *M. neoaurum* 99.10 % |
-| 2023339046 | `2023339046 LC9_Mbak14.ab1` | 16S | *Mycobacterium* sp. 98.75 % (GTDB *M. fortuitum* complex 98.75 %) |
+| 2023336023 | `2023336023 LC19 trocken_Mbak14.ab1` | 16S | *M. wolinskyi* 99.89 % |
+| 2023336023 | `2023336023 LC20 schleimig_Mbak14.ab1` | 16S | *M. wolinskyi* 99.89 % |
+| 2023336023 | `2023336023 LC2_Mbak14.ab1` | 16S | *M. wolinskyi* 99.65 % |
+| 2023336023 | `2023336023 LC6_Mbak14.ab1` | 16S | *M. wolinskyi* 99.89 % |
+| 2023337570 | `2023337570 MTB A6_Mbak14.ab1` | 16S, direct | *M. chelonae/abscessus* complex 100.00 % |
+| 2023339046 | `2023339046 LC4 weisslich_Mbak14.ab1` | 16S | *Mycobacterium* sp. 99.55 % (GTDB *M. fortuitum* complex 99.55 %) |
+| 2023339046 | `2023339046 LC5 gelb_Mbak14.ab1` | 16S | *M. neoaurum* 99.77 % (GTDB 99.88 %) |
+| 2023339046 | `2023339046 LC9_Mbak14.ab1` | 16S | *Mycobacterium* sp. 99.66 % (GTDB *M. fortuitum* complex 99.66 %) |
 | 2023339046 | `2023339046 rpoB_rpoB-2573f.ab1` | rpoB | *M. septicum* 98.46 % |
-| 2023339611 | `2023339611 MTB B11_Mbak14.ab1` | 16S, direct | *M. chubuense* 97.47 % |
-| 2023500181 | `2023500181 LC9_Mbak14.ab1` | 16S | *M. wolinskyi* 98.99 % |
-| 2023500360 | `2023500360 LC7_Mbak14.ab1` | 16S | *M. avium* complex (MAC) 99.22 % |
+| 2023339611 | `2023339611 MTB B11_Mbak14.ab1` | 16S, direct | *M. chubuense* 99.12 % |
+| 2023500181 | `2023500181 LC9_Mbak14.ab1` | 16S | *M. wolinskyi* 99.77 % |
+| 2023500360 | `2023500360 LC7_Mbak14.ab1` | 16S | *M. avium* complex (MAC) 99.89 % |
 | 2023500360 | `2023500360 hsp65_Tb-11.ab1` | hsp65 | *M. colombiense* 98.69 % |
 | 2023500360 | `2023500360 rpoB_rpoB-2573f.ab1` | rpoB | *M. colombiense* 98.73 % |
 | 2023500377 | `2023500377 rpoB_rpoB-2573f.ab1` | rpoB | poor read: no Q20 |
-| 2023500377 | `2023500377LC-8_Mbak14.ab1` | 16S | *Mycobacterium* sp. 99.32 % (GTDB *M. houstonense* 99.32 %) |
+| 2023500377 | `2023500377LC-8_Mbak14.ab1` | 16S | *Mycobacterium* sp. 99.77 % (GTDB *M. houstonense* 99.77 %) |
 | 2023500377 | `2023500377rpoB_rpoB-2573f.ab1` | rpoB | *M. farcinogenes* 98.61 % (GTDB *M. fortuitum* 96.94 %) |
-| 2023500408 | `2023500408 LC6_Mbak14.ab1` | 16S | *M. syngnathidarum* 98.87 % |
-| 2024336004 | `2024336004 LC A1_Mbak14.ab1` | 16S | *M. intracellulare* subsp. *chimaera* 99.10 % |
-| 2025500165 | `2025500165 rrl_MCLR21R.ab1` | rrl | *M. avium* 99.61 % |
-| 2026333589 | `2026333589 LC2_Mbak14.ab1` | 16S | *M. chelonae/abscessus* complex 99.55 % |
-| 2026339199 | `2026339199 LC6_Mbak14.ab1` | 16S | *M. avium* complex (MAC) 99.23 % |
-| 2026339199 | `2026339199 MTB_Mbak14.ab1` | 16S, direct | *M. chelonae/abscessus* complex 98.51 % |
-| 2026500314 | `2026500314 LC10_Mbak14.ab1` | 16S | *M. chelonae/abscessus* complex 99.32 % |
+| 2023500408 | `2023500408 LC6_Mbak14.ab1` | 16S | *M. syngnathidarum* 99.77 % |
+| 2024336004 | `2024336004 LC A1_Mbak14.ab1` | 16S | *M. intracellulare* subsp. *chimaera* 99.55 % (GTDB 99.43 %) |
+| 2025500165 | `2025500165 rrl_MCLR21R.ab1` | rrl | *M. avium* 99.61 % (GTDB 99.74 %) |
+| 2026333589 | `2026333589 LC2_Mbak14.ab1` | 16S | *M. chelonae/abscessus* complex 99.89 % |
+| 2026337907 | `2026337907 MTB_Mbak14.ab1` | 16S, direct | *M. spongiae* 99.50 % over 400 bases (*M. chimaera* 99.37 % over 474) |
+| 2026339199 | `2026339199 LC6_Mbak14.ab1` | 16S | *M. avium* complex (MAC) 99.67 % |
+| 2026339199 | `2026339199 MTB_Mbak14.ab1` | 16S, direct | *M. chelonae/abscessus* complex 99.56 % |
+| 2026500314 | `2026500314 LC10_Mbak14.ab1` | 16S | *M. chelonae/abscessus* complex 99.77 % |
 | 2026500314 | `2026500314 erm41-2_erm41-f2.ab1` | erm(41) | poor read: no Q20 |
 | 2026500314 | `2026500314 erm41-2_erm41-r2.ab1` | erm(41) | poor read: no Q20 |
 | 2026500314 | `2026500314 rpoB-S._2573f.ab1` | rpoB | *M. chelonae* 98.87 % |
-| 2026500567 | `2026500567 LC7_Mbak14.ab1` | 16S | *M. fortuitum* 99.10 % |
-| 2026500572 | `2026500572 LC12_Mbak14.ab1` | 16S | *M. fortuitum* 98.98 % |
-| 2026500575 | `2026500575 LC15_Mbak14.ab1` | 16S | *M. avium* 99.00 % |
-| 2026500579 | `2026500579 LC18_Mbak14.ab1` | 16S | *M. avium* 99.00 % |
+| 2026500567 | `2026500567 LC7_Mbak14.ab1` | 16S | *M. fortuitum* 99.89 % |
+| 2026500572 | `2026500572 LC12_Mbak14.ab1` | 16S | *M. fortuitum* 99.89 % |
+| 2026500575 | `2026500575 LC15_Mbak14.ab1` | 16S | *M. avium* 99.55 % |
+| 2026500579 | `2026500579 LC18_Mbak14.ab1` | 16S | *M. avium* 99.66 % |
 | 2026500587 | `2026500587 hsp65_Tb-11.ab1` | hsp65 | *M. kansasii* 99.48 % (GTDB 99.22 %) |
 
-Twelve of the eighteen rest on a **single read** and fourteen on a single gene, so for most of
+Thirteen of the nineteen rest on a **single read** and fifteen on a single gene, so for most of
 them one repeat sequencing settles the question. That is the practical reading of the table: a
 worklist, not a list of defects in the method. Four groups are worth naming.
 
@@ -571,8 +623,8 @@ sequenced* number.
 | 2026500579 | *M. intracellulare* | *M. avium* | 2026500578 (*M. avium*), the number before it |
 | 2026500587 | *M. abscessus* subsp. *abscessus* | *M. kansasii* | 2026500585 (*M. kansasii*), the number before it |
 
-The hit lists are unambiguous — …572 *M. fortuitum* 98.98 %, the next species 0.45 % behind; …575
-and …579 *M. avium* 99.00 % with no *M. intracellulare* in the top eight — so this is not a sequence
+The hit lists are unambiguous — …572 *M. fortuitum* 99.89 %, …575
+and …579 *M. avium* 99.55 % and 99.66 % with no *M. intracellulare* in the top eight — so this is not a sequence
 being misread. The displacement does not run in one direction, which is what a transposition on a
 plate looks like rather than a systematic offset. It needs the laboratory's plate sheet, not a code
 change.
@@ -581,7 +633,7 @@ change.
 ones that cannot be a naming or a ranking question: no part of the reference pool places an MTBC
 sequence near any of these species.
 
-- **2023500360** is the strongest of the eighteen. Three independent genes of the same culture
+- **2023500360** is the strongest of the nineteen. Three independent genes of the same culture
   agree against a laboratory *M. tuberculosis*: 16S places it in the *M. avium* complex, and
   hsp65 and rpoB name *M. colombiense*, a member of it. Three genes do not agree on a wrong answer.
 - **2026333589** (BCG), **2023339611** and **2023337570** each rest on one 16S read,
@@ -597,7 +649,7 @@ from a single gene:
 - **2023339046**: *M. bacteremicum/neoaurum* against *M. septicum*.
 - **2026500314**: *M. abscessus* subsp. *massiliense* against *M. chelonae*, neighbouring species of
   the chelonae-abscessus complex, called here from 16S and rpoB together.
-- **2026339199** is the only one of the eighteen whose own two units also disagree: the culture
+- **2026339199** is the only one of the nineteen whose own two units also disagree: the culture
   reads give MAC, the direct detection the *M. chelonae/abscessus* complex, and the sample carries
   the flag that says so. Neither is the laboratory's *M. abscessus*.
 
@@ -625,17 +677,17 @@ whether the call rests on it, so cases of this shape are visible at a glance.
 - **The export is the reference, not a truth.** It holds the result the laboratory reported, by
   whatever method — often MALDI-TOF, LightCycler or GenoType rather than the reads in the folder.
   Where it is based on a method the app does not run, a difference says nothing about the app.
-- **Only 1,828 of 9,494 exported samples have reads here**, and 713 samples with reads are not in
+- **Only 1,838 of 9,494 exported samples have reads here**, and 725 samples with reads are not in
   the export. The sample set is what happens to be on the disk, not a designed panel. Common species
   dominate, and a species that is rare here is represented by one or two samples or not at all —
   which is exactly where a missing reference stays hidden.
 - **A sample's reads may be older or newer than its entry**, and repeat cultures share a lab
   number.
 - **`app_discordant` is not counted as either side being wrong**: the app deliberately reports no
-  identification when the reads of one sample contradict each other, and the 22 such samples need a
-  person to look at them. Eighteen of the 22 are two 16S reads of one culture naming different
-  organisms, which is a question for the laboratory rather than for the analysis; the other four
-  are a gene pair disagreeing (16S against rpoB twice, 16S against hsp65, and one rpoB against rpoB).
+  identification when the reads of one sample contradict each other, and the 18 such samples need a
+  person to look at them. Fifteen of the 18 are 16S reads of one sample's cultures naming different
+  organisms, which is a question for the laboratory rather than for the analysis; the other three
+  are a gene pair disagreeing (16S against rpoB twice, 16S against hsp65).
 
 ## 9. Files
 
