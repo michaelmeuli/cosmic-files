@@ -109,6 +109,32 @@ upstream_flank  = 200
 output          = "atpe/atpe_h37rv.fasta"
 
 
+# --- ethA (ethionamide resistance) ---
+
+[[genome]]
+accession       = "NC_000962.3"      # Mycobacterium tuberculosis H37Rv complete genome
+locus_tag       = "Rv3854c"          # ethA CDS — strand resolved automatically from the feature table
+# The graded catalogue rows reach c.-50; the deeper upstream positions (down to c.-2501) are
+# ungraded literature rows for kilobase deletions, which no amplicon can show. The two amplicons
+# tile the 1470 bp gene: ethA-f1/-r1 spans c.-73 .. c.766 and ethA-f2/-r2 c.690 .. c.1523, so the
+# downstream flank holds the 53 bases the second one reaches past the stop codon.
+upstream_flank  = 200
+downstream_flank = 150
+output          = "etha/etha_h37rv.fasta"
+
+
+# --- ddn / Rv3547 (delamanid and pretomanid resistance) ---
+
+[[genome]]
+accession       = "NC_000962.3"      # Mycobacterium tuberculosis H37Rv complete genome
+locus_tag       = "Rv3547"           # ddn CDS — strand resolved automatically from the feature table
+# Covers the catalogue's promoter sites (down to c.-32). The Rv3547_F/_R amplicon is much longer
+# than the 456 bp gene, c.-196 .. c.650, so both flanks have to hold its overhang.
+upstream_flank  = 200
+downstream_flank = 300
+output          = "ddn/ddn_h37rv.fasta"
+
+
 # --- rpoB (rifampicin resistance) ---
 
 [[genome]]

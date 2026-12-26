@@ -50,11 +50,15 @@ pub enum Ab1Gene {
     Rv0678,
     /// atpE, bedaquiline resistance (atpE Forward/Reverse).
     AtpE,
+    /// ethA, ethionamide resistance (ethAf1_mod/ethAr1_mod and ethAf2_mod/ethAr2_mod).
+    EthA,
+    /// ddn (Rv3547), delamanid / pretomanid resistance (Rv3547_F/_R).
+    Ddn,
 }
 
 impl Ab1Gene {
     /// Every analyzed gene/amplicon, in menu order.
-    pub const ALL: [Self; 16] = [
+    pub const ALL: [Self; 18] = [
         Self::Erm41,
         Self::Hsp65,
         Self::RpoB(RpoBRegion::Ntm),
@@ -71,6 +75,8 @@ impl Ab1Gene {
         Self::KatG,
         Self::Rv0678,
         Self::AtpE,
+        Self::EthA,
+        Self::Ddn,
     ];
 
     /// `true` for the resistance assays of the *M. tuberculosis* complex (handbook 32.43600,
@@ -95,12 +101,14 @@ impl Ab1Gene {
                 | Self::KatG
                 | Self::Rv0678
                 | Self::AtpE
+                | Self::EthA
+                | Self::Ddn
         )
     }
 
     /// Bit of this gene in an [`Ab1GeneSet`]. The values are saved in the config, so an
     /// existing one must not change.
-    const fn bit(self) -> u16 {
+    const fn bit(self) -> u32 {
         let index = match self {
             Self::Erm41 => 0,
             Self::Hsp65 => 1,
@@ -118,6 +126,8 @@ impl Ab1Gene {
             Self::KatG => 13,
             Self::Rv0678 => 14,
             Self::AtpE => 15,
+            Self::EthA => 16,
+            Self::Ddn => 17,
         };
         1 << index
     }
@@ -139,6 +149,8 @@ impl Ab1Gene {
             Self::KatG => "katG",
             Self::Rv0678 => "Rv0678",
             Self::AtpE => "atpE",
+            Self::EthA => "ethA",
+            Self::Ddn => "ddn",
         }
     }
 }
@@ -148,7 +160,7 @@ impl Ab1Gene {
 #[derive(Clone, Copy, Debug, Default, Eq, Hash, PartialEq, Deserialize, Serialize)]
 pub struct Ab1GeneSet {
     /// One bit per [`Ab1Gene`] that is *not* selected.
-    deselected: u16,
+    deselected: u32,
 }
 
 impl Ab1GeneSet {

@@ -959,7 +959,9 @@ fn reference_files(root: &Path) -> Vec<(String, PathBuf)> {
         .collect();
     for sub in [
         "atpe",
+        "ddn",
         "erm41",
+        "etha",
         "hsp65",
         "inha",
         "katg",

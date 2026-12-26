@@ -506,7 +506,7 @@ The last group is not a disagreement about a sequence but about what an assay is
   same evidence, and the exact rule had named the first alone.
 - **No harder trimming of culture reads.** Trimming 16S culture reads more aggressively was
   considered with version 85 and rejected. It cannot reach the cases that are left: every remaining
-  16S contradiction (section 7.9) and every 16S read behind a discordant sample (section 7.10)
+  16S contradiction (section 7.9) and every 16S read that makes a sample discordant (section 7.10)
   already reads at 99 % or more, and a clean read names the same organism however much of its end
   is cut. It would also undo the identity floor. In 2023340098 the differences sit in the read's
   first ~200 bases, where its quality is lowest (mean Q 20–30 per 50 bases) and which align to the
