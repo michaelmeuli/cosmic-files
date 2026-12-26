@@ -63,7 +63,7 @@ Positions are on the H37Rv 16S rDNA,
 have no position ("–").
 
 Reads are the `.ab1` files of the lab-comparison set (`D:\cosmic-myc\id-test\sequences`, 10,305 files,
-2023–2026; [LAB_COMPARISON.md](LAB_COMPARISON.md)) that name the primer, as `primer_from_filename` reads it.
+2023–2026) that name the primer, as `primer_from_filename` reads it.
 
 ### Identification
 
@@ -260,7 +260,8 @@ without one are mostly other assays (eubacterial `DPO-F` and `Bak11w`, `FungiQua
 ### Label-only 16S reads
 
 190 reads carry only a label (`LC<n>`, `MTB`, a well such as `A5`, `rep`, `wdh`), e.g.
-`2023900029_LC1_2023-03-01_15-06-44_B06.ab1` or `2023900037 LC5.ab1`. Their lab numbers are in the tbc
+`2023900029_LC1_2023-03-01_15-06-44_B06.ab1` or `2023900037 LC5.ab1` (lab numbers in the examples are
+invented). Their real lab numbers are in the tbc
 (333–342xxx) and tbe (500xxx) ranges ([lab numbers](FILENAME_PARSING.md#lab-number-structure-and-ranges)),
 and they date from 2022 to November 2023; only 2 are later. Aligned to H37Rv (16S, hsp65 and rpoB, both
 orientations):

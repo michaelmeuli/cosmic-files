@@ -7,5 +7,5 @@ someone has checked.
 
 ## Done when
 
-- Every sample in [LAB_MISMATCHES.md](../../docs/LAB_MISMATCHES.md) is ticked.
+- Every sample in the private `LAB_MISMATCHES.md` (folder: `CLAUDE.local.md`) is ticked.
 - Each cause that lies in the app has its own ticket, closed or moved to another epic.

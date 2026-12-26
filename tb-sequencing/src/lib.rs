@@ -174,7 +174,7 @@ impl TrimRule {
     /// The 5'-part 16S (Mbak14 reads): the read's last bases are its noisiest, and a culture
     /// read of 500 bases and more can lose them without losing the species. Each end must sit
     /// in 20 columns with at most 2 mismatches and on 5 matches in a row, so a tail of
-    /// scattered basecall errors no longer costs identity (2023900050: 5 of 6 mismatches in the
+    /// scattered basecall errors no longer costs identity (one real read: 5 of 6 mismatches in the
     /// last 6 bases, kept by [`Self::STANDARD`]). A true difference within a read's last 5
     /// aligned bases is lost with them.
     pub const STRICT_16S: Self = Self {
@@ -3895,7 +3895,7 @@ ACGT
         assert!(iupac(&coded) > iupac(&other));
     }
 
-    /// The 16S rule cuts a noisy tail down to a match (2023900050: 5 of the last 6 bases wrong),
+    /// The 16S rule cuts a noisy tail down to a match (5 of the last 6 bases wrong),
     /// where the standard rule keeps part of it; a clean alignment is left alone by both.
     #[test]
     fn strict_16s_trim_cuts_a_noisy_tail_to_a_match() {

@@ -13,6 +13,9 @@ archive (state 2026-11-19). Primer names are those of the lab's primer table
 [`tb-refs/data/primers.tsv`](../tb-refs/data/primers.tsv); [PRIMERS.md](PRIMERS.md) describes the
 primers of the identification reads and how often each name occurs.
 
+The lab numbers in the examples here and in the tests are invented: their counter starts at 900001,
+above every range the lab uses. Never write a real one into this repository.
+
 ## Overview
 
 ```text
@@ -205,8 +208,7 @@ references of its region. The one distinction that matters most is **NTM species
   PCR product of a used Xpert MTB/RIF Ultra cartridge is drawn from its reaction chamber, purified
   and sequenced with rpoB-F2 and rpoB-R, which gives the exact RRDR mutation behind a shifted melting
   peak without a culture. It is the same RRDR as TR1/TR2b, shorter and from direct material. All 28
-  files come from three lab numbers sequenced in August 2018 (2018900014, 2018900015, 2018900016);
-  the assay has not been run since.
+  files come from three lab numbers sequenced in August 2018; the assay has not been run since.
 - The Mtb rules come before the NTM default because names carry both kinds of token: `rpoB_R_TR2b` and
   `rpoB 81 r_TR2b` are RRDR reads, not the NTM reverse read.
 - **A name without a primer token is NTM species ID**: 334 of the 336 such reads with a sequence

@@ -710,7 +710,7 @@ pub(crate) const MIN_SPECIES_SPAN: usize = 100;
 /// Fewest reference bases a 16S hit's alignment must cover to count for a species call
 /// ([`min_species_span`]). The 5'-part 16S assay (Mbak283f/Mbak264r, handbook 32.43304,
 /// sequenced with Mbak14) is read out over 400 bases and more; of the reads of the laboratory
-/// comparison (`docs/LAB_COMPARISON.md`) only 9 of 2,323 fell below this, where 500 bp would
+/// comparison (`just lab-id-test`) only 9 of 2,323 fell below this, where 500 bp would
 /// have silenced a sixth of them. A floor under the routine read, not a diagnostic threshold:
 /// a shorter 16S read names no species rather than the wrong one.
 pub(crate) const MIN_SPECIES_SPAN_16S: usize = 400;
@@ -718,7 +718,7 @@ pub(crate) const MIN_SPECIES_SPAN_16S: usize = 400;
 /// Identity (percent) the best hit of a 5'-part 16S read needs for a species or complex call;
 /// below it, down to [`MIN_SEQ_ID_IDENTITY`], the read names the genus only ([`genus_call`]).
 /// The usual 16S convention (99 % for a species). In the laboratory comparison
-/// (`docs/LAB_COMPARISON.md`) the reads below it were mostly reads whose first ~200 bases, the
+/// (`just lab-id-test`) the reads below it were mostly reads whose first ~200 bases, the
 /// hypervariable stretch that separates the species, are of poor quality, and that tie
 /// several unrelated species there.
 pub const MIN_SPECIES_IDENTITY_16S: f32 = 99.0;
@@ -833,7 +833,7 @@ pub(crate) const LONG_REFERENCE_MARGIN: f32 = 0.5;
 /// can outscore the full-length reference of the species the read really is. The genes of
 /// [`needs_covering_hits`] drop such hits outright; rpoB and hsp65 keep them (many species have
 /// only a partial record) and order them behind an equally good full-length reference instead.
-/// Found in the comparison with the laboratory's identifications (`docs/LAB_COMPARISON.md`): an
+/// Found in the comparison with the laboratory's identifications (`just lab-id-test`): an
 /// *M. septicum* rpoB read was named *M. nivoides*, whose only NCBI record covers 481 of the
 /// read's 710 bases, by 0.08 % over the *M. septicum* type-strain complete cds.
 fn prefer_long_reference(mut hits: Vec<&SeqIdHit>) -> Vec<&SeqIdHit> {

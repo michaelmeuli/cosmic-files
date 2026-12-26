@@ -272,8 +272,8 @@ A discordant sample gets flags and no identification: the app never picks a winn
 detection identifies the sample only when there is no culture read with a call. Otherwise it is
 compared with the culture and flagged if it differs.
 
-These identifications are checked against the laboratory's own results by `just lab-id-test`:
-see [LAB_COMPARISON.md](LAB_COMPARISON.md).
+These identifications are checked against the laboratory's own results by `just lab-id-test`
+([JUSTFILE.md](JUSTFILE.md)).
 
 **Flags and next steps.** Besides discordance, the summary flags a non-mycobacterial culture
 read next to mycobacterial ones (possible contaminant), every read with a

@@ -5,7 +5,7 @@ Priority: normal
 
 ## Problem
 
-13 samples in [LAB_MISMATCHES.md](../../../docs/LAB_MISMATCHES.md) are not ticked. Their reasons
+13 samples in the private `LAB_MISMATCHES.md` (folder: `CLAUDE.local.md`) are not ticked. Their reasons
 (contamination, plate transposition, short reference) are assumptions until the sample history is
 checked, which only the lab can do.
 

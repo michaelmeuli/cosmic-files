@@ -12,7 +12,7 @@
 //!
 //! Calibrated on 8,226 reads (docs/SEQUENCING_CONSTANTS.md): 2,290 of 2,429 16S reads of mean
 //! quality ≥ 40 have at most two positions with a second peak, 94 (3.9 %) five or more. The 16S
-//! reads of 2023900051, for which the laboratory names *M. tuberculosis* and *M. intracellulare*,
+//! reads of one sample, for which the laboratory names *M. tuberculosis* and *M. intracellulare*,
 //! have 90 (RMP LC13, mean quality 46.5) and 350 (INH LC12); its LC4 read has none.
 
 use serde::{Deserialize, Serialize};

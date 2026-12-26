@@ -430,7 +430,7 @@ on (`MIXED_TRACE_MIN_SITES`) the record carries a `MixedTrace`:
 It is a warning only: species, calls and verdicts stand, and the sample summary keeps the call.
 Calibration on 8,226 local reads: 2,290 of 2,429 16S reads of mean quality ≥ 40 have at most two
 such positions and 94 (3.9 %) five or more; reads of lower quality are mostly flagged, where a
-noisy run and a mixture look alike. The 16S reads of 2023900051, for which the laboratory names
+noisy run and a mixture look alike. The 16S reads of one sample, for which the laboratory names
 *M. tuberculosis* and *M. intracellulare*, have 90 (RMP LC13, mean quality 46.5) and 350 (INH
 LC12); its LC4 read has none. A minority below about a quarter of the signal, or two organisms
 that differ at fewer than 5 positions of the read (e.g. two *M. avium* complex species in 16S),

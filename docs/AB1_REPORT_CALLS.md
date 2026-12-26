@@ -5,7 +5,6 @@ How to read `ab1_susceptibility_report*.pdf`, written by the AB1 module of cosmi
 - When the report is written, which files it lists and how to adjust it:
   [SUSCEPTIBILITY_REPORT.md](SUSCEPTIBILITY_REPORT.md).
 - The rules behind the verdicts: [RESISTANCE.md](RESISTANCE.md).
-- A worked example of two reads that disagree: [CASE_2025900074.md](CASE_2025900074.md).
 
 Written from the source in `tb-sequencing/src/`. Where this page and the code differ, the code decides.
 

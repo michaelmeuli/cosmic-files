@@ -45,7 +45,7 @@ committing. `tb-refs` is linted in CI with `-D warnings`.
 |---|---|
 | `just test` | `cargo test -p cosmic-files -p tb-sequencing`: every non-ignored test of the app and the analysis crate |
 | `just golden-calls` | Rewrites `tb-sequencing/src/testdata/golden_calls.txt` (`UPDATE_GOLDEN_CALLS=1`, release build) |
-| `just lab-id-test` | Ignored test `lab_identification_matches_keim`: sample summary vs the lab's identifications, report only ([LAB_COMPARISON.md](LAB_COMPARISON.md)) |
+| `just lab-id-test` | Ignored test `lab_identification_matches_keim`: sample summary vs the lab's identifications, report only; the written evaluation names samples and is kept outside the repository |
 | `just lab-id-fasta` | Ignored test `write_mismatch_fasta`: the contradicting samples' reads as one FASTA for NCBI BLAST |
 | `just lab-id-hits "<file>;<file>"` | Ignored test `print_read_hits`: the hit list per source for single reads |
 | `just tbdb-check` | Ignored `tbprofiler_live*` tests: over SSH, the cluster's TB-Profiler uses the pinned tbdb ([TBPROFILER.md](TBPROFILER.md)) |

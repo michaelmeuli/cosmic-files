@@ -145,7 +145,7 @@ output    = "rpob/rpob_h37rv.fasta"
 
 # --- rpoB: Mycolicibacterium farcinogenes ---
 # The NCBI pool had no farcinogenes rpoB at all, so its reads were named M. fortuitum (found in
-# the comparison with the laboratory's identifications, docs/LAB_COMPARISON.md; BLAST puts this
+# the comparison with the laboratory's identifications; BLAST puts this
 # record first at 99 %, ahead of M. senegalense and M. fortuitum). The type strain DSM 43637 has
 # only a 398 bp partial record (AY544910), shorter than a 2573f/3337r read and therefore the kind
 # of reference that outscores a full-length one. The only complete genome of the species
@@ -313,8 +313,8 @@ fasta     = "myco_rrs.fasta"
 
 # Mycobacterium basiliense (type strain, described from Basel in 2019): the type_material query
 # finds no 16S record for it, so a 16S read of it was named by the next species, the
-# M. marinum/ulcerans group (found in the comparison with the laboratory's identifications,
-# docs/LAB_COMPARISON.md: BLAST puts this record at 100 % and M. marinum at 99 %, so 16S does
+# M. marinum/ulcerans group (found in the comparison with the laboratory's identifications:
+# BLAST puts this record at 100 % and M. marinum at 99 %, so 16S does
 # separate it). The record is titled "partial" but holds the full 1518 bp gene.
 [[append]]
 accession = "LR216719.1"      # Mycobacterium basiliense — 16S rRNA (full length)
@@ -546,7 +546,7 @@ fasta     = "myco_rpob.fasta"   # rpoB CDS, locus_tag EET13_RS04735
 #
 # The sample summary identifies from the NCBI source alone (GTDB only checks it), so a species
 # the laboratory reports needs an NCBI reference of the gene its reads are sequenced for. These
-# had none: the lab-comparison set (docs/LAB_COMPARISON.md) names each, with the number of
+# had none: the lab-comparison set names each, with the number of
 # samples given. Full-length CDS from the type-strain genome (RefSeq annotation, locus tag
 # given), or the type strain's complete-cds record; M. jacuzzii has no genome, so it gets the
 # records of its description. hsp65 = groL/groEL2, the paralog holding the TB11/TB12 site.
@@ -689,10 +689,10 @@ fasta     = "myco_rpob.fasta"
 accession = "AY262736.1"
 fasta     = "myco_rpob.fasta"
 
-# M. jacuzzii (2 samples, 2023900032 and 2023900046): no genome at NCBI; the hsp65 and rpoB
+# M. jacuzzii (2 samples): no genome at NCBI; the hsp65 and rpoB
 # records of the species description. Its 16S record (DQ137412.1) is deliberately left out: it
 # is one base from M. wolinskyi in the Mbak14 stretch and turned the confirmed M. wolinskyi
-# sample 2026900095 as well as the two M. jacuzzii samples (docs/LAB_COMPARISON.md §7.2).
+# sample as well as the two M. jacuzzii samples.
 [[append]]
 accession = "DQ137415.1"
 fasta     = "myco_hsp65.fasta"

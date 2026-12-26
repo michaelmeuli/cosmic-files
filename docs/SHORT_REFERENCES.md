@@ -73,7 +73,7 @@ support for *M. marinum*/*M. ulcerans* uses the same limit.
 A **5′-part 16S** read needs **400** (`MIN_SPECIES_SPAN_16S`, `min_species_span`), since its
 routine assay (Mbak283f/Mbak264r, sequenced with Mbak14, handbook 32.43304) is read out well
 past that: of the 2,323 such reads with a species call in the laboratory comparison
-([LAB_COMPARISON.md](LAB_COMPARISON.md)), 9 were shorter, while a minimum of 500 would have
+(`just lab-id-test`), 9 were shorter, while a minimum of 500 would have
 silenced 410 of them. It is a floor under the routine read, not a diagnostic threshold — a
 shorter 16S read names no species instead of the wrong one.
 
@@ -133,7 +133,7 @@ span — but only if the leading hit covers less than 80 % of that span
 (`MIN_SPECIES_SPAN_SHARE`, the same share as section 5). The species call and the record's
 identity come from the promoted hit; the hit list itself keeps its identity order.
 
-Example, the case that led to the rule ([LAB_COMPARISON.md](LAB_COMPARISON.md)): an
+Example, the case that led to the rule: an
 *M. septicum* rpoB read of 710 bases. The only NCBI *M. nivoides* record covers 481 of them and
 scores 98.13 %; the *M. septicum* type-strain complete cds covers all 710 at 98.05 %. The
 0.08 % lead came from the 229 bases *M. nivoides* does not cover. 481 bp is 68 % of 710, so the

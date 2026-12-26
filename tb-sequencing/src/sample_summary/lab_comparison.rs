@@ -686,7 +686,7 @@ fn lab_call_compares_specificity() {
 
 #[test]
 fn lab_calls_with_a_complex_member() {
-    // 2023900052: the lab lists both organisms of the contaminated resistance culture.
+    // The lab lists both organisms of the contaminated resistance culture.
     let mut lab = lab_call("Mycobacterium tuberculosis").unwrap();
     lab.extend(lab_call("Mycobacterium intracellulare").unwrap());
     assert!(has_mtbc(&normalized(lab)));
