@@ -3,9 +3,11 @@
 # (`git diff res/sequences tbprofiler`), then rewrite this file: `just references-lock`.
 # sha256 of the file without \r, entries (FASTA records or non-empty lines), path
 eeb3c5fc4772db93fcab199683141b732a1be8ec3875fe3364eceabc665839eb       1  res/sequences/atpe/atpe_h37rv.fasta
+9dbc419d59a33155394c2d535c3a950c085bcfe3b88625a80d3906357e5b4402       1  res/sequences/ddn/ddn_h37rv.fasta
 da7a924df386520638cf15dcbd7be427d59b31a2ab415bf7300d8e9d755e6c7a       1  res/sequences/erm41/erm41_abscessus_ATCC_19977.fasta
 473aaf97f54c64196ca9d38f8ca0e2956a18c769b7d7ba3af172b071946f6bb9       1  res/sequences/erm41/erm41_bolletii_CIP_108541.fasta
 035af0505de8a27675f1de1416bd57f9eb4ec4c36c1c337eeb98e6c75253037b       1  res/sequences/erm41/erm41_massiliense_CCUG_48898.fasta
+7050b8cf10f93b9cd62aa2c0bed828e4c0faca4e635cfd38ce61af6b0fae4a7a       1  res/sequences/etha/etha_h37rv.fasta
 bba8cfafc7467c4572e01d635c1e8e4b7e1bf6eb1a5ee87a83d98eafb5531612       1  res/sequences/hsp65/hsp65_h37rv.fasta
 11ae5f04faaf11d7ac17a0f1ab0b71660685cdae1e19e8585c1bf600e1d7b929       1  res/sequences/inha/inha_h37rv.fasta
 dde167d21b23ea0a1a25a82e21542d9d589395f5ca9ce1b0e7cdc59f53d4c9c4       1  res/sequences/katg/katg_h37rv.fasta

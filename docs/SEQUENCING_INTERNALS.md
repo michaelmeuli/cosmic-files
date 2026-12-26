@@ -47,6 +47,8 @@ opens the browser).
 | [`katg.rs`](../tb-sequencing/src/katg.rs) | katG, *M. tuberculosis* complex: isoniazid calls. |
 | [`rv0678.rs`](../tb-sequencing/src/rv0678.rs) | Rv0678 / mmpR5, *M. tuberculosis* complex: bedaquiline and clofazimine calls. |
 | [`atpe.rs`](../tb-sequencing/src/atpe.rs) | atpE, *M. tuberculosis* complex: bedaquiline calls. |
+| [`etha.rs`](../tb-sequencing/src/etha.rs) | ethA, *M. tuberculosis* complex: ethionamide calls. |
+| [`ddn.rs`](../tb-sequencing/src/ddn.rs) | ddn (Rv3547), *M. tuberculosis* complex: delamanid and pretomanid calls. |
 | [`tb_data.rs`](../tb-sequencing/src/tb_data.rs) | TBProfiler `*.results.json` types, `confidence_rank`, TB → *E. coli* coordinate map. |
 | [`bed.rs`](../tb-sequencing/src/bed.rs) | Parser for 5-column subspecies barcode BED files. |
 | [`kansasii_align_pdf.rs`](../tb-sequencing/src/kansasii_align_pdf.rs) | *M. kansasii* complex alignment PDF for the new-files email. |
@@ -73,7 +75,7 @@ graph LR
     batch --> fname[ab1_filename]
     batch --> dc[disk_cache]
     batch --> core["mod.rs core<br/>AB1 parse · trim · align_to_ref"]
-    batch --> genes["gene modules<br/>erm41 · rrl · rrl_mtb · rrs · rrs3end<br/>rrs_mtb · hsp65 · rpob<br/>pnca · inha · katg · rv0678 · atpe"]
+    batch --> genes["gene modules<br/>erm41 · rrl · rrl_mtb · rrs · rrs3end<br/>rrs_mtb · hsp65 · rpob<br/>pnca · inha · katg · rv0678<br/>atpe · etha · ddn"]
     genes --> core
     genes --> tb_data
 
@@ -119,9 +121,11 @@ flowchart TD
     D -- KatG --> KG["katg::identify_sequence_katg"]
     D -- Rv0678 --> RV["rv0678::identify_sequence_rv0678"]
     D -- AtpE --> AT["atpe::identify_sequence_atpe"]
+    D -- EthA --> EA["etha::identify_sequence_etha"]
+    D -- Ddn --> DD["ddn::identify_sequence_ddn"]
     D -- None --> X["no hits"]
 
-    E & H & RP & S16 & S3 & SM & RL & RLM & PN & IN & KG & RV & AT --> HITS["Vec&lt;SeqIdHit&gt;<br/>sorted by identity, top 10 per source<br/>+ hits the calls need"]
+    E & H & RP & S16 & S3 & SM & RL & RLM & PN & IN & KG & RV & AT & EA & DD --> HITS["Vec&lt;SeqIdHit&gt;<br/>sorted by identity, top 10 per source<br/>+ hits the calls need"]
     HITS --> SP["species_call per source<br/>(species, species_gtdb)"]
     HITS --> SUS["susceptibility_from_hits<br/>→ SusceptibilityCalls + verdict"]
     SP & SUS & FN --> REC["SampleSusceptibilityRecord"]
@@ -234,6 +238,8 @@ pncA lists all NCBI hits before the GTDB hits, since only the NCBI hits carry ca
 | katg | H37Rv katG (CDS + 600 bp promoter) + `katG_core` | WHO catalogue, indels |
 | rv0678 | H37Rv Rv0678 (CDS + 200 bp upstream) + the three Rv0678 amplicons | WHO catalogue, indels |
 | atpe | H37Rv atpE (CDS + 200 bp upstream) + `atpE_F_R` | WHO catalogue, indels |
+| etha | H37Rv ethA (CDS + 200 bp upstream + 150 bp downstream) + `ethA_f1_r1`, `ethA_f2_r2` | WHO catalogue, indels, loss of function |
+| ddn | H37Rv ddn (CDS + 200 bp upstream + 300 bp downstream) + `ddn_Rv3547_F_R` | WHO catalogue, indels, loss of function |
 
 Details: [REFERENCES.md](REFERENCES.md#2-which-target-uses-which-references) and
 [RESISTANCE.md](RESISTANCE.md#2-per-gene).
@@ -273,6 +279,8 @@ classDiagram
         katg
         rv0678
         atpe
+        etha
+        ddn
     }
     class SeqIdHit {
         accession / description
