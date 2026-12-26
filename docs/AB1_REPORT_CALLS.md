@@ -346,7 +346,8 @@ ddn delamanid and pretomanid.
 | `p.Leu117Arg (bedaquiline, clofazimine, Assoc w R)` | catalogued amino-acid change (Rv0678) |
 | `p.Asp28Gly (bedaquiline, Assoc w R - Interim)` | the bedaquiline binding site (atpE) |
 | `p.Gly153* (ethionamide, Assoc w R, loss of function: premature stop)` | a premature stop the catalogue doesn't list by position, graded as the gene's loss-of-function class ([RESISTANCE.md](RESISTANCE.md#loss-of-function)) |
-| `c.457del (pyrazinamide, Assoc w R, loss of function: frameshift)` | the same for a frameshift the catalogue doesn't name |
+| `c.457del (pyrazinamide, Assoc w R, loss of function: frameshift)` | the same for a frameshift the catalogue doesn't name, where the chromatogram supports the gap |
+| `frameshift not supported by the trace (check read)` | a one-base gap the peak spacing says the basecaller produced itself: a finding, no verdict ([RESISTANCE.md](RESISTANCE.md#a-one-base-gap-must-be-supported-by-the-trace)) |
 | `… (mutation, untested)`, `… premature stop (check read)`, `… unresolved codon (check read)` | as for pncA |
 
 `[catalogue not validated for this species]` is added when the best hit is not the complex.

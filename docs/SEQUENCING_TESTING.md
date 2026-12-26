@@ -54,7 +54,7 @@ files.
 | [lib.rs](../tb-sequencing/src/lib.rs) | ABIF parsing (including damaged headers), reverse complement, end trimming, FASTA headers, reference pools, per-source truncation, cache filter, SNP reference choice, report and new-files text, PDF text helpers |
 | [pnca.rs](../tb-sequencing/src/pnca.rs) | WHO catalogue parsing, codon and position mapping, substitutions, indels, mixed and unresolved basecalls, serde |
 | [inha.rs](../tb-sequencing/src/inha.rs), [katg.rs](../tb-sequencing/src/katg.rs), [rv0678.rs](../tb-sequencing/src/rv0678.rs), [atpe.rs](../tb-sequencing/src/atpe.rs), [etha.rs](../tb-sequencing/src/etha.rs), [ddn.rs](../tb-sequencing/src/ddn.rs) | Catalogue frame against H37Rv, promoter and codon calls (inhA `c.-777C>T`, katG `p.Ser315Thr`, Rv0678 `p.Leu117Arg`, atpE `p.Asp28Gly`, ethA `p.Arg207Gly`, ddn `p.Leu49Pro`), wild-type reads getting no verdict, unlisted changes reported without one, unlisted frameshifts and premature stops called as the catalogue's loss-of-function class, the contamination check |
-| [batch.rs](../tb-sequencing/src/batch.rs) | Species naming from hits (complexes, *M. avium*, *M. intracellulare* and position 403), combined verdict, poor reads, report age filter, rare-mutation CSV, in-memory and disk cache preload |
+| [batch.rs](../tb-sequencing/src/batch.rs) | Species naming from hits (complexes, *M. avium*, *M. intracellulare* and position 403), combined verdict, poor reads, report age filter, rare-mutation CSV, in-memory and disk cache preload, the trace check of a one-base gap end to end (synthetic AB1, both orientations) |
 | [rpob.rs](../tb-sequencing/src/rpob.rs) | Reference pools, H37Rv coordinates, RRDR codons and indels, susceptible only with full coverage, species flag |
 | [rrs_mtb.rs](../tb-sequencing/src/rrs_mtb.rs) | Mtb rrs positions, both strands, mixed calls, deletions, interim and uncertain variants |
 | [rrl_mtb.rs](../tb-sequencing/src/rrl_mtb.rs) | Linezolid alleles, protocol double mutations, insertions, deletions, uncovered sites |
@@ -67,6 +67,7 @@ files.
 | [erm41.rs](../tb-sequencing/src/erm41.rs) | HGVS parsing, catalogue sites, loss of function, primer sites, ambiguous position 28 |
 | [ab1_filename.rs](../tb-sequencing/src/ab1_filename.rs) | Lab numbers, gene dispatch, rpoB regions, real file names (`routine_corpus`) |
 | [rrs3end.rs](../tb-sequencing/src/rrs3end.rs) | Position 1248 in both orientations, anchors, resistance SNPs |
+| [indel_trace.rs](../tb-sequencing/src/indel_trace.rs) | Peak spacing of a supported gap and of a compression, the local period under changing mobility, poor flanks, crammed insertions, traces too short to judge |
 | [report_outbox.rs](../tb-sequencing/src/report_outbox.rs) | What is sent: nothing without new files, which PDFs go along, the ntfy text |
 | [email_notify.rs](../src/sequencing/email_notify.rs) | Configuration check, message and attachments, bad recipient; two live tests (ignored) |
 | [blast.rs](../tb-sequencing/src/blast.rs) | BLAST URL and POST page, rejection of non-AB1 files |

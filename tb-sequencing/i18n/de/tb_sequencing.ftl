@@ -161,6 +161,7 @@ call-promoter-indel = Promotor-Indel (nicht beurteilt)
 call-inframe-indel = In-frame-Indel (nicht beurteilt)
 call-inframe-rrdr-indel = In-frame-RRDR-Indel
 call-frameshift = Leserasterverschiebung (Read prüfen)
+call-frameshift-no-trace = Leserasterverschiebung im Elektropherogramm nicht bestätigt (Read prüfen)
 call-lof-frameshift = Funktionsverlust: Leserasterverschiebung
 call-lof-stop-gained = Funktionsverlust: vorzeitiges Stopcodon
 call-lof-start-lost = Funktionsverlust: Startcodon verloren

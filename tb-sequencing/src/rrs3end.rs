@@ -214,6 +214,7 @@ pub fn identify_sequence_16s3end(query: &[u8]) -> Vec<SeqIdHit> {
                     aligned_query: ga.gapped_query,
                     aligned_ref: ga.gapped_ref,
                     ref_start: ga.ref_start,
+                    query_start: ga.query_start,
                     erm41_position_28_opt: None,
                     rrs3end_position_1248_opt,
                     rrs_position_403_opt: None,

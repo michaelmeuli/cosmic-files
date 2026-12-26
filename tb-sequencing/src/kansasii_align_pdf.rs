@@ -529,6 +529,7 @@ mod tests {
             aligned_query: q.to_vec(),
             aligned_ref: r.to_vec(),
             ref_start: 0,
+            query_start: 0,
             erm41_position_28_opt: None,
             rrs3end_position_1248_opt: None,
             rrs_position_403_opt: None,

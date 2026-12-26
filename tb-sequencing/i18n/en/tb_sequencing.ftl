@@ -161,6 +161,7 @@ call-promoter-indel = promoter indel (not assessed)
 call-inframe-indel = in-frame indel (not assessed)
 call-inframe-rrdr-indel = in-frame RRDR indel
 call-frameshift = frameshift (check read)
+call-frameshift-no-trace = frameshift not supported by the trace (check read)
 call-lof-frameshift = loss of function: frameshift
 call-lof-stop-gained = loss of function: premature stop
 call-lof-start-lost = loss of function: start codon lost

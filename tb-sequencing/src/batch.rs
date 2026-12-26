@@ -11,7 +11,9 @@
 //! scan directories, with its own disk cache (`ab1_preview_cache.sqlite`).
 //! [`write_ab1_csv`] and [`write_rare_mutations_csv`] export the results.
 
+use crate::catalogue_cds::GapTrace;
 use crate::fl_in;
+use crate::indel_trace;
 use crate::localize::Lang;
 use serde::{Deserialize, Serialize};
 use std::collections::{HashMap, HashSet};
@@ -62,7 +64,7 @@ use super::{
         is_susceptible_rrs_3end, is_susceptible_rrs_by_snp_calls_rare_3end,
     },
     rv0678::{identify_sequence_rv0678, rv0678_susceptibility_calls},
-    species_group, trim_to_min_quality, truncate_per_source,
+    species_group, trim_to_min_quality, trim_to_min_quality_range, truncate_per_source,
 };
 
 /// Worker pool for the scan's alignments (pass 2 of [`scan_ab1_directory`]). Shared by both
@@ -568,10 +570,13 @@ impl std::fmt::Display for PoorRead {
 ///     WHO-catalogue coding gene calls the catalogue's loss-of-function classes
 ///     ([`crate::catalogue_cds::LofKind`]): an unlisted frameshift, premature stop or lost start
 ///     codon now carries the grade the catalogue gives that class.
+/// 87: a one-base gap carries the frameshift grade only where the chromatogram supports it
+///     ([`crate::indel_trace`], [`check_gap_traces`]). Cached records of version 86 hold such
+///     calls unchecked, so they would keep a grade the trace speaks against.
 ///
 /// Changes to the embedded reference data (FASTAs, ntm-db `variants.csv`, the WHO catalogue)
 /// don't need a bump: [`REF_FINGERPRINT`] covers them. Bump for changes to the calls' code.
-pub(crate) const ANALYSIS_VERSION: u32 = 86;
+pub(crate) const ANALYSIS_VERSION: u32 = 87;
 
 /// Hash of the reference data the analysis embeds, computed by `build.rs`
 /// (`reference_fingerprint`). Part of the disk-cache key next to [`ANALYSIS_VERSION`], so a
@@ -1789,11 +1794,16 @@ fn align_ab1(
 
     let mut seq_id_hits = match (ab1_seq.as_ref(), gene) {
         (Some(seq), Some(gene)) => {
-            let trimmed: &[u8] = match &ab1_qual {
-                Some(qual) => trim_to_min_quality(seq, qual, 20).unwrap_or(seq.as_slice()),
-                None => seq.as_slice(),
+            let kept = match &ab1_qual {
+                Some(qual) => trim_to_min_quality_range(seq, qual, 20).unwrap_or(0..seq.len()),
+                None => 0..seq.len(),
             };
-            hits_for_read(gene, trimmed)
+            let mut hits = hits_for_read(gene, &seq[kept.clone()]);
+            // Only here is the trace at hand, so this is where a one-base gap is judged.
+            if let Some(chrom) = chrom.as_ref() {
+                check_gap_traces(&mut hits, chrom, ab1_qual.as_deref(), &kept);
+            }
+            hits
         }
         _ => Vec::new(),
     };
@@ -1812,6 +1822,80 @@ fn align_ab1(
         mixed_trace,
         seq_id_hits,
     ))
+}
+
+/// Asks the chromatogram about every one-base gap the catalogue-gene calls of `hits` rest on,
+/// and records its verdict on the call ([`crate::indel_trace`], [`crate::catalogue_cds::CdsSnpCall::set_gap_trace`]).
+///
+/// `kept` is the range of the full basecalls that `hits` were aligned from, so a column can be
+/// traced back to the peak it holds: the alignment's `query_start` plus the columns before it
+/// give the index in the trimmed read, which `kept` and `is_reverse` turn into an index into the
+/// basecalls themselves.
+fn check_gap_traces(
+    hits: &mut [SeqIdHit],
+    chrom: &Ab1Channels,
+    qual: Option<&[u8]>,
+    kept: &std::ops::Range<usize>,
+) {
+    let read_len = kept.len();
+    for hit in hits {
+        if hit.cds_calls_mut().next().is_none() {
+            continue;
+        }
+        // A read base's index among the basecalls, from its index in the aligned query. The
+        // aligner may have taken the reverse complement, where the two run opposite ways.
+        let is_reverse = hit.is_reverse;
+        let start = kept.start;
+        let to_read = move |qi: usize| -> Option<usize> {
+            let within = if is_reverse {
+                read_len.checked_sub(qi + 1)?
+            } else {
+                qi
+            };
+            (within < read_len).then_some(start + within)
+        };
+        let runs: Vec<(usize, bool, usize)> = crate::gap_runs(
+            &hit.aligned_query,
+            &hit.aligned_ref,
+            hit.ref_start,
+            hit.query_start,
+        )
+        .into_iter()
+        .filter(|run| run.bases.len() == 1)
+        .map(|run| (run.ref_pos, run.deletion, run.query_pos))
+        .collect();
+        for call in hit.cds_calls_mut() {
+            let Some((ref_pos, deletion)) = call.unlisted_single_gap() else {
+                continue;
+            };
+            let Some(&(_, _, query_pos)) = runs
+                .iter()
+                .find(|&&(p, d, _)| p == ref_pos && d == deletion)
+            else {
+                continue;
+            };
+            let supported = if deletion {
+                // The gap sits between the calls on either side of it.
+                let flanks = query_pos
+                    .checked_sub(1)
+                    .and_then(|before| Some((to_read(before)?, to_read(query_pos)?)));
+                match flanks {
+                    Some((a, b)) => indel_trace::supports_deletion(chrom, qual, a.min(b)),
+                    None => continue,
+                }
+            } else {
+                match to_read(query_pos) {
+                    Some(at) => indel_trace::supports_insertion(chrom, qual, at),
+                    None => continue,
+                }
+            };
+            call.set_gap_trace(if supported {
+                GapTrace::Supported
+            } else {
+                GapTrace::Unsupported
+            });
+        }
+    }
 }
 
 /// Every hit of a (Q20-trimmed) read of `gene`: the alignment step of [`align_ab1`], without
@@ -3005,6 +3089,7 @@ mod tests {
             // Long enough to count for species calls (`MIN_SPECIES_SPAN`).
             aligned_ref: vec![b'A'; 500],
             ref_start: 0,
+            query_start: 0,
             erm41_position_28_opt: None,
             rrs3end_position_1248_opt: None,
             rrs_position_403_opt: None,
@@ -4252,6 +4337,7 @@ mod tests {
                 aligned_query: b"ACGT".to_vec(),
                 aligned_ref: b"ACGT".to_vec(),
                 ref_start: 0,
+                query_start: 0,
                 erm41_position_28_opt: None,
                 rrs3end_position_1248_opt: None,
                 rrs_position_403_opt: None,
@@ -4579,5 +4665,153 @@ mod tests {
         let cache_file = dir.path().join("none.sqlite");
         assert_eq!(preload_disk_cache(&cache_file), 0);
         assert!(!cache_file.exists());
+    }
+
+    /// Writes an `.ab1` of `bases` with the qualities `qual`, whose peaks sit `period` scans
+    /// apart except between the calls `at` and `at + 1` of `widen = Some((at, factor))`, which
+    /// are `factor` periods apart — the signature of a base the basecaller merged into its
+    /// neighbour.
+    fn ab1_with_spacing(
+        dir: &std::path::Path,
+        name: &str,
+        bases: &[u8],
+        qual: &[u8],
+        period: u16,
+        widen: Option<(usize, f32)>,
+    ) -> std::path::PathBuf {
+        let mut locs: Vec<u16> = (0..bases.len() as u16).map(|i| 100 + i * period).collect();
+        if let Some((at, factor)) = widen {
+            #[expect(
+                clippy::cast_possible_truncation,
+                reason = "a test's own small numbers"
+            )]
+            let extra = (f32::from(period) * (factor - 1.0)) as u16;
+            for loc in &mut locs[at + 1..] {
+                *loc += extra;
+            }
+        }
+        let ploc: Vec<u8> = locs.iter().flat_map(|l| l.to_be_bytes()).collect();
+        let file = crate::abif(&[(b"PBAS", 2, bases), (b"PCON", 2, qual), (b"PLOC", 2, &ploc)]);
+        let path = dir.join(name);
+        std::fs::write(&path, file).unwrap();
+        path
+    }
+
+    /// The ethA product with the base at `drop` taken out: a one-base deletion, which without
+    /// the trace check is a graded frameshift.
+    fn etha_read_with_a_dropped_base(drop: usize) -> Vec<u8> {
+        let reference = crate::parse_multi_fasta(crate::REF_ETHA_H37RV)
+            .swap_remove(0)
+            .2;
+        let mut read =
+            reference[crate::etha::UPSTREAM_FLANK..crate::etha::UPSTREAM_FLANK + 600].to_vec();
+        read.remove(drop);
+        read
+    }
+
+    /// Where the test reads drop a base: `c.331del`, which the catalogue lists no row for, so
+    /// the only grade it can carry is the frameshift class. (Most neighbouring positions *are*
+    /// listed as `p.…fs` rows, and a listed indel is judged by its row, trace or no trace.)
+    const DROP: usize = 330;
+
+    /// The verdict and the ethA calls of a read written with the given peak spacing. `poor_flank`
+    /// puts the two calls around the gap below [`indel_trace::MIN_FLANK_QUALITY`].
+    fn etha_verdict(
+        widen: Option<(usize, f32)>,
+        poor_flank: bool,
+    ) -> (Option<bool>, Vec<crate::catalogue_cds::CdsSnpCall>) {
+        let dir = tempfile::tempdir().unwrap();
+        let read = etha_read_with_a_dropped_base(DROP);
+        let mut qual = vec![40u8; read.len()];
+        if poor_flank {
+            qual[DROP - 1] = 12;
+            qual[DROP] = 12;
+        }
+        let path = ab1_with_spacing(
+            dir.path(),
+            "2023900044 ethA_ethAf1mod.ab1",
+            &read,
+            &qual,
+            12,
+            widen,
+        );
+        let (_, _, _, poor, _, hits) = align_ab1(&path).expect("the file parses");
+        assert!(poor.is_none(), "the synthetic read is not a poor read");
+        let hit = hits.into_iter().next().expect("a hit");
+        let calls = hit.etha_snp_calls.clone();
+        (crate::etha::is_susceptible_etha(&calls), calls)
+    }
+
+    /// The gap is one base period wide, like its neighbours: the template really lacks the base.
+    #[test]
+    fn an_evenly_spaced_one_base_gap_is_called_a_frameshift() {
+        let (verdict, calls) = etha_verdict(None, false);
+        let gap = calls
+            .iter()
+            .find(|c| c.unlisted_single_gap().is_some())
+            .expect("the deletion is called");
+        assert_eq!(
+            verdict,
+            Some(false),
+            "a frameshift makes the read resistant"
+        );
+        assert!(
+            gap.call_tag_in(Lang::english())
+                .contains("loss of function"),
+            "tag: {}",
+            gap.call_tag_in(Lang::english())
+        );
+    }
+
+    /// The trace between the flanking calls is two base periods wide, so it has room for a peak
+    /// nobody called: the gap is the basecaller's, and carries no grade.
+    #[test]
+    fn a_compression_gives_a_finding_and_no_verdict() {
+        let (verdict, calls) = etha_verdict(Some((DROP - 1, 2.0)), false);
+        let gap = calls
+            .iter()
+            .find(|c| c.unlisted_single_gap().is_some())
+            .expect("the deletion is still called");
+        assert_eq!(verdict, None, "no verdict rests on an unsupported gap");
+        let tag = gap.call_tag_in(Lang::english());
+        assert!(!tag.contains("loss of function"), "tag: {tag}");
+        assert!(tag.contains("not supported by the trace"), "tag: {tag}");
+    }
+
+    /// The same compression in a read the aligner takes the reverse complement of: the trace runs
+    /// the other way from the alignment there, so only a correct mapping finds the right peaks.
+    #[test]
+    fn a_compression_is_found_in_a_reverse_read() {
+        let dir = tempfile::tempdir().unwrap();
+        let read = crate::reverse_complement(&etha_read_with_a_dropped_base(DROP));
+        // Reversing turns the call before the gap, DROP - 1, into this one.
+        let at = read.len() - 1 - DROP;
+        let path = ab1_with_spacing(
+            dir.path(),
+            "2023900044 ethA_ethAr1mod.ab1",
+            &read,
+            &vec![40u8; read.len()],
+            12,
+            Some((at, 2.0)),
+        );
+        let (_, _, _, poor, _, hits) = align_ab1(&path).expect("the file parses");
+        assert!(poor.is_none());
+        let hit = hits.into_iter().next().expect("a hit");
+        assert!(hit.is_reverse, "the read is aligned reverse-complemented");
+        let tag = hit
+            .etha_snp_calls
+            .iter()
+            .find(|c| c.unlisted_single_gap().is_some())
+            .expect("the deletion is called")
+            .call_tag_in(Lang::english());
+        assert!(tag.contains("not supported by the trace"), "tag: {tag}");
+        assert_eq!(crate::etha::is_susceptible_etha(&hit.etha_snp_calls), None);
+    }
+
+    /// Poor calls around the gap say nothing about the template either way.
+    #[test]
+    fn a_gap_between_poor_calls_carries_no_grade() {
+        let (verdict, _) = etha_verdict(None, true);
+        assert_eq!(verdict, None);
     }
 }

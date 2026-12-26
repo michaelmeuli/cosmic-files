@@ -495,53 +495,29 @@ fn match_pnca_indel(
 /// catalogue. Gaps at either end of the alignment are where the read starts or stops, not indels.
 /// `reference` is the sequence `ga` was aligned to.
 fn call_pnca_indels(reference: &[u8], ga: &GappedAlignment) -> Vec<PncaSnpCall> {
-    let columns: Vec<(u8, u8)> = ga
-        .gapped_query
-        .iter()
-        .copied()
-        .zip(ga.gapped_ref.iter().copied())
-        .collect();
-    let mut calls = Vec::new();
-    let mut ref_pos = ga.ref_start;
-    let mut i = 0;
-    while i < columns.len() {
-        let (q, r) = columns[i];
-        if q != b'-' && r != b'-' {
-            ref_pos += 1;
-            i += 1;
-            continue;
+    crate::gap_runs(
+        &ga.gapped_query,
+        &ga.gapped_ref,
+        ga.ref_start,
+        ga.query_start,
+    )
+    .into_iter()
+    .map(|run| {
+        let catalogue = match_pnca_indel(reference, ga, run.ref_pos, run.deletion, &run.bases);
+        let kind = PncaCallKind::Indel {
+            deletion: run.deletion,
+            bases: run.bases,
+            catalogue,
+            trace: catalogue_cds::GapTrace::Unchecked,
+        };
+        PncaSnpCall {
+            gene: CdsGene::PncA,
+            resistance_alts: catalogue_cds::catalogue_alts(CdsGene::PncA, run.ref_pos, &kind),
+            ref_pos: run.ref_pos,
+            kind,
         }
-        let deletion = q == b'-';
-        let start = i;
-        let mut bases = String::new();
-        while let Some(&(q, r)) = columns.get(i) {
-            let in_run = if deletion { q == b'-' } else { r == b'-' };
-            if !in_run {
-                break;
-            }
-            bases.push((if deletion { r } else { q }).to_ascii_uppercase() as char);
-            i += 1;
-        }
-        let call_pos = ref_pos;
-        if deletion {
-            ref_pos += bases.len();
-        }
-        if start > 0 && i < columns.len() {
-            let catalogue = match_pnca_indel(reference, ga, call_pos, deletion, &bases);
-            let kind = PncaCallKind::Indel {
-                deletion,
-                bases,
-                catalogue,
-            };
-            calls.push(PncaSnpCall {
-                gene: CdsGene::PncA,
-                ref_pos: call_pos,
-                resistance_alts: catalogue_cds::catalogue_alts(CdsGene::PncA, call_pos, &kind),
-                kind,
-            });
-        }
-    }
-    calls
+    })
+    .collect()
 }
 
 /// NCBI pncA references ([`REF_PNCA`]) plus the *M. tuberculosis* complex entries of the GTDB
@@ -623,6 +599,7 @@ pub fn identify_sequence_pnca(query: &[u8]) -> Vec<SeqIdHit> {
                     aligned_query: ga.gapped_query,
                     aligned_ref: ga.gapped_ref,
                     ref_start: ga.ref_start,
+                    query_start: ga.query_start,
                     erm41_position_28_opt: None,
                     rrs3end_position_1248_opt: None,
                     rrs_position_403_opt: None,
@@ -1154,6 +1131,7 @@ mod tests {
                 deletion,
                 bases: bases.to_string(),
                 catalogue: None,
+                trace: catalogue_cds::GapTrace::Unchecked,
             },
             resistance_alts: BTreeMap::new(),
         };

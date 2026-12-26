@@ -259,6 +259,42 @@ class carries more of the catalogue’s resistance evidence than the individual 
 - An in-frame indel, an unlisted missense change and a premature stop in a gene whose class the
   catalogue does not grade are findings without a verdict, as before.
 
+##### A one-base gap must be supported by the trace
+
+A one-base alignment gap is also the shape of a dropped or duplicated basecall — a homopolymer
+compression, a dye blob, two peaks the caller merged — and in an otherwise clean read nothing in
+the basecalls tells that apart from a genuine single-base indel. Since the class grade makes such
+a gap a resistant verdict on its own, it is checked against the chromatogram
+([indel_trace.rs](../tb-sequencing/src/indel_trace.rs), `GapTrace`):
+
+- The yardstick is the **local base period**: the median spacing of the peak scan positions
+  (`PLOC`) over `SPACING_WINDOW` (10) calls on each side, the gap itself left out. Mobility
+  changes along a read, so a median over the whole read would be the wrong measure.
+- A **deletion** is supported while the two calls flanking it stand less than
+  `DELETION_MAX_SPACING` (1.5) local periods apart. A base the template really lacks leaves the
+  neighbours one period apart; a base the caller *missed* leaves a stretch two periods wide, with
+  room for a peak nobody called.
+- An **insertion** is supported while its peak stands at least `INSERTION_MIN_SPACING` (0.5) local
+  periods from both neighbours. Closer than that it is a spike or a neighbour's shoulder, not a
+  base of its own.
+- Either way both calls must reach `MIN_FLANK_QUALITY` (Phred 20). A gap in a stretch the caller
+  was unsure of is no evidence about the template.
+- An unsupported gap carries **no** class grade: the read is a finding again, tagged `frameshift
+  not supported by the trace (check read)`. The check only ever withholds a grade; it never adds
+  one.
+- Not checked, and so unchanged: an indel of more than one base (not a shape the caller produces
+  by itself), an indel the catalogue lists by name (judged by its own row, as it was before the
+  classes existed), and a read with no trace or no `PLOC` — a synthetic read, or a cell of
+  [golden_calls.txt](../tb-sequencing/src/testdata/golden_calls.txt), where the grade stands.
+
+[`batch::check_gap_traces`](../tb-sequencing/src/batch.rs) runs it, since `align_ab1` is the only
+place holding both the hits and the file. It maps a column back to its peak through
+`GappedAlignment::query_start` (the query bases the semiglobal clip and `trim_alignment_ends` left
+outside the alignment, carried onto `SeqIdHit::query_start`), the Q20 trim offset, and
+`is_reverse` — the trace runs the other way from the alignment in a reverse-complemented read.
+`gap_runs` is the one walk over the gap columns that both the calling and the check use, so a call
+and its trace verdict can never be about different gaps.
+
 ### rpoB (Mtb regions): rifampicin
 
 The read is aligned to the H37Rv rpoB CDS (Rv0667). The read must be at least 80 % identical to

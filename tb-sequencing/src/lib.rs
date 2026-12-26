@@ -86,6 +86,7 @@ pub mod etha;
 #[cfg(test)]
 mod golden_calls;
 pub mod hsp65;
+pub(crate) mod indel_trace;
 pub mod inha;
 pub mod kansasii_align_pdf;
 pub mod katg;
@@ -969,6 +970,16 @@ pub fn trim_between_primers<'a>(
 /// the trim boundary. Falls back to single-base scan when `seq` is shorter
 /// than the window. Returns `None` when no region meets the threshold.
 pub fn trim_to_min_quality<'a>(seq: &'a [u8], qual: &[u8], min_q: u8) -> Option<&'a [u8]> {
+    trim_to_min_quality_range(seq, qual, min_q).map(|r| &seq[r])
+}
+
+/// The range [`trim_to_min_quality`] keeps, for a caller that needs to map a base of the
+/// trimmed read back to its position in the full basecalls (and so to its trace).
+pub fn trim_to_min_quality_range(
+    seq: &[u8],
+    qual: &[u8],
+    min_q: u8,
+) -> Option<std::ops::Range<usize>> {
     const WINDOW: usize = 15;
 
     let n = seq.len().min(qual.len());
@@ -981,11 +992,7 @@ pub fn trim_to_min_quality<'a>(seq: &'a [u8], qual: &[u8], min_q: u8) -> Option<
             .find(|&i| qual[i] >= min_q)
             .map(|i| i + 1)
             .unwrap_or(0);
-        return if start < end {
-            Some(&seq[start..end])
-        } else {
-            None
-        };
+        return (start < end).then_some(start..end);
     }
 
     let threshold = min_q as u32 * WINDOW as u32;
@@ -1001,11 +1008,7 @@ pub fn trim_to_min_quality<'a>(seq: &'a [u8], qual: &[u8], min_q: u8) -> Option<
         .find(|&e| qual[e - WINDOW..e].iter().map(|&q| q as u32).sum::<u32>() >= threshold)
         .unwrap_or(0);
 
-    if start < end {
-        Some(&seq[start..end])
-    } else {
-        None
-    }
+    (start < end).then_some(start..end)
 }
 
 /// Sort hits by identity (highest first). Identity is `matches / ref_span`, so a short amplicon
@@ -1438,9 +1441,86 @@ pub struct GappedAlignment {
     pub gapped_ref: Vec<u8>,
     /// 0-based index into the full reference where this alignment starts.
     pub ref_start: usize,
+    /// 0-based index into the query where this alignment starts: the query bases the semiglobal
+    /// clip and [`trim_alignment_ends`] left outside it. Lets a column be traced back to the
+    /// read base it holds, which [`gap_runs`] needs.
+    pub query_start: usize,
     /// Aligned IUPAC-aware ([`Scoring::IUPAC`]): ambiguity codes count by [`base_agreement`],
     /// in the identity too.
     pub iupac: bool,
+}
+
+/// One run of gap columns in a gapped alignment: an insertion or a deletion, however long.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct GapRun {
+    /// 0-based position in the full reference: the first deleted base, or the base an
+    /// insertion precedes.
+    pub ref_pos: usize,
+    /// `true` for a deletion (bases missing from the query), `false` for an insertion.
+    pub deletion: bool,
+    /// The deleted reference bases, or the inserted query bases, upper-cased.
+    pub bases: String,
+    /// 0-based index into the query of the first inserted base, or of the base that follows a
+    /// deletion. For a deletion the base before the gap is `query_pos - 1`.
+    pub query_pos: usize,
+}
+
+/// Every gap run of a gapped alignment, except one touching either end — there the alignment
+/// has simply run out of read or reference, which is no indel.
+///
+/// Both [`catalogue_cds::call_indels`](crate::catalogue_cds) and the trace check of
+/// [`indel_trace`] walk the same runs, so a call and its trace verdict can never be about
+/// different gaps.
+pub(crate) fn gap_runs(
+    gapped_query: &[u8],
+    gapped_ref: &[u8],
+    ref_start: usize,
+    query_start: usize,
+) -> Vec<GapRun> {
+    let columns: Vec<(u8, u8)> = gapped_query
+        .iter()
+        .copied()
+        .zip(gapped_ref.iter().copied())
+        .collect();
+    let mut runs = Vec::new();
+    let mut ref_pos = ref_start;
+    let mut query_pos = query_start;
+    let mut i = 0;
+    while i < columns.len() {
+        let (q, r) = columns[i];
+        if q != b'-' && r != b'-' {
+            ref_pos += 1;
+            query_pos += 1;
+            i += 1;
+            continue;
+        }
+        let deletion = q == b'-';
+        let start = i;
+        let mut bases = String::new();
+        while let Some(&(q, r)) = columns.get(i) {
+            let in_run = if deletion { q == b'-' } else { r == b'-' };
+            if !in_run {
+                break;
+            }
+            bases.push((if deletion { r } else { q }).to_ascii_uppercase() as char);
+            i += 1;
+        }
+        let run = GapRun {
+            ref_pos,
+            deletion,
+            query_pos,
+            bases,
+        };
+        if deletion {
+            ref_pos += run.bases.len();
+        } else {
+            query_pos += run.bases.len();
+        }
+        if start > 0 && i < columns.len() {
+            runs.push(run);
+        }
+    }
+    runs
 }
 
 /// The IUPAC-aware alignment switch ([`set_iupac_alignment`]), off by default.
@@ -1612,6 +1692,7 @@ pub(crate) fn align_scored(query: &[u8], reference: &[u8], scoring: Scoring) -> 
             gapped_query: vec![],
             gapped_ref: vec![],
             ref_start: 0,
+            query_start: 0,
             iupac: scoring.iupac,
         };
     }
@@ -1659,6 +1740,7 @@ pub(crate) fn align_scored(query: &[u8], reference: &[u8], scoring: Scoring) -> 
         gapped_query,
         gapped_ref,
         ref_start: alignment.ystart,
+        query_start: alignment.xstart,
         iupac: scoring.iupac,
     }
 }
@@ -1771,6 +1853,10 @@ pub(crate) fn trim_alignment_ends_with(ga: GappedAlignment, rule: TrimRule) -> G
         .iter()
         .filter(|&&b| b != b'-')
         .count();
+    let removed_prefix_query_bases = ga.gapped_query[..start]
+        .iter()
+        .filter(|&&b| b != b'-')
+        .count();
 
     let trimmed_query = ga.gapped_query[start..end].to_vec();
     let trimmed_ref = ga.gapped_ref[start..end].to_vec();
@@ -1789,6 +1875,7 @@ pub(crate) fn trim_alignment_ends_with(ga: GappedAlignment, rule: TrimRule) -> G
         gapped_query: trimmed_query,
         gapped_ref: trimmed_ref,
         ref_start: ga.ref_start + removed_prefix_ref_bases,
+        query_start: ga.query_start + removed_prefix_query_bases,
         iupac: ga.iupac,
     }
 }
@@ -2393,6 +2480,11 @@ pub struct SeqIdHit {
     pub aligned_ref: Vec<u8>,
     /// 0-based position in the full reference where the alignment starts.
     pub ref_start: usize,
+    /// 0-based position in the (Q20-trimmed, possibly reverse-complemented) read where the
+    /// alignment starts, so a column can be traced back to the basecall it holds
+    /// ([`GappedAlignment::query_start`]).
+    #[serde(default)]
+    pub query_start: usize,
     /// Erm41 position 28 call; `None` for non-erm41 targets.
     pub erm41_position_28_opt: Option<Erm41Position28>,
     /// 16S 3'-End position 1248 call (marinum/ulcerans discrimination); `None` for non-rrs3end
@@ -2412,6 +2504,19 @@ pub struct SeqIdHit {
 }
 
 impl SeqIdHit {
+    /// Every WHO-catalogue coding-gene call this hit carries. Only the gene of the read is ever
+    /// filled, so this walks one non-empty vector and six empty ones.
+    pub(crate) fn cds_calls_mut(&mut self) -> impl Iterator<Item = &mut CdsSnpCall> {
+        self.pnca_snp_calls
+            .iter_mut()
+            .chain(&mut self.inha_snp_calls)
+            .chain(&mut self.katg_snp_calls)
+            .chain(&mut self.rv0678_snp_calls)
+            .chain(&mut self.atpe_snp_calls)
+            .chain(&mut self.etha_snp_calls)
+            .chain(&mut self.ddn_snp_calls)
+    }
+
     /// Reference bases covered by the alignment (reference gaps left out).
     #[must_use]
     pub fn ref_span(&self) -> usize {
@@ -3242,6 +3347,7 @@ mod tests {
             aligned_query: aref.to_vec(),
             aligned_ref: aref.to_vec(),
             ref_start: 0,
+            query_start: 0,
             erm41_position_28_opt: None,
             rrs3end_position_1248_opt: None,
             rrs_position_403_opt: None,
@@ -3300,6 +3406,7 @@ mod tests {
             aligned_query: vec![],
             aligned_ref: vec![],
             ref_start: 0,
+            query_start: 0,
             erm41_position_28_opt: None,
             rrs3end_position_1248_opt: None,
             rrs_position_403_opt: None,
@@ -3657,6 +3764,7 @@ ACGT
             gapped_query: gapped_query.to_vec(),
             gapped_ref: gapped_ref.to_vec(),
             ref_start,
+            query_start: 0,
             iupac: false,
         }
     }

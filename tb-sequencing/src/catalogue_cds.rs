@@ -450,7 +450,28 @@ pub enum CdsCallKind {
         /// Name of the catalogue row this indel matches, if any.
         #[serde(default)]
         catalogue: Option<String>,
+        /// What the chromatogram says about a one-base gap ([`crate::indel_trace`]).
+        #[serde(default)]
+        trace: GapTrace,
     },
+}
+
+/// What the chromatogram says about a one-base gap the alignment shows: the only indel the
+/// basecaller itself produces often enough to be worth doubting ([`crate::indel_trace`]).
+///
+/// Only [`GapTrace::Unsupported`] changes anything, and only for an indel the catalogue does not
+/// list by name: such a gap carries no [`LofKind::Frameshift`] grade, so the read is reported as
+/// a finding instead of called resistant.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub enum GapTrace {
+    /// Not checked: a longer indel, a read with no trace, or a trace with no peak positions.
+    #[default]
+    Unchecked,
+    /// The peak spacing around the gap fits a base the template lacks.
+    Supported,
+    /// The peak spacing fits a base the basecaller missed or invented, or the calls around the
+    /// gap are too poor to tell.
+    Unsupported,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -525,6 +546,30 @@ impl CdsSnpCall {
             ref_pos,
             kind,
             resistance_alts: BTreeMap::new(),
+        }
+    }
+
+    /// `(ref_pos, deletion)` when this call is a one-base indel the catalogue does not list by
+    /// name — the only call a trace check can change ([`crate::indel_trace`]). A listed indel is
+    /// judged by its own catalogue row, and a longer indel is not a shape the basecaller
+    /// produces by itself.
+    pub(crate) fn unlisted_single_gap(&self) -> Option<(usize, bool)> {
+        match &self.kind {
+            CdsCallKind::Indel {
+                deletion,
+                bases,
+                catalogue: None,
+                ..
+            } if bases.len() == 1 => Some((self.ref_pos, *deletion)),
+            _ => None,
+        }
+    }
+
+    /// Records what the chromatogram said about this call's gap, for a call
+    /// [`Self::unlisted_single_gap`] accepts.
+    pub(crate) fn set_gap_trace(&mut self, verdict: GapTrace) {
+        if let CdsCallKind::Indel { trace, .. } = &mut self.kind {
+            *trace = verdict;
         }
     }
 
@@ -685,8 +730,13 @@ impl CdsSnpCall {
     pub(super) fn lof(&self) -> Option<LofKind> {
         match &self.kind {
             CdsCallKind::Indel {
-                deletion, bases, ..
-            } => (!bases.len().is_multiple_of(3) && self.is_coding_indel(*deletion, bases))
+                deletion,
+                bases,
+                trace,
+                ..
+            } => (!bases.len().is_multiple_of(3)
+                && self.is_coding_indel(*deletion, bases)
+                && *trace != GapTrace::Unsupported)
                 .then_some(LofKind::Frameshift),
             CdsCallKind::Codon {
                 codon,
@@ -797,6 +847,7 @@ impl CdsSnpCall {
             deletion,
             bases,
             catalogue,
+            trace,
         } = &self.kind
         {
             if let Some(name) = catalogue
@@ -814,6 +865,9 @@ impl CdsSnpCall {
                 fl_in!(lang, "call-promoter-indel")
             } else if bases.len() % 3 == 0 {
                 fl_in!(lang, "call-inframe-indel")
+            } else if *trace == GapTrace::Unsupported {
+                // The gap would be a graded frameshift; the trace is why it isn't.
+                fl_in!(lang, "call-frameshift-no-trace")
             } else {
                 fl_in!(lang, "call-frameshift")
             };
@@ -1136,51 +1190,27 @@ fn match_indel(
 /// catalogue. Gaps at either end of the alignment are where the read starts or stops, not
 /// indels. `reference` is the sequence `ga` was aligned to.
 fn call_indels(gene: CdsGene, reference: &[u8], ga: &GappedAlignment) -> Vec<CdsSnpCall> {
-    let columns: Vec<(u8, u8)> = ga
-        .gapped_query
-        .iter()
-        .copied()
-        .zip(ga.gapped_ref.iter().copied())
-        .collect();
-    let mut calls = Vec::new();
-    let mut ref_pos = ga.ref_start;
-    let mut i = 0;
-    while i < columns.len() {
-        let (q, r) = columns[i];
-        if q != b'-' && r != b'-' {
-            ref_pos += 1;
-            i += 1;
-            continue;
-        }
-        let deletion = q == b'-';
-        let start = i;
-        let mut bases = String::new();
-        while let Some(&(q, r)) = columns.get(i) {
-            let in_run = if deletion { q == b'-' } else { r == b'-' };
-            if !in_run {
-                break;
-            }
-            bases.push((if deletion { r } else { q }).to_ascii_uppercase() as char);
-            i += 1;
-        }
-        let call_pos = ref_pos;
-        if deletion {
-            ref_pos += bases.len();
-        }
-        if start > 0 && i < columns.len() {
-            let catalogue = match_indel(gene, reference, ga, call_pos, deletion, &bases);
-            calls.push(CdsSnpCall::new(
-                gene,
-                call_pos,
-                CdsCallKind::Indel {
-                    deletion,
-                    bases,
-                    catalogue,
-                },
-            ));
-        }
-    }
-    calls
+    crate::gap_runs(
+        &ga.gapped_query,
+        &ga.gapped_ref,
+        ga.ref_start,
+        ga.query_start,
+    )
+    .into_iter()
+    .map(|run| {
+        let catalogue = match_indel(gene, reference, ga, run.ref_pos, run.deletion, &run.bases);
+        CdsSnpCall::new(
+            gene,
+            run.ref_pos,
+            CdsCallKind::Indel {
+                deletion: run.deletion,
+                bases: run.bases,
+                catalogue,
+                trace: GapTrace::Unchecked,
+            },
+        )
+    })
+    .collect()
 }
 
 /// How many of the gene's catalogued substitution sites the read covers, and how many the
@@ -1337,6 +1367,7 @@ pub(super) fn identify_sequence(
                 aligned_query: ga.gapped_query,
                 aligned_ref: ga.gapped_ref,
                 ref_start: ga.ref_start,
+                query_start: ga.query_start,
                 erm41_position_28_opt: None,
                 rrs3end_position_1248_opt: None,
                 rrs_position_403_opt: None,
@@ -1371,6 +1402,7 @@ pub(super) fn susceptibility_calls(
         gapped_query: hit.aligned_query.clone(),
         gapped_ref: hit.aligned_ref.clone(),
         ref_start: hit.ref_start,
+        query_start: hit.query_start,
         iupac: super::iupac_alignment(),
     };
     CdsSusceptibilityCalls {

@@ -904,6 +904,7 @@ pub fn identify_sequence_rpob(query: &[u8], region: RpoBRegion) -> Vec<SeqIdHit>
                     aligned_query: ga.gapped_query,
                     aligned_ref: ga.gapped_ref,
                     ref_start: ga.ref_start,
+                    query_start: ga.query_start,
                     erm41_position_28_opt: None,
                     rrs3end_position_1248_opt: None,
                     rrs_position_403_opt: None,
