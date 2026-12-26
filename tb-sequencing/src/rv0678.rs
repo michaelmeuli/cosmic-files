@@ -197,18 +197,20 @@ mod tests {
     }
 
     #[test]
-    fn an_unlisted_stop_is_reported_without_a_verdict() {
-        // A premature stop is a loss of function worth seeing; without a catalogue row the app
-        // makes no claim about it.
+    fn an_unlisted_stop_is_a_loss_of_function() {
+        // The catalogue doesn't list this codon, but it grades the loss-of-function class for
+        // the whole gene ("Assoc w R"), so a premature stop is resistant.
         let (verdict, calls) = call_read(&product_read(|r| {
             let i = codon_in_read(20);
             r[i] = b'T';
             r[i + 1] = b'A';
             r[i + 2] = b'A';
         }));
-        assert_eq!(verdict, None);
+        assert_eq!(verdict, Some(false), "{calls:?}");
         assert!(
-            calls.iter().any(|(site, _)| site.ends_with('*')),
+            calls.iter().any(|(site, tag)| site.ends_with('*')
+                && tag.contains("loss of function")
+                && tag.contains("bedaquiline")),
             "{calls:?}"
         );
     }

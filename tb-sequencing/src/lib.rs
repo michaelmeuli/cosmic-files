@@ -364,8 +364,7 @@ const REF_AMPLICON_ETHA: &str = concat!(
 );
 /// Amplicon-level ddn references (Rv3547_F/_R primers), merged into the [`ddn`] pool for the
 /// contamination check.
-const REF_AMPLICON_DDN: &str =
-    include_str!("../../res/sequences/references/ddn_Rv3547_F_R.fasta");
+const REF_AMPLICON_DDN: &str = include_str!("../../res/sequences/references/ddn_Rv3547_F_R.fasta");
 /// Amplicon-level erm(41) references (erm41f2/erm41r2 primers). In no reference pool: only the
 /// *M. abscessus* ATCC 19977 entry is used, as the coordinate reference of the erm(41)
 /// alignment PDFs ([`erm41::ERM41_AMPLICON_ABSCESSUS`]), since the primers bind outside the gene.
@@ -3237,6 +3236,8 @@ mod tests {
             katg_snp_calls: vec![],
             rv0678_snp_calls: vec![],
             atpe_snp_calls: vec![],
+            etha_snp_calls: vec![],
+            ddn_snp_calls: vec![],
             rpob_snp_calls: vec![],
             aligned_query: aref.to_vec(),
             aligned_ref: aref.to_vec(),
@@ -3293,6 +3294,8 @@ mod tests {
             katg_snp_calls: vec![],
             rv0678_snp_calls: vec![],
             atpe_snp_calls: vec![],
+            etha_snp_calls: vec![],
+            ddn_snp_calls: vec![],
             rpob_snp_calls: vec![],
             aligned_query: vec![],
             aligned_ref: vec![],

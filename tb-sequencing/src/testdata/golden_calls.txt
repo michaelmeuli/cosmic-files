@@ -341,3 +341,70 @@
   atpe_snp_calls = p.Asp28Gly: (bedaquiline, Assoc w R - Interim)
   atpe_susceptible = resistant
   atpe_species_validated = true
+
+[ethA-f1/-r1, H37Rv c.-73..c.766, wild type]
+  gene = ethA
+  species = not used for identification
+  identity_pct = 100.0
+  species_gtdb = not used for identification
+  identity_gtdb_pct = 100.0
+  differences = 0
+  aligned_bp = 839
+  differences_gtdb = 0
+  aligned_bp_gtdb = 839
+
+[ethA-f1/-r1, H37Rv c.-73..c.766, p.Arg207Gly]
+  gene = ethA
+  overall_susceptible = resistant
+  species = not used for identification
+  identity_pct = 99.9
+  species_gtdb = not used for identification
+  identity_gtdb_pct = 99.9
+  differences = 1
+  aligned_bp = 839
+  differences_gtdb = 1
+  aligned_bp_gtdb = 839
+  etha_snp_calls = p.Arg207Gly: (ethionamide, Assoc w R)
+  etha_susceptible = resistant
+  etha_species_validated = true
+
+[ethA-f1/-r1, H37Rv c.-73..c.766, unlisted stop at codon 153]
+  gene = ethA
+  overall_susceptible = resistant
+  species = not used for identification
+  identity_pct = 99.6
+  species_gtdb = not used for identification
+  identity_gtdb_pct = 99.6
+  differences = 3
+  aligned_bp = 839
+  differences_gtdb = 3
+  aligned_bp_gtdb = 839
+  etha_snp_calls = p.Gly153*: (ethionamide, Assoc w R, loss of function: premature stop)
+  etha_susceptible = resistant
+  etha_species_validated = true
+
+[ddn Rv3547_F/_R, H37Rv c.-196..c.650, wild type]
+  gene = ddn
+  species = not used for identification
+  identity_pct = 100.0
+  species_gtdb = not used for identification
+  identity_gtdb_pct = 100.0
+  differences = 0
+  aligned_bp = 846
+  differences_gtdb = 0
+  aligned_bp_gtdb = 846
+
+[ddn Rv3547_F/_R, H37Rv c.-196..c.650, p.Leu49Pro]
+  gene = ddn
+  overall_susceptible = resistant
+  species = not used for identification
+  identity_pct = 99.9
+  species_gtdb = not used for identification
+  identity_gtdb_pct = 99.9
+  differences = 1
+  aligned_bp = 846
+  differences_gtdb = 1
+  aligned_bp_gtdb = 846
+  ddn_snp_calls = p.Leu49Pro: (delamanid, Assoc w R - Interim)
+  ddn_susceptible = resistant
+  ddn_species_validated = true

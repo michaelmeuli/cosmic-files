@@ -68,6 +68,8 @@ fn cases() -> Vec<(&'static str, Ab1Gene, Vec<u8>)> {
     let katg_h37rv = &*super::katg::KATG_H37RV;
     let rv0678_h37rv = &*super::rv0678::RV0678_H37RV;
     let atpe_h37rv = &*super::atpe::ATPE_H37RV;
+    let etha_h37rv = &*super::etha::ETHA_H37RV;
+    let ddn_h37rv = &*super::ddn::DDN_H37RV;
 
     // rpoB RRDR reads: codons 400–520 of the CDS, i.e. bases (400-1)*3+1 .. 520*3.
     let rpob_rrdr = region(&rpob_h37rv, 399 * 3 + 1, 520 * 3);
@@ -122,6 +124,37 @@ fn cases() -> Vec<(&'static str, Ab1Gene, Vec<u8>)> {
         &atpe_product,
         atpe_flank + 3,
         &[(atpe_flank + 27 * 3 + 2, b'A', b'G')],
+    );
+
+    // The ethA-f1/-r1 product, c.-73 .. c.766, with the p.Arg207Gly of
+    // `etha::tests::a_catalogued_resistance_codon_is_resistant` (CGC -> GGC, first base) and the
+    // unlisted premature stop of `etha::tests::an_unlisted_premature_stop_is_a_loss_of_function`
+    // (codon 153, GGC -> TAA), which the catalogue's loss-of-function class grades.
+    let etha_flank = super::etha::UPSTREAM_FLANK;
+    let etha_codon = |codon: usize| etha_flank + (codon - 1) * 3 + 1;
+    let etha_product = region(etha_h37rv, etha_flank - 73 + 1, etha_flank + 766);
+    let etha_r207g = mutate(
+        &etha_product,
+        etha_flank - 73 + 1,
+        &[(etha_codon(207), b'C', b'G')],
+    );
+    let etha_stop153 = mutate(
+        &etha_product,
+        etha_flank - 73 + 1,
+        &[
+            (etha_codon(153), b'G', b'T'),
+            (etha_codon(153) + 1, b'G', b'A'),
+            (etha_codon(153) + 2, b'C', b'A'),
+        ],
+    );
+    // The Rv3547_F/_R product, c.-196 .. c.650, and the p.Leu49Pro of
+    // `ddn::tests::a_catalogued_resistance_codon_is_resistant` (CTG -> CCG, second base).
+    let ddn_flank = super::ddn::UPSTREAM_FLANK;
+    let ddn_product = region(ddn_h37rv, ddn_flank - 196 + 1, ddn_flank + 650);
+    let ddn_l49p = mutate(
+        &ddn_product,
+        ddn_flank - 196 + 1,
+        &[(ddn_flank + 48 * 3 + 2, b'T', b'C')],
     );
 
     vec![
@@ -305,6 +338,31 @@ fn cases() -> Vec<(&'static str, Ab1Gene, Vec<u8>)> {
             "atpE Forward/Reverse, H37Rv c.3..c.246, p.Asp28Gly",
             Ab1Gene::AtpE,
             atpe_d28g,
+        ),
+        (
+            "ethA-f1/-r1, H37Rv c.-73..c.766, wild type",
+            Ab1Gene::EthA,
+            etha_product.clone(),
+        ),
+        (
+            "ethA-f1/-r1, H37Rv c.-73..c.766, p.Arg207Gly",
+            Ab1Gene::EthA,
+            etha_r207g,
+        ),
+        (
+            "ethA-f1/-r1, H37Rv c.-73..c.766, unlisted stop at codon 153",
+            Ab1Gene::EthA,
+            etha_stop153,
+        ),
+        (
+            "ddn Rv3547_F/_R, H37Rv c.-196..c.650, wild type",
+            Ab1Gene::Ddn,
+            ddn_product.clone(),
+        ),
+        (
+            "ddn Rv3547_F/_R, H37Rv c.-196..c.650, p.Leu49Pro",
+            Ab1Gene::Ddn,
+            ddn_l49p,
         ),
     ]
 }

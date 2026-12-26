@@ -135,7 +135,7 @@ pncA-Ber amplicon (from `pncA_Ber.fasta`, `pnca::PNCA_AMPLICON_H37RV`), for erm(
 *M. abscessus* ATCC 19977 erm41f2/erm41r2 amplicon (from `erm41_f2_r2.fasta`,
 `erm41::ERM41_AMPLICON_ABSCESSUS`; it also holds erm41f and erm41r; gene numbered from 1,
 bases before it from -1). Both draw the whole read, not the stretch the analysis cuts it to
-for the calls (pncA c.-50..c.561, erm(41) the gene). inhA, katG, Rv0678 and atpE need no such amplicon reference:
+for the calls (pncA c.-50..c.561, erm(41) the gene). inhA, katG, Rv0678, atpE, ethA and ddn need no such amplicon reference:
 their flanks already hold the primers. They likewise draw the whole read, and their called region is
 the promoter flank and the CDS, every position the catalogue numbers; the downstream flank of the
 inhA reference is outside it.
@@ -154,6 +154,8 @@ The comparison PDF still compares the rows over the read's stretch only.
 | katG | resistance | H37Rv `katg_h37rv` (CDS + 600 bp promoter, c. numbering; katG the only feature) | calls that differ from wild type |
 | Rv0678 | resistance | H37Rv `rv0678_h37rv` (CDS + 200 bp upstream, c. numbering; Rv0678 the only feature) | calls that differ from wild type |
 | atpE | resistance | H37Rv `atpe_h37rv` (CDS + 200 bp upstream, c. numbering; atpE the only feature) | calls that differ from wild type |
+| ethA | resistance | H37Rv `etha_h37rv` (CDS + 200 bp upstream + 150 bp downstream, c. numbering; ethA the only feature) | calls that differ from wild type |
+| ddn | resistance | H37Rv `ddn_h37rv` (CDS + 200 bp upstream + 300 bp downstream, c. numbering; ddn the only feature) | calls that differ from wild type |
 | Mtb rpoB | resistance | H37Rv | variants, V170F, I491F; RRDR marked |
 | Mtb rrs, Mtb 23S | resistance | H37Rv | protocol positions and variants |
 | NTM 23S | resistance | full-length reference of the calls; best species | *E. coli* 2058/2059, catalogue positions |
@@ -229,7 +231,7 @@ detection reads form a second unit.
 a read without an NCBI call contributes nothing, and a read whose NCBI and GTDB calls share no
 taxon gets a flag ("NCBI (…) and GTDB (…) share no taxon - check the alignments"), so the two
 sources check each other. Reads of the *M. tuberculosis* complex resistance assays (Mtb rpoB
-regions, rrs Mtb, rrl Mtb, pncA, inhA, katG, Rv0678, atpE) contribute no taxon: the complex is identified outside
+regions, rrs Mtb, rrl Mtb, pncA, inhA, katG, Rv0678, atpE, ethA, ddn) contribute no taxon: the complex is identified outside
 sequencing ([PRIMERS.md](PRIMERS.md#identification-or-resistance-testing)). A sample of only
 such reads has no identification. Where such a read's hits are not the complex, it is flagged
 as a possible contamination ("MTBC resistance assay, but best match …").
@@ -250,7 +252,7 @@ are combined by intersecting these sets:
 4. Genes that share no taxon (e.g. 16S MAC, rpoB *M. abscessus*) make the sample discordant.
 5. The *M. tuberculosis* complex species are widened to the complex for every gene, the
    resistance genes included: the complex is differentiated by GenoType MTBC (gyrB, handbook
-   32.43502), outside this app, and pncA, inhA, katG, Rv0678 and atpE are sequenced for resistance
+   32.43502), outside this app, and pncA, inhA, katG, Rv0678, atpE, ethA and ddn are sequenced for resistance
    only (32.43616, 32.43609, 32.43610, 32.43620, 32.43618). An identified
    complex always lists "differentiation (GenoType MTBC)" as the next step.
 

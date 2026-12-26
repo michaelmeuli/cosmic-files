@@ -55,6 +55,8 @@ flowchart LR
 | katG (katG_core) | hits only | isoniazid (WHO catalogue); resistant or undetermined |
 | Rv0678 / mmpR5 (Rv0678-F4/-R1) | hits only | bedaquiline and clofazimine (WHO catalogue); resistant or undetermined |
 | atpE (atpE Forward/Reverse) | hits only | bedaquiline (WHO catalogue); resistant or undetermined |
+| ethA (ethAf1/r1, ethAf2/r2) | hits only | ethionamide (WHO catalogue); resistant or undetermined |
+| ddn / Rv3547 (Rv3547_F/_R) | hits only | delamanid and pretomanid (WHO catalogue); resistant or undetermined |
 
 ## 3. Key ideas
 

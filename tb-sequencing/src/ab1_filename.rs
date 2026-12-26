@@ -493,6 +493,12 @@ const KNOWN_PRIMERS: &[KnownPrimer] = {
             "atpE Reverse",
             Some(R),
         ),
+        (&["ethaf1mod", "ethaf1"], "ethAf1_mod", Some(F)),
+        (&["ethar1mod", "ethar1"], "ethAr1_mod", Some(R)),
+        (&["ethaf2mod", "ethaf2"], "ethAf2_mod", Some(F)),
+        (&["ethar2mod", "ethar2"], "ethAr2_mod", Some(R)),
+        (&["rv3547f"], "Rv3547_F", Some(F)),
+        (&["rv3547r"], "Rv3547_R", Some(R)),
         (
             &[
                 "katgcorerev",
@@ -864,6 +870,26 @@ fn gene_from_marker(m: &str) -> Option<Ab1Gene> {
     // atpE: `atpE`, `atpE F`, `atpE Forward`.
     if any_tok(&|t| t.starts_with("atpe")) {
         return Some(Ab1Gene::AtpE);
+    }
+
+    // ethA: `ethA`, `ethAf1_mod`, `ethA1`/`ethA2` (the two amplicons, in the old underscore
+    // names), also written `eth A` (hence `compact`). Only the gene's own spellings: `ethR` is
+    // an assay of its own, and no drug name may match, so "Ethambutol" (embB) is not ethA.
+    if any_tok(&|t| {
+        t.strip_prefix("etha").is_some_and(|rest| {
+            rest.is_empty()
+                || rest.starts_with(['f', 'r'])
+                || rest.starts_with(|c: char| c.is_ascii_digit())
+        })
+    }) || compact.contains("ethaf")
+        || compact.contains("ethar")
+    {
+        return Some(Ab1Gene::EthA);
+    }
+
+    // ddn: named after the locus (`Rv3547`, `Rv3547_F`, also written `Rv 3547`) or the gene.
+    if any_tok(&|t| t.starts_with("rv3547") || t.starts_with("ddn")) || compact.contains("rv3547") {
+        return Some(Ab1Gene::Ddn);
     }
 
     // A label only (`LC1`, `MTB`, `MTB A5`, `LC3 wdh`), without primer or gene: the 2022–2023
@@ -1373,8 +1399,54 @@ mod tests {
                 Some(AtpE),
             ),
             ("2024186001 atpE f_atpE for.ab1", "2024186001", Some(AtpE)),
+            // ethA and ddn, as the routine names spell them.
+            (
+                "2023500092 ethA for_ethAf1mod.ab1",
+                "2023500092",
+                Some(EthA),
+            ),
+            (
+                "2023186008 ethAf2_mod Wdh._ethAf2_mod.ab1",
+                "2023186008",
+                Some(EthA),
+            ),
+            ("2023340363ethA_ethAf1-mod.ab1", "2023340363", Some(EthA)),
+            (
+                "2023340363ethA10ul_ethAr1-mod.ab1",
+                "2023340363",
+                Some(EthA),
+            ),
+            // The old underscore names number the two amplicons instead of the primers.
+            (
+                "2022340239_ethA1_WDH_f_2023-01-03_14-59-23_A09.ab1",
+                "2022340239",
+                Some(EthA),
+            ),
+            (
+                "2015670158 Rv3547_Rv3547_F.ab1",
+                "2015670158",
+                Some(Ab1Gene::Ddn),
+            ),
+            (
+                "2023339397 RV3547-F_RV3547-F.ab1",
+                "2023339397",
+                Some(Ab1Gene::Ddn),
+            ),
+            (
+                "2023340363Rv3547_Rv3547-R.ab1",
+                "2023340363",
+                Some(Ab1Gene::Ddn),
+            ),
+            // A non-ASCII character in the marker: `compact` keeps only letters and digits.
+            (
+                "2026500171 10µl Rv3547_Rv3547F.ab1",
+                "2026500171",
+                Some(Ab1Gene::Ddn),
+            ),
             // Assays without an analysis.
             ("2015179546 embB_embB-1r.ab1", "2015179546", None),
+            // ethR is an assay of its own, not ethA.
+            ("2023500093 ethR_F02.ab1", "2023500093", None),
             ("2026316065 K_Bak11w.ab1", "2026316065", None),
             ("2023 121980 Eub_DPO-F.ab1", "2023121980", None),
             ("2026120645 Hp -gyrA_gyrA-fw.ab1", "2026120645", None),

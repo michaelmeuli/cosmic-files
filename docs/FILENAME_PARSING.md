@@ -156,10 +156,12 @@ The rules are checked in this order and the first match wins.
 | 12 | token starts with `katg`, or the compact name contains `katg` | `KatG` |
 | 13 | token starts with `rv0678`, or the compact name contains `rv0678` | `Rv0678` |
 | 14 | token starts with `atpe` | `AtpE` |
-| 15 | label only: an `LC<n>` or `MTB<n>` tag (also `MTB-A5` → `mtba5`), and nothing else but wells (`a1`–`h12`), `rep<n>`, `wdh<n>`, `v<n>` and `tb` (`is_label_only`) | `Rrs16S` |
+| 15 | token `etha`, or one starting with `ethaf` / `ethar` or `etha` + a digit, or the compact name contains `ethaf` / `ethar` | `EthA` |
+| 16 | token starts with `rv3547` or `ddn`, or the compact name contains `rv3547` | `Ddn` |
+| 17 | label only: an `LC<n>` or `MTB<n>` tag (also `MTB-A5` → `mtba5`), and nothing else but wells (`a1`–`h12`), `rep<n>`, `wdh<n>`, `v<n>` and `tb` (`is_label_only`) | `Rrs16S` |
 | – | nothing matched | `None` |
 
-Rule 15 covers the 2022–2023 16S reads, whose names carry no primer
+Rule 17 covers the 2022–2023 16S reads, whose names carry no primer
 (`2023333980_LC1_2023-03-01_15-06-44_B06.ab1`, `2023342045 LC5.ab1`, `2023342202 MTB A5.ab1`).
 In the lab-comparison reads every readable one of them aligns to the 16S, from just after the
 Mbak14 site ([PRIMERS.md](PRIMERS.md#checked-against-the-lab-comparison-reads-2026-12-21)). A
@@ -170,6 +172,9 @@ Two points about the order:
 - `RrlMtb` is checked before `Rrl` because Mtb 23S names often contain `rrl` too.
 - A bare `0678` is not Rv0678: lab numbers hold such digits (`2023120678_eub`, `2024500678 LC2`),
   so only `rv0678` matches.
+- `ethA` matches only the gene's own spellings, never a drug name: `ethR` is an assay of its own
+  (32.43608, no analysis), and `Ethambutol` in a name must not become ethA. `ethA1` and `ethA2`
+  number the two amplicons in the old underscore names (`2022340239_ethA1_WDH_f_…`).
 - A bare `INH` is not the inhA or katG gene: it is the drug tag of a resistance-testing culture
   (`2023500404 INH LC14_Mbak14`, `ab1_filename::mtbc_dst_drug`, see
   [REPORTS.md](REPORTS.md#7-sample-summary)). Only a token starting with `inha` or `katg` gives one of
@@ -256,6 +261,8 @@ Defined in `ab1_filename.rs`. `label()` gives the string stored in records, cach
 | `KatG` | `katG` | `identify_sequence_katg` |
 | `Rv0678` | `Rv0678` | `identify_sequence_rv0678` |
 | `AtpE` | `atpE` | `identify_sequence_atpe` |
+| `EthA` | `ethA` | `identify_sequence_etha` |
+| `Ddn` | `ddn` | `identify_sequence_ddn` |
 
 ### `RpoBRegion`
 

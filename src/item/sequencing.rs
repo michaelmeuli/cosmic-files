@@ -16,7 +16,9 @@ use crate::sequencing::batch::{
     Ab1Analysis, Ab1Gene, MIN_REPORT_READ_LEN, NO_SPECIES_MATCH, RpoBRegion, parse_ab1_filename,
     poor_read_reason, species_call, species_label,
 };
+use crate::sequencing::ddn::ddn_statement_in;
 use crate::sequencing::erm41::{Erm41SusceptibilityCalls, is_susceptible_erm41_by_lof_snps};
+use crate::sequencing::etha::etha_statement_in;
 use crate::sequencing::inha::inha_statement_in;
 use crate::sequencing::katg::katg_statement_in;
 use crate::sequencing::mixed_trace::mixed_trace;
@@ -609,12 +611,17 @@ impl Item {
     }
 
     /// The WHO-catalogue coding gene of a read that is called by
-    /// [`catalogue_cds`](crate::sequencing::catalogue_cds): inhA or katG.
+    /// [`catalogue_cds`](crate::sequencing::catalogue_cds): inhA, katG, Rv0678, atpE, ethA or ddn.
     pub fn cds_gene(&self) -> Option<Ab1Gene> {
         match self.ab1_gene() {
-            Some(gene @ (Ab1Gene::InhA | Ab1Gene::KatG | Ab1Gene::Rv0678 | Ab1Gene::AtpE)) => {
-                Some(gene)
-            }
+            Some(
+                gene @ (Ab1Gene::InhA
+                | Ab1Gene::KatG
+                | Ab1Gene::Rv0678
+                | Ab1Gene::AtpE
+                | Ab1Gene::EthA
+                | Ab1Gene::Ddn),
+            ) => Some(gene),
             _ => None,
         }
     }
@@ -1724,6 +1731,20 @@ impl Item {
                 fl!("seq-bdq-heading"),
                 fl!("seq-atpe-source"),
                 atpe_statement_in(&calls.atpe, Lang::app()),
+            ),
+            Ab1Gene::EthA => (
+                &calls.etha,
+                "32.43607-Mtb-Komplex ethA-Seq. Ethionamid",
+                fl!("seq-eth-heading"),
+                fl!("seq-etha-source"),
+                etha_statement_in(&calls.etha, Lang::app()),
+            ),
+            Ab1Gene::Ddn => (
+                &calls.ddn,
+                "NZM 1-Rv3547 (Delamanid-Resistenz)",
+                fl!("seq-dlm-pa-heading"),
+                fl!("seq-ddn-source"),
+                ddn_statement_in(&calls.ddn, Lang::app()),
             ),
             _ => (
                 &calls.inha,

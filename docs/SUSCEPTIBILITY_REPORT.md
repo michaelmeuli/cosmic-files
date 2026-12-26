@@ -107,6 +107,8 @@ What each gene can report:
 | katG | `not used for identification` | `R`, empty |
 | Rv0678 | `not used for identification` | `R`, empty |
 | atpE | `not used for identification` | `R`, empty |
+| ethA | `not used for identification` | `R`, empty |
+| ddn | `not used for identification` | `R`, empty |
 | rpoB, Mtb regions | best hit (*M. abscessus* by subspecies) | `S`, `R`, empty |
 | rpoB (NTM) | best hit (*M. abscessus* by subspecies) | always empty |
 | hsp65 | best hit | always empty |
@@ -118,10 +120,11 @@ or its identity, fewer than 400 for a 5'-part 16S read; if no hit of the source 
 
 The rrs Mtb columns (#289/#261, handbook 32.43613, amikacin/capreomycin) read `not used for identification`: the
 212 bp product does not separate the *M. tuberculosis* complex from other groups, so the read is scored for
-resistance only. The inhA, katG, Rv0678 and atpE columns (32.43609, 32.43610, 32.43620, 32.43618) read
+resistance only. The inhA, katG, Rv0678, atpE, ethA and ddn columns (32.43609, 32.43610, 32.43620, 32.43618,
+32.43607, NZM 1) read
 the same, for the same reason, and like rrs Mtb and rrl Mtb they are never `S`: a wild-type read is no
 susceptible verdict, since none of these assays reads everything its drug's resistance rests on
-([RESISTANCE.md](RESISTANCE.md#inha-katg-rv0678-and-atpe-isoniazid-and-bedaquiline)).
+([RESISTANCE.md](RESISTANCE.md#inha-katg-rv0678-atpe-etha-and-ddn-the-other-catalogue-genes)).
 
 ## 5. What the CSV shows
 
@@ -150,9 +153,11 @@ One row per file. Column order is stable: later additions were appended at the e
 | `katg_snp_calls`, `katg_susceptible`, `katg_species_validated` | katG (isoniazid) |
 | `rv0678_snp_calls`, `rv0678_susceptible`, `rv0678_species_validated` | Rv0678 / mmpR5 (bedaquiline, clofazimine) |
 | `atpe_snp_calls`, `atpe_susceptible`, `atpe_species_validated` | atpE (bedaquiline) |
+| `etha_snp_calls`, `etha_susceptible`, `etha_species_validated` | ethA (ethionamide) |
+| `ddn_snp_calls`, `ddn_susceptible`, `ddn_species_validated` | ddn / Rv3547 (delamanid, pretomanid) |
 
-The `*_snp_calls` cells leave out catalogue sites read as wild type (pncA, inhA, katG, Rv0678, atpE
-and rpoB list only changes). The three position columns are filled whenever there is a position call, wild type
+The `*_snp_calls` cells leave out catalogue sites read as wild type (pncA, inhA, katG, Rv0678, atpE,
+ethA, ddn and rpoB list only changes). The three position columns are filled whenever there is a position call, wild type
 included. The preview pane shows every site.
 
 ## 6. Adjusting the report: settings

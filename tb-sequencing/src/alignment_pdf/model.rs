@@ -6,7 +6,9 @@ use tb_refs::bundle::compact_primer_name;
 use super::super::ab1_filename::{Ab1Gene, Primer, RpoBRegion, amplicon_primers};
 use super::super::atpe;
 use super::super::catalogue_cds::CdsSnpCall;
+use super::super::ddn;
 use super::super::erm41::{self, Erm41Position28};
+use super::super::etha;
 use super::super::inha;
 use super::super::katg;
 use super::super::pnca::{self, PncaCallKind};
@@ -244,6 +246,8 @@ pub(crate) fn amplicon_names(gene: Ab1Gene) -> &'static [&'static str] {
         Ab1Gene::KatG => &["katG_core"],
         Ab1Gene::Rv0678 => &["Rv0678_F4_R1", "Rv0678_F1_R2", "Rv0678_F2_R2"],
         Ab1Gene::AtpE => &["atpE_F_R"],
+        Ab1Gene::EthA => &["ethA_f1_r1", "ethA_f2_r2"],
+        Ab1Gene::Ddn => &["ddn_Rv3547_F_R"],
     }
 }
 
@@ -890,6 +894,20 @@ fn coordinates(gene: Ab1Gene, hits: &[SeqIdHit]) -> Coordinates {
             "atpE",
             tr!("alnpdf-atpe-numbering"),
         ),
+        Ab1Gene::EthA => cds_gene(
+            &etha::ETHA_H37RV,
+            etha::UPSTREAM_FLANK,
+            1470,
+            "ethA",
+            tr!("alnpdf-etha-numbering"),
+        ),
+        Ab1Gene::Ddn => cds_gene(
+            &ddn::DDN_H37RV,
+            ddn::UPSTREAM_FLANK,
+            456,
+            "ddn",
+            tr!("alnpdf-ddn-numbering"),
+        ),
         Ab1Gene::Hsp65 => h37rv(REF_HSP65_H37RV, "hsp65 (groEL2)"),
         Ab1Gene::RrsMtb => h37rv(REF_RRS_H37RV, "rrs (16S rRNA)"),
         Ab1Gene::RrlMtb => h37rv(REF_RRL_H37RV, "rrl (23S rRNA)"),
@@ -997,6 +1015,8 @@ fn other_rows(gene: Ab1Gene, hits: &[SeqIdHit]) -> Vec<(String, Vec<u8>)> {
         | Ab1Gene::KatG
         | Ab1Gene::Rv0678
         | Ab1Gene::AtpE
+        | Ab1Gene::EthA
+        | Ab1Gene::Ddn
         | Ab1Gene::RpoB(_)
         | Ab1Gene::RrsMtb
         | Ab1Gene::RrlMtb => Vec::new(),
@@ -1591,6 +1611,8 @@ fn sites(
         Ab1Gene::KatG => cds_sites(&top.katg_snp_calls, 0),
         Ab1Gene::Rv0678 => cds_sites(&top.rv0678_snp_calls, 0),
         Ab1Gene::AtpE => cds_sites(&top.atpe_snp_calls, 0),
+        Ab1Gene::EthA => cds_sites(&top.etha_snp_calls, 0),
+        Ab1Gene::Ddn => cds_sites(&top.ddn_snp_calls, 0),
         Ab1Gene::RpoB(RpoBRegion::Ntm) | Ab1Gene::Hsp65 => Vec::new(),
         Ab1Gene::RpoB(_) => rpob_sites(hits),
         Ab1Gene::Rrl => rrl_sites(model, hits, reference, offset),

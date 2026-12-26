@@ -196,18 +196,20 @@ mod tests {
     }
 
     #[test]
-    fn an_unlisted_premature_stop_is_reported_without_a_verdict() {
-        // p.Gly316Ser's codon with a stop the catalogue doesn't grade: still a loss of
-        // function worth seeing, but the app makes no claim about it.
+    fn an_unlisted_premature_stop_is_a_loss_of_function() {
+        // p.Gly316Ser's codon with a stop the catalogue doesn't grade by position. It does
+        // grade the class for the whole gene ("Assoc w R"), so the read is resistant.
         let (verdict, calls) = call_read(&core_read(|r| {
             let i = codon_at(316) - codon_at(291);
             r[i] = b'T';
             r[i + 1] = b'A';
             r[i + 2] = b'A';
         }));
-        assert_eq!(verdict, None);
+        assert_eq!(verdict, Some(false), "{calls:?}");
         assert!(
-            calls.iter().any(|(site, _)| site.ends_with('*')),
+            calls.iter().any(|(site, tag)| site.ends_with('*')
+                && tag.contains("loss of function")
+                && tag.contains("isoniazid")),
             "{calls:?}"
         );
     }

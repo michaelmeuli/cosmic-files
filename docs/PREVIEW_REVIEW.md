@@ -52,6 +52,8 @@ closed without a code change.
 | katG_core_for / _rev | katG | katG_core | Added 2026-12-24 |
 | Rv0678-F4 / -R1 (and -F1, -F2, -R2) | Rv0678 | Rv0678_F4_R1, Rv0678_F1_R2, Rv0678_F2_R2 | Added 2026-12-24 |
 | atpE Forward / Reverse | atpE | atpE_F_R | Added 2026-12-24 |
+| ethAf1_mod / ethAr1_mod, ethAf2_mod / ethAr2_mod | ethA | ethA_f1_r1, ethA_f2_r2 | Added 2026-12-26 |
+| Rv3547_F / Rv3547_R | ddn | ddn_Rv3547_F_R | Added 2026-12-26 |
 | ITS, embB, ethA, ethR, gyrA, thyA, rpsL, rplC, tlyA, ddn, eis, panD, gidB, rpsA, folC | none | not used | No analysis; the standard file preview appears. `tb-refs` already provides amplicon files for them. |
 
 ## 3. Findings

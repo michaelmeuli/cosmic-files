@@ -68,7 +68,7 @@ Both sides are taxon sets, so the comparison is their intersection (`meet`):
 | `overlap` | taxa in common, neither inside the other |
 | `mismatch` | no taxon in common |
 | `app_discordant` | the app found the sample's reads contradicting each other and named nothing |
-| `resistance_only` | the sample's reads are all MTBC resistance reads (Mtb rpoB regions, rrs Mtb, rrl Mtb, pncA, inhA, katG, Rv0678, atpE), which name no species: the laboratory identified the complex outside sequencing (MTB probe, MPT64, GenoType MTBC), so there is nothing to compare; not counted as concordant, and the run also prints the concordance without these samples |
+| `resistance_only` | the sample's reads are all MTBC resistance reads (Mtb rpoB regions, rrs Mtb, rrl Mtb, pncA, inhA, katG, Rv0678, atpE, ethA, ddn), which name no species: the laboratory identified the complex outside sequencing (MTB probe, MPT64, GenoType MTBC), so there is nothing to compare; not counted as concordant, and the run also prints the concordance without these samples |
 | `app_no_call` | no read of the sample gave a call |
 | `lab_unparsed` | section 2 |
 
@@ -88,7 +88,7 @@ errors.
   inside the complex (*M. tuberculosis*, *M. bovis*, *M. bovis* BCG, *M. africanum*, *M. microti*,
   *M. caprae*) is therefore `mtbc_not_differentiated`, a correct result with a remark, not a
   mismatch.
-- **pncA, inhA, katG, Rv0678 and atpE.** These genes are sequenced for resistance only (handbook
+- **pncA, inhA, katG, Rv0678, atpE, ethA and ddn.** These genes are sequenced for resistance only (handbook
   32.43616, 32.43609, 32.43610, 32.43620, 32.43618), never for identification, and the catalogue they are called against exists for
   the complex alone. Since `ANALYSIS_VERSION` 81 such a read contributes no taxon at all; its hits
   only check for contamination.
@@ -477,7 +477,7 @@ The last group is not a disagreement about a sequence but about what an assay is
   (`NO_SPECIES_ASSAY`, `batch::identifying_assay`) and contributes no taxon to the sample summary.
   The MTBC sanity check of its *resistance* calls is untouched: `species_validated` reads the hits'
   descriptions, not the species call. Since `ANALYSIS_VERSION` 81 the same holds for every MTBC
-  resistance assay (Mtb rpoB regions, rrl Mtb SP1/SP2, pncA, and inhA, katG, Rv0678 and atpE since
+  resistance assay (Mtb rpoB regions, rrl Mtb SP1/SP2, pncA, and inhA, katG, Rv0678, atpE, ethA and ddn since
   2026-12-24): the complex is identified outside
   sequencing ([PRIMERS.md](PRIMERS.md#identification-or-resistance-testing)), and their hits only
   check for contamination (`NotMtbc`).

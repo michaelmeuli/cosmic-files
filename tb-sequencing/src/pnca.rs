@@ -913,15 +913,7 @@ mod tests {
     #[test]
     fn unlisted_indels_give_no_verdict() {
         type Edit = fn(&mut Vec<u8>);
-        let cases: [(Edit, &str); 4] = [
-            // No `p.Met1fs` row; the generic `frameshift_variant` row isn't applied.
-            (
-                |s| {
-                    s.remove(at(2));
-                },
-                "frameshift (check read)",
-            ),
-            (|s| s.insert(at(4), b'G'), "frameshift (check read)"),
+        let cases: [(Edit, &str); 2] = [
             (
                 |s| {
                     s.drain(at(7)..at(10));
@@ -939,6 +931,29 @@ mod tests {
             let (verdict, calls) = call_edited(edit);
             assert_eq!(verdict, None, "{tag}: {calls:?}");
             assert!(calls.iter().any(|(_, t)| t == tag), "{tag}: {calls:?}");
+        }
+    }
+
+    #[test]
+    fn an_unlisted_frameshift_is_a_loss_of_function() {
+        // There is no `p.Met1fs` row, but the catalogue grades `frameshift_variant` "Assoc w R"
+        // for the whole gene, so a frameshift it doesn't name is resistant all the same.
+        type Edit = fn(&mut Vec<u8>);
+        let cases: [Edit; 2] = [
+            |s| {
+                s.remove(at(2));
+            },
+            |s| s.insert(at(4), b'G'),
+        ];
+        for edit in cases {
+            let (verdict, calls) = call_edited(edit);
+            assert_eq!(verdict, Some(false), "{calls:?}");
+            assert!(
+                calls
+                    .iter()
+                    .any(|(_, t)| t == "(pyrazinamide, Assoc w R, loss of function: frameshift)"),
+                "{calls:?}"
+            );
         }
     }
 
@@ -1082,7 +1097,6 @@ mod tests {
             .expect("an unlisted promoter position");
         for ((pos, base), tag) in [
             (change(false), "(mutation, untested)"),
-            (change(true), "premature stop (check read)"),
             ((change(false).0, b'N'), "unresolved codon (check read)"),
             (promoter, "(mutation, untested)"),
         ] {
@@ -1093,6 +1107,18 @@ mod tests {
                 "{tag}: {calls:?}"
             );
         }
+
+        // A premature stop at a codon the catalogue doesn't list is a loss of function, which
+        // it does grade, for the whole gene.
+        let (pos, base) = change(true);
+        let (verdict, calls) = call_edited(|s| s[pos] = base);
+        assert_eq!(verdict, Some(false), "{calls:?}");
+        assert!(
+            calls
+                .iter()
+                .any(|(_, t)| t == "(pyrazinamide, Assoc w R, loss of function: premature stop)"),
+            "{calls:?}"
+        );
     }
 
     #[test]
