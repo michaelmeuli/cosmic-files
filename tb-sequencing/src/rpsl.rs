@@ -15,10 +15,10 @@
 //! codon, which is why the reference also carries a downstream flank.
 //!
 //! Calls are made by [`catalogue_cds`], which all the WHO-catalogue coding genes share. rpsL is
-//! the first of those genes whose loss-of-function classes are listed but **graded**: the
-//! catalogue carries `frameshift_variant`, `stop_gained` and `start_lost` rows for rpsL, each
-//! graded "Uncertain significance". A frameshift or a premature stop therefore carries that
-//! grade, which is weaker than
+//! the first of those genes whose loss-of-function classes are listed and graded, but graded too
+//! weakly to count: the catalogue carries `frameshift_variant`, `stop_gained` and `start_lost`
+//! rows for rpsL, each graded "Uncertain significance". A frameshift or a premature stop
+//! therefore carries that grade, which is weaker than
 //! [`RESISTANT_RANK_BELOW`](catalogue_cds::RESISTANT_RANK_BELOW) requires, so such a read is
 //! reported as a finding without a resistant verdict — unlike pncA or katG, where the class is
 //! graded "Assoc w R", and unlike embB or gyrA, where the catalogue grades no class at all.
@@ -146,22 +146,30 @@ mod tests {
         read
     }
 
+    /// The rpsL rows of `mutations.csv` as `(mutation, confidence)`, so the checks below can
+    /// re-derive from the catalogue what [`CATALOGUE`] holds, independently of the parser under
+    /// test. Columns: Gene, Mutation, type, drug, original_mutation, confidence.
+    fn rpsl_rows() -> impl Iterator<Item = (&'static str, &'static str)> {
+        include_str!("../../tbprofiler/mutations.csv")
+            .lines()
+            .skip(1)
+            .filter_map(|row| {
+                let cell: Vec<&str> = row.split(',').collect();
+                match (cell.first(), cell.get(1), cell.get(5)) {
+                    (Some(&"rpsL"), Some(&mutation), Some(&confidence)) => {
+                        Some((mutation, confidence))
+                    }
+                    _ => None,
+                }
+            })
+    }
+
     /// Distinct codons of the catalogue's graded rpsL rows, counted from `mutations.csv`: how
     /// many entries [`CATALOGUE`]'s amino-acid map must hold. Rows with no confidence (tbdb's own
     /// `drug_resistance` list) reach no map, and so are not counted here either.
     fn graded_codons_in_catalogue() -> usize {
         let mut codons = std::collections::BTreeSet::new();
-        for row in include_str!("../../tbprofiler/mutations.csv")
-            .lines()
-            .skip(1)
-        {
-            let cell: Vec<&str> = row.split(',').collect();
-            // Columns: Gene, Mutation, type, drug, original_mutation, confidence.
-            let (Some(&"rpsL"), Some(mutation), Some(confidence)) =
-                (cell.first(), cell.get(1), cell.get(5))
-            else {
-                continue;
-            };
+        for (mutation, confidence) in rpsl_rows() {
             if confidence.is_empty() {
                 continue;
             }
@@ -185,17 +193,7 @@ mod tests {
     /// indels alike: the position [`UPSTREAM_FLANK`] has to reach back to.
     fn deepest_promoter_row_in_catalogue() -> isize {
         let mut deepest = 0;
-        for row in include_str!("../../tbprofiler/mutations.csv")
-            .lines()
-            .skip(1)
-        {
-            let mut cell = row.split(',');
-            if cell.next() != Some("rpsL") {
-                continue;
-            }
-            let Some(mutation) = cell.next() else {
-                continue;
-            };
+        for (mutation, _) in rpsl_rows() {
             // `c.-233delG`, `c.-179_-177delCTG`, `c.-12A>G`: every `-<digits>` in the name.
             for part in mutation.split('-').skip(1) {
                 let digits: String = part.chars().take_while(char::is_ascii_digit).collect();
@@ -296,19 +294,8 @@ mod tests {
     #[test]
     fn every_resistance_row_placed() {
         let mut rows = 0;
-        for row in include_str!("../../tbprofiler/mutations.csv")
-            .lines()
-            .skip(1)
-        {
-            let mut cell = row.split(',');
-            if cell.next() != Some("rpsL") {
-                continue;
-            }
-            let Some(mutation) = cell.next() else {
-                continue;
-            };
-            // Columns: Gene, Mutation, type, drug, original_mutation, confidence.
-            if cell.nth(3) != Some("Assoc w R") {
+        for (mutation, confidence) in rpsl_rows() {
+            if confidence != "Assoc w R" {
                 continue;
             }
             rows += 1;

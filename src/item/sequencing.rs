@@ -18,13 +18,13 @@ use crate::sequencing::batch::{
 };
 use crate::sequencing::ddn::ddn_statement_in;
 use crate::sequencing::embb::embb_statement_in;
-use crate::sequencing::gyra::gyra_statement_in;
-use crate::sequencing::rpsl::rpsl_statement_in;
 use crate::sequencing::erm41::{Erm41SusceptibilityCalls, is_susceptible_erm41_by_lof_snps};
 use crate::sequencing::etha::etha_statement_in;
+use crate::sequencing::gyra::gyra_statement_in;
 use crate::sequencing::inha::inha_statement_in;
 use crate::sequencing::katg::katg_statement_in;
 use crate::sequencing::mixed_trace::mixed_trace;
+use crate::sequencing::rpsl::rpsl_statement_in;
 use crate::sequencing::rrl::{RrlPosition2058_2059, RrlSusceptibilityCalls};
 use crate::sequencing::rrl_mtb::rrl_mtb_statement_in;
 use crate::sequencing::rrs_mtb::rrs_mtb_statement_in;

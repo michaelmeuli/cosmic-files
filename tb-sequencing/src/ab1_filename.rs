@@ -633,32 +633,28 @@ impl Primer {
     }
 }
 
+/// Primers matched only as a whole token of the marker, never as a substring of the compacted
+/// name: `(exact token spellings, name, direction)`. See [`known_primer`] for why.
+static TOKEN_ONLY_PRIMERS: &[(&[&str], &str, Option<PrimerDirection>)] = &[
+    (&["289", "rrs289"], "#289", None),
+    (&["261", "rrs261"], "#261", None),
+    (&["s13"], "S13", Some(PrimerDirection::Forward)),
+    (&["s16"], "S16", Some(PrimerDirection::Reverse)),
+];
+
 fn known_primer(marker: &str) -> Option<Primer> {
-    // #289 / #261 (Mtb rrs): only as a token of its own, as other numbers are common.
+    // Primers whose names are too short and too generic to look for in the compacted marker,
+    // where they would also match inside a longer one: #289 / #261 (Mtb rrs), because bare
+    // numbers are common, and S13 / S16 (rpsL, 32.43615), two letters and a number, which
+    // `rrs16S` would hold as a substring and which the laboratory also writes in other short
+    // `S<nn>` tokens such as `S18_FungiQuant F`, a fungal 18S assay. Each is taken only as a
+    // whole token, and a gene name decides those reads instead (see `gene_from_marker`).
     let toks = tokens(marker);
-    for num in ["289", "261"] {
-        if toks
-            .iter()
-            .any(|t| t == num || t.strip_prefix("rrs") == Some(num))
-        {
-            return Some(Primer {
-                name: format!("#{num}"),
-                direction: None,
-            });
-        }
-    }
-    // S13 / S16 (rpsL, 32.43615): likewise only as a token of its own. Two letters and a number
-    // are too short to search for in the compacted name, where they would also match inside
-    // longer markers (`rrs16S` holds `s16`); the laboratory writes other short `S<nn>` tokens
-    // too, such as `S18_FungiQuant F` for a fungal 18S assay.
-    for (tok, name, direction) in [
-        ("s13", "S13", PrimerDirection::Forward),
-        ("s16", "S16", PrimerDirection::Reverse),
-    ] {
-        if toks.iter().any(|t| t == tok) {
+    for &(spellings, name, direction) in TOKEN_ONLY_PRIMERS {
+        if toks.iter().any(|t| spellings.contains(&t.as_str())) {
             return Some(Primer {
                 name: name.to_string(),
-                direction: Some(direction),
+                direction,
             });
         }
     }
@@ -1346,7 +1342,7 @@ mod tests {
     #[test]
     fn known_primers_have_sequences() {
         let mut names: Vec<&str> = KNOWN_PRIMERS.iter().map(|&(_, name, _)| name).collect();
-        names.extend(["#289", "#261", "S13", "S16"]);
+        names.extend(TOKEN_ONLY_PRIMERS.iter().map(|&(_, name, _)| name));
         // A file-name tag, not a primer.
         names.retain(|&n| n != "ermprom");
         for name in names {
