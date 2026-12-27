@@ -57,6 +57,7 @@ flowchart LR
 | atpE (atpE Forward/Reverse) | hits only | bedaquiline (WHO catalogue); resistant or undetermined |
 | ethA (ethAf1/r1, ethAf2/r2) | hits only | ethionamide (WHO catalogue); resistant or undetermined |
 | ddn / Rv3547 (Rv3547_F/_R) | hits only | delamanid and pretomanid (WHO catalogue); resistant or undetermined |
+| embB (embB-1f_mod2/-1r, embB-2f/-2r) | hits only | ethambutol (WHO catalogue); resistant or undetermined |
 
 ## 3. Key ideas
 

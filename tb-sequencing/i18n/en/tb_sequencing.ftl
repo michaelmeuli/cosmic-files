@@ -51,6 +51,7 @@ alnpdf-rv0678-numbering = Rv0678 (mmpR5), HGVS c.
 alnpdf-atpe-numbering = atpE, HGVS c.
 alnpdf-etha-numbering = ethA, HGVS c.
 alnpdf-ddn-numbering = ddn (Rv3547), HGVS c.
+alnpdf-embb-numbering = embB, HGVS c.
 alnpdf-rrdr-codons = RRDR codons {$from}-{$to}
 # Verdict on the whole read
 alnpdf-subject-called = Called region read
@@ -209,6 +210,7 @@ call-rv0678-no-sites = Read covers no catalogued Rv0678 site; resistance not ass
 call-atpe-no-sites = Read covers no catalogued atpE site; resistance not assessed.
 call-etha-no-sites = Read covers no catalogued ethA site; resistance not assessed.
 call-ddn-no-sites = Read covers no catalogued ddn site; resistance not assessed.
+call-embb-no-sites = Read covers no catalogued embB site; resistance not assessed.
 call-no-resistance-listed = No resistance mutation found at the listed positions. No susceptibility verdict.
 call-no-catalogued-resistance-listed = No catalogued resistance mutation at the listed positions; other variants: {$others}. No susceptibility verdict.
 call-warning-mixed = WARNING mixed read: resistance rests on a mixed basecall that also contains a susceptible allele ({$sites}). Check the chromatogram.

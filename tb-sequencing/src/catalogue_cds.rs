@@ -38,6 +38,7 @@ pub enum CdsGene {
     AtpE,
     EthA,
     Ddn,
+    EmbB,
 }
 
 impl CdsGene {
@@ -51,6 +52,7 @@ impl CdsGene {
             Self::AtpE => &super::atpe::SPEC,
             Self::EthA => &super::etha::SPEC,
             Self::Ddn => &super::ddn::SPEC,
+            Self::EmbB => &super::embb::SPEC,
         }
     }
 
@@ -1574,6 +1576,7 @@ pub(super) fn identify_sequence(
                 atpe_snp_calls: vec![],
                 etha_snp_calls: Vec::new(),
                 ddn_snp_calls: Vec::new(),
+                embb_snp_calls: Vec::new(),
                 rpob_snp_calls: vec![],
                 aligned_query: ga.gapped_query,
                 aligned_ref: ga.gapped_ref,

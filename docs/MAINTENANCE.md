@@ -110,7 +110,7 @@ cluster's job script moves to a new TB-Profiler container, not on its own.
 2. Pin it: `just tbdb-pin <commit> --tb-profiler <version> --container <image>`. This resolves
    the full SHA, downloads that commit's `mutations.csv` over ours, rewrites `tbdb.toml` and
    regenerates `filtered_mutations.csv`.
-3. Review `git diff tbprofiler`. Only the `pncA`, `inhA`, `katG`, `Rv0678`, `atpE`, `ethA`, `ddn`, `rpoB`, `rrs` and
+3. Review `git diff tbprofiler`. Only the `pncA`, `inhA`, `katG`, `Rv0678`, `atpE`, `ethA`, `ddn`, `embB`, `rpoB`, `rrs` and
    `rrl` rows are read. Changes
    to the `comment` column don't matter. New kinds of rows (such as the rpoB rule rows
    `disruptive_inframe_{deletion,insertion}_c.1276_1356`, added in tbdb `618cf0f`) or new

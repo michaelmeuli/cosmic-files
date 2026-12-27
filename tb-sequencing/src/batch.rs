@@ -34,6 +34,7 @@ use super::{
     ddn::{ddn_susceptibility_calls, identify_sequence_ddn},
     disk_cache::DiskCache,
     display_description,
+    embb::{embb_susceptibility_calls, identify_sequence_embb},
     erm41::{Erm41SusceptibilityCalls, identify_sequence_erm41, is_susceptible_erm41},
     etha::{etha_susceptibility_calls, identify_sequence_etha},
     hits_from,
@@ -577,10 +578,12 @@ impl std::fmt::Display for PoorRead {
 ///     then carries neither its row's grade nor the frameshift class's. Version 87 left those
 ///     unchecked. A gap in a run of one base is judged over the whole run, an insertion also by
 ///     the quality of the calls beside it, and pncA reads cut at a primer at the right peaks.
+/// 90: embB reads are analysed ([`crate::embb`]), with WHO-catalogue ethambutol calls of their own;
+///     resistant or undetermined only.
 ///
 /// Changes to the embedded reference data (FASTAs, ntm-db `variants.csv`, the WHO catalogue)
 /// don't need a bump: [`REF_FINGERPRINT`] covers them. Bump for changes to the calls' code.
-pub(crate) const ANALYSIS_VERSION: u32 = 89;
+pub(crate) const ANALYSIS_VERSION: u32 = 90;
 
 /// Hash of the reference data the analysis embeds, computed by `build.rs`
 /// (`reference_fingerprint`). Part of the disk-cache key next to [`ANALYSIS_VERSION`], so a
@@ -881,13 +884,15 @@ fn needs_covering_hits(gene: Option<Ab1Gene>) -> bool {
                 | Ab1Gene::AtpE
                 | Ab1Gene::EthA
                 | Ab1Gene::Ddn
+                | Ab1Gene::EmbB
         )
     )
 }
 
 /// `true` for the genes whose assay identifies the organism; `false` for the resistance assays of
 /// the *M. tuberculosis* complex ([`Ab1Gene::is_mtbc_resistance_assay`]: rpoB RRDR, 5' and Xpert
-/// region, rrs #289/#261, 23S SP1 F / SP2 R mod, pncA, inhA, katG, Rv0678, atpE), whose reads
+/// region, rrs #289/#261, 23S SP1 F / SP2 R mod, pncA, inhA, katG, Rv0678, atpE, ethA, ddn,
+/// embB), whose reads
 /// name no species
 /// ([`NO_SPECIES_ASSAY`]). Those assays belong to the handbook's *Spezielle Untersuchungen*
 /// (32.43600) and are run once the complex is known, from the LightCycler MTB probe (32.43522),
@@ -1222,6 +1227,7 @@ pub fn susceptibility_from_hits(hits: &[SeqIdHit]) -> (Option<bool>, Susceptibil
         atpe: atpe_susceptibility_calls(hit, top_is_mtbc),
         etha: etha_susceptibility_calls(hit, top_is_mtbc),
         ddn: ddn_susceptibility_calls(hit, top_is_mtbc),
+        embb: embb_susceptibility_calls(hit, top_is_mtbc),
         rpob: rpob_susceptibility_calls(hit),
     };
     let verdict = calls
@@ -1239,6 +1245,7 @@ pub fn susceptibility_from_hits(hits: &[SeqIdHit]) -> (Option<bool>, Susceptibil
         .or(calls.atpe.is_susceptible)
         .or(calls.etha.is_susceptible)
         .or(calls.ddn.is_susceptible)
+        .or(calls.embb.is_susceptible)
         .or(calls.rpob.is_susceptible);
     (verdict, calls)
 }
@@ -1928,6 +1935,7 @@ pub(crate) fn hits_for_read(gene: Ab1Gene, read: &[u8]) -> Vec<SeqIdHit> {
         Ab1Gene::AtpE => identify_sequence_atpe(read),
         Ab1Gene::EthA => identify_sequence_etha(read),
         Ab1Gene::Ddn => identify_sequence_ddn(read),
+        Ab1Gene::EmbB => identify_sequence_embb(read),
     };
     // pncA calls (~190 catalogue sites per hit) are only ever read from the top hit — here and
     // in the preview's `ab1_susceptibility` — so drop them from the rest.
@@ -1939,6 +1947,7 @@ pub(crate) fn hits_for_read(gene: Ab1Gene, read: &[u8]) -> Vec<SeqIdHit> {
         hit.atpe_snp_calls = Vec::new();
         hit.etha_snp_calls = Vec::new();
         hit.ddn_snp_calls = Vec::new();
+        hit.embb_snp_calls = Vec::new();
     }
     hits
 }
@@ -2299,7 +2308,7 @@ pub fn within_report_age(created: Option<SystemTime>, max_age_days: u32, now: Sy
 }
 
 /// The columns of [`write_ab1_csv`], one per cell of [`ab1_csv_row`].
-pub(crate) const AB1_CSV_HEADER: [&str; 55] = [
+pub(crate) const AB1_CSV_HEADER: [&str; 58] = [
     "file_name",
     "sample_id",
     "gene",
@@ -2355,10 +2364,13 @@ pub(crate) const AB1_CSV_HEADER: [&str; 55] = [
     "ddn_snp_calls",
     "ddn_susceptible",
     "ddn_species_validated",
+    "embb_snp_calls",
+    "embb_susceptible",
+    "embb_species_validated",
 ];
 
 /// One record's row of [`write_ab1_csv`], under [`AB1_CSV_HEADER`].
-pub(crate) fn ab1_csv_row(rec: &SampleSusceptibilityRecord) -> [String; 55] {
+pub(crate) fn ab1_csv_row(rec: &SampleSusceptibilityRecord) -> [String; 58] {
     let file_created = rec
         .file_created
         .map(system_time_to_iso8601)
@@ -2456,6 +2468,7 @@ pub(crate) fn ab1_csv_row(rec: &SampleSusceptibilityRecord) -> [String; 55] {
         (atpe_snps, atpe_sus, atpe_validated),
         (etha_snps, etha_sus, etha_validated),
         (ddn_snps, ddn_sus, ddn_validated),
+        (embb_snps, embb_sus, embb_validated),
     ] = [
         &rec.susceptibility_calls.inha,
         &rec.susceptibility_calls.katg,
@@ -2463,6 +2476,7 @@ pub(crate) fn ab1_csv_row(rec: &SampleSusceptibilityRecord) -> [String; 55] {
         &rec.susceptibility_calls.atpe,
         &rec.susceptibility_calls.etha,
         &rec.susceptibility_calls.ddn,
+        &rec.susceptibility_calls.embb,
     ]
     .map(cds_csv_cells);
 
@@ -2540,6 +2554,9 @@ pub(crate) fn ab1_csv_row(rec: &SampleSusceptibilityRecord) -> [String; 55] {
         ddn_snps.as_str(),
         ddn_sus.as_str(),
         ddn_validated,
+        embb_snps.as_str(),
+        embb_sus.as_str(),
+        embb_validated,
     ]
     .map(str::to_owned)
 }
@@ -3095,6 +3112,7 @@ mod tests {
             atpe_snp_calls: Vec::new(),
             etha_snp_calls: Vec::new(),
             ddn_snp_calls: Vec::new(),
+            embb_snp_calls: Vec::new(),
             rpob_snp_calls: Vec::new(),
             aligned_query: Vec::new(),
             // Long enough to count for species calls (`MIN_SPECIES_SPAN`).
@@ -3443,7 +3461,7 @@ mod tests {
     fn mtbc_resistance_assays_name_no_species() {
         use crate::ab1_filename::RpoBRegion;
         let perfect = hit("Mycobacterium tuberculosis", 100.0);
-        for gene in [
+        let resistance = [
             Ab1Gene::RpoB(RpoBRegion::MtbRrdr),
             Ab1Gene::RpoB(RpoBRegion::Mtb5Prime),
             Ab1Gene::RpoB(RpoBRegion::MtbXpert),
@@ -3454,7 +3472,26 @@ mod tests {
             Ab1Gene::KatG,
             Ab1Gene::Rv0678,
             Ab1Gene::AtpE,
-        ] {
+            Ab1Gene::EthA,
+            Ab1Gene::Ddn,
+            Ab1Gene::EmbB,
+        ];
+        let identifying = [
+            Ab1Gene::RpoB(RpoBRegion::Ntm),
+            Ab1Gene::Rrs16S,
+            Ab1Gene::Rrs3End,
+            Ab1Gene::Hsp65,
+            Ab1Gene::Erm41,
+            Ab1Gene::Rrl,
+        ];
+        // Both lists together are every gene, so a new one has to be classified here.
+        for gene in Ab1Gene::ALL {
+            assert!(
+                resistance.contains(&gene) || identifying.contains(&gene),
+                "{gene:?} is in neither list"
+            );
+        }
+        for gene in resistance {
             assert!(gene.is_mtbc_resistance_assay(), "{gene:?}");
             assert!(!identifying_assay(Some(gene)), "{gene:?}");
             assert_eq!(
@@ -3463,14 +3500,7 @@ mod tests {
                 "{gene:?}"
             );
         }
-        for gene in [
-            Ab1Gene::RpoB(RpoBRegion::Ntm),
-            Ab1Gene::Rrs16S,
-            Ab1Gene::Rrs3End,
-            Ab1Gene::Hsp65,
-            Ab1Gene::Erm41,
-            Ab1Gene::Rrl,
-        ] {
+        for gene in identifying {
             assert!(!gene.is_mtbc_resistance_assay(), "{gene:?}");
             assert!(identifying_assay(Some(gene)), "{gene:?}");
         }
@@ -4344,6 +4374,7 @@ mod tests {
                 atpe_snp_calls: Vec::new(),
                 etha_snp_calls: Vec::new(),
                 ddn_snp_calls: Vec::new(),
+                embb_snp_calls: Vec::new(),
                 rpob_snp_calls: Vec::new(),
                 aligned_query: b"ACGT".to_vec(),
                 aligned_ref: b"ACGT".to_vec(),

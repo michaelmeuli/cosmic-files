@@ -900,6 +900,7 @@ pub fn identify_sequence_rpob(query: &[u8], region: RpoBRegion) -> Vec<SeqIdHit>
                     atpe_snp_calls: vec![],
                     etha_snp_calls: Vec::new(),
                     ddn_snp_calls: Vec::new(),
+                    embb_snp_calls: Vec::new(),
                     rpob_snp_calls: vec![],
                     aligned_query: ga.gapped_query,
                     aligned_ref: ga.gapped_ref,

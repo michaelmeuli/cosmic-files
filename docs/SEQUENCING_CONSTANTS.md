@@ -54,7 +54,7 @@ line for the new version to the history in the constant's doc comment. More chec
 | `MIN_H37RV_IDENTITY` | 80 | [rpob.rs](../tb-sequencing/src/rpob.rs), [rrl_mtb.rs](../tb-sequencing/src/rrl_mtb.rs), [rrs_mtb.rs](../tb-sequencing/src/rrs_mtb.rs) | Minimum identity to the H37Rv reference for any Mtb call; one constant per module. NTM reads align at about 85–92 % and are still called, flagged by `species_validated`. Independent of `MIN_SEQ_ID_IDENTITY`. |
 | `MIN_RPOB_REF_LEN` | 400 bp | [lib.rs](../tb-sequencing/src/lib.rs) | Minimum length of NTM-region rpoB references. Not applied to the Mtb regions, whose amplicons are shorter by design. |
 | `MIN_PNCA_REF_LEN` | 500 bp | [lib.rs](../tb-sequencing/src/lib.rs) | Minimum length of pncA references. |
-| `MIN_CDS_AMPLICON_REF_LEN` | 200 bp | [lib.rs](../tb-sequencing/src/lib.rs) | Minimum length of the GTDB amplicon references in the inhA, katG, Rv0678, atpE, ethA and ddn pools (contamination check only); the shortest of their products is the 244 bp atpE amplicon. |
+| `MIN_CDS_AMPLICON_REF_LEN` | 200 bp | [lib.rs](../tb-sequencing/src/lib.rs) | Minimum length of the GTDB amplicon references in the inhA, katG, Rv0678, atpE, ethA, ddn and embB pools (contamination check only); the shortest of their products is the 244 bp atpE amplicon. |
 
 ## 4. Primers and anchors
 
@@ -119,7 +119,8 @@ matches ([lib.rs](../tb-sequencing/src/lib.rs)).
 | `UPSTREAM_FLANK` | 1,000 bp | [inha.rs](../tb-sequencing/src/inha.rs) | Promoter bases before the inhA start codon (the catalogue numbers the fabG1 promoter down to `c.-854`). **Must match** `upstream_flank` in [sequences.toml](../res/sequences/sequences.toml). |
 | `UPSTREAM_FLANK` | 600 bp | [katg.rs](../tb-sequencing/src/katg.rs) | The same for katG (catalogue sites down to `c.-531`). |
 | `UPSTREAM_FLANK` | 200 bp | [rv0678.rs](../tb-sequencing/src/rv0678.rs), [atpe.rs](../tb-sequencing/src/atpe.rs), [etha.rs](../tb-sequencing/src/etha.rs), [ddn.rs](../tb-sequencing/src/ddn.rs) | The same for Rv0678 (no catalogued promoter site; holds the F4 primer at `c.-64`), atpE (sites down to `c.-43`), ethA (`c.-50`) and ddn (`c.-32`). ethA and ddn also carry a downstream flank (150 bp and 300 bp), for the stretch their products reach past the stop codon; the catalogue numbers nothing there, so it is outside the called region. |
-| `CDS_LEN` | 810 bp (inhA), 2,223 bp (katG), 498 bp (Rv0678), 246 bp (atpE), 1,470 bp (ethA), 456 bp (ddn), 561 bp (pncA) | [inha.rs](../tb-sequencing/src/inha.rs), [katg.rs](../tb-sequencing/src/katg.rs), [rv0678.rs](../tb-sequencing/src/rv0678.rs), [atpe.rs](../tb-sequencing/src/atpe.rs), [etha.rs](../tb-sequencing/src/etha.rs), [ddn.rs](../tb-sequencing/src/ddn.rs) | Coding length behind the flank, stop codon included; it bounds the called region. |
+| `UPSTREAM_FLANK` | 0 bp | [embb.rs](../tb-sequencing/src/embb.rs) | embB has none: the catalogue lists no promoter site for it, and both its products lie inside the gene, so the reference is the CDS alone. |
+| `CDS_LEN` | 810 bp (inhA), 2,223 bp (katG), 498 bp (Rv0678), 246 bp (atpE), 1,470 bp (ethA), 456 bp (ddn), 3,297 bp (embB), 561 bp (pncA) | [inha.rs](../tb-sequencing/src/inha.rs), [katg.rs](../tb-sequencing/src/katg.rs), [rv0678.rs](../tb-sequencing/src/rv0678.rs), [atpe.rs](../tb-sequencing/src/atpe.rs), [etha.rs](../tb-sequencing/src/etha.rs), [ddn.rs](../tb-sequencing/src/ddn.rs), [embb.rs](../tb-sequencing/src/embb.rs) | Coding length behind the flank, stop codon included; it bounds the called region. |
 | `AA3` | 20 three-letter codes | [catalogue_cds.rs](../tb-sequencing/src/catalogue_cds.rs) | Amino acid codes of the catalogue's `p.` notation, shared by pncA, inhA and katG. |
 | `START_CODONS` | `ATG`, `GTG`, `TTG` | [catalogue_cds.rs](../tb-sequencing/src/catalogue_cds.rs) | The codons that start a mycobacterial protein (61.6 %, 33.8 % and 4.5 % of the 3,906 RefSeq H37Rv coding sequences; katG and Rv0678 begin with `GTG`). Codon 1 is judged by its bases against these, so a change among them is no loss of function. |
 | `MET1_UNKNOWN` | `p.Met1?` | [catalogue_cds.rs](../tb-sequencing/src/catalogue_cds.rs) | The catalogue's own notation for a lost start codon, read as the `start_lost` class. Only this exact row; the `p.Ter…ext*?` stop-loss rows stay excluded. |
@@ -129,7 +130,7 @@ matches ([lib.rs](../tb-sequencing/src/lib.rs)).
 
 `confidence_rank` ([tb_data.rs](../tb-sequencing/src/tb_data.rs)) turns a WHO catalogue label into a
 number. Lower is stronger. The verdicts of the WHO-catalogue coding genes (pncA, inhA, katG, Rv0678,
-atpE, ethA, ddn) and of rpoB treat **rank < 2** *(literal)* as resistance
+atpE, ethA, ddn, embB) and of rpoB treat **rank < 2** *(literal)* as resistance
 (`catalogue_cds::RESISTANT_RANK_BELOW`).
 
 | Rank | Label |

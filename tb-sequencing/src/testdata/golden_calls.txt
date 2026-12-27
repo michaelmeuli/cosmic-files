@@ -408,3 +408,55 @@
   ddn_snp_calls = p.Leu49Pro: (delamanid, Assoc w R - Interim)
   ddn_susceptible = resistant
   ddn_species_validated = true
+
+[embB-1f_mod2/-1r, H37Rv c.477..c.1154, wild type]
+  gene = embB
+  species = not used for identification
+  identity_pct = 100.0
+  species_gtdb = not used for identification
+  identity_gtdb_pct = 100.0
+  differences = 0
+  aligned_bp = 678
+  differences_gtdb = 0
+  aligned_bp_gtdb = 678
+
+[embB-1f_mod2/-1r, H37Rv c.477..c.1154, p.Met306Val]
+  gene = embB
+  overall_susceptible = resistant
+  species = not used for identification
+  identity_pct = 99.9
+  species_gtdb = not used for identification
+  identity_gtdb_pct = 99.9
+  differences = 1
+  aligned_bp = 678
+  differences_gtdb = 1
+  aligned_bp_gtdb = 678
+  embb_snp_calls = p.Met306Val: (ethambutol, Assoc w R)
+  embb_susceptible = resistant
+  embb_species_validated = true
+
+[embB-2f/-2r, H37Rv c.1074..c.1596, wild type]
+  gene = embB
+  species = not used for identification
+  identity_pct = 100.0
+  species_gtdb = not used for identification
+  identity_gtdb_pct = 100.0
+  differences = 0
+  aligned_bp = 523
+  differences_gtdb = 0
+  aligned_bp_gtdb = 523
+
+[embB-2f/-2r, H37Rv c.1074..c.1596, p.Gln497Arg]
+  gene = embB
+  overall_susceptible = resistant
+  species = not used for identification
+  identity_pct = 99.8
+  species_gtdb = not used for identification
+  identity_gtdb_pct = 99.8
+  differences = 1
+  aligned_bp = 523
+  differences_gtdb = 1
+  aligned_bp_gtdb = 523
+  embb_snp_calls = p.Gln497Arg: (ethambutol, Assoc w R)
+  embb_susceptible = resistant
+  embb_species_validated = true

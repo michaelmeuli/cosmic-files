@@ -81,6 +81,7 @@ pub mod blast;
 pub(crate) mod catalogue_cds;
 pub mod ddn;
 pub(crate) mod disk_cache;
+pub mod embb;
 pub mod erm41;
 pub mod etha;
 #[cfg(test)]
@@ -366,6 +367,14 @@ const REF_AMPLICON_ETHA: &str = concat!(
 /// Amplicon-level ddn references (Rv3547_F/_R primers), merged into the [`ddn`] pool for the
 /// contamination check.
 const REF_AMPLICON_DDN: &str = include_str!("../../res/sequences/references/ddn_Rv3547_F_R.fasta");
+/// Amplicon-level embB references, merged into the [`embb`] pool for the contamination check:
+/// the two products the lab sequences (embB-1f_mod2/embB-1r and embB-2f/embB-2r). The research
+/// pair emb 151 / emb 131 (`embB_151_131.fasta`, NZM 28) is left out.
+const REF_AMPLICON_EMBB: &str = concat!(
+    include_str!("../../res/sequences/references/embB_1f_1r.fasta"),
+    "\n",
+    include_str!("../../res/sequences/references/embB_2f_2r.fasta"),
+);
 /// Amplicon-level erm(41) references (erm41f2/erm41r2 primers). In no reference pool: only the
 /// *M. abscessus* ATCC 19977 entry is used, as the coordinate reference of the erm(41)
 /// alignment PDFs ([`erm41::ERM41_AMPLICON_ABSCESSUS`]), since the primers bind outside the gene.
@@ -629,6 +638,10 @@ const REF_ETHA_H37RV: &str = include_str!("../../res/sequences/etha/etha_h37rv.f
 /// [`ddn::UPSTREAM_FLANK`]).
 const REF_DDN_H37RV: &str = include_str!("../../res/sequences/ddn/ddn_h37rv.fasta");
 
+/// *M. tuberculosis* H37Rv embB (CDS only), fetched from NCBI at build time. The WHO catalogue
+/// numbers embB relative to this sequence (see [`embb::UPSTREAM_FLANK`]).
+const REF_EMBB_H37RV: &str = include_str!("../../res/sequences/embb/embb_h37rv.fasta");
+
 /// *M. tuberculosis* H37Rv rrs (1537 bp), fetched from NCBI at build time. The WHO catalogue's
 /// rrs nucleotide numbering is relative to this sequence.
 const REF_RRS_H37RV: &str = include_str!("../../res/sequences/rrs/rrs_h37rv.fasta");
@@ -699,6 +712,9 @@ pub struct SusceptibilityCalls {
     /// ddn (Rv3547) delamanid/pretomanid calls ([`ddn`]).
     #[serde(default)]
     pub ddn: CdsSusceptibilityCalls,
+    /// embB ethambutol calls ([`embb`]).
+    #[serde(default)]
+    pub embb: CdsSusceptibilityCalls,
     #[serde(default)]
     pub rpob: RpobSusceptibilityCalls,
 }
@@ -726,6 +742,7 @@ impl SusceptibilityCalls {
             self.atpe.warning_in(lang),
             self.etha.warning_in(lang),
             self.ddn.warning_in(lang),
+            self.embb.warning_in(lang),
             self.rpob.warning_in(lang),
         ]
         .into_iter()
@@ -842,6 +859,7 @@ impl SusceptibilityCalls {
             (&self.atpe, self.atpe.species_validated),
             (&self.etha, self.etha.species_validated),
             (&self.ddn, self.ddn.species_validated),
+            (&self.embb, self.embb.species_validated),
         ] {
             let mut tags = calls.report_tags_in(lang);
             if !calls.snp_calls.is_empty() && !validated {
@@ -2483,6 +2501,9 @@ pub struct SeqIdHit {
     /// ddn delamanid/pretomanid calls (see [`ddn`]), on the top hit of a ddn read only.
     #[serde(default)]
     pub ddn_snp_calls: Vec<CdsSnpCall>,
+    /// embB ethambutol calls (see [`embb`]), on the top hit of an embB read only.
+    #[serde(default)]
+    pub embb_snp_calls: Vec<CdsSnpCall>,
     /// katG isoniazid calls (see [`katg`]), on the top hit of a katG read only.
     #[serde(default)]
     pub katg_snp_calls: Vec<CdsSnpCall>,
@@ -2523,7 +2544,7 @@ pub struct SeqIdHit {
 
 impl SeqIdHit {
     /// Every WHO-catalogue coding-gene call this hit carries. Only the gene of the read is ever
-    /// filled, so this walks one non-empty vector and six empty ones.
+    /// filled, so this walks one non-empty vector and seven empty ones.
     pub(crate) fn cds_calls_mut(&mut self) -> impl Iterator<Item = &mut CdsSnpCall> {
         self.pnca_snp_calls
             .iter_mut()
@@ -2533,6 +2554,7 @@ impl SeqIdHit {
             .chain(&mut self.atpe_snp_calls)
             .chain(&mut self.etha_snp_calls)
             .chain(&mut self.ddn_snp_calls)
+            .chain(&mut self.embb_snp_calls)
     }
 
     /// Reference bases covered by the alignment (reference gaps left out).
@@ -3361,6 +3383,7 @@ mod tests {
             atpe_snp_calls: vec![],
             etha_snp_calls: vec![],
             ddn_snp_calls: vec![],
+            embb_snp_calls: vec![],
             rpob_snp_calls: vec![],
             aligned_query: aref.to_vec(),
             aligned_ref: aref.to_vec(),
@@ -3420,6 +3443,7 @@ mod tests {
             atpe_snp_calls: vec![],
             etha_snp_calls: vec![],
             ddn_snp_calls: vec![],
+            embb_snp_calls: vec![],
             rpob_snp_calls: vec![],
             aligned_query: vec![],
             aligned_ref: vec![],

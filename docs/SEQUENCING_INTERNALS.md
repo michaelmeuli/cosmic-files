@@ -42,13 +42,14 @@ opens the browser).
 | [`hsp65.rs`](../tb-sequencing/src/hsp65.rs) | hsp65/groEL2: primer trimming and species ID. |
 | [`rpob.rs`](../tb-sequencing/src/rpob.rs) | rpoB: `RpoBRegion`, species ID per region, rifampicin calls for the Mtb regions. |
 | [`pnca.rs`](../tb-sequencing/src/pnca.rs) | pncA, *M. tuberculosis* complex: pyrazinamide calls from the WHO catalogue. |
-| [`catalogue_cds.rs`](../tb-sequencing/src/catalogue_cds.rs) | The WHO-catalogue engine the coding genes share: catalogue parsing, HGVS naming, `CdsSnpCall`, call loops and verdicts for the seven catalogue genes, and the loss-of-function classes. |
+| [`catalogue_cds.rs`](../tb-sequencing/src/catalogue_cds.rs) | The WHO-catalogue engine the coding genes share: catalogue parsing, HGVS naming, `CdsSnpCall`, call loops and verdicts for the eight catalogue genes, and the loss-of-function classes. |
 | [`inha.rs`](../tb-sequencing/src/inha.rs) | inhA and the fabG1 promoter, *M. tuberculosis* complex: isoniazid and ethionamide calls. |
 | [`katg.rs`](../tb-sequencing/src/katg.rs) | katG, *M. tuberculosis* complex: isoniazid calls. |
 | [`rv0678.rs`](../tb-sequencing/src/rv0678.rs) | Rv0678 / mmpR5, *M. tuberculosis* complex: bedaquiline and clofazimine calls. |
 | [`atpe.rs`](../tb-sequencing/src/atpe.rs) | atpE, *M. tuberculosis* complex: bedaquiline calls. |
 | [`etha.rs`](../tb-sequencing/src/etha.rs) | ethA, *M. tuberculosis* complex: ethionamide calls. |
 | [`ddn.rs`](../tb-sequencing/src/ddn.rs) | ddn (Rv3547), *M. tuberculosis* complex: delamanid and pretomanid calls. |
+| [`embb.rs`](../tb-sequencing/src/embb.rs) | embB, *M. tuberculosis* complex: ethambutol calls. |
 | [`indel_trace.rs`](../tb-sequencing/src/indel_trace.rs) | Whether the chromatogram supports a single-base indel, from the spacing of the peaks around it ([RESISTANCE.md](RESISTANCE.md#a-single-base-indel-must-be-supported-by-the-trace)). |
 | [`tb_data.rs`](../tb-sequencing/src/tb_data.rs) | TBProfiler `*.results.json` types, `confidence_rank`, TB → *E. coli* coordinate map. |
 | [`bed.rs`](../tb-sequencing/src/bed.rs) | Parser for 5-column subspecies barcode BED files. |
@@ -241,6 +242,7 @@ pncA lists all NCBI hits before the GTDB hits, since only the NCBI hits carry ca
 | atpe | H37Rv atpE (CDS + 200 bp upstream) + `atpE_F_R` | WHO catalogue, indels |
 | etha | H37Rv ethA (CDS + 200 bp upstream + 150 bp downstream) + `ethA_f1_r1`, `ethA_f2_r2` | WHO catalogue, indels, loss of function |
 | ddn | H37Rv ddn (CDS + 200 bp upstream + 300 bp downstream) + `ddn_Rv3547_F_R` | WHO catalogue, indels, loss of function |
+| embb | H37Rv embB (CDS only) + `embB_1f_1r`, `embB_2f_2r` | WHO catalogue, indels |
 
 Details: [REFERENCES.md](REFERENCES.md#2-which-target-uses-which-references) and
 [RESISTANCE.md](RESISTANCE.md#2-per-gene).

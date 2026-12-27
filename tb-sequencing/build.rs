@@ -960,6 +960,7 @@ fn reference_files(root: &Path) -> Vec<(String, PathBuf)> {
     for sub in [
         "atpe",
         "ddn",
+        "embb",
         "erm41",
         "etha",
         "hsp65",

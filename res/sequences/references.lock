@@ -4,6 +4,7 @@
 # sha256 of the file without \r, entries (FASTA records or non-empty lines), path
 eeb3c5fc4772db93fcab199683141b732a1be8ec3875fe3364eceabc665839eb       1  res/sequences/atpe/atpe_h37rv.fasta
 9dbc419d59a33155394c2d535c3a950c085bcfe3b88625a80d3906357e5b4402       1  res/sequences/ddn/ddn_h37rv.fasta
+f118276d0eed580566b0b23228074839e15e2c806d3ce96b0e46d736cf5fe42a       1  res/sequences/embb/embb_h37rv.fasta
 da7a924df386520638cf15dcbd7be427d59b31a2ab415bf7300d8e9d755e6c7a       1  res/sequences/erm41/erm41_abscessus_ATCC_19977.fasta
 473aaf97f54c64196ca9d38f8ca0e2956a18c769b7d7ba3af172b071946f6bb9       1  res/sequences/erm41/erm41_bolletii_CIP_108541.fasta
 035af0505de8a27675f1de1416bd57f9eb4ec4c36c1c337eeb98e6c75253037b       1  res/sequences/erm41/erm41_massiliense_CCUG_48898.fasta

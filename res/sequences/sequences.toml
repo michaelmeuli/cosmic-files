@@ -135,6 +135,16 @@ downstream_flank = 300
 output          = "ddn/ddn_h37rv.fasta"
 
 
+# --- embB (ethambutol resistance) ---
+
+[[genome]]
+accession       = "NC_000962.3"      # Mycobacterium tuberculosis H37Rv complete genome
+locus_tag       = "Rv3795"           # embB CDS — strand resolved automatically from the feature table
+# The catalogue lists no promoter site, and both routine amplicons lie inside the 3297 bp gene
+# (embB-1f_mod2/-1r c.477 .. c.1154, embB-2f/-2r c.1074 .. c.1596), so no flank is fetched.
+output          = "embb/embb_h37rv.fasta"
+
+
 # --- rpoB (rifampicin resistance) ---
 
 [[genome]]

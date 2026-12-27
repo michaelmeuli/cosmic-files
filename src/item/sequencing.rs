@@ -17,6 +17,7 @@ use crate::sequencing::batch::{
     poor_read_reason, species_call, species_label,
 };
 use crate::sequencing::ddn::ddn_statement_in;
+use crate::sequencing::embb::embb_statement_in;
 use crate::sequencing::erm41::{Erm41SusceptibilityCalls, is_susceptible_erm41_by_lof_snps};
 use crate::sequencing::etha::etha_statement_in;
 use crate::sequencing::inha::inha_statement_in;
@@ -611,7 +612,7 @@ impl Item {
     }
 
     /// The WHO-catalogue coding gene of a read that is called by
-    /// [`catalogue_cds`](crate::sequencing::catalogue_cds): inhA, katG, Rv0678, atpE, ethA or ddn.
+    /// [`catalogue_cds`](crate::sequencing::catalogue_cds): inhA, katG, Rv0678, atpE, ethA, ddn or embB.
     pub fn cds_gene(&self) -> Option<Ab1Gene> {
         match self.ab1_gene() {
             Some(
@@ -620,7 +621,8 @@ impl Item {
                 | Ab1Gene::Rv0678
                 | Ab1Gene::AtpE
                 | Ab1Gene::EthA
-                | Ab1Gene::Ddn),
+                | Ab1Gene::Ddn
+                | Ab1Gene::EmbB),
             ) => Some(gene),
             _ => None,
         }
@@ -1745,6 +1747,13 @@ impl Item {
                 fl!("seq-dlm-pa-heading"),
                 fl!("seq-ddn-source"),
                 ddn_statement_in(&calls.ddn, Lang::app()),
+            ),
+            Ab1Gene::EmbB => (
+                &calls.embb,
+                "32.43603-Mtb-Komplex embB-Seq. Ethambutol",
+                fl!("seq-emb-heading"),
+                fl!("seq-embb-source"),
+                embb_statement_in(&calls.embb, Lang::app()),
             ),
             _ => (
                 &calls.inha,

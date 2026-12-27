@@ -7,6 +7,7 @@ use super::super::ab1_filename::{Ab1Gene, Primer, RpoBRegion, amplicon_primers};
 use super::super::atpe;
 use super::super::catalogue_cds::CdsSnpCall;
 use super::super::ddn;
+use super::super::embb;
 use super::super::erm41::{self, Erm41Position28};
 use super::super::etha;
 use super::super::inha;
@@ -248,6 +249,7 @@ pub(crate) fn amplicon_names(gene: Ab1Gene) -> &'static [&'static str] {
         Ab1Gene::AtpE => &["atpE_F_R"],
         Ab1Gene::EthA => &["ethA_f1_r1", "ethA_f2_r2"],
         Ab1Gene::Ddn => &["ddn_Rv3547_F_R"],
+        Ab1Gene::EmbB => &["embB_1f_1r", "embB_2f_2r"],
     }
 }
 
@@ -908,6 +910,13 @@ fn coordinates(gene: Ab1Gene, hits: &[SeqIdHit]) -> Coordinates {
             "ddn",
             tr!("alnpdf-ddn-numbering"),
         ),
+        Ab1Gene::EmbB => cds_gene(
+            &embb::EMBB_H37RV,
+            embb::UPSTREAM_FLANK,
+            embb::CDS_LEN,
+            "embB",
+            tr!("alnpdf-embb-numbering"),
+        ),
         Ab1Gene::Hsp65 => h37rv(REF_HSP65_H37RV, "hsp65 (groEL2)"),
         Ab1Gene::RrsMtb => h37rv(REF_RRS_H37RV, "rrs (16S rRNA)"),
         Ab1Gene::RrlMtb => h37rv(REF_RRL_H37RV, "rrl (23S rRNA)"),
@@ -1017,6 +1026,7 @@ fn other_rows(gene: Ab1Gene, hits: &[SeqIdHit]) -> Vec<(String, Vec<u8>)> {
         | Ab1Gene::AtpE
         | Ab1Gene::EthA
         | Ab1Gene::Ddn
+        | Ab1Gene::EmbB
         | Ab1Gene::RpoB(_)
         | Ab1Gene::RrsMtb
         | Ab1Gene::RrlMtb => Vec::new(),
@@ -1614,6 +1624,7 @@ fn sites(
         Ab1Gene::AtpE => cds_sites(&top.atpe_snp_calls, 0),
         Ab1Gene::EthA => cds_sites(&top.etha_snp_calls, 0),
         Ab1Gene::Ddn => cds_sites(&top.ddn_snp_calls, 0),
+        Ab1Gene::EmbB => cds_sites(&top.embb_snp_calls, 0),
         Ab1Gene::RpoB(RpoBRegion::Ntm) | Ab1Gene::Hsp65 => Vec::new(),
         Ab1Gene::RpoB(_) => rpob_sites(hits),
         Ab1Gene::Rrl => rrl_sites(model, hits, reference, offset),

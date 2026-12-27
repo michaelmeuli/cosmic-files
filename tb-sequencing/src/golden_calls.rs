@@ -70,6 +70,7 @@ fn cases() -> Vec<(&'static str, Ab1Gene, Vec<u8>)> {
     let atpe_h37rv = &*super::atpe::ATPE_H37RV;
     let etha_h37rv = &*super::etha::ETHA_H37RV;
     let ddn_h37rv = &*super::ddn::DDN_H37RV;
+    let embb_h37rv = &*super::embb::EMBB_H37RV;
 
     // rpoB RRDR reads: codons 400–520 of the CDS, i.e. bases (400-1)*3+1 .. 520*3.
     let rpob_rrdr = region(&rpob_h37rv, 399 * 3 + 1, 520 * 3);
@@ -156,6 +157,16 @@ fn cases() -> Vec<(&'static str, Ab1Gene, Vec<u8>)> {
         ddn_flank - 196 + 1,
         &[(ddn_flank + 48 * 3 + 2, b'T', b'C')],
     );
+
+    // The two embB products, c.477 .. c.1154 and c.1074 .. c.1596. The reference is the CDS
+    // alone (flank 0), so a `c.` position is its 1-based position. The p.Met306Val of
+    // `embb::tests::a_catalogued_resistance_codon_is_resistant` (ATG -> GTG, first base) sits in
+    // the first product, its p.Gln497Arg (CAG -> CGG, second base) in the second.
+    let embb_codon = |codon: usize| (codon - 1) * 3 + 1;
+    let embb_product_1 = region(embb_h37rv, 477, 1154);
+    let embb_product_2 = region(embb_h37rv, 1074, 1596);
+    let embb_m306v = mutate(&embb_product_1, 477, &[(embb_codon(306), b'A', b'G')]);
+    let embb_q497r = mutate(&embb_product_2, 1074, &[(embb_codon(497) + 1, b'A', b'G')]);
 
     vec![
         // Species identification.
@@ -363,6 +374,26 @@ fn cases() -> Vec<(&'static str, Ab1Gene, Vec<u8>)> {
             "ddn Rv3547_F/_R, H37Rv c.-196..c.650, p.Leu49Pro",
             Ab1Gene::Ddn,
             ddn_l49p,
+        ),
+        (
+            "embB-1f_mod2/-1r, H37Rv c.477..c.1154, wild type",
+            Ab1Gene::EmbB,
+            embb_product_1.clone(),
+        ),
+        (
+            "embB-1f_mod2/-1r, H37Rv c.477..c.1154, p.Met306Val",
+            Ab1Gene::EmbB,
+            embb_m306v,
+        ),
+        (
+            "embB-2f/-2r, H37Rv c.1074..c.1596, wild type",
+            Ab1Gene::EmbB,
+            embb_product_2.clone(),
+        ),
+        (
+            "embB-2f/-2r, H37Rv c.1074..c.1596, p.Gln497Arg",
+            Ab1Gene::EmbB,
+            embb_q497r,
         ),
     ]
 }

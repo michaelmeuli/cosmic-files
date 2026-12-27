@@ -54,11 +54,13 @@ pub enum Ab1Gene {
     EthA,
     /// ddn (Rv3547), delamanid / pretomanid resistance (Rv3547_F/_R).
     Ddn,
+    /// embB, ethambutol resistance (embB-1f_mod2/embB-1r and embB-2f/embB-2r).
+    EmbB,
 }
 
 impl Ab1Gene {
     /// Every analyzed gene/amplicon, in menu order.
-    pub const ALL: [Self; 18] = [
+    pub const ALL: [Self; 19] = [
         Self::Erm41,
         Self::Hsp65,
         Self::RpoB(RpoBRegion::Ntm),
@@ -77,13 +79,15 @@ impl Ab1Gene {
         Self::AtpE,
         Self::EthA,
         Self::Ddn,
+        Self::EmbB,
     ];
 
     /// `true` for the resistance assays of the *M. tuberculosis* complex (handbook 32.43600,
     /// *Spezielle Untersuchungen*): rpoB RRDR (TR1/TR2b, 32.43612), rpoB 5' (Tb176, 32.43619),
     /// rpoB Xpert region (research protocol NZM 21), rrs (#289/#261, 32.43613), 23S
     /// (SP1 F / SP2 R mod, 32.43604), pncA (pncA-Ber, 32.43616), inhA with its fabG1
-    /// promoter (32.43609), katG (32.43610), Rv0678 / mmpR5 (32.43620) and atpE (32.43618).
+    /// promoter (32.43609), katG (32.43610), Rv0678 / mmpR5 (32.43620), atpE (32.43618), ethA
+    /// (32.43607), ddn (research protocol NZM 1) and embB (32.43603).
     /// They are run on cultures or
     /// extracts already known to be the complex, from the LightCycler MTB probe (32.43522), the
     /// MPT64 antigen test or GenoType MTBC (32.43502), none of which this app sees; so their
@@ -103,6 +107,7 @@ impl Ab1Gene {
                 | Self::AtpE
                 | Self::EthA
                 | Self::Ddn
+                | Self::EmbB
         )
     }
 
@@ -128,6 +133,7 @@ impl Ab1Gene {
             Self::AtpE => 15,
             Self::EthA => 16,
             Self::Ddn => 17,
+            Self::EmbB => 18,
         };
         1 << index
     }
@@ -151,6 +157,7 @@ impl Ab1Gene {
             Self::AtpE => "atpE",
             Self::EthA => "ethA",
             Self::Ddn => "ddn",
+            Self::EmbB => "embB",
         }
     }
 }
@@ -499,6 +506,10 @@ const KNOWN_PRIMERS: &[KnownPrimer] = {
         (&["ethar2mod", "ethar2"], "ethAr2_mod", Some(R)),
         (&["rv3547f"], "Rv3547_F", Some(F)),
         (&["rv3547r"], "Rv3547_R", Some(R)),
+        (&["embb1fmod2", "embb1f"], "embB-1f_mod2", Some(F)),
+        (&["embb1r"], "embB-1r", Some(R)),
+        (&["embb2f"], "embB-2f", Some(F)),
+        (&["embb2r"], "embB-2r", Some(R)),
         (
             &[
                 "katgcorerev",
@@ -892,6 +903,13 @@ fn gene_from_marker(m: &str) -> Option<Ab1Gene> {
         return Some(Ab1Gene::Ddn);
     }
 
+    // embB: `embB`, `embB-1`, `embB-1f_mod2`, `embB_2r`. Only the gene's own name: the research
+    // pair `emb 151` / `emb 131` (NZM 28) is no MTBC assay, and the drug name "Ethambutol"
+    // holds no `embb`.
+    if any_tok(&|t| t.starts_with("embb")) {
+        return Some(Ab1Gene::EmbB);
+    }
+
     // A label only (`LC1`, `MTB`, `MTB A5`, `LC3 wdh`), without primer or gene: the 2022–2023
     // 16S reads, sequenced with Mbak14. In the lab-comparison reads every readable one of them
     // aligns to the 16S, from just after the Mbak14 site (docs/PRIMERS.md).
@@ -1217,6 +1235,18 @@ mod tests {
                 Some(R),
             ),
             ("2025900070 pncA-Ber-fw.ab1", Some("pncA-Ber-fw"), Some(F)),
+            (
+                "2015900011 embB-1_embB-1f_mod2.ab1",
+                Some("embB-1f_mod2"),
+                Some(F),
+            ),
+            ("2015900011 embB_embB-1r.ab1", Some("embB-1r"), Some(R)),
+            ("2015900011 embB-2_embB-2f.ab1", Some("embB-2f"), Some(F)),
+            (
+                "2023900011_embB_2r_2023-03-01_15-06-44_B06.ab1",
+                Some("embB-2r"),
+                Some(R),
+            ),
             // Not a known primer: as written.
             ("2026900097 inhA_inhA-rev.ab1", Some("inhA-rev"), Some(R)),
             ("2022900022_rpoB_10uL_r.ab1", Some("r"), Some(R)),
@@ -1443,8 +1473,30 @@ mod tests {
                 "2026900096",
                 Some(Ab1Gene::Ddn),
             ),
-            // Assays without an analysis.
-            ("2015900011 embB_embB-1r.ab1", "2015900011", None),
+            // embB, in the spellings of the routine names: gene and primer, the amplicon number
+            // alone, and the Microsynth underscore names.
+            ("2015900011 embB_embB-1r.ab1", "2015900011", Some(EmbB)),
+            (
+                "2015900011 embB-1_embB-1f_mod2.ab1",
+                "2015900011",
+                Some(EmbB),
+            ),
+            (
+                "2015900011 embB n.Extr._embB-1f-mod2.ab1",
+                "2015900011",
+                Some(EmbB),
+            ),
+            ("2015900011 embB-2_embB-2f.ab1", "2015900011", Some(EmbB)),
+            (
+                "2023900011_embB_2r_2023-03-01_15-06-44_B06.ab1",
+                "2023900011",
+                Some(EmbB),
+            ),
+            // Assays without an analysis. The research pair emb 151 / emb 131 (NZM 28) reads
+            // other genera too, and the drug name is not the gene.
+            ("2015900011 emb 151.ab1", "2015900011", None),
+            ("2015900011 Ethambutol_F.ab1", "2015900011", None),
+            ("2015900011 embA_F.ab1", "2015900011", None),
             // ethR is an assay of its own, not ethA.
             ("2023900045 ethR_F02.ab1", "2023900045", None),
             ("2026900085 K_Bak11w.ab1", "2026900085", None),

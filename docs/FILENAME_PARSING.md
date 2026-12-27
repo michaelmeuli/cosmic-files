@@ -178,6 +178,9 @@ Two points about the order:
 - `ethA` matches only the gene's own spellings, never a drug name: `ethR` is an assay of its own
   (32.43608, no analysis), and `Ethambutol` in a name must not become ethA. `ethA1` and `ethA2`
   number the two amplicons in the old underscore names (`2022900021_ethA1_WDH_f_…`).
+- `embB` matches only the gene's own name: the research pair `emb 151` / `emb 131` (NZM 28) is no
+  MTBC assay and gives no gene, and the drug name `Ethambutol` holds no `embb`. `embB-1` and
+  `embB-2` number the two amplicons (`embB-1_embB-1f_mod2`).
 - A bare `INH` is not the inhA or katG gene: it is the drug tag of a resistance-testing culture
   (`2023900052 INH LC14_Mbak14`, `ab1_filename::mtbc_dst_drug`, see
   [REPORTS.md](REPORTS.md#7-sample-summary)). Only a token starting with `inha` or `katg` gives one of
@@ -265,6 +268,7 @@ Defined in `ab1_filename.rs`. `label()` gives the string stored in records, cach
 | `AtpE` | `atpE` | `identify_sequence_atpe` |
 | `EthA` | `ethA` | `identify_sequence_etha` |
 | `Ddn` | `ddn` | `identify_sequence_ddn` |
+| `EmbB` | `embB` | `identify_sequence_embb` |
 
 ### `RpoBRegion`
 

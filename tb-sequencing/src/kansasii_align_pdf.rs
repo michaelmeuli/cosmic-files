@@ -525,6 +525,7 @@ mod tests {
             atpe_snp_calls: Vec::new(),
             etha_snp_calls: Vec::new(),
             ddn_snp_calls: Vec::new(),
+            embb_snp_calls: Vec::new(),
             rpob_snp_calls: Vec::new(),
             aligned_query: q.to_vec(),
             aligned_ref: r.to_vec(),

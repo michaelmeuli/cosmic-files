@@ -83,7 +83,8 @@ impl AlignmentDirs {
             | Ab1Gene::Rv0678
             | Ab1Gene::AtpE
             | Ab1Gene::EthA
-            | Ab1Gene::Ddn => false,
+            | Ab1Gene::Ddn
+            | Ab1Gene::EmbB => false,
         }
     }
 }

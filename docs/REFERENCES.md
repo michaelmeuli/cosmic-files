@@ -83,8 +83,9 @@ the calls need, `truncate_per_source`) and turned into its own species call.
 | atpE | H37Rv `atpe/atpe_h37rv.fasta` (CDS + 200 bp upstream) | `atpE_F_R` (contamination check only) |
 | ethA | H37Rv `etha/etha_h37rv.fasta` (CDS + 200 bp upstream + 150 bp downstream) | `ethA_f1_r1`, `ethA_f2_r2` (contamination check only) |
 | ddn (Rv3547) | H37Rv `ddn/ddn_h37rv.fasta` (CDS + 200 bp upstream + 300 bp downstream) | `ddn_Rv3547_F_R` (contamination check only) |
+| embB | H37Rv `embb/embb_h37rv.fasta` (CDS only) | `embB_1f_1r`, `embB_2f_2r` (contamination check only) |
 
-`references/` holds many more amplicon files than these (embB, gyrA, ethR, tlyA, …). Only the files
+`references/` holds many more amplicon files than these (gyrA, ethR, tlyA, …). Only the files
 named in a `REF_AMPLICON_*` constant in [lib.rs](../tb-sequencing/src/lib.rs) are used.
 `myco_erm41.fasta` and `ntmdb_erm41.fasta` are generated but not used, and neither are the erm41
 amplicon files
