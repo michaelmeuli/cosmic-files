@@ -145,6 +145,19 @@ locus_tag       = "Rv3795"           # embB CDS — strand resolved automaticall
 output          = "embb/embb_h37rv.fasta"
 
 
+# --- gyrA (fluoroquinolone resistance) ---
+
+[[genome]]
+accession       = "NC_000962.3"      # Mycobacterium tuberculosis H37Rv complete genome
+locus_tag       = "Rv0006"           # gyrA CDS — strand resolved automatically from the feature table
+# The gyrA 174-f1/72-r2 amplicon spans c.-308 .. c.787, reaching 308 bases upstream of the start
+# codon (into gyrB), so the flank has to hold that end; it also covers every promoter site the
+# catalogue lists (down to c.-34). The 1095 bp product ends well inside the 2517 bp gene, so no
+# downstream flank is needed.
+upstream_flank  = 400
+output          = "gyra/gyra_h37rv.fasta"
+
+
 # --- rpoB (rifampicin resistance) ---
 
 [[genome]]

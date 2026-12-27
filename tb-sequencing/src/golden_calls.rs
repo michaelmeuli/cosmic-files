@@ -71,6 +71,7 @@ fn cases() -> Vec<(&'static str, Ab1Gene, Vec<u8>)> {
     let etha_h37rv = &*super::etha::ETHA_H37RV;
     let ddn_h37rv = &*super::ddn::DDN_H37RV;
     let embb_h37rv = &*super::embb::EMBB_H37RV;
+    let gyra_h37rv = &*super::gyra::GYRA_H37RV;
 
     // rpoB RRDR reads: codons 400–520 of the CDS, i.e. bases (400-1)*3+1 .. 520*3.
     let rpob_rrdr = region(&rpob_h37rv, 399 * 3 + 1, 520 * 3);
@@ -167,6 +168,12 @@ fn cases() -> Vec<(&'static str, Ab1Gene, Vec<u8>)> {
     let embb_product_2 = region(embb_h37rv, 1074, 1596);
     let embb_m306v = mutate(&embb_product_1, 477, &[(embb_codon(306), b'A', b'G')]);
     let embb_q497r = mutate(&embb_product_2, 1074, &[(embb_codon(497) + 1, b'A', b'G')]);
+
+    // The one gyrA product, c.-308 .. c.787 (gyrA 174-f1 / gyrA 72-r2). The reference carries a
+    // 400 bp flank, so c.1 is reference position 401 and c.-308 is position 93. p.Asp94Gly, the
+    // commonest fluoroquinolone mutation, changes the second base of codon 94 (GAC -> GGC).
+    let gyra_product = region(gyra_h37rv, 93, 1187);
+    let gyra_d94g = mutate(&gyra_product, 93, &[(gyra_flank_codon(94) + 1, b'A', b'G')]);
 
     vec![
         // Species identification.
@@ -395,6 +402,16 @@ fn cases() -> Vec<(&'static str, Ab1Gene, Vec<u8>)> {
             Ab1Gene::EmbB,
             embb_q497r,
         ),
+        (
+            "gyrA 174-f1/72-r2, H37Rv c.-308..c.787, wild type",
+            Ab1Gene::GyrA,
+            gyra_product.clone(),
+        ),
+        (
+            "gyrA 174-f1/72-r2, H37Rv c.-308..c.787, p.Asp94Gly",
+            Ab1Gene::GyrA,
+            gyra_d94g,
+        ),
     ]
 }
 
@@ -402,6 +419,12 @@ fn cases() -> Vec<(&'static str, Ab1Gene, Vec<u8>)> {
 /// [`mutate`] count.
 fn katg_flank_codon(codon: usize) -> usize {
     super::katg::UPSTREAM_FLANK + (codon - 1) * 3 + 1
+}
+
+/// 1-based position in the gyrA reference of the first base of `codon`, as [`region`] and
+/// [`mutate`] count.
+fn gyra_flank_codon(codon: usize) -> usize {
+    super::gyra::UPSTREAM_FLANK + (codon - 1) * 3 + 1
 }
 
 /// The snapshot text: for each case its name, then the non-empty cells of its CSV row

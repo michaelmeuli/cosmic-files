@@ -54,6 +54,7 @@ closed without a code change.
 | atpE Forward / Reverse | atpE | atpE_F_R | Added 2026-12-24 |
 | ethAf1_mod / ethAr1_mod, ethAf2_mod / ethAr2_mod | ethA | ethA_f1_r1, ethA_f2_r2 | Added 2026-12-26 |
 | embB-1f_mod2 / embB-1r, embB-2f / embB-2r | embB | embB_1f_1r, embB_2f_2r | Added 2026-12-27 |
+| gyrA 174-f1 / gyrA 72-r2 | gyrA | gyrA_174f1_72r2 | Added 2026-12-27 |
 | Rv3547_F / Rv3547_R | ddn | ddn_Rv3547_F_R | Added 2026-12-26 |
 | ITS, ethR, gyrA, thyA, rpsL, rplC, tlyA, eis, panD, gidB, rpsA, folC | none | not used | No analysis; the standard file preview appears. `tb-refs` already provides amplicon files for them. |
 

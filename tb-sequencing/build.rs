@@ -963,6 +963,7 @@ fn reference_files(root: &Path) -> Vec<(String, PathBuf)> {
         "embb",
         "erm41",
         "etha",
+        "gyra",
         "hsp65",
         "inha",
         "katg",

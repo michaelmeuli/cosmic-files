@@ -18,6 +18,7 @@ use crate::sequencing::batch::{
 };
 use crate::sequencing::ddn::ddn_statement_in;
 use crate::sequencing::embb::embb_statement_in;
+use crate::sequencing::gyra::gyra_statement_in;
 use crate::sequencing::erm41::{Erm41SusceptibilityCalls, is_susceptible_erm41_by_lof_snps};
 use crate::sequencing::etha::etha_statement_in;
 use crate::sequencing::inha::inha_statement_in;
@@ -622,7 +623,8 @@ impl Item {
                 | Ab1Gene::AtpE
                 | Ab1Gene::EthA
                 | Ab1Gene::Ddn
-                | Ab1Gene::EmbB),
+                | Ab1Gene::EmbB
+                | Ab1Gene::GyrA),
             ) => Some(gene),
             _ => None,
         }
@@ -1754,6 +1756,13 @@ impl Item {
                 fl!("seq-emb-heading"),
                 fl!("seq-embb-source"),
                 embb_statement_in(&calls.embb, Lang::app()),
+            ),
+            Ab1Gene::GyrA => (
+                &calls.gyra,
+                "32.43611-Mtb-Komplex gyrA-Seq. Chinolone",
+                fl!("seq-fq-heading"),
+                fl!("seq-gyra-source"),
+                gyra_statement_in(&calls.gyra, Lang::app()),
             ),
             _ => (
                 &calls.inha,

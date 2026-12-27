@@ -50,6 +50,7 @@ opens the browser).
 | [`etha.rs`](../tb-sequencing/src/etha.rs) | ethA, *M. tuberculosis* complex: ethionamide calls. |
 | [`ddn.rs`](../tb-sequencing/src/ddn.rs) | ddn (Rv3547), *M. tuberculosis* complex: delamanid and pretomanid calls. |
 | [`embb.rs`](../tb-sequencing/src/embb.rs) | embB, *M. tuberculosis* complex: ethambutol calls. |
+| [`gyra.rs`](../tb-sequencing/src/gyra.rs) | gyrA, *M. tuberculosis* complex: fluoroquinolone calls. |
 | [`indel_trace.rs`](../tb-sequencing/src/indel_trace.rs) | Whether the chromatogram supports a single-base indel, from the spacing of the peaks around it ([RESISTANCE.md](RESISTANCE.md#a-single-base-indel-must-be-supported-by-the-trace)). |
 | [`tb_data.rs`](../tb-sequencing/src/tb_data.rs) | TBProfiler `*.results.json` types, `confidence_rank`, TB → *E. coli* coordinate map. |
 | [`bed.rs`](../tb-sequencing/src/bed.rs) | Parser for 5-column subspecies barcode BED files. |
@@ -243,6 +244,7 @@ pncA lists all NCBI hits before the GTDB hits, since only the NCBI hits carry ca
 | etha | H37Rv ethA (CDS + 200 bp upstream + 150 bp downstream) + `ethA_f1_r1`, `ethA_f2_r2` | WHO catalogue, indels, loss of function |
 | ddn | H37Rv ddn (CDS + 200 bp upstream + 300 bp downstream) + `ddn_Rv3547_F_R` | WHO catalogue, indels, loss of function |
 | embb | H37Rv embB (CDS only) + `embB_1f_1r`, `embB_2f_2r` | WHO catalogue, indels |
+| gyra | H37Rv gyrA (400 bp flank + CDS) + `gyrA_174f1_72r2` | WHO catalogue, indels |
 
 Details: [REFERENCES.md](REFERENCES.md#2-which-target-uses-which-references) and
 [RESISTANCE.md](RESISTANCE.md#2-per-gene).

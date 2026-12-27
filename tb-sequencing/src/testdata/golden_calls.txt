@@ -460,3 +460,29 @@
   embb_snp_calls = p.Gln497Arg: (ethambutol, Assoc w R)
   embb_susceptible = resistant
   embb_species_validated = true
+
+[gyrA 174-f1/72-r2, H37Rv c.-308..c.787, wild type]
+  gene = gyrA
+  species = not used for identification
+  identity_pct = 100.0
+  species_gtdb = not used for identification
+  identity_gtdb_pct = 100.0
+  differences = 0
+  aligned_bp = 1095
+  differences_gtdb = 0
+  aligned_bp_gtdb = 1095
+
+[gyrA 174-f1/72-r2, H37Rv c.-308..c.787, p.Asp94Gly]
+  gene = gyrA
+  overall_susceptible = resistant
+  species = not used for identification
+  identity_pct = 99.9
+  species_gtdb = not used for identification
+  identity_gtdb_pct = 99.9
+  differences = 1
+  aligned_bp = 1095
+  differences_gtdb = 1
+  aligned_bp_gtdb = 1095
+  gyra_snp_calls = p.Asp94Gly: (levofloxacin, moxifloxacin, Assoc w R)
+  gyra_susceptible = resistant
+  gyra_species_validated = true

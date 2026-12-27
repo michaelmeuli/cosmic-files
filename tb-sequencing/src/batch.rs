@@ -37,6 +37,7 @@ use super::{
     embb::{embb_susceptibility_calls, identify_sequence_embb},
     erm41::{Erm41SusceptibilityCalls, identify_sequence_erm41, is_susceptible_erm41},
     etha::{etha_susceptibility_calls, identify_sequence_etha},
+    gyra::{gyra_susceptibility_calls, identify_sequence_gyra},
     hits_from,
     hsp65::identify_sequence_hsp65,
     inha::{identify_sequence_inha, inha_susceptibility_calls},
@@ -580,10 +581,12 @@ impl std::fmt::Display for PoorRead {
 ///     the quality of the calls beside it, and pncA reads cut at a primer at the right peaks.
 /// 90: embB reads are analysed ([`crate::embb`]), with WHO-catalogue ethambutol calls of their own;
 ///     resistant or undetermined only.
+/// 91: gyrA reads are analysed ([`crate::gyra`]), with WHO-catalogue fluoroquinolone calls of
+///     their own; resistant or undetermined only.
 ///
 /// Changes to the embedded reference data (FASTAs, ntm-db `variants.csv`, the WHO catalogue)
 /// don't need a bump: [`REF_FINGERPRINT`] covers them. Bump for changes to the calls' code.
-pub(crate) const ANALYSIS_VERSION: u32 = 90;
+pub(crate) const ANALYSIS_VERSION: u32 = 91;
 
 /// Hash of the reference data the analysis embeds, computed by `build.rs`
 /// (`reference_fingerprint`). Part of the disk-cache key next to [`ANALYSIS_VERSION`], so a
@@ -885,6 +888,7 @@ fn needs_covering_hits(gene: Option<Ab1Gene>) -> bool {
                 | Ab1Gene::EthA
                 | Ab1Gene::Ddn
                 | Ab1Gene::EmbB
+                | Ab1Gene::GyrA
         )
     )
 }
@@ -1228,6 +1232,7 @@ pub fn susceptibility_from_hits(hits: &[SeqIdHit]) -> (Option<bool>, Susceptibil
         etha: etha_susceptibility_calls(hit, top_is_mtbc),
         ddn: ddn_susceptibility_calls(hit, top_is_mtbc),
         embb: embb_susceptibility_calls(hit, top_is_mtbc),
+        gyra: gyra_susceptibility_calls(hit, top_is_mtbc),
         rpob: rpob_susceptibility_calls(hit),
     };
     let verdict = calls
@@ -1246,6 +1251,7 @@ pub fn susceptibility_from_hits(hits: &[SeqIdHit]) -> (Option<bool>, Susceptibil
         .or(calls.etha.is_susceptible)
         .or(calls.ddn.is_susceptible)
         .or(calls.embb.is_susceptible)
+        .or(calls.gyra.is_susceptible)
         .or(calls.rpob.is_susceptible);
     (verdict, calls)
 }
@@ -1936,6 +1942,7 @@ pub(crate) fn hits_for_read(gene: Ab1Gene, read: &[u8]) -> Vec<SeqIdHit> {
         Ab1Gene::EthA => identify_sequence_etha(read),
         Ab1Gene::Ddn => identify_sequence_ddn(read),
         Ab1Gene::EmbB => identify_sequence_embb(read),
+        Ab1Gene::GyrA => identify_sequence_gyra(read),
     };
     // pncA calls (~190 catalogue sites per hit) are only ever read from the top hit — here and
     // in the preview's `ab1_susceptibility` — so drop them from the rest.
@@ -1948,6 +1955,7 @@ pub(crate) fn hits_for_read(gene: Ab1Gene, read: &[u8]) -> Vec<SeqIdHit> {
         hit.etha_snp_calls = Vec::new();
         hit.ddn_snp_calls = Vec::new();
         hit.embb_snp_calls = Vec::new();
+        hit.gyra_snp_calls = Vec::new();
     }
     hits
 }
@@ -2308,7 +2316,7 @@ pub fn within_report_age(created: Option<SystemTime>, max_age_days: u32, now: Sy
 }
 
 /// The columns of [`write_ab1_csv`], one per cell of [`ab1_csv_row`].
-pub(crate) const AB1_CSV_HEADER: [&str; 58] = [
+pub(crate) const AB1_CSV_HEADER: [&str; 61] = [
     "file_name",
     "sample_id",
     "gene",
@@ -2367,10 +2375,13 @@ pub(crate) const AB1_CSV_HEADER: [&str; 58] = [
     "embb_snp_calls",
     "embb_susceptible",
     "embb_species_validated",
+    "gyra_snp_calls",
+    "gyra_susceptible",
+    "gyra_species_validated",
 ];
 
 /// One record's row of [`write_ab1_csv`], under [`AB1_CSV_HEADER`].
-pub(crate) fn ab1_csv_row(rec: &SampleSusceptibilityRecord) -> [String; 58] {
+pub(crate) fn ab1_csv_row(rec: &SampleSusceptibilityRecord) -> [String; 61] {
     let file_created = rec
         .file_created
         .map(system_time_to_iso8601)
@@ -2469,6 +2480,7 @@ pub(crate) fn ab1_csv_row(rec: &SampleSusceptibilityRecord) -> [String; 58] {
         (etha_snps, etha_sus, etha_validated),
         (ddn_snps, ddn_sus, ddn_validated),
         (embb_snps, embb_sus, embb_validated),
+        (gyra_snps, gyra_sus, gyra_validated),
     ] = [
         &rec.susceptibility_calls.inha,
         &rec.susceptibility_calls.katg,
@@ -2477,6 +2489,7 @@ pub(crate) fn ab1_csv_row(rec: &SampleSusceptibilityRecord) -> [String; 58] {
         &rec.susceptibility_calls.etha,
         &rec.susceptibility_calls.ddn,
         &rec.susceptibility_calls.embb,
+        &rec.susceptibility_calls.gyra,
     ]
     .map(cds_csv_cells);
 
@@ -2557,6 +2570,9 @@ pub(crate) fn ab1_csv_row(rec: &SampleSusceptibilityRecord) -> [String; 58] {
         embb_snps.as_str(),
         embb_sus.as_str(),
         embb_validated,
+        gyra_snps.as_str(),
+        gyra_sus.as_str(),
+        gyra_validated,
     ]
     .map(str::to_owned)
 }
@@ -3113,6 +3129,7 @@ mod tests {
             etha_snp_calls: Vec::new(),
             ddn_snp_calls: Vec::new(),
             embb_snp_calls: Vec::new(),
+            gyra_snp_calls: Vec::new(),
             rpob_snp_calls: Vec::new(),
             aligned_query: Vec::new(),
             // Long enough to count for species calls (`MIN_SPECIES_SPAN`).
@@ -3475,6 +3492,7 @@ mod tests {
             Ab1Gene::EthA,
             Ab1Gene::Ddn,
             Ab1Gene::EmbB,
+            Ab1Gene::GyrA,
         ];
         let identifying = [
             Ab1Gene::RpoB(RpoBRegion::Ntm),
@@ -4375,6 +4393,7 @@ mod tests {
                 etha_snp_calls: Vec::new(),
                 ddn_snp_calls: Vec::new(),
                 embb_snp_calls: Vec::new(),
+                gyra_snp_calls: Vec::new(),
                 rpob_snp_calls: Vec::new(),
                 aligned_query: b"ACGT".to_vec(),
                 aligned_ref: b"ACGT".to_vec(),

@@ -683,6 +683,7 @@ pub fn identify_sequence_erm41(query: &[u8]) -> Vec<SeqIdHit> {
             etha_snp_calls: Vec::new(),
             ddn_snp_calls: Vec::new(),
             embb_snp_calls: Vec::new(),
+            gyra_snp_calls: Vec::new(),
             rpob_snp_calls: vec![],
             aligned_query: ga.gapped_query,
             aligned_ref: ga.gapped_ref,

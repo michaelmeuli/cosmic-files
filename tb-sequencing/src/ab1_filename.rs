@@ -56,11 +56,13 @@ pub enum Ab1Gene {
     Ddn,
     /// embB, ethambutol resistance (embB-1f_mod2/embB-1r and embB-2f/embB-2r).
     EmbB,
+    /// gyrA, fluoroquinolone resistance of the complex (gyrA 174-f1/gyrA 72-r2).
+    GyrA,
 }
 
 impl Ab1Gene {
     /// Every analyzed gene/amplicon, in menu order.
-    pub const ALL: [Self; 19] = [
+    pub const ALL: [Self; 20] = [
         Self::Erm41,
         Self::Hsp65,
         Self::RpoB(RpoBRegion::Ntm),
@@ -80,6 +82,7 @@ impl Ab1Gene {
         Self::EthA,
         Self::Ddn,
         Self::EmbB,
+        Self::GyrA,
     ];
 
     /// `true` for the resistance assays of the *M. tuberculosis* complex (handbook 32.43600,
@@ -87,7 +90,7 @@ impl Ab1Gene {
     /// rpoB Xpert region (research protocol NZM 21), rrs (#289/#261, 32.43613), 23S
     /// (SP1 F / SP2 R mod, 32.43604), pncA (pncA-Ber, 32.43616), inhA with its fabG1
     /// promoter (32.43609), katG (32.43610), Rv0678 / mmpR5 (32.43620), atpE (32.43618), ethA
-    /// (32.43607), ddn (research protocol NZM 1) and embB (32.43603).
+    /// (32.43607), ddn (research protocol NZM 1), embB (32.43603) and gyrA (32.43611).
     /// They are run on cultures or
     /// extracts already known to be the complex, from the LightCycler MTB probe (32.43522), the
     /// MPT64 antigen test or GenoType MTBC (32.43502), none of which this app sees; so their
@@ -108,6 +111,7 @@ impl Ab1Gene {
                 | Self::EthA
                 | Self::Ddn
                 | Self::EmbB
+                | Self::GyrA
         )
     }
 
@@ -134,6 +138,7 @@ impl Ab1Gene {
             Self::EthA => 16,
             Self::Ddn => 17,
             Self::EmbB => 18,
+            Self::GyrA => 19,
         };
         1 << index
     }
@@ -158,6 +163,7 @@ impl Ab1Gene {
             Self::EthA => "ethA",
             Self::Ddn => "ddn",
             Self::EmbB => "embB",
+            Self::GyrA => "gyrA",
         }
     }
 }
@@ -510,6 +516,8 @@ const KNOWN_PRIMERS: &[KnownPrimer] = {
         (&["embb1r"], "embB-1r", Some(R)),
         (&["embb2f"], "embB-2f", Some(F)),
         (&["embb2r"], "embB-2r", Some(R)),
+        (&["gyra174f1", "gyra174f"], "gyrA 174-f1", Some(F)),
+        (&["gyra72r2", "gyra72r"], "gyrA 72-r2", Some(R)),
         (
             &[
                 "katgcorerev",
@@ -910,6 +918,26 @@ fn gene_from_marker(m: &str) -> Option<Ab1Gene> {
         return Some(Ab1Gene::EmbB);
     }
 
+    // gyrA of the complex (gyrA 174-f1 / gyrA 72-r2, protocol 32.43611). Unlike every other gene
+    // here, the gene name alone is not enough: the laboratory sequences gyrA of *Helicobacter
+    // pylori* (`Hp1_gyrA_fw`, `HpgyrA-f`) and of *Mycoplasma genitalium* (`MG-gyrA-F`) far more
+    // often, and writes those reads with the bare gene name too (`gyrA_F`, `gyrA_gyrA-R`,
+    // `gyrA 10ul_gyrA-F`), which a rule on `gyrA` would align to H37Rv. So one of the two
+    // primers of the protocol must be named as well. The NTM gyrA protocols (NZM 3, 15, 16:
+    // Pri8/Pri9/Pri10, gyrA-Mchim, mabs-gyrA) are not wired in and name no gene either.
+    let gyra_primer = |t: &str| {
+        t.strip_prefix("174")
+            .is_some_and(|rest| rest.starts_with('f'))
+            || t.strip_prefix("72")
+                .is_some_and(|rest| rest.starts_with('r'))
+    };
+    if (any_tok(&|t| t.starts_with("gyra")) && any_tok(&gyra_primer))
+        || compact.contains("gyra174f")
+        || compact.contains("gyra72r")
+    {
+        return Some(Ab1Gene::GyrA);
+    }
+
     // A label only (`LC1`, `MTB`, `MTB A5`, `LC3 wdh`), without primer or gene: the 2022–2023
     // 16S reads, sequenced with Mbak14. In the lab-comparison reads every readable one of them
     // aligns to the 16S, from just after the Mbak14 site (docs/PRIMERS.md).
@@ -1247,6 +1275,16 @@ mod tests {
                 Some("embB-2r"),
                 Some(R),
             ),
+            (
+                "2023900011_gyrA_174-f1_2023-01-24_10-44-06_G10.ab1",
+                Some("gyrA 174-f1"),
+                Some(F),
+            ),
+            (
+                "2023900011_gyrA_72-r2_2023-01-24_10-44-06_H10.ab1",
+                Some("gyrA 72-r2"),
+                Some(R),
+            ),
             // Not a known primer: as written.
             ("2026900097 inhA_inhA-rev.ab1", Some("inhA-rev"), Some(R)),
             ("2022900022_rpoB_10uL_r.ab1", Some("r"), Some(R)),
@@ -1497,6 +1535,39 @@ mod tests {
             ("2015900011 emb 151.ab1", "2015900011", None),
             ("2015900011 Ethambutol_F.ab1", "2015900011", None),
             ("2015900011 embA_F.ab1", "2015900011", None),
+            // gyrA of the complex: only with one of the two primers of protocol 32.43611.
+            (
+                "2023900011_gyrA_174-f1_2023-01-24_10-44-06_G10.ab1",
+                "2023900011",
+                Some(GyrA),
+            ),
+            (
+                "2023900011_gyrA_72-r2_2023-01-24_10-44-06_H10.ab1",
+                "2023900011",
+                Some(GyrA),
+            ),
+            (
+                "2015900011 gyrA 174-f1_gyrA 174-f1.ab1",
+                "2015900011",
+                Some(GyrA),
+            ),
+            ("2015900011 gyrA174f1.ab1", "2015900011", Some(GyrA)),
+            // Other organisms' gyrA assays, which the laboratory runs far more often. The gene
+            // name alone decides nothing: Helicobacter pylori and Mycoplasma genitalium reads
+            // carry it in the same places, and both are written with the bare name as well.
+            ("2015900011 Hp Chinolon_Hp1_gyrA_fw.ab1", "2015900011", None),
+            ("2015900011 HpgyrA_HpgyrA-f.ab1", "2015900011", None),
+            ("2015900011 Hp1gyrA fw_Hp1_gyrA_fw.ab1", "2015900011", None),
+            ("2015900011 MG gyrA_MG-gyrA-F.ab1", "2015900011", None),
+            ("2015900011 gyrA_MG-gyrA-R.ab1", "2015900011", None),
+            ("2015900011 gyrA_gyrA-F.ab1", "2015900011", None),
+            ("2015900011 gyrA 10µl_gyrA-R.ab1", "2015900011", None),
+            ("2015900011 gyrA for_gyrA F.ab1", "2015900011", None),
+            (
+                "2023900011_gyrA_F_2023-01-24_10-44-06_A05.ab1",
+                "2023900011",
+                None,
+            ),
             // ethR is an assay of its own, not ethA.
             ("2023900045 ethR_F02.ab1", "2023900045", None),
             ("2026900085 K_Bak11w.ab1", "2026900085", None),

@@ -181,6 +181,15 @@ Two points about the order:
 - `embB` matches only the gene's own name: the research pair `emb 151` / `emb 131` (NZM 28) is no
   MTBC assay and gives no gene, and the drug name `Ethambutol` holds no `embb`. `embB-1` and
   `embB-2` number the two amplicons (`embB-1_embB-1f_mod2`).
+- `gyrA` is the one gene the name alone never settles, because the laboratory sequences gyrA of
+  other organisms far more often than the MTBC assay: of the 177 gyrA names in the lab-comparison
+  set, only 2 are this assay. Most of the other 175 name their organism — *Helicobacter pylori*
+  (`Hp1_gyrA_fw`, `HpgyrA-f`, `Hp Chinolon_Hp1_gyrA_fw`) or *Mycoplasma genitalium* (`MG-gyrA-F`,
+  `Mg gyrA R`) — but a good many carry the bare gene name and nothing else (`gyrA_F`,
+  `gyrA_gyrA-R`, `gyrA 10ul_gyrA-F`), which a rule on `gyrA` would align to H37Rv. So a read is
+  the MTBC assay only when it also names one of the two primers of protocol 32.43611, `174-f1`
+  or `72-r2`; `gyrA174f1` written as one token counts too. The NTM gyrA protocols (NZM 3, 15
+  and 16: `Pri8`/`Pri9`/`Pri10`, `gyrA-Mchim`, `mabs-gyrA`) give no gene either.
 - A bare `INH` is not the inhA or katG gene: it is the drug tag of a resistance-testing culture
   (`2023900052 INH LC14_Mbak14`, `ab1_filename::mtbc_dst_drug`, see
   [REPORTS.md](REPORTS.md#7-sample-summary)). Only a token starting with `inha` or `katg` gives one of
@@ -269,6 +278,7 @@ Defined in `ab1_filename.rs`. `label()` gives the string stored in records, cach
 | `EthA` | `ethA` | `identify_sequence_etha` |
 | `Ddn` | `ddn` | `identify_sequence_ddn` |
 | `EmbB` | `embB` | `identify_sequence_embb` |
+| `GyrA` | `gyrA` | `identify_sequence_gyra` |
 
 ### `RpoBRegion`
 
