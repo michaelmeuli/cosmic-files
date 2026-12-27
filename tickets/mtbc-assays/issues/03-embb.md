@@ -1,6 +1,6 @@
 # Analyse embB
 
-Status: ready-for-agent
+Status: in-progress
 Priority: normal
 
 ## Problem
