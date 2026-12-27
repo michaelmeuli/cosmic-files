@@ -1054,12 +1054,38 @@ fn range_between_primers(
     start..end.min(seq.len())
 }
 
-/// Trim leading and trailing low-quality bases using a sliding-window average.
+/// Error probability of a Phred score: `10^(-q/10)`.
+fn error_probability(q: u8) -> f64 {
+    10f64.powf(-f64::from(q) / 10.0)
+}
+
+/// Trailing-sum window (bases) of [`trim_to_min_quality_range`]: the stretch each candidate
+/// boundary has to pay for. 20, the window of the alignment rule this replaced, so the two are
+/// comparable in the before/after measurement.
+const QUAL_TRIM_WINDOW: usize = 20;
+/// Bases of at least `min_q` in a row that a boundary of [`trim_to_min_quality_range`] must sit
+/// on, so a tail of scattered bad basecalls cannot keep a boundary behind a lone good base.
+const QUAL_TRIM_END_RUN: usize = 5;
+
+/// Trim leading and trailing low-quality bases by Mott's trailing sum.
 ///
-/// Scans inward from each end with a window of `WINDOW` (15) bases; the first
-/// window position (from each end) whose mean Phred quality ≥ `min_q` defines
-/// the trim boundary. Falls back to single-base scan when `seq` is shorter
-/// than the window. Returns `None` when no region meets the threshold.
+/// Each base scores the error probability of the bar less its own, `p(min_q) - p(base)`, so a
+/// base far below the bar costs far more than one just under it, while a base above it earns
+/// little. A boundary is accepted where the scores of the next [`QUAL_TRIM_WINDOW`] bases sum to
+/// at least zero *and* the boundary sits on [`QUAL_TRIM_END_RUN`] bases of at least `min_q`.
+/// Bases exactly at the bar score zero and are kept. `None` when no such region exists.
+///
+/// Each boundary is found by scanning inward from its own end and looking no further than one
+/// window ahead, so it is local to that end. Mott's maximum-scoring segment is global, and a bad
+/// patch mid-read would make it return one side of the read alone: the other side's bases would
+/// go with the patch, and through the species span floors the read could lose its species call
+/// without saying why. A bad middle is reported instead, by `mixed_trace`.
+///
+/// A window *mean* was not enough, which is why `TrimRule::STRICT_16S` was once added at the
+/// alignment layer instead: a 15-base window averaging Phred 20 passes twelve bases at Phred 40
+/// together with three at Phred 5, so a handful of unusable bases survived at the read's end and
+/// only disagreement with a reference revealed them. Deciding a read's extent from a reference is
+/// what this function exists to make unnecessary (`tickets/read-trimming/`).
 pub fn trim_to_min_quality<'a>(seq: &'a [u8], qual: &[u8], min_q: u8) -> Option<&'a [u8]> {
     trim_to_min_quality_range(seq, qual, min_q).map(|r| &seq[r])
 }
@@ -1071,33 +1097,31 @@ pub fn trim_to_min_quality_range(
     qual: &[u8],
     min_q: u8,
 ) -> Option<std::ops::Range<usize>> {
-    const WINDOW: usize = 15;
-
     let n = seq.len().min(qual.len());
+    if n == 0 {
+        return None;
+    }
+    let bar = error_probability(min_q);
+    let score = |i: usize| bar - error_probability(qual[i]);
 
-    // Short read: single-base scan.
-    if n < WINDOW {
-        let start = (0..n).find(|&i| qual[i] >= min_q).unwrap_or(n);
-        let end = (0..n)
-            .rev()
-            .find(|&i| qual[i] >= min_q)
-            .map(|i| i + 1)
-            .unwrap_or(0);
+    // Too short for one end run: keep what lies between its outermost bases at the bar.
+    if n < QUAL_TRIM_END_RUN {
+        let start = (0..n).find(|&i| qual[i] >= min_q)?;
+        let end = (0..n).rev().find(|&i| qual[i] >= min_q)? + 1;
         return (start < end).then_some(start..end);
     }
 
-    let threshold = min_q as u32 * WINDOW as u32;
+    // Truncated at the read's own ends, so a read shorter than the window is judged on what it has.
+    let ahead = |from: usize| -> f64 { (from..n.min(from + QUAL_TRIM_WINDOW)).map(&score).sum() };
+    let behind =
+        |to: usize| -> f64 { (to.saturating_sub(QUAL_TRIM_WINDOW)..to).map(&score).sum() };
+    let run_from = |i: usize| qual[i..i + QUAL_TRIM_END_RUN].iter().all(|&q| q >= min_q);
+    let run_to = |e: usize| qual[e - QUAL_TRIM_END_RUN..e].iter().all(|&q| q >= min_q);
 
-    // Scan left → right: first window whose average ≥ min_q.
-    let start = (0..=(n - WINDOW))
-        .find(|&i| qual[i..i + WINDOW].iter().map(|&q| q as u32).sum::<u32>() >= threshold)
-        .unwrap_or(n);
-
-    // Scan right → left: last window-end whose average ≥ min_q.
-    let end = (WINDOW..=n)
+    let start = (0..=n - QUAL_TRIM_END_RUN).find(|&i| ahead(i) >= 0.0 && run_from(i))?;
+    let end = (QUAL_TRIM_END_RUN..=n)
         .rev()
-        .find(|&e| qual[e - WINDOW..e].iter().map(|&q| q as u32).sum::<u32>() >= threshold)
-        .unwrap_or(0);
+        .find(|&e| behind(e) >= 0.0 && run_to(e))?;
 
     (start < end).then_some(start..end)
 }
@@ -3806,6 +3830,79 @@ mod tests {
     use super::{
         GappedAlignment, align_to_ref, base_at_ref_pos, parse_multi_fasta, trim_alignment_ends,
     };
+
+    /// `min_q` 20, as every call site passes: the bar is Phred 20, so Mott's threshold error
+    /// probability is 0.01.
+    fn qual_range(qual: &[u8]) -> Option<std::ops::Range<usize>> {
+        let seq = vec![b'A'; qual.len()];
+        super::trim_to_min_quality_range(&seq, qual, 20)
+    }
+
+    #[test]
+    fn quality_trim_cuts_a_tail_of_scattered_bad_basecalls() {
+        // The case `TrimRule::STRICT_16S` was added for: 5 of the last 6 bases unusable, kept by
+        // a 15-base window mean (9 x Q40 + 5 + 5 + 40 + 5 + 5 + 5 averages 28, over the bar).
+        let mut qual = vec![40u8; 100];
+        qual[94..].copy_from_slice(&[5, 5, 40, 5, 5, 5]);
+        assert_eq!(qual_range(&qual), Some(0..94));
+    }
+
+    #[test]
+    fn quality_trim_does_not_split_a_read_with_a_bad_middle() {
+        // Mott's maximum-scoring segment is global and would return one side alone; both
+        // boundaries are scanned from their own end, so the patch stays inside the read. A bad
+        // middle is `mixed_trace`'s to report, not this function's to cut.
+        let mut qual = vec![40u8; 100];
+        qual[40..50].fill(5);
+        assert_eq!(qual_range(&qual), Some(0..100));
+    }
+
+    #[test]
+    fn quality_trim_keeps_a_clean_read_whole() {
+        assert_eq!(qual_range(&[40u8; 100]), Some(0..100));
+        // Bases exactly at the bar score zero, so they are kept rather than trimmed.
+        assert_eq!(qual_range(&[20u8; 100]), Some(0..100));
+    }
+
+    #[test]
+    fn quality_trim_rejects_a_read_with_no_region_above_the_bar() {
+        assert_eq!(qual_range(&[5u8; 100]), None);
+        assert_eq!(qual_range(&[]), None);
+    }
+
+    #[test]
+    fn quality_trim_weighs_how_far_below_the_bar_a_base_is() {
+        // One unusable base costs far more than one just under the bar. Both sit at index 10,
+        // inside the leading window: Q19 is absorbed by the 19 good bases around it, Q2 is not,
+        // and the boundary then has to clear it.
+        let mut mild = vec![40u8; 100];
+        mild[10] = 19;
+        assert_eq!(qual_range(&mild), Some(0..100));
+
+        let mut severe = vec![40u8; 100];
+        severe[10] = 2;
+        assert_eq!(qual_range(&severe), Some(11..100));
+
+        // And a bad base in the end run itself takes the tail with it, however few.
+        let mut tail = vec![40u8; 100];
+        tail[97] = 2;
+        assert_eq!(qual_range(&tail), Some(0..97));
+    }
+
+    #[test]
+    fn quality_trim_trims_both_ends() {
+        let mut qual = vec![40u8; 100];
+        qual[..8].fill(3);
+        qual[90..].fill(3);
+        assert_eq!(qual_range(&qual), Some(8..90));
+    }
+
+    #[test]
+    fn quality_trim_short_read_falls_back_to_the_outermost_good_bases() {
+        // Shorter than one end run: the outermost bases at the bar bound it.
+        assert_eq!(qual_range(&[3, 40, 40, 3]), Some(1..3));
+        assert_eq!(qual_range(&[3, 3, 3]), None);
+    }
 
     #[test]
     fn test_trim_alignment_ends_strips_unmatched_insertion_tail() {

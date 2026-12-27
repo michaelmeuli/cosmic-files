@@ -372,7 +372,7 @@ pub const MIN_REPORT_READ_LEN: usize = 100;
 const MIN_REPORT_MEAN_QUALITY: f32 = 20.0;
 
 /// Why a read is too poor for the reports, or `None` for a usable one: no basecalls, no
-/// window reaching Phred 20 ([`trim_to_min_quality`]), fewer than [`MIN_REPORT_READ_LEN`] bases
+/// region clearing Phred 20 ([`trim_to_min_quality`]), fewer than [`MIN_REPORT_READ_LEN`] bases
 /// after that trimming, or a mean quality of the trimmed read below
 /// [`MIN_REPORT_MEAN_QUALITY`]. Without quality scores only the length counts. Poor reads can
 /// still score high identities (`N` matches `N`).
@@ -593,7 +593,7 @@ impl std::fmt::Display for PoorRead {
 ///
 /// Changes to the embedded reference data (FASTAs, ntm-db `variants.csv`, the WHO catalogue)
 /// don't need a bump: [`REF_FINGERPRINT`] covers them. Bump for changes to the calls' code.
-pub(crate) const ANALYSIS_VERSION: u32 = 93;
+pub(crate) const ANALYSIS_VERSION: u32 = 94;
 
 /// Hash of the reference data the analysis embeds, computed by `build.rs`
 /// (`reference_fingerprint`). Part of the disk-cache key next to [`ANALYSIS_VERSION`], so a

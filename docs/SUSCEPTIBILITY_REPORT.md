@@ -59,7 +59,7 @@ count as new. The age limit also stops older files from being scanned at all.
 
 Rows are sorted by sample ID, highest first, as text.
 
-A **poor read** has no basecalls, no 15-base window reaching Phred 20, fewer than 100 bp after
+A **poor read** has no basecalls, no region clearing Phred 20, fewer than 100 bp after
 quality trimming, or a mean quality below 20 after trimming. It is listed so that a failed run
 shows: species, verdict and calls are empty and a `POOR READ` note gives the reason.
 

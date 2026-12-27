@@ -1,6 +1,6 @@
 # Trim the read's ends by quality, not by a window mean
 
-Status: ready-for-agent
+Status: in-progress
 Priority: high
 
 ## Problem

@@ -226,12 +226,14 @@ mod tests {
     fn only_the_q20_window_is_examined() {
         let bases = read(300);
         let mut qual = vec![40u8; 300];
-        // Positions 150.. are below Q20: the window (15-base mean ≥ 20) is 0..158, so 20..108
-        // is examined.
+        // Positions 150.. are below Q20, so the window is 0..150 and 20..100 is examined
+        // ([`SKIP_START`], [`SKIP_END`]). The boundary sits exactly on the first bad base
+        // because an end run of 5 bases at the bar cannot cross into the tail; the 15-base
+        // window mean this replaced put it at 158, eight bases inside the unusable stretch.
         qual[150..].fill(5);
         let late = [120, 130, 140, 160, 200, 220];
         let chrom = with_second_peaks(&bases, &late, 600);
-        assert_eq!(second_peak_sites(&chrom, Some(&qual)), Some((0, 88)));
+        assert_eq!(second_peak_sites(&chrom, Some(&qual)), Some((0, 80)));
         assert_eq!(mixed_trace(&chrom, Some(&qual)), None);
         assert_eq!(mixed_trace(&chrom, None).map(|m| m.sites), Some(6));
         assert_eq!(second_peak_sites(&chrom, Some(&[5u8; 300])), None);
