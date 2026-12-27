@@ -172,6 +172,19 @@ downstream_flank = 200
 output          = "rpsl/rpsl_h37rv.fasta"
 
 
+# --- tlyA (capreomycin resistance) ---
+
+[[genome]]
+accession       = "NC_000962.3"      # Mycobacterium tuberculosis H37Rv complete genome
+locus_tag       = "Rv1694"           # tlyA CDS — strand resolved automatically from the feature table
+# Holds the catalogue's promoter rows, which reach c.-234, and the upstream end of the routine
+# tlyAF3/tlyAR3 amplicon.
+upstream_flank  = 300
+# The 981 bp routine product is longer than the 807 bp gene, so it runs past the stop codon.
+downstream_flank = 300
+output          = "tlya/tlya_h37rv.fasta"
+
+
 # --- rpoB (rifampicin resistance) ---
 
 [[genome]]

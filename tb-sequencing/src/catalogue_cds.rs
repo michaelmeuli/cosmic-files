@@ -43,6 +43,8 @@ pub enum CdsGene {
     GyrA,
     /// rpsL, streptomycin resistance ([`crate::rpsl`]).
     RpsL,
+    /// tlyA, capreomycin resistance ([`crate::tlya`]).
+    TlyA,
 }
 
 impl CdsGene {
@@ -59,6 +61,7 @@ impl CdsGene {
             Self::EmbB => &super::embb::SPEC,
             Self::GyrA => &super::gyra::SPEC,
             Self::RpsL => &super::rpsl::SPEC,
+            Self::TlyA => &super::tlya::SPEC,
         }
     }
 
@@ -1585,6 +1588,7 @@ pub(super) fn identify_sequence(
                 embb_snp_calls: Vec::new(),
                 gyra_snp_calls: Vec::new(),
                 rpsl_snp_calls: Vec::new(),
+                tlya_snp_calls: Vec::new(),
                 rpob_snp_calls: vec![],
                 aligned_query: ga.gapped_query,
                 aligned_ref: ga.gapped_ref,

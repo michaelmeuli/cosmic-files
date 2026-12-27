@@ -30,6 +30,7 @@ use crate::sequencing::rrl_mtb::rrl_mtb_statement_in;
 use crate::sequencing::rrs_mtb::rrs_mtb_statement_in;
 use crate::sequencing::rrs3end::Rrs3EndPosition1248;
 use crate::sequencing::rv0678::rv0678_statement_in;
+use crate::sequencing::tlya::tlya_statement_in;
 use crate::sequencing::{
     Ab1Channels, Ab1Read, MAX_HITS_PER_SOURCE, MIN_SEQ_ID_IDENTITY, MoreHits, PoorRead, RefSource,
     SeqData, SeqIdHit, SusceptibilityCalls, best_snp_hit, display_description, hits_from,
@@ -615,7 +616,7 @@ impl Item {
 
     /// The WHO-catalogue coding gene of a read that is called by
     /// [`catalogue_cds`](crate::sequencing::catalogue_cds): inhA, katG, Rv0678, atpE, ethA, ddn,
-    /// embB, gyrA or rpsL.
+    /// embB, gyrA, rpsL or tlyA.
     pub fn cds_gene(&self) -> Option<Ab1Gene> {
         match self.ab1_gene() {
             Some(
@@ -627,7 +628,8 @@ impl Item {
                 | Ab1Gene::Ddn
                 | Ab1Gene::EmbB
                 | Ab1Gene::GyrA
-                | Ab1Gene::RpsL),
+                | Ab1Gene::RpsL
+                | Ab1Gene::TlyA),
             ) => Some(gene),
             _ => None,
         }
@@ -1773,6 +1775,13 @@ impl Item {
                 fl!("seq-str-heading"),
                 fl!("seq-rpsl-source"),
                 rpsl_statement_in(&calls.rpsl, Lang::app()),
+            ),
+            Ab1Gene::TlyA => (
+                &calls.tlya,
+                "32.43621-Mtb-Komplex tlyA-Seq. Capreomycin",
+                fl!("seq-cap-heading"),
+                fl!("seq-tlya-source"),
+                tlya_statement_in(&calls.tlya, Lang::app()),
             ),
             _ => (
                 &calls.inha,

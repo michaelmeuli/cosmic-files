@@ -100,7 +100,7 @@ species groups are edited in `tb-refs/data/`.
 ## Update the WHO catalogue (tbdb `mutations.csv`)
 
 `tbprofiler/mutations.csv` is an unchanged copy of tbdb's `mutations.csv`, embedded at build time
-by pnca.rs, inha.rs, katg.rs, rv0678.rs, atpe.rs, etha.rs, ddn.rs, embb.rs, gyra.rs, rpsl.rs, rpob.rs, rrs_mtb.rs and rrl_mtb.rs. Never edit it by hand. Its commit is pinned in
+by pnca.rs, inha.rs, katg.rs, rv0678.rs, atpe.rs, etha.rs, ddn.rs, embb.rs, gyra.rs, rpsl.rs, tlya.rs, rpob.rs, rrs_mtb.rs and rrl_mtb.rs. Never edit it by hand. Its commit is pinned in
 `tbprofiler/tbdb.toml` and must be the tbdb of the cluster's TB-Profiler, so that the AB1 calls
 and the WGS results use the same catalogue ([TBPROFILER.md](TBPROFILER.md)). Update it when the
 cluster's job script moves to a new TB-Profiler container, not on its own.
@@ -110,7 +110,7 @@ cluster's job script moves to a new TB-Profiler container, not on its own.
 2. Pin it: `just tbdb-pin <commit> --tb-profiler <version> --container <image>`. This resolves
    the full SHA, downloads that commit's `mutations.csv` over ours, rewrites `tbdb.toml` and
    regenerates `filtered_mutations.csv`.
-3. Review `git diff tbprofiler`. Only the `pncA`, `inhA`, `katG`, `Rv0678`, `atpE`, `ethA`, `ddn`, `embB`, `gyrA`, `rpsL`, `rpoB`, `rrs` and
+3. Review `git diff tbprofiler`. Only the `pncA`, `inhA`, `katG`, `Rv0678`, `atpE`, `ethA`, `ddn`, `embB`, `gyrA`, `rpsL`, `tlyA`, `rpoB`, `rrs` and
    `rrl` rows are read. Changes
    to the `comment` column don't matter. New kinds of rows (such as the rpoB rule rows
    `disruptive_inframe_{deletion,insertion}_c.1276_1356`, added in tbdb `618cf0f`) or new

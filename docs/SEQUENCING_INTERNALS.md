@@ -52,6 +52,7 @@ opens the browser).
 | [`embb.rs`](../tb-sequencing/src/embb.rs) | embB, *M. tuberculosis* complex: ethambutol calls. |
 | [`gyra.rs`](../tb-sequencing/src/gyra.rs) | gyrA, *M. tuberculosis* complex: fluoroquinolone calls. |
 | [`rpsl.rs`](../tb-sequencing/src/rpsl.rs) | rpsL, *M. tuberculosis* complex: streptomycin calls. |
+| [`tlya.rs`](../tb-sequencing/src/tlya.rs) | tlyA, *M. tuberculosis* complex: capreomycin calls. |
 | [`indel_trace.rs`](../tb-sequencing/src/indel_trace.rs) | Whether the chromatogram supports a single-base indel, from the spacing of the peaks around it ([RESISTANCE.md](RESISTANCE.md#a-single-base-indel-must-be-supported-by-the-trace)). |
 | [`tb_data.rs`](../tb-sequencing/src/tb_data.rs) | TBProfiler `*.results.json` types, `confidence_rank`, TB → *E. coli* coordinate map. |
 | [`bed.rs`](../tb-sequencing/src/bed.rs) | Parser for 5-column subspecies barcode BED files. |
@@ -247,6 +248,7 @@ pncA lists all NCBI hits before the GTDB hits, since only the NCBI hits carry ca
 | embb | H37Rv embB (CDS only) + `embB_1f_1r`, `embB_2f_2r` | WHO catalogue, indels |
 | gyra | H37Rv gyrA (400 bp flank + CDS) + `gyrA_174f1_72r2` | WHO catalogue, indels |
 | rpsl | H37Rv rpsL (300 bp flank + CDS + 200 bp downstream) + `rpsL_S13_S16` | WHO catalogue, indels |
+| tlya | H37Rv tlyA (300 bp flank + CDS + 300 bp downstream) + the five `tlyA_*` amplicons | WHO catalogue, indels |
 
 Details: [REFERENCES.md](REFERENCES.md#2-which-target-uses-which-references) and
 [RESISTANCE.md](RESISTANCE.md#2-per-gene).

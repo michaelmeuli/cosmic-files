@@ -512,3 +512,29 @@
   rpsl_snp_calls = p.Lys43Arg: (streptomycin, Assoc w R)
   rpsl_susceptible = resistant
   rpsl_species_validated = true
+
+[tlyA F3/R3, H37Rv c.-81..c.900, wild type]
+  gene = tlyA
+  species = not used for identification
+  identity_pct = 100.0
+  species_gtdb = not used for identification
+  identity_gtdb_pct = 100.0
+  differences = 0
+  aligned_bp = 981
+  differences_gtdb = 0
+  aligned_bp_gtdb = 981
+
+[tlyA F3/R3, H37Rv c.-81..c.900, p.Asn236Lys]
+  gene = tlyA
+  overall_susceptible = resistant
+  species = not used for identification
+  identity_pct = 99.9
+  species_gtdb = not used for identification
+  identity_gtdb_pct = 99.9
+  differences = 1
+  aligned_bp = 981
+  differences_gtdb = 1
+  aligned_bp_gtdb = 981
+  tlya_snp_calls = p.Asn236Lys: (capreomycin, Assoc w R)
+  tlya_susceptible = resistant
+  tlya_species_validated = true

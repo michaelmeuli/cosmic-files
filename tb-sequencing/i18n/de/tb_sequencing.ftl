@@ -54,6 +54,7 @@ alnpdf-ddn-numbering = ddn (Rv3547), HGVS c.
 alnpdf-embb-numbering = embB, HGVS c.
 alnpdf-gyra-numbering = gyrA, HGVS c.
 alnpdf-rpsl-numbering = rpsL, HGVS c.
+alnpdf-tlya-numbering = tlyA, HGVS c.
 alnpdf-rrdr-codons = RRDR Codons {$from}-{$to}
 # Urteil über den ganzen Read
 alnpdf-subject-called = Gelesener Teil der ausgewerteten Region
@@ -215,6 +216,7 @@ call-ddn-no-sites = Der Read deckt keine Katalogposition von ddn ab; Resistenz n
 call-embb-no-sites = Der Read deckt keine Katalogposition von embB ab; Resistenz nicht beurteilt.
 call-gyra-no-sites = Der Read deckt keine Katalogposition von gyrA ab; Resistenz nicht beurteilt.
 call-rpsl-no-sites = Der Read deckt keine Katalogposition von rpsL ab; Resistenz nicht beurteilt.
+call-tlya-no-sites = Der Read deckt keine Katalogposition von tlyA ab; Resistenz nicht beurteilt.
 call-no-resistance-listed = Keine Resistenzmutation an den aufgeführten Positionen gefunden. Keine Aussage zur Empfindlichkeit.
 call-no-catalogued-resistance-listed = Keine katalogisierte Resistenzmutation an den aufgeführten Positionen; andere Varianten: {$others}. Keine Aussage zur Empfindlichkeit.
 call-warning-mixed = WARNUNG gemischter Read: Die Resistenz beruht auf einem gemischten Basecall, der auch ein empfindliches Allel enthält ({$sites}). Chromatogramm prüfen.

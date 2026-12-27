@@ -24,7 +24,7 @@ species: the app calls one per read and combines them per sample ([REPORTS.md](R
 
 - *M. tuberculosis* complex: rpoB 81 bp core (32.43612), rpoB 5' region (32.43619), rrs (32.43613), 23S
   (32.43604), pncA (32.43616), inhA (32.43609), katG (32.43610), Rv0678 (32.43620), atpE (32.43618),
-  ethA (32.43607), ddn (NZM 1), embB (32.43603), gyrA (32.43611), rpsL (32.43615),
+  ethA (32.43607), ddn (NZM 1), embB (32.43603), gyrA (32.43611), rpsL (32.43615), tlyA (32.43621),
   and the genes the app does not analyse (below). Research protocol NZM 21
   sequences the region of the Xpert MTB/RIF assay. The GeneXpert MTB/XDR (32.43624) is a cartridge test,
   not a Sanger read.
@@ -124,12 +124,18 @@ Notes on the counts:
 | embB-2f / embB-2r | embB c.1074..c.1596 (whole codons 359-532) | GCTAGTGTGCTGGCTGCTG / GGTGGGCAGGATGAGGTAG | 32.43603 | embB |
 | gyrA 174-f1 / gyrA 72-r2 | gyrA c.-308..c.787 (whole codons 1-262, the QRDR), levofloxacin and moxifloxacin | CGAGCGCGACGGTCTGCT / AATCCTCTTCTACCTCAACAACT | 32.43611 | gyrA |
 | S13 / S16 | rpsL c.-46..c.458 (the whole 124-codon gene), streptomycin | GGCCGACAAACAGAACGT / GTTCACCAACTGGGTGAC | 32.43615 | rpsL |
+| tlyAF3 / tlyAR3 | tlyA c.-81..c.900 (the whole 268-codon gene), capreomycin; the routine pair | AAGGCATCGCACGTCGTCTTTCC / TGTCGCCCAATACTTTTTCTACGC | 32.43621 | tlyA |
+| Mtb_tlyA-1f / -1r | tlyA c.-97..c.488, the 5′ half; alternative pair | TCTCTGGCCGAACTCGAA / ACGGTAGCCAACGAGATGAA | 32.43621 | tlyA |
+| Mtb_tlyA-1f-mod / -1r | tlyA c.-237..c.488, the same half with more promoter | CAACGCTGGTCGTTGATG / ACGGTAGCCAACGAGATGAA | 32.43621 | tlyA |
+| Mtb_tlyA-2f / -2r | tlyA c.295..c.917, the 3′ half; alternative pair | GTACTGCTGGACCGTGGTG / GCGAAGCGCAATTTTATTGT | 32.43621 | tlyA |
+| Mtb_tlyA-2f-mod / -2r-mod | tlyA c.196..c.1008, the same half, wider | GGAGCGCACAAACTAGTCG / CGTCAACCACCTCGATCTC | 32.43621 | tlyA |
+| Mtb_tlyA-3f | tlyA, sequencing only (no pair of its own) | GTTCCACTGGTGAAGCCGCAGTT | 32.43621 | tlyA |
 
 The Mtb rpoB regions have no NCBI references of their own, only the GTDB amplicons of these primer pairs
 ([SHORT_REFERENCES.md](SHORT_REFERENCES.md)); the calls are made against the H37Rv rpoB CDS, and the
-amplicons serve the contamination check alone. inhA, katG, Rv0678, atpE, ethA, ddn, embB, gyrA and rpsL are called against their own H37Rv
+amplicons serve the contamination check alone. inhA, katG, Rv0678, atpE, ethA, ddn, embB, gyrA, rpsL and tlyA are called against their own H37Rv
 references (`res/sequences/<gene>/<gene>_h37rv.fasta`: the CDS with the promoter flank the WHO
-catalogue numbers, plus for rpsL a downstream flank, since its product runs past the stop codon), next to the GTDB amplicons of their primer pairs, which likewise only check for
+catalogue numbers, plus for rpsL and tlyA a downstream flank, since their products run past the stop codon), next to the GTDB amplicons of their primer pairs, which likewise only check for
 contamination.
 
 ## Primers not (yet) used by this app
@@ -144,7 +150,6 @@ no file name gives them a gene, so their reads are not analysed. Sequences:
 | ethR | F02, R07 | MTBC resistance: ethionamide | 32.43608 |
 | thyA | thyAF1, thyAR1, thyAI1 | MTBC resistance: PAS | 32.43614 |
 | rplC | rplC_5\`, rplC_3\` | MTBC resistance: linezolid | 32.43617 |
-| tlyA | tlyAF3, tlyAR3, Mtb_tlyA-1f/-1r/-2f/-2r/-3f (and -mod) | MTBC resistance: capreomycin | 32.43621 |
 | eis and its promoter | eispromtbF/R, eistbF/R, eistbseq | MTBC resistance: kanamycin | NZM 2 (research) |
 | gyrA QRDR (genus) | Pri8, Pri9, Pri10 | resistance: fluoroquinolones | NZM 3 (research) |
 | panD | panD_F/_R | MTBC resistance: pyrazinamide | NZM 5 (research) |
@@ -217,8 +222,8 @@ The pools use these amplicons:
   `rpoB_Xpert_F1_R`, `rpoB_Xpert_F2_R`, `rpoB_Xpert_F2_R2`, `rrs_289_261`, `23S_SP1F_SP2Rmod`, and the
   *M. tuberculosis* complex entries of `pncA_Ber`, `inhAprom_for_rev`, `inhA_for_rev`, `katG_core`,
   `Rv0678_F4_R1`, `Rv0678_F1_R2`, `Rv0678_F2_R2`, `atpE_F_R`, `ethA_f1_r1`, `ethA_f2_r2`,
-  `embB_1f_1r`, `embB_2f_2r`, `gyrA_174f1_72r2`, `rpsL_S13_S16` and
-  `ddn_Rv3547_F_R`.
+  `embB_1f_1r`, `embB_2f_2r`, `gyrA_174f1_72r2`, `rpsL_S13_S16`, `tlyA_F3_R3`, `tlyA_1f_1r`,
+  `tlyA_1fmod_1r`, `tlyA_2f_2r`, `tlyA_2fmod_2rmod` and `ddn_Rv3547_F_R`.
 
 `erm41_f2_r2` is only the alignment PDFs' coordinate reference; the other exported amplicons
 (`ITS_1f_2r` and those of the assays in [Primers not (yet) used](#primers-not-yet-used-by-this-app)) are in
@@ -252,6 +257,7 @@ exported as `res/sequences/references/tables/primers.tsv` ([REPORTS.md](REPORTS.
 | `embB`, `embB-1f_mod2` / `embB-1r` / `-2f` / `-2r`, `embB-1` / `embB-2` (the amplicon) | embB | known |
 | `gyrA` **with** `174-f1` or `72-r2` (the gene name alone is another organism's assay) | gyrA | known |
 | `rpsL` (the primer names `S13`/`S16` alone are too short to dispatch) | rpsL | known |
+| `tlyA`, also joined to the lab number (`2015900011tlyA`) | tlyA | known |
 | `IMMF`, `16S` alone, `16-23S-ITS-1f` / `-2r`, the assays not used | none | – |
 
 ## Checked against the lab-comparison reads (2026-12-21)
@@ -259,7 +265,8 @@ exported as `res/sequences/references/tables/primers.tsv` ([REPORTS.md](REPORTS.
 All 10,305 `.ab1` names of the lab-comparison set were run through `parse_ab1_filename`. 3,891 get a gene,
 4,019 since inhA (64 reads), katG (28), Rv0678 (22) and atpE (14) were wired in on 2026-12-24, and 4,075
 since ethA (20) and ddn (36) followed on 2026-12-26, 4,086 since embB (11) followed on
-2026-12-27, 4,088 since gyrA (2) followed the same day, and 4,090 since rpsL (2) followed it. The 6,215
+2026-12-27, 4,088 since gyrA (2) followed the same day, 4,090 since rpsL (2) followed it, and 4,094
+since tlyA (4) followed on 2026-12-27. The 6,211
 without one are mostly other assays (eubacterial `DPO-F` and `Bak11w`, `FungiQuant`, *H. pylori*, `parC`, `MN23S…`, fungal
 `ITS1F`).
 

@@ -197,7 +197,13 @@ Two points about the order:
   of the 10,305 names in the lab-comparison set, the only two holding `rps` at all are this
   assay's pair, `rpsL_S13` and `rpsL_S16`. So a token starting with `rpsl` settles the read, and
   `S13`/`S16` alone settle nothing. The two primer names are still resolved for the alignment
-  PDF's heading, but only as a token of their own, the way `#289`/`#261` are.
+  PDF’s heading, but only as a token of their own, the way `#289`/`#261` are.
+- `tlyA` needs no primer either, and for the opposite reason to gyrA: the laboratory sequences no
+  other organism’s tlyA, so the gene name alone settles the read. All four names of the
+  lab-comparison set are this assay (`…tlyA_tlyAF3`, `… tlyA F_tlyA F3`), and two of them join the
+  gene to the lab number with no separator, which the lab-number rule strips first. A token
+  starting with `tlya` gives the gene; the ten primer names of protocol 32.43621 are resolved for
+  the heading.
 - A bare `INH` is not the inhA or katG gene: it is the drug tag of a resistance-testing culture
   (`2023900052 INH LC14_Mbak14`, `ab1_filename::mtbc_dst_drug`, see
   [REPORTS.md](REPORTS.md#7-sample-summary)). Only a token starting with `inha` or `katg` gives one of
@@ -288,6 +294,7 @@ Defined in `ab1_filename.rs`. `label()` gives the string stored in records, cach
 | `EmbB` | `embB` | `identify_sequence_embb` |
 | `GyrA` | `gyrA` | `identify_sequence_gyra` |
 | `RpsL` | `rpsL` | `identify_sequence_rpsl` |
+| `TlyA` | `tlyA` | `identify_sequence_tlya` |
 
 ### `RpoBRegion`
 

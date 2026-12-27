@@ -528,6 +528,7 @@ mod tests {
             embb_snp_calls: Vec::new(),
             gyra_snp_calls: Vec::new(),
             rpsl_snp_calls: Vec::new(),
+            tlya_snp_calls: Vec::new(),
             rpob_snp_calls: Vec::new(),
             aligned_query: q.to_vec(),
             aligned_ref: r.to_vec(),

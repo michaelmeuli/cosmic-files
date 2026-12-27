@@ -73,6 +73,7 @@ fn cases() -> Vec<(&'static str, Ab1Gene, Vec<u8>)> {
     let embb_h37rv = &*super::embb::EMBB_H37RV;
     let gyra_h37rv = &*super::gyra::GYRA_H37RV;
     let rpsl_h37rv = &*super::rpsl::RPSL_H37RV;
+    let tlya_h37rv = &*super::tlya::TLYA_H37RV;
 
     // rpoB RRDR reads: codons 400–520 of the CDS, i.e. bases (400-1)*3+1 .. 520*3.
     let rpob_rrdr = region(&rpob_h37rv, 399 * 3 + 1, 520 * 3);
@@ -185,6 +186,16 @@ fn cases() -> Vec<(&'static str, Ab1Gene, Vec<u8>)> {
         &rpsl_product,
         255,
         &[(rpsl_flank_codon(43) + 1, b'A', b'G')],
+    );
+
+    // The routine tlyA product, c.-81 .. c.900 (tlyAF3 / tlyAR3). The reference carries a 300 bp
+    // flank, so c.1 is reference position 301 and c.-81 is position 220. p.Asn236Lys, the one
+    // "Assoc w R" missense of the gene, changes the third base of codon 236 (AAT -> AAA).
+    let tlya_product = region(tlya_h37rv, 220, 1200);
+    let tlya_n236k = mutate(
+        &tlya_product,
+        220,
+        &[(tlya_flank_codon(236) + 2, b'T', b'A')],
     );
 
     vec![
@@ -434,6 +445,16 @@ fn cases() -> Vec<(&'static str, Ab1Gene, Vec<u8>)> {
             Ab1Gene::RpsL,
             rpsl_k43r,
         ),
+        (
+            "tlyA F3/R3, H37Rv c.-81..c.900, wild type",
+            Ab1Gene::TlyA,
+            tlya_product.clone(),
+        ),
+        (
+            "tlyA F3/R3, H37Rv c.-81..c.900, p.Asn236Lys",
+            Ab1Gene::TlyA,
+            tlya_n236k,
+        ),
     ]
 }
 
@@ -441,6 +462,12 @@ fn cases() -> Vec<(&'static str, Ab1Gene, Vec<u8>)> {
 /// [`mutate`] count.
 fn katg_flank_codon(codon: usize) -> usize {
     super::katg::UPSTREAM_FLANK + (codon - 1) * 3 + 1
+}
+
+/// 1-based position in the tlyA reference of the first base of `codon`, as [`region`] and
+/// [`mutate`] count.
+fn tlya_flank_codon(codon: usize) -> usize {
+    super::tlya::UPSTREAM_FLANK + (codon - 1) * 3 + 1
 }
 
 /// 1-based position in the rpsL reference of the first base of `codon`, as [`region`] and

@@ -56,8 +56,9 @@ closed without a code change.
 | embB-1f_mod2 / embB-1r, embB-2f / embB-2r | embB | embB_1f_1r, embB_2f_2r | Added 2026-12-27 |
 | gyrA 174-f1 / gyrA 72-r2 | gyrA | gyrA_174f1_72r2 | Added 2026-12-27 |
 | S13 / S16 | rpsL | rpsL_S13_S16 | Added 2026-12-27 |
+| tlyAF3 / tlyAR3 and the four Mtb_tlyA pairs | tlyA | tlyA_F3_R3, tlyA_1f_1r, tlyA_1fmod_1r, tlyA_2f_2r, tlyA_2fmod_2rmod | Added 2026-12-27 |
 | Rv3547_F / Rv3547_R | ddn | ddn_Rv3547_F_R | Added 2026-12-26 |
-| ITS, ethR, thyA, rplC, tlyA, eis, panD, gidB, rpsA, folC | none | not used | No analysis; the standard file preview appears. `tb-refs` already provides amplicon files for them. |
+| ITS, ethR, thyA, rplC, eis, panD, gidB, rpsA, folC | none | not used | No analysis; the standard file preview appears. `tb-refs` already provides amplicon files for them. |
 
 ## 3. Findings
 

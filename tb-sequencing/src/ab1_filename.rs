@@ -60,11 +60,13 @@ pub enum Ab1Gene {
     GyrA,
     /// rpsL, streptomycin resistance of the complex (S13/S16).
     RpsL,
+    /// tlyA, capreomycin resistance of the complex (tlyAF3/tlyAR3 and the Mtb_tlyA pairs).
+    TlyA,
 }
 
 impl Ab1Gene {
     /// Every analyzed gene/amplicon, in menu order.
-    pub const ALL: [Self; 21] = [
+    pub const ALL: [Self; 22] = [
         Self::Erm41,
         Self::Hsp65,
         Self::RpoB(RpoBRegion::Ntm),
@@ -86,6 +88,7 @@ impl Ab1Gene {
         Self::EmbB,
         Self::GyrA,
         Self::RpsL,
+        Self::TlyA,
     ];
 
     /// `true` for the resistance assays of the *M. tuberculosis* complex (handbook 32.43600,
@@ -93,8 +96,8 @@ impl Ab1Gene {
     /// rpoB Xpert region (research protocol NZM 21), rrs (#289/#261, 32.43613), 23S
     /// (SP1 F / SP2 R mod, 32.43604), pncA (pncA-Ber, 32.43616), inhA with its fabG1
     /// promoter (32.43609), katG (32.43610), Rv0678 / mmpR5 (32.43620), atpE (32.43618), ethA
-    /// (32.43607), ddn (research protocol NZM 1), embB (32.43603), gyrA (32.43611) and rpsL
-    /// (32.43615).
+    /// (32.43607), ddn (research protocol NZM 1), embB (32.43603), gyrA (32.43611), rpsL
+    /// (32.43615) and tlyA (32.43621).
     /// They are run on cultures or
     /// extracts already known to be the complex, from the LightCycler MTB probe (32.43522), the
     /// MPT64 antigen test or GenoType MTBC (32.43502), none of which this app sees; so their
@@ -117,6 +120,7 @@ impl Ab1Gene {
                 | Self::EmbB
                 | Self::GyrA
                 | Self::RpsL
+                | Self::TlyA
         )
     }
 
@@ -145,6 +149,7 @@ impl Ab1Gene {
             Self::EmbB => 18,
             Self::GyrA => 19,
             Self::RpsL => 20,
+            Self::TlyA => 21,
         };
         1 << index
     }
@@ -171,6 +176,7 @@ impl Ab1Gene {
             Self::EmbB => "embB",
             Self::GyrA => "gyrA",
             Self::RpsL => "rpsL",
+            Self::TlyA => "tlyA",
         }
     }
 }
@@ -525,6 +531,19 @@ const KNOWN_PRIMERS: &[KnownPrimer] = {
         (&["embb2r"], "embB-2r", Some(R)),
         (&["gyra174f1", "gyra174f"], "gyrA 174-f1", Some(F)),
         (&["gyra72r2", "gyra72r"], "gyrA 72-r2", Some(R)),
+        // tlyA (32.43621): the routine pair and the four alternative ones. The `-mod` spellings
+        // extend the plain ones, and `known_primer` keeps the match that ends last, so
+        // `tlya1fmod` wins over `tlya1f`.
+        (&["tlyaf3"], "tlyAF3", Some(F)),
+        (&["tlyar3"], "tlyAR3", Some(R)),
+        (&["tlya1fmod"], "Mtb_tlyA-1f-mod", Some(F)),
+        (&["tlya1f"], "Mtb_tlyA-1f", Some(F)),
+        (&["tlya1r"], "Mtb_tlyA-1r", Some(R)),
+        (&["tlya2fmod"], "Mtb_tlyA-2f-mod", Some(F)),
+        (&["tlya2f"], "Mtb_tlyA-2f", Some(F)),
+        (&["tlya2rmod"], "Mtb_tlyA-2r-mod", Some(R)),
+        (&["tlya2r"], "Mtb_tlyA-2r", Some(R)),
+        (&["tlya3f"], "Mtb_tlyA-3f", Some(F)),
         (
             &[
                 "katgcorerev",
@@ -965,6 +984,13 @@ fn gene_from_marker(m: &str) -> Option<Ab1Gene> {
         return Some(Ab1Gene::RpsL);
     }
 
+    // tlyA of the complex (tlyAF3 / tlyAR3 and the four alternative Mtb_tlyA pairs, protocol
+    // 32.43621). The gene's own name, like embB and rpsL: it is the only tlyA the laboratory
+    // sequences, and every one of its reads carries the name.
+    if any_tok(&|t| t.starts_with("tlya")) {
+        return Some(Ab1Gene::TlyA);
+    }
+
     // A label only (`LC1`, `MTB`, `MTB A5`, `LC3 wdh`), without primer or gene: the 2022–2023
     // 16S reads, sequenced with Mbak14. In the lab-comparison reads every readable one of them
     // aligns to the 16S, from just after the Mbak14 site (docs/PRIMERS.md).
@@ -1312,6 +1338,25 @@ mod tests {
                 Some("gyrA 72-r2"),
                 Some(R),
             ),
+            ("2015900011tlyA_tlyAF3.ab1", Some("tlyAF3"), Some(F)),
+            ("2015900011tlyA_tlyAR3.ab1", Some("tlyAR3"), Some(R)),
+            ("2015900011 tlyA F_tlyA F3.ab1", Some("tlyAF3"), Some(F)),
+            // The `-mod` spellings must win over the shorter pair they extend.
+            (
+                "2015900011 tlyA_Mtb_tlyA-1f-mod.ab1",
+                Some("Mtb_tlyA-1f-mod"),
+                Some(F),
+            ),
+            (
+                "2015900011 tlyA_Mtb_tlyA-2r-mod.ab1",
+                Some("Mtb_tlyA-2r-mod"),
+                Some(R),
+            ),
+            (
+                "2015900011 tlyA_Mtb_tlyA-1r.ab1",
+                Some("Mtb_tlyA-1r"),
+                Some(R),
+            ),
             ("2015900011 rpsL_S13.ab1", Some("S13"), Some(F)),
             ("2015900011 rpsL_S16.ab1", Some("S16"), Some(R)),
             // S13 and S16 are matched as a whole token only, so they cannot take a primer from
@@ -1606,6 +1651,17 @@ mod tests {
                 "2023900011_gyrA_F_2023-01-24_10-44-06_A05.ab1",
                 "2023900011",
                 None,
+            ),
+            // tlyA, the four shapes the routine pair is written in. Like embB and rpsL the gene
+            // name alone decides: no other organism's tlyA is sequenced here.
+            ("2015900011 tlyA F_tlyA F3.ab1", "2015900011", Some(TlyA)),
+            ("2015900011 tlyA R_tlyA R3.ab1", "2015900011", Some(TlyA)),
+            ("2015900011tlyA_tlyAF3.ab1", "2015900011", Some(TlyA)),
+            ("2015900011tlyA_tlyAR3.ab1", "2015900011", Some(TlyA)),
+            (
+                "2023900011_tlyA_Mtb_tlyA-2f-mod_2023-01-24_10-44-06_C03.ab1",
+                "2023900011",
+                Some(TlyA),
             ),
             // rpsL, both reads of the routine pair, written gene name first.
             ("2015900011 rpsL_S13.ab1", "2015900011", Some(RpsL)),

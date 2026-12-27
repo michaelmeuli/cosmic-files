@@ -107,6 +107,7 @@ pub mod rv0678;
 pub mod sample_summary;
 pub mod serde_helpers;
 pub mod tb_data;
+pub mod tlya;
 
 pub use batch::{PoorRead, SampleSusceptibilityRecord};
 
@@ -386,6 +387,19 @@ const REF_AMPLICON_GYRA: &str =
 /// Amplicon-level rpsL references, merged into the [`rpsl`] pool for the contamination check:
 /// the product the lab sequences (S13/S16).
 const REF_AMPLICON_RPSL: &str = include_str!("../../res/sequences/references/rpsL_S13_S16.fasta");
+/// Amplicon-level tlyA references, merged into the [`tlya`] pool for the contamination check:
+/// the routine product (tlyAF3/tlyAR3) and the four alternative pairs of protocol 32.43621.
+const REF_AMPLICON_TLYA: &str = concat!(
+    include_str!("../../res/sequences/references/tlyA_F3_R3.fasta"),
+    "\n",
+    include_str!("../../res/sequences/references/tlyA_1f_1r.fasta"),
+    "\n",
+    include_str!("../../res/sequences/references/tlyA_1fmod_1r.fasta"),
+    "\n",
+    include_str!("../../res/sequences/references/tlyA_2f_2r.fasta"),
+    "\n",
+    include_str!("../../res/sequences/references/tlyA_2fmod_2rmod.fasta"),
+);
 /// Amplicon-level erm(41) references (erm41f2/erm41r2 primers). In no reference pool: only the
 /// *M. abscessus* ATCC 19977 entry is used, as the coordinate reference of the erm(41)
 /// alignment PDFs ([`erm41::ERM41_AMPLICON_ABSCESSUS`]), since the primers bind outside the gene.
@@ -663,6 +677,11 @@ const REF_GYRA_H37RV: &str = include_str!("../../res/sequences/gyra/gyra_h37rv.f
 /// runs past the stop codon.
 const REF_RPSL_H37RV: &str = include_str!("../../res/sequences/rpsl/rpsl_h37rv.fasta");
 
+/// *M. tuberculosis* H37Rv tlyA (300 bp promoter flank + CDS + 300 bp downstream flank), fetched
+/// from NCBI at build time. The WHO catalogue numbers tlyA relative to this sequence (see
+/// [`tlya::UPSTREAM_FLANK`]); the flanks hold all five of the protocol's products.
+const REF_TLYA_H37RV: &str = include_str!("../../res/sequences/tlya/tlya_h37rv.fasta");
+
 /// *M. tuberculosis* H37Rv rrs (1537 bp), fetched from NCBI at build time. The WHO catalogue's
 /// rrs nucleotide numbering is relative to this sequence.
 const REF_RRS_H37RV: &str = include_str!("../../res/sequences/rrs/rrs_h37rv.fasta");
@@ -742,6 +761,9 @@ pub struct SusceptibilityCalls {
     /// rpsL streptomycin calls ([`rpsl`]).
     #[serde(default)]
     pub rpsl: CdsSusceptibilityCalls,
+    /// tlyA capreomycin calls ([`tlya`]).
+    #[serde(default)]
+    pub tlya: CdsSusceptibilityCalls,
     #[serde(default)]
     pub rpob: RpobSusceptibilityCalls,
 }
@@ -772,6 +794,7 @@ impl SusceptibilityCalls {
             self.embb.warning_in(lang),
             self.gyra.warning_in(lang),
             self.rpsl.warning_in(lang),
+            self.tlya.warning_in(lang),
             self.rpob.warning_in(lang),
         ]
         .into_iter()
@@ -891,6 +914,7 @@ impl SusceptibilityCalls {
             (&self.embb, self.embb.species_validated),
             (&self.gyra, self.gyra.species_validated),
             (&self.rpsl, self.rpsl.species_validated),
+            (&self.tlya, self.tlya.species_validated),
         ] {
             let mut tags = calls.report_tags_in(lang);
             if !calls.snp_calls.is_empty() && !validated {
@@ -2541,6 +2565,9 @@ pub struct SeqIdHit {
     /// rpsL streptomycin calls (see [`rpsl`]), on the top hit of an rpsL read only.
     #[serde(default)]
     pub rpsl_snp_calls: Vec<CdsSnpCall>,
+    /// tlyA capreomycin calls (see [`tlya`]), on the top hit of a tlyA read only.
+    #[serde(default)]
+    pub tlya_snp_calls: Vec<CdsSnpCall>,
     /// katG isoniazid calls (see [`katg`]), on the top hit of a katG read only.
     #[serde(default)]
     pub katg_snp_calls: Vec<CdsSnpCall>,
@@ -2581,7 +2608,7 @@ pub struct SeqIdHit {
 
 impl SeqIdHit {
     /// Every WHO-catalogue coding-gene call this hit carries. Only the gene of the read is ever
-    /// filled, so this walks one non-empty vector and nine empty ones.
+    /// filled, so this walks one non-empty vector and ten empty ones.
     pub(crate) fn cds_calls_mut(&mut self) -> impl Iterator<Item = &mut CdsSnpCall> {
         self.pnca_snp_calls
             .iter_mut()
@@ -2594,6 +2621,7 @@ impl SeqIdHit {
             .chain(&mut self.embb_snp_calls)
             .chain(&mut self.gyra_snp_calls)
             .chain(&mut self.rpsl_snp_calls)
+            .chain(&mut self.tlya_snp_calls)
     }
 
     /// Reference bases covered by the alignment (reference gaps left out).
@@ -3425,6 +3453,7 @@ mod tests {
             embb_snp_calls: vec![],
             gyra_snp_calls: vec![],
             rpsl_snp_calls: vec![],
+            tlya_snp_calls: vec![],
             rpob_snp_calls: vec![],
             aligned_query: aref.to_vec(),
             aligned_ref: aref.to_vec(),
@@ -3487,6 +3516,7 @@ mod tests {
             embb_snp_calls: vec![],
             gyra_snp_calls: vec![],
             rpsl_snp_calls: vec![],
+            tlya_snp_calls: vec![],
             rpob_snp_calls: vec![],
             aligned_query: vec![],
             aligned_ref: vec![],
