@@ -58,3 +58,19 @@ a single-base indel.
 What the chromatogram says about a single-base indel: whether the peak spacing around it fits a base
 the template lacks, rather than one the basecaller missed or invented. An unsupported indel carries
 no grade at all.
+
+### Identity and span
+
+**Record length**:
+The number of bases in a reference entry as the FASTA file holds it. A property of the reference
+alone, independent of any read.
+_Avoid_: reference length, short reference (for a record that is full length).
+
+**Aligned span**:
+The reference bases an alignment touches, before any end trimming.
+_Avoid_: coverage.
+
+**Scored span**:
+The alignment columns that survive end trimming, and so the only ones identity is computed over.
+Trimming is done per reference, so two hits of one read can have different scored spans.
+_Avoid_: span, covered length, aligned length.
