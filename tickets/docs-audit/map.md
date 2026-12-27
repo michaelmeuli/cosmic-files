@@ -30,6 +30,14 @@ Standing preference for this effort: a claim nobody can check is worse than no c
   "all this" means today's documentation standard applied across the analysis, not re-documenting
   the start-codon change; all three readers count; line coverage stays unmeasured, since the
   question is which *calls* are verified, not which lines run.
+- Coverage survey (2026-12-27): 426 `tb-sequencing`, 103 app and 81 `tb-refs` tests, enumerated per
+  module as frame, call and plumbing tests, with the per-gene drug matrix, the six provenances of
+  the test data and eight claims of
+  [SEQUENCING_TESTING.md](../../docs/SEQUENCING_TESTING.md) §2, §3 and §6 the suite does not bear
+  out — see [01](issues/01-coverage-survey.md). Three facts the later tickets turn on: no
+  reverse-strand call test exists for seven of the eight catalogue-CDS genes; clofazimine and
+  pretomanid are reportable output no test names; and §3's table omits `sample_summary.rs`, the
+  largest area after `batch.rs` and `lib.rs`.
 
 ## Not yet specified
 
