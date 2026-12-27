@@ -1,6 +1,6 @@
 # A short 16S alignment can outscore longer ones
 
-Status: ready-for-human
+Status: done
 Priority: high
 
 ## Problem
@@ -8,7 +8,7 @@ Priority: high
 One mismatch decides between two full-length 16S records: `NR_178462.1` (*M. spongiae*) wins at
 99.50 % over 400 aligned bases against 99.37 % over 474 for the *M. intracellulare* subsp.
 *chimaera* records. The sample is in the private notes (`lab-comparison-02.md`, folder:
-`CLAUDE.local.md`).
+`CLAUDE.local.md`; the read's numbers are in `lab-comparison-03.md`).
 
 The first version of this ticket proposed extending `prefer_long_reference`
 ([SHORT_REFERENCES.md](../../../docs/SHORT_REFERENCES.md) §7) to 16S. Reading the code shows that
@@ -45,12 +45,13 @@ already out, which would close the ticket without a code change.
 
 - [x] It is checked whether the read is a culture read (private notes).
 - [x] The 74 lost alignment columns have an explanation.
-- [ ] One of the three options is chosen; if it moves a constant, `just lab-id-test` before and
-      after says what else moved.
-- [ ] [SHORT_REFERENCES.md](../../../docs/SHORT_REFERENCES.md) records the decision. §5 and §7 trace
-      inflated identity to truncated *references*; a full-length reference whose alignment is
-      trimmed back is only touched by "What is not covered".
-- [ ] If a species call changes, a `golden_calls.txt` case pins it.
+- [x] One of the three options is chosen: **the third, change the trimming** — and further than
+      this ticket proposed. See the decision below.
+- [x] The work is carried by the [read-trimming](../../read-trimming/epic.md) epic, which this
+      ticket is the regression case of. `SHORT_REFERENCES.md`, the before/after runs and the
+      `golden_calls.txt` case are its
+      [02](../../read-trimming/issues/02-remove-alignment-trimming.md) and
+      [03](../../read-trimming/issues/03-respan-constants.md).
 
 ## Comments
 
@@ -94,3 +95,34 @@ keep. A rule that trims but then scores over the original aligned span, or that 
 their common columns, would keep the protection and drop the distortion. Neither is what
 `TrimRule` does today, and either changes every 16S call, so `just lab-id-test` before and after is
 the measurement the third box asks for.
+
+2026-12-27: **Decision — the third option, and the rule goes rather than moves.** Closed as diagnosed;
+the work is the [read-trimming](../../read-trimming/epic.md) epic.
+
+Grilling the case produced three findings this ticket had not reached:
+
+- **The read's 5′ end is sound, so the lost columns are real differences, not noise.** The read
+  disagrees with the *M. spongiae* record at 15 positions in the first 74 columns and with the
+  chimaera records at 3. Were those bases noisy basecalls, every reference would show them. So
+  `STRICT_16S` did not trim a bad read end; it trimmed the stretch in which one reference is wrong.
+- **The boundary being reference-dependent is the defect, not its strictness.** A trim decided by
+  agreement with the reference cuts hardest where a reference is most wrong, and identity is matches
+  over the surviving span, so the cut columns leave the denominator with them. The safety net that
+  refuses a trim lowering identity makes this monotone: trimming can only raise a hit, and raises a
+  reference that is wrong over one contiguous stretch the most. `TrimRule::STANDARD` has the same
+  defect in kind, weaker only because 15 columns at 70 % tolerates four errors.
+- **`STRICT_16S` was compensating at the wrong layer.** `trim_to_min_quality` keeps the region
+  between the first and last 15-base window whose *mean* Phred reaches 20, and a mean passes twelve
+  good bases together with three unusable ones. That is the "5 of 6 mismatches in the last 6 bases"
+  case `STRICT_16S` names, and at the alignment layer it had no quality data, so agreement with a
+  reference was the only signal available to it.
+
+So neither of the first two options is right: option 1's "genuine near-tie" does not survive the
+untrimmed numbers, and `MIN_SPECIES_SPAN_SHARE` would be a knob compensating for a rule that should
+not exist — its own justification is the removed trimming step
+([read-trimming/03](../../read-trimming/issues/03-respan-constants.md)).
+
+Two findings were separated out. `TIE_MISMATCHES` stays as it is, by decision, although the hit won
+alone by 0.008 identity points (window 0.5 / 400 = 0.125 %, gap 0.133 %). The *M. spongiae* record
+itself is [03](03-spongiae-record.md): it is the sole tied hit in both samples it appears in, in two
+unrelated neighbourhoods, and only the first of them is this trimming defect.

@@ -1,0 +1,37 @@
+# Re-derive MIN_SPECIES_SPAN_SHARE, whose reason was deleted
+
+Status: ready-for-human
+Priority: normal
+Blocked by: 02
+
+## Problem
+
+`MIN_SPECIES_SPAN_SHARE` is 0.80, and its doc comment justifies that number by the trimming step
+ticket 02 removes: "full-length references of the right species stay in although end trimming and
+indels shorten their alignments by a fixed number of bases (a 15-column trimming step), which is a
+large share of a short read (rrs Mtb, ~170 bp)". Once the boundary is read-only, every hit of one
+read is trimmed identically, so spans differ only by genuine alignment extent and indels. The slack
+that absorbed a trimming step is still there with nothing to absorb: on a 474-column 16S read, 20 %
+is 95 bases of unexplained shortfall that `covering_hits` still admits.
+
+Leaving 0.80 standing under a justification that has been deleted is how the next ticket gets
+misdirected the way lab-comparison/02 was, whose own title said "reference" for two revisions while
+the record was full length.
+
+## Done when
+
+- [ ] The before/after run of ticket 02 reports the distribution of `ref_span` ratios against
+      `longest_close_hit` among hits of at least `MIN_SEQ_ID_IDENTITY`, per gene.
+- [ ] `MIN_SPECIES_SPAN_SHARE` is set from that distribution, or deliberately left at 0.80, and its
+      doc comment states the reason that now holds. If the genes need different shares, it becomes
+      per-gene.
+- [ ] `just lab-id-test` before and after says what moved.
+- [ ] `docs/SHORT_REFERENCES.md` records the new derivation; its sections 5 and 7 argue the present
+      value from truncated references and the old trimming step.
+
+## Comments
+
+2026-12-27: Needs a person because the number is a judgement about how much shortfall a species call
+may rest on, not something the data settles on its own. `prefer_long_reference` uses the same
+constant for rpoB and hsp65, where partial records are normal, so a single new value may not serve
+both arms of `needs_covering_hits`.
