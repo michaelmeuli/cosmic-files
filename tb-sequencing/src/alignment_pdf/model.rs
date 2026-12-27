@@ -15,6 +15,7 @@ use super::super::inha;
 use super::super::katg;
 use super::super::pnca::{self, PncaCallKind};
 use super::super::rpob::{RRDR_CODONS, RpobCallKind, is_susceptible_rpob};
+use super::super::rpsl;
 use super::super::rv0678;
 use super::super::{
     DESC_ABSCESSUS, DESC_BOLLETII, DESC_MASSILIENSE, MIN_SEQ_ID_IDENTITY, REF_ERM41_ABSCESSUS,
@@ -252,6 +253,7 @@ pub(crate) fn amplicon_names(gene: Ab1Gene) -> &'static [&'static str] {
         Ab1Gene::Ddn => &["ddn_Rv3547_F_R"],
         Ab1Gene::EmbB => &["embB_1f_1r", "embB_2f_2r"],
         Ab1Gene::GyrA => &["gyrA_174f1_72r2"],
+        Ab1Gene::RpsL => &["rpsL_S13_S16"],
     }
 }
 
@@ -926,6 +928,13 @@ fn coordinates(gene: Ab1Gene, hits: &[SeqIdHit]) -> Coordinates {
             "gyrA",
             tr!("alnpdf-gyra-numbering"),
         ),
+        Ab1Gene::RpsL => cds_gene(
+            &rpsl::RPSL_H37RV,
+            rpsl::UPSTREAM_FLANK,
+            rpsl::CDS_LEN,
+            "rpsL",
+            tr!("alnpdf-rpsl-numbering"),
+        ),
         Ab1Gene::Hsp65 => h37rv(REF_HSP65_H37RV, "hsp65 (groEL2)"),
         Ab1Gene::RrsMtb => h37rv(REF_RRS_H37RV, "rrs (16S rRNA)"),
         Ab1Gene::RrlMtb => h37rv(REF_RRL_H37RV, "rrl (23S rRNA)"),
@@ -1037,6 +1046,7 @@ fn other_rows(gene: Ab1Gene, hits: &[SeqIdHit]) -> Vec<(String, Vec<u8>)> {
         | Ab1Gene::Ddn
         | Ab1Gene::EmbB
         | Ab1Gene::GyrA
+        | Ab1Gene::RpsL
         | Ab1Gene::RpoB(_)
         | Ab1Gene::RrsMtb
         | Ab1Gene::RrlMtb => Vec::new(),
@@ -1636,6 +1646,7 @@ fn sites(
         Ab1Gene::Ddn => cds_sites(&top.ddn_snp_calls, 0),
         Ab1Gene::EmbB => cds_sites(&top.embb_snp_calls, 0),
         Ab1Gene::GyrA => cds_sites(&top.gyra_snp_calls, 0),
+        Ab1Gene::RpsL => cds_sites(&top.rpsl_snp_calls, 0),
         Ab1Gene::RpoB(RpoBRegion::Ntm) | Ab1Gene::Hsp65 => Vec::new(),
         Ab1Gene::RpoB(_) => rpob_sites(hits),
         Ab1Gene::Rrl => rrl_sites(model, hits, reference, offset),

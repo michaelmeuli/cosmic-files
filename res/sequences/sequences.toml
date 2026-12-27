@@ -158,6 +158,20 @@ upstream_flank  = 400
 output          = "gyra/gyra_h37rv.fasta"
 
 
+# --- rpsL (streptomycin resistance) ---
+
+[[genome]]
+accession       = "NC_000962.3"      # Mycobacterium tuberculosis H37Rv complete genome
+locus_tag       = "Rv0682"           # rpsL CDS — strand resolved automatically from the feature table
+# The flank is set by the catalogue, not by the product: the catalogue's promoter rows reach
+# c.-233, while the S13/S16 amplicon only starts at c.-46.
+upstream_flank  = 300
+# The 504 bp product is longer than the 375 bp gene, so it runs 83 bases past the stop codon
+# (it spans c.-46 .. c.458); the downstream flank has to hold that end.
+downstream_flank = 200
+output          = "rpsl/rpsl_h37rv.fasta"
+
+
 # --- rpoB (rifampicin resistance) ---
 
 [[genome]]

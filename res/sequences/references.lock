@@ -92,6 +92,7 @@ cc8b7645b302ffb2d0931c411d3f7f5ae042d7efb14e31eb0f110f06f1843d7d     563  res/se
 54626ba983d7a381f7022d904da1df9e0211105699c5089f54b7a0464b2dee61     167  res/sequences/references/tlyA_2fmod_2rmod.fasta
 d9dda6284e136b171e08449c52692afc466df202fdc87dc99b5807e4931fabec       7  res/sequences/references/tlyA_F3_R3.fasta
 4e4d57462c9ba39f028caa6916157da469c52390d205a40960a93ed232bb3a23       1  res/sequences/rpob/rpob_h37rv.fasta
+11d1470e78b7d0d6869d4ea8761653269dde9c3bea5cc1ba7040b0d3541a83b0       1  res/sequences/rpsl/rpsl_h37rv.fasta
 00da1b0d4cc49dc09a2b1da50a606f318e965047d25e55557173eafcab58aed8       1  res/sequences/rrl/rrl_h37rv.fasta
 6d17fd34bcf2c568335933b728dd040f74d7ae31ce820b12dc253c1a72c4bee7       1  res/sequences/rrs/rrs_h37rv.fasta
 ad03df3e0a9240ec0781e5fe94de7286f92a3b4eea9c45dc656baf447e5d2ae0       1  res/sequences/rv0678/rv0678_h37rv.fasta

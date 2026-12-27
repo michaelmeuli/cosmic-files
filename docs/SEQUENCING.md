@@ -59,6 +59,7 @@ flowchart LR
 | ddn / Rv3547 (Rv3547_F/_R) | hits only | delamanid and pretomanid (WHO catalogue); resistant or undetermined |
 | embB (embB-1f_mod2/-1r, embB-2f/-2r) | hits only | ethambutol (WHO catalogue); resistant or undetermined |
 | gyrA (gyrA 174-f1/72-r2) | hits only | levofloxacin and moxifloxacin (WHO catalogue); resistant or undetermined |
+| rpsL (S13/S16) | hits only | streptomycin (WHO catalogue); resistant or undetermined |
 
 ## 3. Key ideas
 

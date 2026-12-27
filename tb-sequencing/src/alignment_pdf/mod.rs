@@ -85,7 +85,8 @@ impl AlignmentDirs {
             | Ab1Gene::EthA
             | Ab1Gene::Ddn
             | Ab1Gene::EmbB
-            | Ab1Gene::GyrA => false,
+            | Ab1Gene::GyrA
+            | Ab1Gene::RpsL => false,
         }
     }
 }

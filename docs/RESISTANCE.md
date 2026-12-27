@@ -20,7 +20,7 @@ susceptible verdict.
 The rrl, rrs and 16S 3′-end catalogue calls are made only on the ntm-db full-gene references
 (`RefOrigin::NtmDb`, the `res/sequences/ntmdb_*.fasta` feed), whose coordinates the catalogue
 uses. The Mtb modules (rrs Mtb,
-rrl Mtb, rpoB, pncA, inhA, katG, Rv0678, atpE, ethA, ddn, embB, gyrA) align the read to an H37Rv reference
+rrl Mtb, rpoB, pncA, inhA, katG, Rv0678, atpE, ethA, ddn, embB, gyrA, rpsL) align the read to an H37Rv reference
 and use its
 numbering.
 
@@ -43,6 +43,7 @@ numbering.
 | ddn (Rv3547) | [ddn.rs](../tb-sequencing/src/ddn.rs) | WHO catalogue | Listed sites the read covers, plus indels | resistant, none |
 | embB | [embb.rs](../tb-sequencing/src/embb.rs) | WHO catalogue | Listed sites the read covers, plus indels | resistant, none |
 | gyrA | [gyra.rs](../tb-sequencing/src/gyra.rs) | WHO catalogue | Listed sites the read covers, plus indels | resistant, none |
+| rpsL | [rpsl.rs](../tb-sequencing/src/rpsl.rs) | WHO catalogue | Listed sites the read covers, plus indels | resistant, none |
 | rpoB, Mtb regions | [rpob.rs](../tb-sequencing/src/rpob.rs) | WHO catalogue | RRDR codons 426–452, V170F, I491F, RRDR indels | susceptible, resistant, none |
 | hsp65, rpoB NTM | — | — | nothing | none |
 
@@ -195,9 +196,9 @@ specific indel rows. The generic `frameshift_variant` and ablation rows are not 
 - Catalogue rows whose wild type doesn't match H37Rv, or whose position lies outside the
   reference (promoter flank + CDS), are skipped with a warning in the log.
 
-### inhA, katG, Rv0678, atpE, ethA, ddn, embB and gyrA: the other catalogue genes
+### inhA, katG, Rv0678, atpE, ethA, ddn, embB, gyrA and rpsL: the other catalogue genes
 
-These eight genes share pncA's catalogue engine
+These nine genes share pncA's catalogue engine
 ([catalogue_cds.rs](../tb-sequencing/src/catalogue_cds.rs)): the WHO catalogue is parsed into the same
 nucleotide (`c.-N` promoter, `c.N`) and codon (`p.Xxx123Yyy`) maps, over a reference that is the CDS
 with its promoter flank (inhA 1,000 bp, which reaches the fabG1 promoter site `c.-777` and the whole
@@ -207,18 +208,22 @@ which reaches `c.-531`; Rv0678, atpE, ethA and ddn 200 bp, which holds atpE's `c
 a downstream flank, for the stretch their products reach past the stop codon; embB none at all, since
 the catalogue lists no promoter site for it and both its products lie inside the gene; gyrA 400 bp,
 the widest, since its product begins at `c.-308`, inside *gyrB*, so the flank has to hold the
-forward primer as well as the catalogue sites down to `c.-34`). Indels are named and
+forward primer as well as the catalogue sites down to `c.-34`; rpsL 300 bp, the only one set by the
+catalogue rather than by the product, since its promoter rows reach `c.-233` while its product only
+starts at `c.-46`, plus 200 bp downstream, the 504 bp product running past the 375 bp gene's stop
+codon). Indels are named and
 looked up the same way. Isoniazid is read in inhA and katG, ethionamide in ethA (and inhA),
 bedaquiline in Rv0678 (with clofazimine) and atpE, delamanid and pretomanid in ddn, ethambutol in
-embB, and levofloxacin and moxifloxacin in gyrA.
+embB, levofloxacin and moxifloxacin in gyrA, and streptomycin in rpsL.
 
 They differ from pncA in one point, because none of them reads all of its drug's resistance: inhA is
 sequenced with two non-overlapping primer pairs, katG only over codons 291–523, embB over
-codons 160–532 of 1,098 and gyrA over codons 1–262 of 838, while the products of Rv0678, atpE and
+codons 160–532 of 1,098 and gyrA over codons 1–262 of 838, while the products of Rv0678, atpE, rpsL and
 ddn do cover their genes — but bedaquiline resistance also arises in *pepQ*, *mmpL5* and the
 respective other gene, delamanid and pretomanid resistance in the rest of the F420 pathway
 (*fbiA*, *fbiB*, *fbiC*, *fgd1*), ethionamide resistance in the fabG1 promoter and inhA,
-ethambutol resistance in *embA*, *embC* and *ubiA*, and fluoroquinolone resistance in *gyrB*:
+ethambutol resistance in *embA*, *embC* and *ubiA*, fluoroquinolone resistance in *gyrB*, and
+streptomycin resistance in *rrs*, in *gid* and through efflux:
 
 - **Resistant** exactly as for pncA: a catalogued allele at rank < 2, a listed indel (a single-base
   indel only where the trace supports it), or a mixed basecall one of whose alleles is such an
@@ -251,6 +256,13 @@ class carries more of the catalogue’s resistance evidence than the individual 
 1,055 rows, 618 are graded "Uncertain significance" and only 9 "Assoc w R". embB and gyrA are essential and
 the catalogue grades no class for either, so a frameshift or a premature stop in an embB or gyrA
 read is a finding without a verdict.
+
+rpsL is the third case, between the two: the catalogue does list all three classes for it, but
+grades each "Uncertain significance", which is rank 2 and so does not reach
+`RESISTANT_RANK_BELOW`. A frameshift or a premature stop in an rpsL read therefore carries the
+class's grade in its call tag and is reported — unlike embB and gyrA, where no class exists to
+report — but still gets no resistant verdict, like them and unlike pncA or katG. The class is
+read into `Catalogue::lof` whatever its grade, so the grade alone decides this, not the parsing.
 
 [catalogue_cds.rs](../tb-sequencing/src/catalogue_cds.rs) (`LofKind`, `Catalogue::lof`,
 `CdsSnpCall::lof`) applies them to every one of these genes:
@@ -392,7 +404,7 @@ preview, in the CSV (`*_species_validated`) and in the "Calls" column.
 ### Confidence ranks
 
 `confidence_rank` ([tb_data.rs](../tb-sequencing/src/tb_data.rs)) turns a WHO label into a number;
-lower is stronger. pncA, inhA, katG, Rv0678, atpE, ethA, ddn, embB, gyrA and rpoB treat rank < 2 as
+lower is stronger. pncA, inhA, katG, Rv0678, atpE, ethA, ddn, embB, gyrA, rpsL and rpoB treat rank < 2 as
 resistance.
 
 | Rank | Label |
@@ -411,7 +423,7 @@ from the hits and then takes **the first gene whose verdict is not none**, in th
 
 ```mermaid
 flowchart LR
-    E["erm(41)"] --> RL["rrl"] --> RS["rrs"] --> R3["16S 3′ end"] --> RSM["rrs Mtb"] --> RLM["rrl Mtb"] --> P["pncA"] --> IN["inhA"] --> KG["katG"] --> RV["Rv0678"] --> AT["atpE"] --> EA["ethA"] --> DD["ddn"] --> EB["embB"] --> GA["gyrA"] --> RB["rpoB"]
+    E["erm(41)"] --> RL["rrl"] --> RS["rrs"] --> R3["16S 3′ end"] --> RSM["rrs Mtb"] --> RLM["rrl Mtb"] --> P["pncA"] --> IN["inhA"] --> KG["katG"] --> RV["Rv0678"] --> AT["atpE"] --> EA["ethA"] --> DD["ddn"] --> EB["embB"] --> GA["gyrA"] --> RL2["rpsL"] --> RB["rpoB"]
 ```
 
 Each file holds one amplicon, so usually only one gene contributes. The result is
@@ -439,7 +451,7 @@ changes a verdict**. `SusceptibilityCalls::warnings` collects one text per gene.
 
 | Case | Genes | Condition |
 |---|---|---|
-| Mixed resistance | rrl, rrs, 16S 3′ end, rrs Mtb, rrl Mtb, pncA, rpoB, inhA, katG, Rv0678, atpE, ethA, ddn, embB, gyrA | The gene is resistant and **all** its resistance evidence is a mixed call that includes a non-resistance allele (wild type or not graded as resistance) |
+| Mixed resistance | rrl, rrs, 16S 3′ end, rrs Mtb, rrl Mtb, pncA, rpoB, inhA, katG, Rv0678, atpE, ethA, ddn, embB, gyrA, rpsL | The gene is resistant and **all** its resistance evidence is a mixed call that includes a non-resistance allele (wild type or not graded as resistance) |
 | Hidden second peak | rrl (NTM) only | The gene is susceptible, a base at *E. coli* 2058/2059 is called A, and another channel has a local peak at least 0.25 times the stronger of the two signals (`RRL_SECONDARY_PEAK_RATIO`) |
 | Mixed position 28 | erm(41) | Position 28 is a mixed basecall including T and the gene has no verdict |
 

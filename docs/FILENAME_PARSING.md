@@ -190,6 +190,14 @@ Two points about the order:
   the MTBC assay only when it also names one of the two primers of protocol 32.43611, `174-f1`
   or `72-r2`; `gyrA174f1` written as one token counts too. The NTM gyrA protocols (NZM 3, 15
   and 16: `Pri8`/`Pri9`/`Pri10`, `gyrA-Mchim`, `mabs-gyrA`) give no gene either.
+- `rpsL` is the reverse case, and the only gene whose primers are deliberately ignored. Its
+  primer names, `S13` and `S16`, are two letters and a number: too short and too generic to
+  dispatch a read, and the laboratory writes other short `S<nn>` tokens in the same place
+  (`S18_FungiQuant F`, a fungal 18S assay). The gene name, on the other hand, is unambiguous —
+  of the 10,305 names in the lab-comparison set, the only two holding `rps` at all are this
+  assay's pair, `rpsL_S13` and `rpsL_S16`. So a token starting with `rpsl` settles the read, and
+  `S13`/`S16` alone settle nothing. The two primer names are still resolved for the alignment
+  PDF's heading, but only as a token of their own, the way `#289`/`#261` are.
 - A bare `INH` is not the inhA or katG gene: it is the drug tag of a resistance-testing culture
   (`2023900052 INH LC14_Mbak14`, `ab1_filename::mtbc_dst_drug`, see
   [REPORTS.md](REPORTS.md#7-sample-summary)). Only a token starting with `inha` or `katg` gives one of
@@ -279,6 +287,7 @@ Defined in `ab1_filename.rs`. `label()` gives the string stored in records, cach
 | `Ddn` | `ddn` | `identify_sequence_ddn` |
 | `EmbB` | `embB` | `identify_sequence_embb` |
 | `GyrA` | `gyrA` | `identify_sequence_gyra` |
+| `RpsL` | `rpsL` | `identify_sequence_rpsl` |
 
 ### `RpoBRegion`
 

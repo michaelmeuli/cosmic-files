@@ -971,6 +971,7 @@ fn reference_files(root: &Path) -> Vec<(String, PathBuf)> {
         "references",
         "references/tables",
         "rpob",
+        "rpsl",
         "rrl",
         "rrs",
         "rv0678",

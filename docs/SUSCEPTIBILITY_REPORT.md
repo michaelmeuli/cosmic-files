@@ -111,6 +111,7 @@ What each gene can report:
 | ddn | `not used for identification` | `R`, empty |
 | embB | `not used for identification` | `R`, empty |
 | gyrA | `not used for identification` | `R`, empty |
+| rpsL | `not used for identification` | `R`, empty |
 | rpoB, Mtb regions | best hit (*M. abscessus* by subspecies) | `S`, `R`, empty |
 | rpoB (NTM) | best hit (*M. abscessus* by subspecies) | always empty |
 | hsp65 | best hit | always empty |
@@ -122,11 +123,11 @@ or its identity, fewer than 400 for a 5'-part 16S read; if no hit of the source 
 
 The rrs Mtb columns (#289/#261, handbook 32.43613, amikacin/capreomycin) read `not used for identification`: the
 212 bp product does not separate the *M. tuberculosis* complex from other groups, so the read is scored for
-resistance only. The inhA, katG, Rv0678, atpE, ethA, ddn, embB and gyrA columns (32.43609, 32.43610, 32.43620,
+resistance only. The inhA, katG, Rv0678, atpE, ethA, ddn, embB, gyrA and rpsL columns (32.43609, 32.43610, 32.43620,
 32.43618, 32.43607, NZM 1, 32.43603) read
 the same, for the same reason, and like rrs Mtb and rrl Mtb they are never `S`: a wild-type read is no
 susceptible verdict, since none of these assays reads everything its drug's resistance rests on
-([RESISTANCE.md](RESISTANCE.md#inha-katg-rv0678-atpe-etha-ddn-embb-and-gyra-the-other-catalogue-genes)).
+([RESISTANCE.md](RESISTANCE.md#inha-katg-rv0678-atpe-etha-ddn-embb-gyra-and-rpsl-the-other-catalogue-genes)).
 
 ## 5. What the CSV shows
 
@@ -159,9 +160,10 @@ One row per file. Column order is stable: later additions were appended at the e
 | `ddn_snp_calls`, `ddn_susceptible`, `ddn_species_validated` | ddn / Rv3547 (delamanid, pretomanid) |
 | `embb_snp_calls`, `embb_susceptible`, `embb_species_validated` | embB (ethambutol) |
 | `gyra_snp_calls`, `gyra_susceptible`, `gyra_species_validated` | gyrA (levofloxacin, moxifloxacin) |
+| `rpsl_snp_calls`, `rpsl_susceptible`, `rpsl_species_validated` | rpsL (streptomycin) |
 
 The `*_snp_calls` cells leave out catalogue sites read as wild type (pncA, inhA, katG, Rv0678, atpE,
-ethA, ddn, embB, gyrA and rpoB list only changes). The three position columns are filled whenever there is a position call, wild type
+ethA, ddn, embB, gyrA, rpsL and rpoB list only changes). The three position columns are filled whenever there is a position call, wild type
 included. The preview pane shows every site.
 
 ## 6. Adjusting the report: settings

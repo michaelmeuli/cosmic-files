@@ -19,6 +19,7 @@ use crate::sequencing::batch::{
 use crate::sequencing::ddn::ddn_statement_in;
 use crate::sequencing::embb::embb_statement_in;
 use crate::sequencing::gyra::gyra_statement_in;
+use crate::sequencing::rpsl::rpsl_statement_in;
 use crate::sequencing::erm41::{Erm41SusceptibilityCalls, is_susceptible_erm41_by_lof_snps};
 use crate::sequencing::etha::etha_statement_in;
 use crate::sequencing::inha::inha_statement_in;
@@ -613,7 +614,8 @@ impl Item {
     }
 
     /// The WHO-catalogue coding gene of a read that is called by
-    /// [`catalogue_cds`](crate::sequencing::catalogue_cds): inhA, katG, Rv0678, atpE, ethA, ddn or embB.
+    /// [`catalogue_cds`](crate::sequencing::catalogue_cds): inhA, katG, Rv0678, atpE, ethA, ddn,
+    /// embB, gyrA or rpsL.
     pub fn cds_gene(&self) -> Option<Ab1Gene> {
         match self.ab1_gene() {
             Some(
@@ -624,7 +626,8 @@ impl Item {
                 | Ab1Gene::EthA
                 | Ab1Gene::Ddn
                 | Ab1Gene::EmbB
-                | Ab1Gene::GyrA),
+                | Ab1Gene::GyrA
+                | Ab1Gene::RpsL),
             ) => Some(gene),
             _ => None,
         }
@@ -1763,6 +1766,13 @@ impl Item {
                 fl!("seq-fq-heading"),
                 fl!("seq-gyra-source"),
                 gyra_statement_in(&calls.gyra, Lang::app()),
+            ),
+            Ab1Gene::RpsL => (
+                &calls.rpsl,
+                "32.43615-Mtb-Komplex rpsL-Seq. Streptomycin",
+                fl!("seq-str-heading"),
+                fl!("seq-rpsl-source"),
+                rpsl_statement_in(&calls.rpsl, Lang::app()),
             ),
             _ => (
                 &calls.inha,

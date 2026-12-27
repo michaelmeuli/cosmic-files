@@ -125,8 +125,8 @@ three fixed references (step 2).
 - the erm(41) references of *M. abscessus* subsp. *abscessus* and *bolletii* (the *massiliense*
   reference was made by hand);
 - the pncA references (H37Rv, *M. bovis*, *M. canettii*);
-- the H37Rv inhA, katG, Rv0678, atpE, ethA, ddn, embB and gyrA references (CDS with the promoter flank the WHO catalogue
-  numbers);
+- the H37Rv inhA, katG, Rv0678, atpE, ethA, ddn, embB, gyrA and rpsL references (CDS with the promoter flank the WHO
+  catalogue numbers; rpsL also with a downstream flank, since its product runs past the stop codon);
 - the H37Rv rpoB, rrs, rrl and hsp65 references, used for the Mtb calls and the coordinates of
   the alignment PDFs;
 - appended to the pooled files: the rpoB genes of 13 *Tsukamurella* type strains and of the

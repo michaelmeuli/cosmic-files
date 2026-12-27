@@ -58,11 +58,13 @@ pub enum Ab1Gene {
     EmbB,
     /// gyrA, fluoroquinolone resistance of the complex (gyrA 174-f1/gyrA 72-r2).
     GyrA,
+    /// rpsL, streptomycin resistance of the complex (S13/S16).
+    RpsL,
 }
 
 impl Ab1Gene {
     /// Every analyzed gene/amplicon, in menu order.
-    pub const ALL: [Self; 20] = [
+    pub const ALL: [Self; 21] = [
         Self::Erm41,
         Self::Hsp65,
         Self::RpoB(RpoBRegion::Ntm),
@@ -83,6 +85,7 @@ impl Ab1Gene {
         Self::Ddn,
         Self::EmbB,
         Self::GyrA,
+        Self::RpsL,
     ];
 
     /// `true` for the resistance assays of the *M. tuberculosis* complex (handbook 32.43600,
@@ -90,7 +93,8 @@ impl Ab1Gene {
     /// rpoB Xpert region (research protocol NZM 21), rrs (#289/#261, 32.43613), 23S
     /// (SP1 F / SP2 R mod, 32.43604), pncA (pncA-Ber, 32.43616), inhA with its fabG1
     /// promoter (32.43609), katG (32.43610), Rv0678 / mmpR5 (32.43620), atpE (32.43618), ethA
-    /// (32.43607), ddn (research protocol NZM 1), embB (32.43603) and gyrA (32.43611).
+    /// (32.43607), ddn (research protocol NZM 1), embB (32.43603), gyrA (32.43611) and rpsL
+    /// (32.43615).
     /// They are run on cultures or
     /// extracts already known to be the complex, from the LightCycler MTB probe (32.43522), the
     /// MPT64 antigen test or GenoType MTBC (32.43502), none of which this app sees; so their
@@ -112,6 +116,7 @@ impl Ab1Gene {
                 | Self::Ddn
                 | Self::EmbB
                 | Self::GyrA
+                | Self::RpsL
         )
     }
 
@@ -139,6 +144,7 @@ impl Ab1Gene {
             Self::Ddn => 17,
             Self::EmbB => 18,
             Self::GyrA => 19,
+            Self::RpsL => 20,
         };
         1 << index
     }
@@ -164,6 +170,7 @@ impl Ab1Gene {
             Self::Ddn => "ddn",
             Self::EmbB => "embB",
             Self::GyrA => "gyrA",
+            Self::RpsL => "rpsL",
         }
     }
 }
@@ -640,6 +647,21 @@ fn known_primer(marker: &str) -> Option<Primer> {
             });
         }
     }
+    // S13 / S16 (rpsL, 32.43615): likewise only as a token of its own. Two letters and a number
+    // are too short to search for in the compacted name, where they would also match inside
+    // longer markers (`rrs16S` holds `s16`); the laboratory writes other short `S<nn>` tokens
+    // too, such as `S18_FungiQuant F` for a fungal 18S assay.
+    for (tok, name, direction) in [
+        ("s13", "S13", PrimerDirection::Forward),
+        ("s16", "S16", PrimerDirection::Reverse),
+    ] {
+        if toks.iter().any(|t| t == tok) {
+            return Some(Primer {
+                name: name.to_string(),
+                direction: Some(direction),
+            });
+        }
+    }
     let compact: String = marker.chars().filter(char::is_ascii_alphanumeric).collect();
     let b = compact.as_bytes();
     // (end, length, name, direction) of the match ending last, the longer one on a tie.
@@ -936,6 +958,15 @@ fn gene_from_marker(m: &str) -> Option<Ab1Gene> {
         || compact.contains("gyra72r")
     {
         return Some(Ab1Gene::GyrA);
+    }
+
+    // rpsL of the complex (S13 / S16, protocol 32.43615). The gene's own name only, and the
+    // reverse of the gyrA rule: the primer names are two letters and a number, too short and
+    // too generic to dispatch a read on their own (the laboratory writes `S18_FungiQuant F`
+    // for a fungal 18S assay in the same place), while `rpsL` is unambiguous — in the routine
+    // archive every name holding `rps` is this assay.
+    if any_tok(&|t| t.starts_with("rpsl")) {
+        return Some(Ab1Gene::RpsL);
     }
 
     // A label only (`LC1`, `MTB`, `MTB A5`, `LC3 wdh`), without primer or gene: the 2022–2023
@@ -1285,6 +1316,8 @@ mod tests {
                 Some("gyrA 72-r2"),
                 Some(R),
             ),
+            ("2015900011 rpsL_S13.ab1", Some("S13"), Some(F)),
+            ("2015900011 rpsL_S16.ab1", Some("S16"), Some(R)),
             // Not a known primer: as written.
             ("2026900097 inhA_inhA-rev.ab1", Some("inhA-rev"), Some(R)),
             ("2022900022_rpoB_10uL_r.ab1", Some("r"), Some(R)),
@@ -1313,7 +1346,7 @@ mod tests {
     #[test]
     fn known_primers_have_sequences() {
         let mut names: Vec<&str> = KNOWN_PRIMERS.iter().map(|&(_, name, _)| name).collect();
-        names.extend(["#289", "#261"]);
+        names.extend(["#289", "#261", "S13", "S16"]);
         // A file-name tag, not a primer.
         names.retain(|&n| n != "ermprom");
         for name in names {
@@ -1568,6 +1601,22 @@ mod tests {
                 "2023900011",
                 None,
             ),
+            // rpsL, both reads of the routine pair, written gene name first.
+            ("2015900011 rpsL_S13.ab1", "2015900011", Some(RpsL)),
+            ("2015900011 rpsL_S16.ab1", "2015900011", Some(RpsL)),
+            (
+                "2023900011_rpsL_S13_2023-01-24_10-44-06_B02.ab1",
+                "2023900011",
+                Some(RpsL),
+            ),
+            ("2015900011 rpsl.ab1", "2015900011", Some(RpsL)),
+            // The primer names on their own decide nothing: `S13` and `S16` are two characters
+            // and a number, and the laboratory writes other short `S<nn>` tokens in the same
+            // place (`S18_FungiQuant F`, a fungal 18S assay). Only the gene name dispatches.
+            ("2015900011 S13.ab1", "2015900011", None),
+            ("2015900011 S16_S16.ab1", "2015900011", None),
+            ("2026900085 S18_FungiQuant F.ab1", "2026900085", None),
+            ("2026900085 S18_FungiQuant-F.ab1", "2026900085", None),
             // ethR is an assay of its own, not ethA.
             ("2023900045 ethR_F02.ab1", "2023900045", None),
             ("2026900085 K_Bak11w.ab1", "2026900085", None),

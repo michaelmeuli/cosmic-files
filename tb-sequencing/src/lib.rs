@@ -97,6 +97,7 @@ pub mod mixed_trace;
 pub mod pnca;
 pub mod report_outbox;
 pub mod rpob;
+pub mod rpsl;
 pub mod rrl;
 pub mod rrl_mtb;
 pub mod rrs;
@@ -382,6 +383,9 @@ const REF_AMPLICON_EMBB: &str = concat!(
 /// other regions for other species and are left out.
 const REF_AMPLICON_GYRA: &str =
     include_str!("../../res/sequences/references/gyrA_174f1_72r2.fasta");
+/// Amplicon-level rpsL references, merged into the [`rpsl`] pool for the contamination check:
+/// the product the lab sequences (S13/S16).
+const REF_AMPLICON_RPSL: &str = include_str!("../../res/sequences/references/rpsL_S13_S16.fasta");
 /// Amplicon-level erm(41) references (erm41f2/erm41r2 primers). In no reference pool: only the
 /// *M. abscessus* ATCC 19977 entry is used, as the coordinate reference of the erm(41)
 /// alignment PDFs ([`erm41::ERM41_AMPLICON_ABSCESSUS`]), since the primers bind outside the gene.
@@ -653,6 +657,12 @@ const REF_EMBB_H37RV: &str = include_str!("../../res/sequences/embb/embb_h37rv.f
 /// The WHO catalogue numbers gyrA relative to this sequence (see [`gyra::UPSTREAM_FLANK`]).
 const REF_GYRA_H37RV: &str = include_str!("../../res/sequences/gyra/gyra_h37rv.fasta");
 
+/// *M. tuberculosis* H37Rv rpsL (300 bp promoter flank + CDS + 200 bp downstream flank), fetched
+/// from NCBI at build time. The WHO catalogue numbers rpsL relative to this sequence (see
+/// [`rpsl::UPSTREAM_FLANK`]); the downstream flank holds the end of the S13/S16 product, which
+/// runs past the stop codon.
+const REF_RPSL_H37RV: &str = include_str!("../../res/sequences/rpsl/rpsl_h37rv.fasta");
+
 /// *M. tuberculosis* H37Rv rrs (1537 bp), fetched from NCBI at build time. The WHO catalogue's
 /// rrs nucleotide numbering is relative to this sequence.
 const REF_RRS_H37RV: &str = include_str!("../../res/sequences/rrs/rrs_h37rv.fasta");
@@ -729,6 +739,9 @@ pub struct SusceptibilityCalls {
     /// gyrA fluoroquinolone calls ([`gyra`]).
     #[serde(default)]
     pub gyra: CdsSusceptibilityCalls,
+    /// rpsL streptomycin calls ([`rpsl`]).
+    #[serde(default)]
+    pub rpsl: CdsSusceptibilityCalls,
     #[serde(default)]
     pub rpob: RpobSusceptibilityCalls,
 }
@@ -758,6 +771,7 @@ impl SusceptibilityCalls {
             self.ddn.warning_in(lang),
             self.embb.warning_in(lang),
             self.gyra.warning_in(lang),
+            self.rpsl.warning_in(lang),
             self.rpob.warning_in(lang),
         ]
         .into_iter()
@@ -876,6 +890,7 @@ impl SusceptibilityCalls {
             (&self.ddn, self.ddn.species_validated),
             (&self.embb, self.embb.species_validated),
             (&self.gyra, self.gyra.species_validated),
+            (&self.rpsl, self.rpsl.species_validated),
         ] {
             let mut tags = calls.report_tags_in(lang);
             if !calls.snp_calls.is_empty() && !validated {
@@ -2523,6 +2538,9 @@ pub struct SeqIdHit {
     /// gyrA fluoroquinolone calls (see [`gyra`]), on the top hit of a gyrA read only.
     #[serde(default)]
     pub gyra_snp_calls: Vec<CdsSnpCall>,
+    /// rpsL streptomycin calls (see [`rpsl`]), on the top hit of an rpsL read only.
+    #[serde(default)]
+    pub rpsl_snp_calls: Vec<CdsSnpCall>,
     /// katG isoniazid calls (see [`katg`]), on the top hit of a katG read only.
     #[serde(default)]
     pub katg_snp_calls: Vec<CdsSnpCall>,
@@ -2563,7 +2581,7 @@ pub struct SeqIdHit {
 
 impl SeqIdHit {
     /// Every WHO-catalogue coding-gene call this hit carries. Only the gene of the read is ever
-    /// filled, so this walks one non-empty vector and eight empty ones.
+    /// filled, so this walks one non-empty vector and nine empty ones.
     pub(crate) fn cds_calls_mut(&mut self) -> impl Iterator<Item = &mut CdsSnpCall> {
         self.pnca_snp_calls
             .iter_mut()
@@ -2575,6 +2593,7 @@ impl SeqIdHit {
             .chain(&mut self.ddn_snp_calls)
             .chain(&mut self.embb_snp_calls)
             .chain(&mut self.gyra_snp_calls)
+            .chain(&mut self.rpsl_snp_calls)
     }
 
     /// Reference bases covered by the alignment (reference gaps left out).
@@ -3405,6 +3424,7 @@ mod tests {
             ddn_snp_calls: vec![],
             embb_snp_calls: vec![],
             gyra_snp_calls: vec![],
+            rpsl_snp_calls: vec![],
             rpob_snp_calls: vec![],
             aligned_query: aref.to_vec(),
             aligned_ref: aref.to_vec(),
@@ -3466,6 +3486,7 @@ mod tests {
             ddn_snp_calls: vec![],
             embb_snp_calls: vec![],
             gyra_snp_calls: vec![],
+            rpsl_snp_calls: vec![],
             rpob_snp_calls: vec![],
             aligned_query: vec![],
             aligned_ref: vec![],

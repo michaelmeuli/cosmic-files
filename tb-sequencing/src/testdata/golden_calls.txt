@@ -486,3 +486,29 @@
   gyra_snp_calls = p.Asp94Gly: (levofloxacin, moxifloxacin, Assoc w R)
   gyra_susceptible = resistant
   gyra_species_validated = true
+
+[rpsL S13/S16, H37Rv c.-46..c.458, wild type]
+  gene = rpsL
+  species = not used for identification
+  identity_pct = 100.0
+  species_gtdb = not used for identification
+  identity_gtdb_pct = 100.0
+  differences = 0
+  aligned_bp = 504
+  differences_gtdb = 0
+  aligned_bp_gtdb = 504
+
+[rpsL S13/S16, H37Rv c.-46..c.458, p.Lys43Arg]
+  gene = rpsL
+  overall_susceptible = resistant
+  species = not used for identification
+  identity_pct = 99.8
+  species_gtdb = not used for identification
+  identity_gtdb_pct = 99.8
+  differences = 1
+  aligned_bp = 504
+  differences_gtdb = 1
+  aligned_bp_gtdb = 504
+  rpsl_snp_calls = p.Lys43Arg: (streptomycin, Assoc w R)
+  rpsl_susceptible = resistant
+  rpsl_species_validated = true
