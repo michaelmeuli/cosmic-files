@@ -1314,6 +1314,16 @@ mod tests {
             ),
             ("2015900011 rpsL_S13.ab1", Some("S13"), Some(F)),
             ("2015900011 rpsL_S16.ab1", Some("S16"), Some(R)),
+            // S13 and S16 are matched as a whole token only, so they cannot take a primer from
+            // another assay's read: `rrs16S` holds `s16` as a substring, and the laboratory
+            // writes other short `S<nn>` tokens of its own.
+            ("2026900085 rrs16S_Bak11w.ab1", Some("Bak11w"), None),
+            ("2026900085 16S_Mbak14.ab1", Some("Mbak14"), Some(F)),
+            (
+                "2026900085 S18_FungiQuant F.ab1",
+                Some("FungiQuant F"),
+                Some(F),
+            ),
             // Not a known primer: as written.
             ("2026900097 inhA_inhA-rev.ab1", Some("inhA-rev"), Some(R)),
             ("2022900022_rpoB_10uL_r.ab1", Some("r"), Some(R)),

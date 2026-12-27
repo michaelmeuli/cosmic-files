@@ -54,6 +54,13 @@ even match inside a `rrs16S` spelling. So a token starting with `rpsl` settles t
 two primers are resolved only as a token of their own, in the early branch `known_primer` already
 uses for `#289`/`#261`. Read names and the corpus counts are in the private notes.
 
+One limit of the primer side, left as it is: the token-only branch returns early, so a read
+carrying a bare `S13`/`S16` token *and* another assay's primer would be headed with S13/S16. That
+is the behaviour `#289`/`#261` have always had — the branch they share — and no such name exists
+in the corpus, so changing it would mean changing the rrs Mtb primers' semantics for a case that
+does not occur. What the ticket asked about is now pinned instead: `rrs16S_Bak11w` keeps Bak11w,
+`16S_Mbak14` keeps Mbak14 and `S18_FungiQuant F` keeps FungiQuant F.
+
 Also worth recording: the frame test's first two assertions were guessed from gyrA (`nt > 300`,
 `aa > 100`) and both were wrong — rpsL's maps hold 80 and 34. The 7 codons missing against the
 CSV's 41 are exactly those appearing only in tbdb's own ungraded `drug_resistance` rows, which
