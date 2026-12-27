@@ -5,8 +5,8 @@
 //! C1920 of the 23S; capreomycin binds the methylated ribosome, so a strain that *loses* tlyA
 //! becomes resistant. The catalogue's grading follows from that, and makes tlyA unlike the
 //! missense genes beside it: of its 230 rows the 71 graded "Assoc w R" or "Assoc w R - Interim"
-//! are almost all frameshifts and premature stops, named at 64 codons spread across the gene
-//! (`p.AlaNfs`, `p.GlnN*`, …): 53 frameshifts and 10 premature stops. Only two graded rows name
+//! are almost all frameshifts and premature stops, 53 of the first and 10 of the second, named at
+//! 61 codons spread across the gene (`p.AlaNfs`, `p.GlnN*`, …). Only two graded rows name
 //! an ordinary amino-acid change, `p.Asn236Lys` ("Assoc w R") and `p.Gly232Asp` (interim), and no
 //! promoter row is graded at all.
 //!
@@ -17,9 +17,9 @@
 //! where no class is graded, and of rpsL, where the classes are graded only "Uncertain
 //! significance". See [`crate::rpsl`] for that third case.
 //!
-//! The gene begins with **GTG**, like katG and Rv0678, which is why
-//! [`START_CODONS`](catalogue_cds::START_CODONS) exists: codon 1 is judged by its bases, not by
-//! the amino acid, so `GTG`→`GTA` keeps Val and still loses the start.
+//! The gene begins with **GTG**, like katG and Rv0678, so
+//! [`START_CODONS`](catalogue_cds::START_CODONS) already covers it: codon 1 is judged by its
+//! bases, not by the amino acid, so `GTG`→`GTA` keeps Val and still loses the start.
 //!
 //! The laboratory runs the gene with one routine pair and four alternatives, and the reference
 //! has to hold all five products: `tlyA_1fmod_1r` reaches furthest upstream, to `c.-237`, and
@@ -183,7 +183,7 @@ mod tests {
         );
         // The flank has to hold every promoter row the catalogue lists, or the row would fall
         // outside the reference and be skipped with only a warning.
-        let deepest = deepest_promoter_row_in_catalogue();
+        let deepest = catalogue_cds::deepest_promoter_row("tlyA");
         assert_eq!(deepest, -234, "the catalogue's deepest tlyA row moved");
         assert!(
             deepest >= -isize::try_from(UPSTREAM_FLANK).unwrap(),
@@ -207,7 +207,7 @@ mod tests {
     #[test]
     fn every_substitution_row_is_placed() {
         let mut checked = 0;
-        for (mutation, confidence) in tlya_rows() {
+        for (mutation, confidence) in catalogue_cds::catalogue_rows("tlyA") {
             if confidence.is_empty() {
                 continue;
             }
@@ -266,7 +266,8 @@ mod tests {
                 missense.push(mutation);
             }
         }
-        assert_eq!(missense, vec!["p.Asn236Lys", "p.Gly232Asp"], "{missense:?}");
+        missense.sort_unstable(); // the catalogue's row order is not part of the claim
+        assert_eq!(missense, ["p.Asn236Lys", "p.Gly232Asp"], "{missense:?}");
         assert_eq!((frameshifts, stops), (53, 10));
         // Both reach the map: p.Asn236Lys is "Assoc w R", p.Gly232Asp "Assoc w R - Interim".
         for (codon, wild_type, alt) in [(236, "Asn", "Lys"), (232, "Gly", "Asp")] {
@@ -297,7 +298,7 @@ mod tests {
 
     #[test]
     fn the_graded_missense_is_resistant() {
-        // p.Asn236Lys ("Assoc w R"): AAC -> AAA.
+        // p.Asn236Lys ("Assoc w R"): AAT -> AAA.
         let (verdict, calls) = call_read(&product_read(|r, start| {
             r[codon_at(236) - start + 2] = b'A';
         }));
@@ -323,7 +324,7 @@ mod tests {
     /// graded `stop_gained` class.
     #[test]
     fn an_unlisted_premature_stop_is_resistant() {
-        // Codon 100 is in no graded row; CAG (Gln) -> TAG.
+        // Codon 100 is in no graded row; CTG (Leu) -> TAG.
         let (verdict, calls) = call_read(&product_read(|r, start| {
             let i = codon_at(100) - start;
             r[i..i + 3].copy_from_slice(b"TAG");
@@ -354,27 +355,9 @@ mod tests {
         }
     }
 
-    /// The tlyA rows of `mutations.csv` as `(mutation, confidence)`, so the checks above can
-    /// re-derive from the catalogue what [`CATALOGUE`] holds, independently of the parser under
-    /// test. Columns: Gene, Mutation, type, drug, original_mutation, confidence.
-    fn tlya_rows() -> impl Iterator<Item = (&'static str, &'static str)> {
-        include_str!("../../tbprofiler/mutations.csv")
-            .lines()
-            .skip(1)
-            .filter_map(|row| {
-                let cell: Vec<&str> = row.split(',').collect();
-                match (cell.first(), cell.get(1), cell.get(5)) {
-                    (Some(&"tlyA"), Some(&mutation), Some(&confidence)) => {
-                        Some((mutation, confidence))
-                    }
-                    _ => None,
-                }
-            })
-    }
-
     /// The mutation names of the rows graded as associated with resistance.
     fn graded_rows() -> impl Iterator<Item = &'static str> {
-        tlya_rows()
+        catalogue_cds::catalogue_rows("tlyA")
             .filter(|&(_, confidence)| {
                 crate::tb_data::confidence_rank(confidence) < catalogue_cds::RESISTANT_RANK_BELOW
             })
@@ -404,20 +387,5 @@ mod tests {
         } else {
             None
         }
-    }
-
-    /// The deepest promoter position any tlyA row names, substitutions and indels alike: the
-    /// position [`UPSTREAM_FLANK`] has to reach back to.
-    fn deepest_promoter_row_in_catalogue() -> isize {
-        let mut deepest = 0;
-        for (mutation, _) in tlya_rows() {
-            for part in mutation.split('-').skip(1) {
-                let digits: String = part.chars().take_while(char::is_ascii_digit).collect();
-                if let Ok(pos) = digits.parse::<isize>() {
-                    deepest = deepest.min(-pos);
-                }
-            }
-        }
-        deepest
     }
 }

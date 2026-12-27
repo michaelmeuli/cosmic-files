@@ -104,11 +104,16 @@ fn cases() -> Vec<(&'static str, Ab1Gene, Vec<u8>)> {
     );
     // The katG core product, codons 291-523, and the p.Ser315Thr of
     // `katg::tests::ser315thr_is_resistant` (AGC -> ACC, the codon's second base).
-    let katg_core = region(katg_h37rv, katg_flank_codon(291), katg_flank_codon(524) - 1);
+    let katg_flank = super::katg::UPSTREAM_FLANK;
+    let katg_core = region(
+        katg_h37rv,
+        flank_codon(katg_flank, 291),
+        flank_codon(katg_flank, 524) - 1,
+    );
     let katg_s315t = mutate(
         &katg_core,
-        katg_flank_codon(291),
-        &[(katg_flank_codon(315) + 1, b'G', b'C')],
+        flank_codon(katg_flank, 291),
+        &[(flank_codon(katg_flank, 315) + 1, b'G', b'C')],
     );
 
     // The Rv0678-F4/-R1 product, c.-64 .. c.496, and the p.Leu117Arg of
@@ -175,7 +180,11 @@ fn cases() -> Vec<(&'static str, Ab1Gene, Vec<u8>)> {
     // 400 bp flank, so c.1 is reference position 401 and c.-308 is position 93. p.Asp94Gly, the
     // commonest fluoroquinolone mutation, changes the second base of codon 94 (GAC -> GGC).
     let gyra_product = region(gyra_h37rv, 93, 1187);
-    let gyra_d94g = mutate(&gyra_product, 93, &[(gyra_flank_codon(94) + 1, b'A', b'G')]);
+    let gyra_d94g = mutate(
+        &gyra_product,
+        93,
+        &[(flank_codon(super::gyra::UPSTREAM_FLANK, 94) + 1, b'A', b'G')],
+    );
 
     // The one rpsL product, c.-46 .. c.458 (S13 / S16), which covers the whole 375 bp gene. The
     // reference carries a 300 bp flank, so c.1 is reference position 301 and c.-46 is position
@@ -185,7 +194,7 @@ fn cases() -> Vec<(&'static str, Ab1Gene, Vec<u8>)> {
     let rpsl_k43r = mutate(
         &rpsl_product,
         255,
-        &[(rpsl_flank_codon(43) + 1, b'A', b'G')],
+        &[(flank_codon(super::rpsl::UPSTREAM_FLANK, 43) + 1, b'A', b'G')],
     );
 
     // The routine tlyA product, c.-81 .. c.900 (tlyAF3 / tlyAR3). The reference carries a 300 bp
@@ -195,7 +204,11 @@ fn cases() -> Vec<(&'static str, Ab1Gene, Vec<u8>)> {
     let tlya_n236k = mutate(
         &tlya_product,
         220,
-        &[(tlya_flank_codon(236) + 2, b'T', b'A')],
+        &[(
+            flank_codon(super::tlya::UPSTREAM_FLANK, 236) + 2,
+            b'T',
+            b'A',
+        )],
     );
 
     vec![
@@ -458,28 +471,10 @@ fn cases() -> Vec<(&'static str, Ab1Gene, Vec<u8>)> {
     ]
 }
 
-/// 1-based position in the katG reference of the first base of `codon`, as [`region`] and
-/// [`mutate`] count.
-fn katg_flank_codon(codon: usize) -> usize {
-    super::katg::UPSTREAM_FLANK + (codon - 1) * 3 + 1
-}
-
-/// 1-based position in the tlyA reference of the first base of `codon`, as [`region`] and
-/// [`mutate`] count.
-fn tlya_flank_codon(codon: usize) -> usize {
-    super::tlya::UPSTREAM_FLANK + (codon - 1) * 3 + 1
-}
-
-/// 1-based position in the rpsL reference of the first base of `codon`, as [`region`] and
-/// [`mutate`] count.
-fn rpsl_flank_codon(codon: usize) -> usize {
-    super::rpsl::UPSTREAM_FLANK + (codon - 1) * 3 + 1
-}
-
-/// 1-based position in the gyrA reference of the first base of `codon`, as [`region`] and
-/// [`mutate`] count.
-fn gyra_flank_codon(codon: usize) -> usize {
-    super::gyra::UPSTREAM_FLANK + (codon - 1) * 3 + 1
+/// 1-based position, as [`region`] and [`mutate`] count, of the first base of `codon` in a
+/// reference whose CDS starts behind `flank` bases of promoter.
+fn flank_codon(flank: usize, codon: usize) -> usize {
+    flank + (codon - 1) * 3 + 1
 }
 
 /// The snapshot text: for each case its name, then the non-empty cells of its CSV row

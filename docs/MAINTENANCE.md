@@ -16,8 +16,9 @@ a line for the new version to the history in its doc comment. That covers change
   by itself.
 
 Changes to the embedded reference data alone need no bump: `tb-sequencing/build.rs` hashes it into
-`REF_FINGERPRINT` (all of `res/sequences/*.fasta`, the `atpe`, `ddn`, `erm41`, `etha`, `hsp65`, `inha`, `katg`, `pnca`, `references`, `rv0678`,
-`rpob`, `rrl`, `rrs` folders, the ntm-db `variants.csv` files and `tbprofiler/mutations.csv`),
+`REF_FINGERPRINT` (all of `res/sequences/*.fasta`, the `atpe`, `ddn`, `embb`, `erm41`, `etha`,
+`gyra`, `hsp65`, `inha`, `katg`, `pnca`, `references`, `rpob`, `rpsl`, `rrl`, `rrs`, `rv0678`,
+`tlya` folders, the ntm-db `variants.csv` files and `tbprofiler/mutations.csv`),
 and the disk cache drops records written with another fingerprint. Still add a history line to
 `ANALYSIS_VERSION`'s doc comment when a reference change matters for the calls.
 

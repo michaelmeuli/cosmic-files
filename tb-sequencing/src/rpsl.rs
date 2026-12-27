@@ -146,30 +146,12 @@ mod tests {
         read
     }
 
-    /// The rpsL rows of `mutations.csv` as `(mutation, confidence)`, so the checks below can
-    /// re-derive from the catalogue what [`CATALOGUE`] holds, independently of the parser under
-    /// test. Columns: Gene, Mutation, type, drug, original_mutation, confidence.
-    fn rpsl_rows() -> impl Iterator<Item = (&'static str, &'static str)> {
-        include_str!("../../tbprofiler/mutations.csv")
-            .lines()
-            .skip(1)
-            .filter_map(|row| {
-                let cell: Vec<&str> = row.split(',').collect();
-                match (cell.first(), cell.get(1), cell.get(5)) {
-                    (Some(&"rpsL"), Some(&mutation), Some(&confidence)) => {
-                        Some((mutation, confidence))
-                    }
-                    _ => None,
-                }
-            })
-    }
-
     /// Distinct codons of the catalogue's graded rpsL rows, counted from `mutations.csv`: how
     /// many entries [`CATALOGUE`]'s amino-acid map must hold. Rows with no confidence (tbdb's own
     /// `drug_resistance` list) reach no map, and so are not counted here either.
     fn graded_codons_in_catalogue() -> usize {
         let mut codons = std::collections::BTreeSet::new();
-        for (mutation, confidence) in rpsl_rows() {
+        for (mutation, confidence) in catalogue_cds::catalogue_rows("rpsL") {
             if confidence.is_empty() {
                 continue;
             }
@@ -187,22 +169,6 @@ mod tests {
             }
         }
         codons.len()
-    }
-
-    /// The deepest promoter position any rpsL row of `mutations.csv` names, substitutions and
-    /// indels alike: the position [`UPSTREAM_FLANK`] has to reach back to.
-    fn deepest_promoter_row_in_catalogue() -> isize {
-        let mut deepest = 0;
-        for (mutation, _) in rpsl_rows() {
-            // `c.-233delG`, `c.-179_-177delCTG`, `c.-12A>G`: every `-<digits>` in the name.
-            for part in mutation.split('-').skip(1) {
-                let digits: String = part.chars().take_while(char::is_ascii_digit).collect();
-                if let Ok(pos) = digits.parse::<isize>() {
-                    deepest = deepest.min(-pos);
-                }
-            }
-        }
-        deepest
     }
 
     /// The verdict and the tagged calls of `read`'s best hit.
@@ -254,7 +220,7 @@ mod tests {
         // …including the ones that reach no substitution map: the deepest rpsL row of all is the
         // indel `c.-233delG`, while the deepest substitution is only c.-223. The flank is chosen
         // for the deepest row of either kind, so that is what is checked.
-        let deepest_row = deepest_promoter_row_in_catalogue();
+        let deepest_row = catalogue_cds::deepest_promoter_row("rpsL");
         assert_eq!(deepest_row, -233, "the catalogue's deepest rpsL row moved");
         assert!(
             deepest_row >= -isize::try_from(UPSTREAM_FLANK).unwrap(),
@@ -294,7 +260,7 @@ mod tests {
     #[test]
     fn every_resistance_row_placed() {
         let mut rows = 0;
-        for (mutation, confidence) in rpsl_rows() {
+        for (mutation, confidence) in catalogue_cds::catalogue_rows("rpsL") {
             if confidence != "Assoc w R" {
                 continue;
             }

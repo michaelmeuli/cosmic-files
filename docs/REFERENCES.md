@@ -88,7 +88,7 @@ the calls need, `truncate_per_source`) and turned into its own species call.
 | rpsL | H37Rv `rpsl/rpsl_h37rv.fasta` (300 bp flank + CDS + 200 bp downstream) | `rpsL_S13_S16` (contamination check only) |
 | tlyA | H37Rv `tlya/tlya_h37rv.fasta` (300 bp flank + CDS + 300 bp downstream) | the five `tlyA_*` amplicons (contamination check only) |
 
-`references/` holds many more amplicon files than these (ethR, tlyA, eis, …). Only the files
+`references/` holds many more amplicon files than these (ethR, thyA, rplC, eis, …). Only the files
 named in a `REF_AMPLICON_*` constant in [lib.rs](../tb-sequencing/src/lib.rs) are used.
 `myco_erm41.fasta` and `ntmdb_erm41.fasta` are generated but not used, and neither are the erm41
 amplicon files

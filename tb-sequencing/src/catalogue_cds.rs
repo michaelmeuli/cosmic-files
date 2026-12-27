@@ -1681,3 +1681,42 @@ impl CdsSusceptibilityCalls {
             .collect()
     }
 }
+
+/// Test support for the gene modules: the `(mutation, confidence)` cells of every row of `gene`,
+/// read straight from `tbprofiler/mutations.csv`, so a module's tests can re-derive what its
+/// [`Catalogue`] should hold without going through the parser they are testing. Columns of the
+/// file: Gene, Mutation, type, drug, original_mutation, confidence.
+#[cfg(test)]
+pub(crate) fn catalogue_rows(
+    gene: &'static str,
+) -> impl Iterator<Item = (&'static str, &'static str)> {
+    include_str!("../../tbprofiler/mutations.csv")
+        .lines()
+        .skip(1)
+        .filter_map(move |row| {
+            let cell: Vec<&str> = row.split(',').collect();
+            match (cell.first(), cell.get(1), cell.get(5)) {
+                (Some(&name), Some(&mutation), Some(&confidence)) if name == gene => {
+                    Some((mutation, confidence))
+                }
+                _ => None,
+            }
+        })
+}
+
+/// Test support: the deepest promoter position any row of `gene` names, substitutions and indels
+/// alike (`c.-233delG`, `c.-179_-177delCTG`, `c.-12A>G`: every `-<digits>` in the name). It is
+/// the position the gene's upstream flank has to reach back to.
+#[cfg(test)]
+pub(crate) fn deepest_promoter_row(gene: &'static str) -> isize {
+    let mut deepest = 0;
+    for (mutation, _) in catalogue_rows(gene) {
+        for part in mutation.split('-').skip(1) {
+            let digits: String = part.chars().take_while(char::is_ascii_digit).collect();
+            if let Ok(pos) = digits.parse::<isize>() {
+                deepest = deepest.min(-pos);
+            }
+        }
+    }
+    deepest
+}
