@@ -43,8 +43,8 @@ already out, which would close the ticket without a code change.
 
 ## Done when
 
-- [ ] It is checked whether the read is a culture read (private notes).
-- [ ] The 74 lost alignment columns have an explanation.
+- [x] It is checked whether the read is a culture read (private notes).
+- [x] The 74 lost alignment columns have an explanation.
 - [ ] One of the three options is chosen; if it moves a constant, `just lab-id-test` before and
       after says what else moved.
 - [ ] [SHORT_REFERENCES.md](../../../docs/SHORT_REFERENCES.md) records the decision. §5 and §7 trace
@@ -57,3 +57,40 @@ already out, which would close the ticket without a code change.
 2026-12-27: Rewritten. The title said "reference", the record is full length; the proposed fix would
 have been a no-op on this case. The decision is now about `MIN_SPECIES_SPAN_SHARE` or `TrimRule`,
 and `needs-triage` became `ready-for-human`, since all three options are a judgement call.
+
+2026-12-27: The two checks are done, and they point at the trimming. The decision itself is
+untouched and still a person's.
+
+**The read is a direct-detection read, not a culture read**, so the shortcut does not fire. Its
+marker is the direct tag, which `ab1_filename::ab1_origin` maps to `Ab1Origin::Direct`; the floor
+is therefore `MIN_SPECIES_SPAN_16S` (400), not the 600 of `MIN_SPECIES_SPAN_16S_CULTURE`, and the
+spongiae hit's scored span of exactly 400 clears it with nothing to spare. One base less and the
+ticket would have closed itself.
+
+**The 74 columns are at the read's 5′ end, and `STRICT_16S` is what removes them.** Measured
+against the committed references (`just lab-id-hits`, plus a throwaway probe on `align_to_ref` and
+`trim_alignment_ends_with`):
+
+| | aligned span | untrimmed identity | scored span | identity |
+|---|---|---|---|---|
+| *M. spongiae* `NR_178462.1` | 477 | **96.01 %** | 400 | **99.50 %** |
+| *M. intracellulare* subsp. *chimaera* `NR_117228.1` | 475 | **99.37 %** | 474 | **99.37 %** |
+
+Both alignments start at read base 0 and end at the same column; the read is 473 Q20 bases. The
+first 74 columns carry **15** mismatches and gaps against spongiae and **3** against chimaera. At
+20 columns and 90 %, `STRICT_16S` therefore eats the spongiae end and keeps going until a clean
+window (query_start 72), while the chimaera alignment passes untouched.
+
+So the ranking is not decided by either record's length, nor by the aligner: **untrimmed, chimaera
+wins by 3.4 points**. The trimming removes exactly the stretch in which spongiae is wrong, and
+identity is matches over the *scored* span, so what is cut away leaves the denominator with it.
+That is the third option's premise, now confirmed; the first option's "genuine near-tie" reading
+does not survive the untrimmed numbers (two mismatches in 400 against one in 474 is the comparison
+*after* the rule has already chosen what to count).
+
+Worth weighing before deciding: trimming per reference is what makes two hits of one read
+comparable on different scales, and the 5′ end of a 16S read is where trimming genuinely earns its
+keep. A rule that trims but then scores over the original aligned span, or that trims both hits to
+their common columns, would keep the protection and drop the distortion. Neither is what
+`TrimRule` does today, and either changes every 16S call, so `just lab-id-test` before and after is
+the measurement the third box asks for.
