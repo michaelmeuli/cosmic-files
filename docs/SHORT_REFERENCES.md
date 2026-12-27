@@ -40,12 +40,23 @@ records of a minimum length (`[SLEN]`):
 | erm(41), rpoB, hsp65 | 400 or more |
 | 16S (rrs), 23S (rrl) | 1,200 or more |
 
-At runtime, `ref_pool` drops shorter NCBI entries for two more pools:
+At runtime, `ref_pool` applies a minimum to every feed of two more pools (not only the NCBI
+one — the `keep` predicate runs over all three):
 
-| Pool | Minimum | Constant |
-|---|---|---|
-| rpoB, NTM region | 400 bp | `MIN_RPOB_REF_LEN` |
-| pncA | 500 bp | `MIN_PNCA_REF_LEN` |
+| Pool | Minimum | Constant | What it drops today |
+|---|---|---|---|
+| rpoB, NTM region | 400 bp | `MIN_RPOB_REF_LEN` | nothing — a guard, see below |
+| pncA | 500 bp | `MIN_PNCA_REF_LEN` | short NCBI pncA records |
+
+`MIN_RPOB_REF_LEN` is **redundant with the build-time filter** and currently removes no
+reference at all: the bulk query already bounds the NCBI records at 400 bp, the 2573f/3337r
+amplicons are 678–791 bp, and the ntm-db and `sequences.toml` entries are full-length CDS. It
+was added for consistency with the 16S and 23S limits (55eb87a5), when `REF_MYCO_RPOB` was the
+pool's only feed. Keep it as a guard — against a changed fetch query, a short `[[append]]`
+record or an off-target amplicon fragment — but do not read it as *the* rpoB safeguard: the
+partial rpoB records the pool deliberately keeps (section 5) are all longer than 400 bp, and
+what settles them is section 7, not this limit. `MIN_PNCA_REF_LEN` has no build-time twin, so
+there the runtime limit is the only one.
 
 The Mtb rpoB regions have no length filter: their only references are GTDB amplicons that are
 shorter by design (Xpert 146–192 bp). They name no species (the reads are resistance reads) and
@@ -192,7 +203,7 @@ A short GTDB amplicon cannot push the NCBI call aside; where the two disagree, b
 | `LONG_REFERENCE_MARGIN` | 0.5 % | [batch.rs](../tb-sequencing/src/batch.rs) |
 | `MIN_REPORT_READ_LEN` | 100 bp | [batch.rs](../tb-sequencing/src/batch.rs) |
 | `MIN_SEQ_ID_IDENTITY` | 96 % | [lib.rs](../tb-sequencing/src/lib.rs) |
-| `MIN_RPOB_REF_LEN` | 400 bp | [lib.rs](../tb-sequencing/src/lib.rs) |
+| `MIN_RPOB_REF_LEN` | 400 bp | [lib.rs](../tb-sequencing/src/lib.rs) (guard, drops nothing) |
 | `MIN_PNCA_REF_LEN` | 500 bp | [lib.rs](../tb-sequencing/src/lib.rs) |
 
 See [SEQUENCING_CONSTANTS.md](SEQUENCING_CONSTANTS.md) for all constants.

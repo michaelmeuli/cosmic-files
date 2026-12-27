@@ -188,9 +188,15 @@ impl TrimRule {
     };
 }
 
-/// Minimum length of an NCBI rpoB reference for the NTM region (2573f/3337r); shorter partial
-/// sequences can't separate species. Not applied to the Mtb regions, whose amplicons are shorter
-/// by design.
+/// Minimum length of a reference in the NTM-region rpoB pool (2573f/3337r). A guard, not an
+/// active filter: it currently drops nothing, since the bulk NCBI query already bounds its
+/// records (`400:4500[SLEN]`, `MYCO_TARGETS` in `build.rs`), the 2573f/3337r amplicons are
+/// 678–791 bp, and the ntm-db and `sequences.toml` entries are full-length CDS. It is here so
+/// that a changed fetch query, a short `[[append]]` record or an off-target amplicon fragment
+/// cannot quietly put a short reference in the pool, where it could win on inflated identity
+/// (`docs/SHORT_REFERENCES.md`). The partial records that do reach the pool are all longer than
+/// this; they are settled by `batch::prefer_long_reference` instead. Not applied to the Mtb
+/// regions, whose amplicons are shorter by design.
 const MIN_RPOB_REF_LEN: usize = 400;
 /// Minimum length of a pncA reference.
 const MIN_PNCA_REF_LEN: usize = 500;
@@ -1113,8 +1119,7 @@ pub fn trim_to_min_quality_range(
 
     // Truncated at the read's own ends, so a read shorter than the window is judged on what it has.
     let ahead = |from: usize| -> f64 { (from..n.min(from + QUAL_TRIM_WINDOW)).map(&score).sum() };
-    let behind =
-        |to: usize| -> f64 { (to.saturating_sub(QUAL_TRIM_WINDOW)..to).map(&score).sum() };
+    let behind = |to: usize| -> f64 { (to.saturating_sub(QUAL_TRIM_WINDOW)..to).map(&score).sum() };
     let run_from = |i: usize| qual[i..i + QUAL_TRIM_END_RUN].iter().all(|&q| q >= min_q);
     let run_to = |e: usize| qual[e - QUAL_TRIM_END_RUN..e].iter().all(|&q| q >= min_q);
 

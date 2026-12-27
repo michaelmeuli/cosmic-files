@@ -821,7 +821,9 @@ fn is_off_panel_abscessus_chelonae(source: super::RefSource, accession: &str, de
 }
 
 /// NTM region: NCBI type material plus the GTDB 2573f/3337r amplicon references, both
-/// ≥ [`super::MIN_RPOB_REF_LEN`] (drops partial sequences too short to separate species).
+/// ≥ [`super::MIN_RPOB_REF_LEN`] — a guard that currently drops nothing, since every feed is
+/// already longer than that (see the constant). The partial records this pool deliberately
+/// keeps are all above the limit; a short one is settled by `batch::prefer_long_reference`.
 /// The NCBI side's *M. abscessus* and *M. chelonae* are only the four type strains of
 /// [`ABSCESSUS_CHELONAE_RPOB_PANEL`]; GTDB keeps its amplicons as the second opinion.
 static RPOB_REFS_NTM: LazyLock<RefPool> = LazyLock::new(|| {
