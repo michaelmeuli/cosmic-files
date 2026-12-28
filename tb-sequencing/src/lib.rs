@@ -1879,9 +1879,10 @@ pub(crate) fn align_scored(query: &[u8], reference: &[u8], scoring: Scoring) -> 
 ///    (possibly 100%) identity figure.
 /// 2. Scan inward from each remaining edge with a window of [`ALIGN_TRIM_WINDOW`] aligned
 ///    columns — the first window (from each end) whose match rate ≥
-///    [`ALIGN_TRIM_MIN_IDENTITY`] defines the trim boundary — mirroring
-///    [`trim_to_min_quality`]'s sliding-window idiom but scored on match/mismatch per column
-///    instead of Phred quality. A second insertion-peel pass then strips any residual pure
+///    [`ALIGN_TRIM_MIN_IDENTITY`] defines the trim boundary, scored on match/mismatch per
+///    column. [`trim_to_min_quality`] once used the same sliding-window idiom on Phred
+///    quality; it no longer does, and this rule is on its way out with it (the epic
+///    `tickets/read-trimming/`). A second insertion-peel pass then strips any residual pure
 ///    insertion columns the window's match-rate slack left sitting at the boundary.
 ///
 /// `ref_start` and `identity` are recomputed for the retained slice.

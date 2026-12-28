@@ -1,6 +1,6 @@
 # Trim the read's ends by quality, not by a window mean
 
-Status: ready-for-human
+Status: done
 Priority: high
 
 ## Problem
@@ -121,3 +121,29 @@ decision waits. Re-measure after 02, and set the bar then.
 **Order this implies for the epic.** 02 before 03 and 04, and 03/04 are no longer optional polish:
 the 14 extra no-calls and the 51 reads newly under a floor are the measured cost of leaving the
 floors at values derived under the old boundary.
+
+2026-12-28: **Closed after grilling the measurement.** Four decisions, none of which change the code
+this ticket landed:
+
+- The commit **stays in the tree** and the epic presses on to ticket 02, rather than being reverted
+  and relanded with 02 as one change. The interim regression is the ordering the epic chose on
+  purpose, and measuring it twice would cost two more full scans to learn what 02's run says anyway.
+- The 29 lost resistant verdicts are **accepted**, and the defect in them is their silence rather
+  than their absence: [ticket 06](06-tail-sites.md).
+- `QUAL_TRIM_WINDOW` **stays at 20**, for ticket 04 to absorb when it re-derives the floors. Moving
+  the window and the floors in one step would leave neither measurable, which is the mistake 04's own
+  comment warns against.
+- The end run **stays symmetric** at 5 bases. The measurement shows it acting almost only at the 3'
+  end — 3,438 reads lost 3' bases against 182 that lost 5' bases, and not one read moved at the 5'
+  end alone — but that is because reads are clean at the 5' end, not because the rule is idle there.
+  A 5' dye blob is real, and splitting the constant would add a knob the data does not ask for.
+
+Two facts from the per-read diff are worth keeping, since the next run will want to compare against
+them. The retained extent shrank on **every** gene, not only 16S (mean -24 bases, median -17 over
+3,767 gene reads; inhA -62, embB -159, rrl -57 against 16S's -25), and the shrinkage is a 3'-end
+phenomenon in practice (above). What was *not* measured is the absolute extent: the cache stores no
+read length, so every figure here is the change from the old window mean, not how much of each read
+is cut. Ticket 04 picks that up.
+
+The term this epic turns on is now in `GLOSSARY.md` as **Usable extent**, before ticket 02 rewrites
+the span entries around it.

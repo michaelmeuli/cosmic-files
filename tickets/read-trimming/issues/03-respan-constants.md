@@ -40,3 +40,11 @@ both arms of `needs_covering_hits`.
 species did not change, mean best identity rose 0.23 points, and 2,938 of them had an identity that
 moved at all, by as much as -6.7 and +12.2. So spans and identities are both moving well beyond
 rounding, and the share a call may rest on cannot be re-derived from the old numbers.
+
+2026-12-28: **`MIN_REPORT_MEAN_QUALITY` belongs to this ticket's class** and is added to it here
+rather than getting one of its own. It gates a read on the mean quality *of the trimmed read*, so a
+trim that cuts bad ends raises the very number the gate reads: 125 reads left `LowQuality` in ticket
+01's run and only 72 stayed, while `TooShort` grew. Decided: it keeps reading the trimmed read — the
+mean of what will actually be analysed is the useful quantity — but the constant's justification is
+now as stale as `MIN_SPECIES_SPAN_SHARE`'s, and whether 20 still separates anything has to be
+re-measured here, not assumed.

@@ -27,6 +27,8 @@ is what let a handful of unusable end bases through in the first place.
 - The constants whose justification was the removed trimming step are re-derived from measurement.
 - `just lab-id-test` and the resistance calls are compared before and after each step, and the
   regression case of lab-comparison/02 is identified as the laboratory identifies it.
+- A catalogue site the trim leaves outside the usable extent is reported as not judged, rather than
+  the gene's verdict quietly going missing.
 
 ## Out of scope
 

@@ -61,6 +61,12 @@ no grade at all.
 
 ### Identity and span
 
+**Usable extent**:
+The stretch of a read between its quality-trimmed boundaries, and so the only part of it any
+analysis sees. A property of the read alone, independent of any reference: one read has one usable
+extent, whatever it is aligned to.
+_Avoid_: Q20 window, trimmed read, read extent.
+
 **Record length**:
 The number of bases in a reference entry as the FASTA file holds it. A property of the reference
 alone, independent of any read.

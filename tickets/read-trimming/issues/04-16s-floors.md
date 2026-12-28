@@ -41,3 +41,11 @@ changed and the alignment trim still in place: 26 reads fell under 400 and 33 un
 are `app_less_specific -> app_no_call`, the shape a span floor makes. The Q20 extent the floors are
 measured against lost 76 bases on average. None of that settles the new values — ticket 02 lengthens
 every hit's span again — but it does settle that this ticket is required, not optional.
+
+2026-12-28: **The absolute read extent has to be measured here**, not only the change in it. Ticket
+01's diff was computed from the record cache, which stores no read length, so every figure it reports
+is a delta against the old window mean. Re-deriving a span floor needs the distribution the floor cuts
+across — what a routine Mbak14 read's usable extent actually is now — so the run this ticket drives
+should record the extent itself, per gene, alongside the span and identity the boxes above ask for.
+`QUAL_TRIM_WINDOW` (20) is also parked here by ticket 01, since the window and the floors cannot both
+move in one step and still be measurable.
