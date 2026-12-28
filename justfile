@@ -212,3 +212,15 @@ board:
 board-test:
     rustc --edition 2024 --test --out-dir target/board/test scripts/board.rs
     ./target/board/test/board
+
+# Checks docs/sops.tsv against the lab's handbooks: every indexed document is still there and none
+# has a newer revision beside it. Reaches the share, so it is local, like `just tbdb-check`: not in
+# `just test`, not in CI. TB_SOP_DIR overrides the root (default X:\Diagnostik\Arbeitshandbuecher)
+sop-check:
+    rustc --edition 2024 --out-dir target/sop-check scripts/sop_check.rs
+    ./target/sop-check/sop_check
+
+# Tests of the sop-check script; `just test` does not include them
+sop-check-test:
+    rustc --edition 2024 --test --out-dir target/sop-check/test scripts/sop_check.rs
+    ./target/sop-check/test/sop_check

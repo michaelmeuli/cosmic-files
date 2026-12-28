@@ -86,6 +86,27 @@ Usual order after a reference change: `just refs export` (or `just refetch-seque
 | `just board` | Compiles `scripts/board.rs` with `rustc` and rewrites `tickets/BOARD.md`; fails when a ticket has a mistake ([issue-tracker.md](agents/issue-tracker.md)) |
 | `just board-test` | The tests of that script; `just test` does not include them |
 
+### Lab SOPs
+
+[sops.tsv](sops.tsv) indexes every lab protocol (SOP) the repository follows, with the revision its
+document carries. The handbooks sit on a share reachable from lab PCs only, so this check is local,
+like `just tbdb-check`: neither `just test` nor CI runs it.
+
+| Recipe | Does |
+|---|---|
+| `just sop-check` | Compiles `scripts/sop_check.rs` with `rustc` and holds `docs/sops.tsv` against the share: fails, naming the row, when a document is gone or a newer revision sits beside it |
+| `just sop-check-test` | The tests of that script; `just test` does not include them |
+
+| Variable | Meaning | Default |
+|---|---|---|
+| `TB_SOP_DIR` | The handbooks' root; point it at a copy of the share to check off a lab PC | `X:\Diagnostik\Arbeitshandbuecher` |
+
+A row whose `revision` is `-` (the `NZM <n>` research protocols and `32.54007`) carries no revision
+in its file name, so only its existence is checked. The revision a document carries is read from its
+file name's `-N` suffix; 32.50107 (*Dokumentation*) is the SOP that sets how the lab numbers its
+revisions. `tb-refs/tests/sops.rs` holds each row's `revision` to its `path`, so a mismatch
+`just sop-check` reports is the share's, not a typo in the index.
+
 ### Profiling (Linux)
 
 | Recipe | Does |

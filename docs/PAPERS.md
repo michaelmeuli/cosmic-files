@@ -16,7 +16,8 @@ ticket covers it, and the `followed_by` documents and modules. Those documents l
 *Arbeitshandbuch*, not in this repository, and nothing is quoted from them here; each primer row
 in [`tb-refs/data/primers.tsv`](../tb-refs/data/primers.tsv) names the protocol its sequence comes
 from in its `protocol` and `source_file` columns, and every file it names is a row of the index
-(`cargo test -p tb-refs --test sops`).
+(`cargo test -p tb-refs --test sops`). `just sop-check` holds the index against the share itself
+([JUSTFILE.md](JUSTFILE.md#lab-sops)).
 
 ## 1. The PDFs
 

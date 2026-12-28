@@ -29,6 +29,7 @@ just lab-id-fasta         # The contradicting samples' reads as one FASTA, for N
 just lab-id-hits "<file>" # The app's hit list per source for single reads
 just tbdb-check           # Live SSH: cluster TB-Profiler tbdb == tbprofiler/tbdb.toml (TB_SSH_HOST, TB_SCRIPT, TB_OUT_DIR)
 just tbdb-pin <commit>    # Pin the WHO catalogue (mutations.csv + tbdb.toml) to the cluster's tbdb commit
+just sop-check            # Local share: every SOP of docs/sops.tsv is still there, none superseded (TB_SOP_DIR)
 
 # Reference generator (res/sequences/references/, run by hand)
 just refs all             # species-groups, amplicons (downloads ~1,800 genomes), export

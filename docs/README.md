@@ -65,7 +65,8 @@ files). The code is in [`tb-sequencing/src/`](../tb-sequencing/src/), and the pr
   mechanisms and species labels, and where the paper PDFs are kept (not in git).
 - [sops.tsv](sops.tsv): the index of the lab's own protocols (*Arbeitshandbücher*) that this
   repository follows: protocol number, revision, path, title, comparison family, and the
-  documents and modules that follow each one.
+  documents and modules that follow each one. `just sop-check` reports when one of them has a
+  newer revision or has gone ([JUSTFILE.md](JUSTFILE.md#lab-sops)).
 - [SHORT_REFERENCES.md](SHORT_REFERENCES.md): why short references reach high identity and
   the safeguards against it.
 - [NCBI.md](NCBI.md): background on the NCBI databases, type material and the build-time

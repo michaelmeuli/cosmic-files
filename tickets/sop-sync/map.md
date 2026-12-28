@@ -48,11 +48,22 @@ the documentation against the code; this one checks it against the SOPs. `/wayfi
   comparison ticket, guarded by `tb-refs/tests/sops.rs`. The two groups 01 proposed became the
   families `identification-algorithm` and `lab-numbers`. 32.50107 (*Dokumentation*) is the one
   SOP still missing, for want of a path; 03 adds it. See [02](issues/02-sop-index.md).
+- SOP check (2026-12-28): `just sop-check` (`scripts/sop_check.rs`, plain `rustc` like the board
+  script, root from `TB_SOP_DIR`) holds the index against the share: a document that is gone, a
+  newer revision beside it, or a renamed folder each fail it, naming the row, while a row with
+  revision `-` is only checked for existence. 32.50107-5 (*Dokumentation*) is now indexed, so the
+  index is complete at 55 rows. Together with `tb-refs/tests/sops.rs`, which holds each row's
+  revision to its path, the chain is covered as far as the file name; a document renumbered inside
+  without being renamed is left to the content comparisons. Checked against a copy of the share, not
+  yet on a lab PC, so 03 waits on that one run. See [03](issues/03-sop-check.md).
 
 ## Not yet specified
 
 - Whether `sop-check` should also compare each SOP's modification date with the one recorded in the
   index, in case a revision is edited without a new number.
+- Whether anything here should open the documents to read what they say about their own revision.
+  [03](issues/03-sop-check.md) checks file names only, so a document renumbered inside without being
+  renamed passes it; reading more would mean Word automation in a check meant to be cheap.
 - Whether the MTBC resistance family, 17 SOPs, fits one session once 04 has fixed the checklist, or
   splits by drug.
 
