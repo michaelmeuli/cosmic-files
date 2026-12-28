@@ -43,6 +43,11 @@ the documentation against the code; this one checks it against the SOPs. `/wayfi
   32.50103-15, SmartGene thresholds 32.46005-6 and lab-number ranges 32.45006-5; they form an
   "identification algorithm" and a "lab numbers and file names" group. See
   [01](issues/01-uncited-sops.md).
+- SOP index (2026-12-28): [docs/sops.tsv](../../docs/sops.tsv) holds all 54 SOPs — the 38 of
+  `primers.tsv` and 01's 16 — with the revision each file name carries and a `family` per
+  comparison ticket, guarded by `tb-refs/tests/sops.rs`. The two groups 01 proposed became the
+  families `identification-algorithm` and `lab-numbers`. 32.50107 (*Dokumentation*) is the one
+  SOP still missing, for want of a path; 03 adds it. See [02](issues/02-sop-index.md).
 
 ## Not yet specified
 

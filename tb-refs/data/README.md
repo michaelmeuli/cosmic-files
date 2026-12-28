@@ -7,7 +7,7 @@ so don't edit the tables there.
 
 | File | Origin | What |
 |---|---|---|
-| `primers.tsv` | cosmic-seq `primers.tsv` (curated) | One row per primer: name, target, scope, direction (forward/reverse), sequence, role, protocol, handbook file |
+| `primers.tsv` | cosmic-seq `primers.tsv` (curated) | One row per primer: name, target, scope, direction (forward/reverse), sequence, role, protocol, handbook file. Every handbook file it names is a row of [`docs/sops.tsv`](../../docs/sops.tsv), the index of the lab protocols this repository follows, which is not an input of the generator; `tests/sops.rs` holds the two tables to each other |
 | `amplicons.tsv` | cosmic-seq `amplicons.tsv` (curated) | One row per primer pair: forward, reverse, documented_bp, use, sequenced_with, protocol, `fallback` (`homology` or empty) |
 | `species_groups.tsv` | cosmic-seq `species_groups.tsv` (curated) | Group labels, NCBI taxa used as groups (`taxid`), hand-added species (kansasii complex). **Input** of the species-groups step. Do not confuse it with the generated `res/sequences/references/tables/species_groups.tsv` |
 | `extra_genomes.tsv` | cosmic-seq `extra_genomes.tsv` (curated) | Genomes added to the GTDB representatives (M. abscessus subsp. bolletii / massiliense type strains). The label is used as species |

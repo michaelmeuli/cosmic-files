@@ -21,6 +21,7 @@ files). The code is in [`tb-sequencing/src/`](../tb-sequencing/src/), and the pr
 | Know how a resistance verdict is reached | [RESISTANCE.md](RESISTANCE.md) |
 | Know which references a species call rests on | [REFERENCES.md](REFERENCES.md), [NCBI.md](NCBI.md) |
 | Look up the paper behind a call, a position or a species label | [PAPERS.md](PAPERS.md) |
+| Look up the lab protocol (SOP) behind an assay, or its revision | [sops.tsv](sops.tsv) |
 | Check which primers the lab's Sanger reads used, and which protocol gives each sequence | [PRIMERS.md](PRIMERS.md) |
 | Change a primer, primer pair or species group, or regenerate the GTDB references | [REFERENCES.md](REFERENCES.md#4-how-the-gtdb-references-are-built) (`tb-refs`) |
 | Know why a short reference can't win a species call by high identity | [SHORT_REFERENCES.md](SHORT_REFERENCES.md) |
@@ -62,6 +63,9 @@ files). The code is in [`tb-sequencing/src/`](../tb-sequencing/src/), and the pr
   which, how species are named, and how `tb-refs` builds the GTDB references.
 - [PAPERS.md](PAPERS.md): the published work behind the targets, numbering systems, resistance
   mechanisms and species labels, and where the paper PDFs are kept (not in git).
+- [sops.tsv](sops.tsv): the index of the lab's own protocols (*Arbeitshandbücher*) that this
+  repository follows: protocol number, revision, path, title, comparison family, and the
+  documents and modules that follow each one.
 - [SHORT_REFERENCES.md](SHORT_REFERENCES.md): why short references reach high identity and
   the safeguards against it.
 - [NCBI.md](NCBI.md): background on the NCBI databases, type material and the build-time

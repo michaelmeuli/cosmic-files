@@ -9,10 +9,14 @@ Two neighbouring pages cover different things: [REFERENCES.md](REFERENCES.md) is
 embedded WHO catalogue. This page is only about the literature.
 
 The lab's own protocols (`32.43…` and `NZM …`, e.g. "32.43604-2-Mtb-Komplex 23S CLR-LIN-Seq.
-Linezolid.doc") are not papers and are not listed here. Each primer row in
-[`tb-refs/data/primers.tsv`](../tb-refs/data/primers.tsv) names the protocol it comes
-from in its `protocol` and `source_file` columns; those documents live in the lab's
-*Arbeitshandbuch*, not in this repository.
+Linezolid.doc") are not papers and are not listed here. They are indexed in
+[`sops.tsv`](sops.tsv), one row per protocol: its number, the `revision` its file name carries,
+the `path` under `X:\Diagnostik\Arbeitshandbuecher`, the `title`, the `family` whose comparison
+ticket covers it, and the `followed_by` documents and modules. Those documents live in the lab's
+*Arbeitshandbuch*, not in this repository, and nothing is quoted from them here; each primer row
+in [`tb-refs/data/primers.tsv`](../tb-refs/data/primers.tsv) names the protocol its sequence comes
+from in its `protocol` and `source_file` columns, and every file it names is a row of the index
+(`cargo test -p tb-refs --test sops`).
 
 ## 1. The PDFs
 

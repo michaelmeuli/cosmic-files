@@ -114,7 +114,7 @@ Windows releases are built by the `release-windows.yml` workflow, not by a recip
 |---|---|---|
 | `tb-sequencing` | `cargo test -p tb-sequencing` | The AB1 analysis: parsing, alignment, species and resistance calls per gene, reports, caches, alignment PDFs, the golden calls and the references lock. No GUI build. Table per file in [SEQUENCING_TESTING.md §3](SEQUENCING_TESTING.md#3-how-the-tests-are-organised) |
 | `cosmic-files` (app) | `cargo test -p cosmic-files` | File manager: `tab.rs` (sorting, selection, locations), `mime_app.rs`, `config.rs`, `localize.rs`, `thumbnailer.rs`, `app.rs`, `russh/`; sequencing side: `item/sequencing.rs` (preview), `sequencing/microsynth.rs`, `email_notify.rs`, `ntfy_notify.rs` |
-| `tb-refs` | `cargo test -p tb-refs` | The reference generator, offline: input files (`tests/data.rs`), species groups, export; outputs compared byte for byte with `tb-refs/tests/golden/`. `--all-features` also builds the `fetch`/`cli` code |
+| `tb-refs` | `cargo test -p tb-refs` | The reference generator, offline: input files (`tests/data.rs`), species groups, export; outputs compared byte for byte with `tb-refs/tests/golden/`. Also the SOP index (`tests/sops.rs`): every `source_file` of `primers.tsv` is a row of [`docs/sops.tsv`](sops.tsv), and each row's revision is the one its file name carries. `--all-features` also builds the `fetch`/`cli` code |
 
 Filter by name: `cargo test -p tb-sequencing -- pnca`, `cargo test -p cosmic-files -- sequencing`.
 List without running: append `-- --list`.
