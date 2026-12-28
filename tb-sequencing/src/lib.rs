@@ -733,6 +733,21 @@ pub struct SusceptibilityCalls {
     pub rpob: RpobSusceptibilityCalls,
 }
 
+/// The one-line warning that a read ended in front of graded catalogue sites of its own PCR
+/// product ([`batch::cut_catalogue_sites`]), for the preview and the reports. `None` for an
+/// empty list.
+#[must_use]
+pub fn cut_sites_warning(sites: &[String], lang: Lang) -> Option<String> {
+    catalogue_cds::cut_sites_warning_in(sites, lang)
+}
+
+/// The note naming those sites, for the per-read report and the alignment PDF. `None` for an
+/// empty list.
+#[must_use]
+pub fn cut_sites_note(sites: &[String], lang: Lang) -> Option<String> {
+    catalogue_cds::cut_sites_note_in(sites, lang)
+}
+
 impl SusceptibilityCalls {
     /// Every gene's mixed-read warning: verdicts that rest on, or may be hiding, a mixed
     /// population. They never change a verdict. Empty for a read without such a problem.
@@ -765,6 +780,27 @@ impl SusceptibilityCalls {
         .into_iter()
         .flatten()
         .collect()
+    }
+
+    /// The verdict of one catalogue gene, for the checks that need the gene the read is of
+    /// rather than the first `Some` across all of them: every gene's calls are computed from
+    /// the same hit, so only the read's own gene has meaningful ones
+    /// ([`crate::batch::cut_catalogue_sites`]).
+    pub(crate) fn cds_verdict(&self, gene: catalogue_cds::CdsGene) -> Option<bool> {
+        use catalogue_cds::CdsGene;
+        match gene {
+            CdsGene::PncA => self.pnca.is_susceptible,
+            CdsGene::InhA => self.inha.is_susceptible,
+            CdsGene::KatG => self.katg.is_susceptible,
+            CdsGene::Rv0678 => self.rv0678.is_susceptible,
+            CdsGene::AtpE => self.atpe.is_susceptible,
+            CdsGene::EthA => self.etha.is_susceptible,
+            CdsGene::Ddn => self.ddn.is_susceptible,
+            CdsGene::EmbB => self.embb.is_susceptible,
+            CdsGene::GyrA => self.gyra.is_susceptible,
+            CdsGene::RpsL => self.rpsl.is_susceptible,
+            CdsGene::TlyA => self.tlya.is_susceptible,
+        }
     }
 
     /// The "Calls" text of the reports in `lang`: wild-type calls are left out
@@ -2538,6 +2574,9 @@ pub struct SeqData {
     /// A read of an *M. tuberculosis* complex resistance assay that doesn't look like the
     /// complex ([`batch::not_mtbc`]).
     pub not_mtbc: Option<batch::NotMtbc>,
+    /// The graded catalogue sites the read ended in front of
+    /// ([`batch::cut_catalogue_sites`]), so the pane can say why its gene has no verdict.
+    pub cut_sites: Vec<String>,
 }
 
 /// State of the preview's "show alignments below [`MIN_SEQ_ID_IDENTITY`]" request for one item.
@@ -3123,6 +3162,7 @@ mod tests {
             poor_read: None,
             mixed_trace: None,
             not_mtbc: None,
+            cut_sites: Vec::new(),
         }
     }
 
@@ -3657,7 +3697,7 @@ mod tests {
         assert_eq!(r[2].1, "Mycobacterium avium subsp. paratuberculosis");
     }
 
-    use super::{GappedAlignment, align_to_ref, base_at_ref_pos, parse_multi_fasta};
+    use super::parse_multi_fasta;
 
     /// `min_q` 20, as every call site passes: the bar is Phred 20, so Mott's threshold error
     /// probability is 0.01.

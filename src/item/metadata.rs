@@ -348,6 +348,19 @@ impl ItemMetadata {
         }
     }
 
+    /// The warning that the read ends in front of graded catalogue sites of its own PCR
+    /// product, so a resistance mutation there would not have been seen
+    /// ([`crate::sequencing::cut_sites_warning`]).
+    pub fn cut_sites_warning(&self) -> Option<String> {
+        match self {
+            Self::Path { sequence_opt, .. } => {
+                let sites = &sequence_opt.as_ref()?.cut_sites;
+                crate::sequencing::cut_sites_warning(sites, crate::localize::Lang::app())
+            }
+            _ => None,
+        }
+    }
+
     /// Second peaks across the trace, once the preview has read the file
     /// ([`crate::sequencing::mixed_trace::mixed_trace`]); `None` for a clean, poor or not yet
     /// read one.

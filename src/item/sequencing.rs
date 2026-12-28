@@ -55,6 +55,7 @@ pub(super) fn cached_seq_data(path: &Path, metadata: &std::fs::Metadata) -> SeqD
         more_hits: MoreHits::NotLoaded,
         poor_read: analysis.poor_read,
         not_mtbc: analysis.not_mtbc,
+        cut_sites: analysis.cut_sites,
     }
 }
 
@@ -281,18 +282,20 @@ impl Item {
     /// Pushes the read's own warnings, each as a heading in the theme's destructive colour: that
     /// a read of an *M. tuberculosis* complex resistance assay doesn't look like the complex
     /// ([`ItemMetadata::not_mtbc`]), then second peaks across the trace
-    /// ([`ItemMetadata::mixed_trace`]). Goes right under a gene view's heading.
+    /// ([`ItemMetadata::mixed_trace`]), then that the read ended in front of graded catalogue
+    /// sites ([`ItemMetadata::cut_sites_warning`]). Goes right under a gene view's heading.
     fn push_read_warnings<'a>(&self, details: Details<'a>) -> Details<'a> {
         let details = push_mixed_warning(
             details,
             self.metadata.not_mtbc().map(|n| n.warning_in(Lang::app())),
         );
-        push_mixed_warning(
+        let details = push_mixed_warning(
             details,
             self.metadata
                 .mixed_trace()
                 .map(|m| m.warning_in(Lang::app())),
-        )
+        );
+        push_mixed_warning(details, self.metadata.cut_sites_warning())
     }
 }
 
@@ -2385,9 +2388,11 @@ mod tests {
         ]);
 
         let read = read_ab1(Path::new("x.ab1"), &file);
-        // The 15-base window at Q20 keeps two low-quality bases on each side.
-        assert_eq!((read.length, read.trimmed_length), (60, 56));
-        assert_eq!(read.trimmed_avg_quality_opt, Some(30.0));
+        // Mott's trailing sum at Q20 cuts both low-quality ends whole, leaving the 40 good
+        // bases alone: the 15-base window mean it replaced kept two of the Q5 bases on each
+        // side, and with them a mean of 30.0 (read-trimming/01).
+        assert_eq!((read.length, read.trimmed_length), (60, 40));
+        assert_eq!(read.trimmed_avg_quality_opt, Some(40.0));
         let chromatogram = read.chromatogram_opt.expect("chromatogram");
         assert_eq!(chromatogram.bases, bases);
         assert_eq!(chromatogram.peak_locs, peaks);
@@ -2645,6 +2650,7 @@ mod tests {
                     more_hits: MoreHits::NotLoaded,
                     poor_read: None,
                     not_mtbc: None,
+                    cut_sites: Vec::new(),
                 }),
                 is_tbprofiler_result_as_sample: false,
                 is_tbprofiler_groupable_raw_result_file: false,

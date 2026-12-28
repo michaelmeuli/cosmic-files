@@ -1,6 +1,6 @@
 # Say when a catalogue site was cut off, instead of dropping the verdict silently
 
-Status: ready-for-agent
+Status: in-progress
 Priority: high
 
 ## Problem
@@ -38,16 +38,16 @@ The laboratory can repeat a read it knows was cut. It cannot repeat one that rep
 
 ## Done when
 
-- [ ] pncA records the sites it read, in the shape the other ten catalogue genes use.
-- [ ] A gene with no verdict and a graded catalogue site outside the usable extent but inside the
+- [x] pncA records the sites it read, in the shape the other ten catalogue genes use.
+- [x] A gene with no verdict and a graded catalogue site outside the usable extent but inside the
       amplicon carries the new warning, and only then. A gene that still has a verdict does not, and
       neither does a read whose cut sites are ungraded.
-- [ ] The warning appears in `warnings_in` after `NotMtbc` and `MixedTrace`, in the CSV `warning`
+- [x] The warning appears in `warnings_in` after `NotMtbc` and `MixedTrace`, in the CSV `warning`
       column, as a sample-summary flag, and in the preview under the gene's heading.
-- [ ] The per-gene note names the sites, in the per-read report and in the alignment PDF.
-- [ ] The texts are Fluent entries (`call-*` / `summary-*`), and the CSV keeps English
+- [x] The per-gene note names the sites, in the per-read report and in the alignment PDF.
+- [x] The texts are Fluent entries (`call-*` / `summary-*`), and the CSV keeps English
       (`Lang::english()`), as the other warnings do.
-- [ ] `ANALYSIS_VERSION` bumped: the warning and pncA's `sites_read` are both stored in the record.
+- [x] `ANALYSIS_VERSION` bumped: the warning and pncA's `sites_read` are both stored in the record.
 - [ ] Counted on the lab set: how many reads carry the warning, and whether the 29 reads that lost a
       resistant verdict are among them.
 
@@ -61,3 +61,96 @@ How many sites fall in the tail will change when 02 lands; whether the note is c
 Priority high rather than normal because a resistance verdict that disappears without a reason is a
 worse failure than the span bookkeeping of 03 and 04, which costs species specificity on reads
 nobody is treating a patient from.
+
+2026-12-28: Implemented, `ANALYSIS_VERSION` 96. Where the design had to be settled beyond what the
+grilling decided:
+
+- **"Inside the amplicon" needed a source of truth.** The products are located in each gene's own
+  reference once (`catalogue_cds::amplicon_spans`), from the `REF_AMPLICON_*` bundles the crate
+  already embeds: for all ten flank+CDS references the H37Rv product is an exact substring, and for
+  pncA, whose reference is the narrower called region `c.-50..c.561`, the containment runs the other
+  way and the whole reference is inside the product. So no new input and **no `REF_FINGERPRINT`
+  change** — `tables/primers.tsv` and `tables/amplicons.tsv` stay drawing-only, which they would not
+  have if the primers had been used to bound the product. A codon counts only with all three bases
+  inside the product, which the all-genes test caught on ethA's `p.Trp256`, straddling the end of
+  ethA-f1/r1.
+- **The gene comes from the file name, not from the calls.** This was a real bug, caught by
+  `golden_calls`: `susceptibility_from_hits` computes *every* gene's calls from the same hit, so a
+  first attempt that stored the sites per gene gave an hsp65 read cut-site warnings from seven
+  catalogue genes at once, each read in the wrong coordinate frame. The warning therefore lives on
+  the record, beside `not_mtbc` and `mixed_trace` — which is also what "a warning beside `NotMtbc`
+  and `MixedTrace`" says — and `cut_catalogue_sites` takes the gene. Regression test:
+  `only_the_read_s_own_gene_contributes_cut_sites`.
+- **pncA needed no new derivation, only the field.** The ticket's reason ("cannot currently produce
+  the note") was wrong: pncA emits a call for *every* catalogue site, covered or not, with
+  `query_base: None`, so it was always the richest of the eleven — it is the other ten that keep no
+  record of what they missed, only the `(read, listed)` count. `sites_read` was added for the shape
+  the ticket asked for; the note is computed the same way for all eleven, from the alignment.
+- **The per-read report's note is the CSV column `cut_sites`.** The PDF report's row carries the
+  warning (with the count) through `warnings_in`; naming up to 74 sites in a table row would not
+  fit, so the list goes in the CSV and in the alignment PDF.
+
+Also fixed here, both pre-existing and both mine: the app test
+`read_ab1_parses_lengths_and_chromatogram` still asserted the pre-Mott trimmed length (56 of 60,
+mean 30.0) and has failed since ticket 01 — it now expects 40 and 40.0, which is exactly the junk
+end that ticket removed — and ticket 02's test deletions left three unused imports in `lib.rs`.
+Both would have failed CI.
+
+Review (`/code-review high`) raised seven findings; five were real and are fixed here:
+
+- **A poor read kept its `cut_sites`.** `cut_catalogue_sites` ran before the poor-read branch,
+  which clears the calls, species and `not_mtbc` but carried the sites through `..record`. The
+  warning list hid it, but the CSV column, the sample-summary flag and the preview all read the
+  field, so a read with no calls at all would have shown `READ STOPPED SHORT`. Test:
+  `a_poor_read_carries_no_cut_sites`.
+- **A spanned but deleted site counted as cut.** "Not covered" was tested with
+  `base_at_ref_pos(...).is_some()`, which is `None` both outside the alignment and at a position
+  the read spans with a gap, so an unlisted in-frame deletion, or a one-base gap `check_gap_traces`
+  rejects, was reported as the read having ended in front of the site. It now asks whether the
+  read *reaches* the position, which is the question.
+- **The wording promised a verdict that ten of the eleven genes cannot give.** Caught as "the
+  no-verdict guard is near-vacuous": `catalogue_cds::is_susceptible` returns only `Some(false)` or
+  `None`, so for every gene but pncA "has a verdict" means "is resistant", and the old text
+  ("no verdict, because … repeat the read to judge the gene") claimed a susceptible verdict was
+  obtainable where the protocol says it never is. The condition itself is right for those genes —
+  a resistant finding is exactly what a cut end can lose, and katG and ethA lost 6 and 5 of the 36
+  — so the text now says a resistance mutation there would not have been seen, and asks for a
+  repeat to *cover* the sites rather than to judge the gene.
+- **The sample-summary flag listed every site** (~900 characters for the golden half-length pncA
+  read). It carries the count now, as `summary-flag-mixed-trace` does.
+- Two broken intra-doc links and a stray blank line.
+
+How widely it fires, by share of each gene's widest product covered
+(`report_cut_site_counts_by_read_length`, an `#[ignore]`d measurement so a reference change shows
+as output, not a failure):
+
+| gene | 100 % | 95 % | 90 % | 80 % | 60 % |
+|---|---|---|---|---|---|
+| pncA (611 bp) | 0 | 4 | 10 | 18 | 47 |
+| ethA (839 bp) | 0 | 4 | 7 | 13 | 18 |
+| Rv0678 (560 bp) | 0 | 1 | 3 | 8 | 13 |
+| katG (697 bp) | 0 | 0 | 1 | 2 | 3 |
+| atpE, embB, tlyA | 0 | 0 | 0 | 1 | 3–4 |
+| ddn, rpsL | 0 | 0 | 0 | 0 | 1 |
+| inhA, gyrA | 0 | 0 | 0 | 0 | 0 |
+
+So it is quiet on good reads — at 95 % coverage 8 of the 11 genes report nothing, and inhA and
+gyrA never fire at all, their graded rows all sitting at the 5′ end — and concentrates on the
+three genes whose graded sites are spread across the product. That is a long way from the "64 % of
+catalogue-gene reads lose at least one site" the ticket rejected, which counted every site,
+ungraded included. **One question for review**: whether the ten resistant-or-undetermined genes
+should carry the warning at all, since no read of them is ever called susceptible, or whether it
+should be pncA's alone. Left at all eleven, as the ticket decided.
+
+Two findings were left, both narrowing rather than over-reporting, both noted in the code:
+`amplicon_of` prefers the shortest product holding the read, so for tlyA, whose `1fmod_1r` and
+`2fmod_2rmod` halves nest inside the F3/R3 whole-gene product, a short F3/R3 read is attributed to
+the half it falls inside and the sites beyond it are not counted (the alignment PDF resolves this
+with the sequencing primer from the file name, which this helper is not given); and the alignment
+PDF re-derives the list from the same hits instead of reading the record's, since the PDF builder
+has no record — it runs `susceptibility_from_hits` a second time per PDF.
+
+Still open: the lab-set count. The version-95 run that ticket 02 is waiting on died of an
+out-of-memory abort (`STATUS_STACK_BUFFER_OVERRUN` after `memory allocation of 2360862 bytes
+failed`) while this work's builds and test runs competed with it for memory, so 02's measurement
+and 06's have to be run again, one at a time and with nothing else building.

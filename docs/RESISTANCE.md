@@ -507,6 +507,53 @@ LC12); its LC4 read has none. A minority below about a quarter of the signal, or
 that differ at fewer than 5 positions of the read (e.g. two *M. avium* complex species in 16S),
 are not detected.
 
+### Read stopped short of a catalogue site (the catalogue genes)
+
+A read whose gene comes out without a verdict has two very different reasons for it: it covered
+the catalogue's sites and found them wild type, or it never reached them. Only the second is
+something the laboratory can act on, by repeating the read, so `cut_catalogue_sites`
+([batch.rs](../tb-sequencing/src/batch.rs)) names the graded sites the read ended in front of
+(`cut_graded_sites` in [catalogue_cds.rs](../tb-sequencing/src/catalogue_cds.rs)). It fires only
+when all three hold:
+
+- the read's own gene has **no verdict** (`cds_verdict`) — a gene that was judged has nothing
+  left for a longer read to decide;
+- a catalogue site is **outside the stretch the read covers**;
+- and that site is **inside the PCR product the read comes from**. The products are located in
+  each gene's own reference once (`amplicon_spans`, from the embedded `REF_AMPLICON_*` bundles,
+  so no new input and no `REF_FINGERPRINT` change); of the products the read overlaps, one
+  holding it whole is preferred, then the shortest. Sites outside every product were never in a
+  read of this gene — katG's product reads codons 291–523 of 740 — and a repeat would not
+  recover them.
+
+Only sites the catalogue grades below `RESISTANT_RANK_BELOW` count, since reading a site graded
+more weakly could not have produced a verdict either; a codon counts only with all three of its
+bases inside the product. The condition needs no allele from the cut region: the catalogue says
+which positions are graded whatever the read holds there.
+
+The gene is read off the **file name**, not the calls: `susceptibility_from_hits` computes every
+gene's calls from the same hit, so only the read's own gene has an alignment in the frame its
+catalogue is numbered in. Asking the others would name sites of genes the read never covered —
+an hsp65 read would collect them from seven catalogue genes at once.
+
+The sites stay **uncalled**. They are not read from the untrimmed basecalls even where the trace
+looks clean: `mixed_trace` already refuses to examine the last 50 bases of the usable extent
+because every read gets noisier there, and a bedaquiline or pyrazinamide call is the last place
+to contradict that. What the record carries is therefore two things:
+
+- a `READ STOPPED SHORT` **warning** with the number of sites, after the `NotMtbc` and
+  `MixedTrace` warnings (PDF `(!)`, CSV `warning`, preview under the gene's heading, a flag in
+  the sample summary) — what reaches whoever reads a result;
+- a **note** naming the sites in HGVS with `?` for the allele (CSV column `cut_sites`, and in
+  the alignment PDF next to `Model::outside_note`, the note that lists the region the verdict
+  does not judge) — what says which sites to look at.
+
+Why it exists: ticket 01 of the `read-trimming` epic shortened the usable extent and 36 reads
+lost a verdict as a result, 29 of them resistant. Losing them is the change working — the
+evidence sat a median of 21 bases from the old 3′ end, in the stretch the new trim exists to
+distrust — but only 2 of the 36 became poor reads. The other 34 stayed usable and simply
+reported nothing.
+
 ## 5. Where the evidence is shown
 
 `SusceptibilityCalls` keeps the full evidence for each gene, not only the verdict. Its `Display`

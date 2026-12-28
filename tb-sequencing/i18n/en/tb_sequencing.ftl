@@ -147,6 +147,8 @@ call-poor-low-quality = mean quality {$quality} (minimum {$minimum})
 call-poor-read-warning = POOR READ: {$reason}.
 call-not-mtbc-warning = NOT THE M. TUBERCULOSIS COMPLEX: best match {$best} ({$identity} %), no complex match >= {$minimum} % - contamination? The assay is for the complex only.
 call-mixed-trace-warning = MIXED TRACE: second peak at {$sites} of {$examined} positions - mixed culture, contamination or noisy read? Check the chromatogram.
+call-cut-sites-warning = READ STOPPED SHORT: the read ends in front of {$sites} graded catalogue site(s) of its product, so a resistance mutation there would not have been seen - repeat the read to cover them.
+call-cut-sites-note = Graded catalogue sites behind the read's end, inside its product and therefore not judged: {$sites}.
 call-no-species-match = no match >= {$minimum}%
 call-no-species-span = no alignment >= {$minimum} bp
 call-no-species-assay = not used for identification
@@ -278,6 +280,7 @@ summary-flag-mtbc-contamination = {$file}: {$call} in a culture for MTBC resista
 summary-flag-not-mtbc = {$file}: MTBC resistance assay, but best match {$best} ({$identity} %), not the M. tuberculosis complex - contamination?
 summary-flag-sources-differ = {$file}: NCBI ({$ncbi}) and GTDB ({$gtdb}) share no taxon - check the alignments
 summary-flag-mixed-trace = {$file}: second peak at {$sites} positions of the trace - mixed culture or contamination?
+summary-flag-cut-sites = {$file}: read ends in front of {$sites} graded catalogue site(s) of its product - a resistance mutation there would not have been seen
 summary-step-rpob = rpoB sequencing
 summary-step-erm41 = erm(41) sequencing (with rpoB)
 summary-step-hsp65 = hsp65 sequencing + photochromogenicity

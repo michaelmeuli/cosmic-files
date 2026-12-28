@@ -373,6 +373,14 @@ fn cases() -> Vec<(&'static str, Ab1Gene, Vec<u8>)> {
             pnca_a102p,
         ),
         (
+            // Half the product: wild type where it reads, but it ends in front of graded
+            // catalogue sites, so the gene gets no verdict and the read says which sites
+            // (read-trimming/06).
+            "pncA-Ber, H37Rv amplicon 5' half, wild type but cut short",
+            Ab1Gene::PncA,
+            pnca_amplicon[..pnca_amplicon.len() / 2].to_vec(),
+        ),
+        (
             "inhAprom-for/-rev, H37Rv c.-877..c.-427, wild type",
             Ab1Gene::InhA,
             inha_prom.clone(),

@@ -46,7 +46,7 @@ use super::{
     katg::{identify_sequence_katg, katg_susceptibility_calls},
     mixed_trace::{MixedTrace, mixed_trace},
     parse_ab1_quality, parse_ab1_sequence,
-    pnca::{PncaSusceptibilityCalls, identify_sequence_pnca, is_susceptible_pnca},
+    pnca::identify_sequence_pnca,
     retain_cacheable,
     rpob::{RpobSusceptibilityCalls, identify_sequence_rpob, is_susceptible_rpob},
     rpsl::{identify_sequence_rpsl, rpsl_susceptibility_calls},
@@ -109,6 +109,9 @@ pub struct Ab1Analysis {
     /// complex ([`not_mtbc`]). Kept here because its hits are usually all below
     /// [`MIN_SEQ_ID_IDENTITY`] and so not cached.
     pub not_mtbc: Option<NotMtbc>,
+    /// The graded catalogue sites the read ended in front of ([`cut_catalogue_sites`]). Kept
+    /// here because the preview knows the read's gene from its file name, not from the hits.
+    pub cut_sites: Vec<String>,
 }
 
 /// In-memory cache: maps each AB1 file's canonical path to its top seq_id_hits (by identity),
@@ -363,6 +366,11 @@ pub struct SampleSusceptibilityRecord {
     /// complex ([`not_mtbc`]): a possible contamination. A warning only. `None` for a poor read.
     #[serde(default)]
     pub not_mtbc: Option<NotMtbc>,
+    /// The graded catalogue sites of its own PCR product that the read ended in front of
+    /// ([`cut_catalogue_sites`]): why the gene has no verdict, and what a repeat would
+    /// recover. Empty for every read whose gene was judged, and for a poor read.
+    #[serde(default)]
+    pub cut_sites: Vec<String>,
 }
 
 /// Fewest bases after quality trimming for a read to be reported (the preview's limit too).
@@ -598,10 +606,14 @@ impl std::fmt::Display for PoorRead {
 ///     strict 16S rule with them). A hit's identity is computed over every column it aligns, so
 ///     the boundary no longer depends on which reference the read is compared to, and the
 ///     catalogue sites a read can be called at no longer shrink where a reference disagrees.
+/// 96: a read that ends in front of a graded catalogue site of its own PCR product carries the
+///     cut-site warning and names those sites ([`crate::catalogue_cds::cut_graded_sites`],
+///     `CdsSusceptibilityCalls::cut_sites`), so a gene left unjudged is told apart from one read
+///     as wild type; pncA records `sites_read` like the other ten catalogue genes.
 ///
 /// Changes to the embedded reference data (FASTAs, ntm-db `variants.csv`, the WHO catalogue)
 /// don't need a bump: [`REF_FINGERPRINT`] covers them. Bump for changes to the calls' code.
-pub(crate) const ANALYSIS_VERSION: u32 = 95;
+pub(crate) const ANALYSIS_VERSION: u32 = 96;
 
 /// Hash of the reference data the analysis embeds, computed by `build.rs`
 /// (`reference_fingerprint`). Part of the disk-cache key next to [`ANALYSIS_VERSION`], so a
@@ -723,6 +735,10 @@ impl SampleSusceptibilityRecord {
                 .map(|n| n.warning_in(lang))
                 .into_iter()
                 .chain(self.mixed_trace.map(|m| m.warning_in(lang)))
+                .chain(crate::catalogue_cds::cut_sites_warning_in(
+                    &self.cut_sites,
+                    lang,
+                ))
                 .chain(self.susceptibility_calls.warnings_in(lang))
                 .collect(),
         }
@@ -994,6 +1010,63 @@ pub fn not_mtbc(gene: Option<Ab1Gene>, hits: &[SeqIdHit]) -> Option<NotMtbc> {
     })
 }
 
+/// The catalogue gene a read of `gene` is called against, or `None` for a read that carries no
+/// catalogue calls.
+fn cds_gene_of(gene: Ab1Gene) -> Option<crate::catalogue_cds::CdsGene> {
+    use crate::catalogue_cds::CdsGene;
+    Some(match gene {
+        Ab1Gene::PncA => CdsGene::PncA,
+        Ab1Gene::InhA => CdsGene::InhA,
+        Ab1Gene::KatG => CdsGene::KatG,
+        Ab1Gene::Rv0678 => CdsGene::Rv0678,
+        Ab1Gene::AtpE => CdsGene::AtpE,
+        Ab1Gene::EthA => CdsGene::EthA,
+        Ab1Gene::Ddn => CdsGene::Ddn,
+        Ab1Gene::EmbB => CdsGene::EmbB,
+        Ab1Gene::GyrA => CdsGene::GyrA,
+        Ab1Gene::RpsL => CdsGene::RpsL,
+        Ab1Gene::TlyA => CdsGene::TlyA,
+        _ => return None,
+    })
+}
+
+/// The graded catalogue sites inside the read's own PCR product that it ended in front of, for
+/// a read whose gene came out without a verdict: the reason the gene went unjudged, and the
+/// sites a repeat of the read would recover
+/// ([`crate::catalogue_cds::cut_graded_sites`]). Empty for every other read.
+///
+/// Takes `gene` from the file name rather than reading it off the calls, because
+/// [`susceptibility_from_hits`] computes every gene's calls from the same hit: only the read's
+/// own gene has an alignment in the frame its catalogue is numbered in, so asking the others
+/// would name sites of genes the read never covered. The calls sit on the first hit, the NCBI
+/// one, which is the alignment the calls were made against.
+#[must_use]
+pub fn cut_catalogue_sites(
+    gene: Option<Ab1Gene>,
+    hits: &[SeqIdHit],
+    calls: &SusceptibilityCalls,
+) -> Vec<String> {
+    let Some(cds) = gene.and_then(cds_gene_of) else {
+        return Vec::new();
+    };
+    // A gene with a verdict has nothing left for a longer read to decide.
+    if calls.cds_verdict(cds).is_some() {
+        return Vec::new();
+    }
+    let Some(hit) = hits.first() else {
+        return Vec::new();
+    };
+    let ga = crate::GappedAlignment {
+        identity: hit.identity,
+        gapped_query: hit.aligned_query.clone(),
+        gapped_ref: hit.aligned_ref.clone(),
+        ref_start: hit.ref_start,
+        query_start: hit.query_start,
+        iupac: crate::iupac_alignment(),
+    };
+    crate::catalogue_cds::cut_graded_sites(cds, &ga)
+}
+
 /// The hit a source's species call is named from: the best one of [`species_hits`], else (the
 /// call is [`no_species_span`]) the best one, so the record stays listed with the identity the
 /// preview shows.
@@ -1250,10 +1323,7 @@ pub fn susceptibility_from_hits(hits: &[SeqIdHit]) -> (Option<bool>, Susceptibil
             is_susceptible: is_susceptible_rrl_mtb(&hit.rrl_mtb_snp_calls),
             species_validated: !hit.rrl_mtb_snp_calls.is_empty() && top_is_mtbc,
         },
-        pnca: PncaSusceptibilityCalls {
-            snp_calls: hit.pnca_snp_calls.clone(),
-            is_susceptible: is_susceptible_pnca(&hit.pnca_snp_calls),
-        },
+        pnca: crate::pnca::pnca_susceptibility_calls(hit),
         inha: inha_susceptibility_calls(hit, top_is_mtbc),
         katg: katg_susceptibility_calls(hit, top_is_mtbc),
         rv0678: rv0678_susceptibility_calls(hit, top_is_mtbc),
@@ -2100,6 +2170,7 @@ pub(crate) fn record_from_hits(
     truncate_per_source(&mut all_hits, MAX_HITS_PER_SOURCE, gene);
 
     let (is_susceptible, susceptibility_calls) = susceptibility_from_hits(&all_hits);
+    let cut_sites = cut_catalogue_sites(gene, &all_hits, &susceptibility_calls);
     let ncbi_hits = hits_from(&all_hits, RefSource::Ncbi);
     let gtdb_hits = gtdb_hits_for(gene, &all_hits);
     let [species, species_gtdb] = uncut_species.unwrap_or_else(|| {
@@ -2132,6 +2203,7 @@ pub(crate) fn record_from_hits(
         poor_read: None,
         mixed_trace: None,
         not_mtbc,
+        cut_sites,
     };
     match poor_read {
         Some(reason) => SampleSusceptibilityRecord {
@@ -2143,6 +2215,7 @@ pub(crate) fn record_from_hits(
             is_susceptible: None,
             poor_read: Some(reason),
             not_mtbc: None,
+            cut_sites: Vec::new(),
             ..record
         },
         None => record,
@@ -2159,10 +2232,15 @@ pub fn analyse_ab1_all_hits(path: &Path) -> Ab1Analysis {
     };
     let not_mtbc = poor_read.is_none().then(|| not_mtbc(gene, &hits)).flatten();
     truncate_per_source(&mut hits, MAX_HITS_PER_SOURCE, gene);
+    let cut_sites = poor_read.map_or_else(
+        || cut_catalogue_sites(gene, &hits, &susceptibility_from_hits(&hits).1),
+        |_| Vec::new(),
+    );
     Ab1Analysis {
         hits,
         poor_read,
         not_mtbc,
+        cut_sites,
     }
 }
 
@@ -2185,6 +2263,7 @@ fn record_analysis(record: &SampleSusceptibilityRecord) -> Ab1Analysis {
         hits: record.seq_id_hits.clone(),
         poor_read: record.poor_read,
         not_mtbc: record.not_mtbc.clone(),
+        cut_sites: record.cut_sites.clone(),
     }
 }
 
@@ -2353,7 +2432,7 @@ pub fn within_report_age(created: Option<SystemTime>, max_age_days: u32, now: Sy
 }
 
 /// The columns of [`write_ab1_csv`], one per cell of [`ab1_csv_row`].
-pub(crate) const AB1_CSV_HEADER: [&str; 67] = [
+pub(crate) const AB1_CSV_HEADER: [&str; 68] = [
     "file_name",
     "sample_id",
     "gene",
@@ -2386,6 +2465,7 @@ pub(crate) const AB1_CSV_HEADER: [&str; 67] = [
     "rrl_mtb_susceptible",
     "rrl_mtb_species_validated",
     "warning",
+    "cut_sites",
     "mixed_trace_sites",
     "differences",
     "aligned_bp",
@@ -2424,7 +2504,7 @@ pub(crate) const AB1_CSV_HEADER: [&str; 67] = [
 ];
 
 /// One record's row of [`write_ab1_csv`], under [`AB1_CSV_HEADER`].
-pub(crate) fn ab1_csv_row(rec: &SampleSusceptibilityRecord) -> [String; 67] {
+pub(crate) fn ab1_csv_row(rec: &SampleSusceptibilityRecord) -> [String; 68] {
     let file_created = rec
         .file_created
         .map(system_time_to_iso8601)
@@ -2541,6 +2621,8 @@ pub(crate) fn ab1_csv_row(rec: &SampleSusceptibilityRecord) -> [String; 67] {
     .map(cds_csv_cells);
 
     let overall = fmt_susceptible(rec.is_susceptible);
+    // The graded sites the read stopped short of, the note behind the `warning` cell.
+    let cut_sites = rec.cut_sites.join(", ");
     let mixed_trace_sites = rec
         .mixed_trace
         .map(|m| m.sites.to_string())
@@ -2591,6 +2673,7 @@ pub(crate) fn ab1_csv_row(rec: &SampleSusceptibilityRecord) -> [String; 67] {
         rrl_mtb_sus.as_str(),
         rrl_mtb_validated,
         rec.warnings().join(" ").as_str(),
+        cut_sites.as_str(),
         mixed_trace_sites.as_str(),
         differences.as_str(),
         aligned_bp.as_str(),
@@ -4496,6 +4579,7 @@ mod tests {
             poor_read: None,
             mixed_trace: None,
             not_mtbc: None,
+            cut_sites: Vec::new(),
         }
     }
 
@@ -4598,6 +4682,93 @@ mod tests {
         record.poor_read = Some(PoorRead::TooShort { len: 45 });
         assert_eq!(record.warnings().len(), 1);
         assert!(record.warnings()[0].starts_with("POOR READ"));
+    }
+
+    /// A read that ends in front of graded catalogue sites says so, after the other two read
+    /// warnings, and names the sites in the CSV.
+    #[test]
+    fn a_read_cut_short_of_its_catalogue_sites_is_warned_and_the_sites_named() {
+        let mut record = cached_record(Path::new("2024900053_pncA-Ber-fw.ab1"));
+        assert_eq!(csv_cell(&record, "cut_sites"), "");
+        assert!(record.warnings().is_empty());
+
+        record.cut_sites = vec!["p.Ala102?".to_string(), "p.Tyr103?".to_string()];
+        assert_eq!(csv_cell(&record, "cut_sites"), "p.Ala102?, p.Tyr103?");
+        let warning = "READ STOPPED SHORT: the read ends in front of 2 graded catalogue \
+                       site(s) of its product, so a resistance mutation there would not have \
+                       been seen - repeat the read to cover them.";
+        assert_eq!(record.warnings(), [warning]);
+        assert_eq!(csv_cell(&record, "warning"), warning);
+        let de = crate::localize::Lang::for_test("de");
+        assert!(record.warnings_in(de)[0].starts_with("READ ZU KURZ"));
+
+        // Behind NotMtbc and MixedTrace, which name a contamination and so come first.
+        record.not_mtbc = Some(NotMtbc {
+            best: "Mycobacterium avium".to_string(),
+            identity: 99.0,
+        });
+        record.mixed_trace = Some(MixedTrace {
+            sites: 12,
+            examined: 800,
+        });
+        let warnings = record.warnings();
+        assert_eq!(warnings.len(), 3);
+        assert!(warnings[0].starts_with("NOT THE M. TUBERCULOSIS COMPLEX"));
+        assert!(warnings[1].starts_with("MIXED TRACE"));
+        assert!(warnings[2].starts_with("READ STOPPED SHORT"));
+
+        // A poor read only says why it is poor.
+        record.poor_read = Some(PoorRead::TooShort { len: 45 });
+        assert_eq!(record.warnings().len(), 1);
+    }
+
+    /// A poor read has no calls, so it must carry no cut sites either: the CSV column, the
+    /// sample-summary flag and the preview all read the field, not the warning list.
+    #[test]
+    fn a_poor_read_carries_no_cut_sites() {
+        let reference = crate::pnca::PNCA_H37RV.to_vec();
+        let read = reference[..reference.len() / 2].to_vec();
+        let hits = identify_sequence_pnca(&read);
+        let record = |poor| {
+            record_from_hits(
+                "2024900053".to_string(),
+                Some(Ab1Gene::PncA),
+                "2024900053_pncA-Ber-fw.ab1".to_string(),
+                PathBuf::from("2024900053_pncA-Ber-fw.ab1"),
+                None,
+                poor,
+                hits.clone(),
+            )
+        };
+        assert!(!record(None).cut_sites.is_empty());
+        let poor = record(Some(PoorRead::TooShort { len: 45 }));
+        assert!(poor.cut_sites.is_empty());
+        assert_eq!(csv_cell(&poor, "cut_sites"), "");
+    }
+
+    /// Every gene's calls are computed from the same hit, so the warning has to go by the
+    /// read's own gene: an hsp65 read must not collect the catalogue genes' uncovered sites.
+    #[test]
+    fn only_the_read_s_own_gene_contributes_cut_sites() {
+        let read = {
+            let reference = crate::pnca::PNCA_H37RV.to_vec();
+            reference[..reference.len() / 2].to_vec()
+        };
+        let hits = identify_sequence_pnca(&read);
+        let calls = susceptibility_from_hits(&hits).1;
+        // As a pncA read it stopped short of sites; as a read of any other gene it did not.
+        assert!(!cut_catalogue_sites(Some(Ab1Gene::PncA), &hits, &calls).is_empty());
+        for gene in [Ab1Gene::Hsp65, Ab1Gene::Rrs16S, Ab1Gene::Erm41] {
+            assert_eq!(
+                cut_catalogue_sites(Some(gene), &hits, &calls),
+                Vec::<String>::new(),
+                "{gene:?} is not a catalogue gene and has no sites of its own"
+            );
+        }
+        assert_eq!(
+            cut_catalogue_sites(None, &hits, &calls),
+            Vec::<String>::new()
+        );
     }
 
     /// The preview and the PDFs follow the language; the CSV report stays English.

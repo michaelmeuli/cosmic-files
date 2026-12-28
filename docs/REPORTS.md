@@ -282,7 +282,10 @@ These identifications are checked against the laboratory's own results by `just 
 **Flags and next steps.** Besides discordance, the summary flags a non-mycobacterial culture
 read next to mycobacterial ones (possible contaminant), every read with a
 [mixed trace](RESISTANCE.md#mixed-trace-whole-read-every-gene) (second peaks across the read: a
-mixed culture or contamination; the call still counts) and an identification as *M. celatum*,
+mixed culture or contamination; the call still counts), every read that
+[stopped short](RESISTANCE.md#read-stopped-short-of-a-catalogue-site-the-catalogue-genes) of a
+graded catalogue site of its own product (its gene went unjudged; the sites are named, so the
+read can be repeated) and an identification as *M. celatum*,
 the Genus+ control strain of the culture LightCycler run. For an identification that lacks the
 algorithm's refining read, it lists the next step: rpoB (and erm(41) for *M. abscessus*), hsp65 +
 photochromogenicity, 16S 3′ end + photochromogenicity, or GenoType MTBC.

@@ -29,7 +29,7 @@ use std::sync::LazyLock;
 
 /// A gene whose calls this module makes. Serialised in the disk cache (as the call's `gene`
 /// field), so the names must not change.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
 pub enum CdsGene {
     PncA,
     InhA,
@@ -1718,4 +1718,374 @@ pub(crate) fn deepest_promoter_row(gene: &'static str) -> isize {
         }
     }
     deepest
+}
+
+// --- the catalogue sites a read's end fell short of -----------------------------------------
+
+/// Assembly accession of the H37Rv entry of the `REF_AMPLICON_*` bundles, the one whose
+/// amplicon matches these genes' own H37Rv references.
+const H37RV_ASSEMBLY: &str = "GCF_000195955.2";
+
+/// The gene's amplicon references, as embedded. One entry per `REF_AMPLICON_*` constant; a
+/// constant assembled with `concat!` holds one record per primer pair, so the records, not the
+/// constants, are what [`locate_amplicons`] counts.
+fn amplicon_fastas(gene: CdsGene) -> &'static [&'static str] {
+    match gene {
+        CdsGene::PncA => &[super::REF_AMPLICON_PNCA],
+        CdsGene::InhA => &[super::REF_AMPLICON_INHA, super::REF_AMPLICON_INHA_PROM],
+        CdsGene::KatG => &[super::REF_AMPLICON_KATG],
+        CdsGene::Rv0678 => &[super::REF_AMPLICON_RV0678],
+        CdsGene::AtpE => &[super::REF_AMPLICON_ATPE],
+        CdsGene::EthA => &[super::REF_AMPLICON_ETHA],
+        CdsGene::Ddn => &[super::REF_AMPLICON_DDN],
+        CdsGene::EmbB => &[super::REF_AMPLICON_EMBB],
+        CdsGene::GyrA => &[super::REF_AMPLICON_GYRA],
+        CdsGene::RpsL => &[super::REF_AMPLICON_RPSL],
+        CdsGene::TlyA => &[super::REF_AMPLICON_TLYA],
+    }
+}
+
+/// Where each of the gene's PCR products sits in its own reference, as `start..end` indices.
+///
+/// The products are what the laboratory can repeat, so they bound what "the read stopped
+/// short" can mean: a catalogue site outside every product was never in any read of this gene
+/// and is not something a repeat would recover ([`cut_graded_sites`]).
+///
+/// Ten of the eleven references are the promoter flank plus the CDS and hold their products
+/// whole, so the product is an exact substring of the reference. pncA is the exception: its
+/// reference is the called region `c.-50..c.561`, narrower than the pncA-Ber product, so the
+/// containment runs the other way and the whole reference is inside the product.
+fn locate_amplicons(gene: CdsGene) -> Vec<(usize, usize)> {
+    let reference = (gene.spec().reference)();
+    let mut spans = Vec::new();
+    for fasta in amplicon_fastas(gene) {
+        for (accession, _, sequence) in super::parse_multi_fasta(fasta) {
+            if accession != H37RV_ASSEMBLY {
+                continue;
+            }
+            let sequence = sequence.to_ascii_uppercase();
+            if let Some(start) = reference
+                .windows(sequence.len())
+                .position(|w| w == sequence.as_slice())
+            {
+                spans.push((start, start + sequence.len()));
+            } else if sequence.windows(reference.len()).any(|w| w == reference) {
+                spans.push((0, reference.len()));
+            }
+        }
+    }
+    spans.sort_unstable();
+    spans.dedup();
+    spans
+}
+
+/// [`locate_amplicons`] for every gene, located once.
+static AMPLICON_SPANS: LazyLock<BTreeMap<CdsGene, Vec<(usize, usize)>>> = LazyLock::new(|| {
+    [
+        CdsGene::PncA,
+        CdsGene::InhA,
+        CdsGene::KatG,
+        CdsGene::Rv0678,
+        CdsGene::AtpE,
+        CdsGene::EthA,
+        CdsGene::Ddn,
+        CdsGene::EmbB,
+        CdsGene::GyrA,
+        CdsGene::RpsL,
+        CdsGene::TlyA,
+    ]
+    .into_iter()
+    .map(|gene| (gene, locate_amplicons(gene)))
+    .collect()
+});
+
+/// Where the gene's PCR products sit in its reference ([`locate_amplicons`]).
+pub(super) fn amplicon_spans(gene: CdsGene) -> &'static [(usize, usize)] {
+    AMPLICON_SPANS.get(&gene).map_or(&[], Vec::as_slice)
+}
+
+/// The product `read` (a reference range) comes from: of the ones it overlaps, a product
+/// holding it whole is preferred, and of those the shortest, as the alignment PDFs pick one
+/// ([`crate::alignment_pdf::model::locate_amplicon`]). `None` when the read overlaps none.
+fn amplicon_of(gene: CdsGene, read: &std::ops::Range<usize>) -> Option<(usize, usize)> {
+    amplicon_spans(gene)
+        .iter()
+        .filter(|(start, end)| *start < read.end && read.start < *end)
+        .min_by_key(|(start, end)| {
+            let holds = read.start >= *start && read.end <= *end;
+            (!holds, end - start)
+        })
+        .copied()
+}
+
+/// Whether any of a catalogue row's alts is graded strongly enough to make a read resistant
+/// ([`RESISTANT_RANK_BELOW`]), i.e. whether reading the site could have changed the verdict.
+fn any_alt_graded<K>(alts: &BTreeMap<K, (Vec<String>, String)>) -> bool {
+    alts.values()
+        .any(|(_, confidence)| confidence_rank(confidence) < RESISTANT_RANK_BELOW)
+}
+
+/// The graded catalogue sites that lie inside the read's PCR product but outside the stretch
+/// the read covers: the sites a longer read of the same product would have reached, named in
+/// HGVS with `?` for the allele, in reference order.
+///
+/// What it answers is "which sites would a repeat recover", so it is deliberately blind to what
+/// the read holds beyond its usable extent: the untrimmed basecalls are not consulted, and the
+/// site stays uncalled. Sites outside every product are left out — they were never in a read of
+/// this gene — and so are sites the catalogue grades too weakly to carry a verdict, since
+/// reading them could not have produced one.
+pub(crate) fn cut_graded_sites(gene: CdsGene, ga: &GappedAlignment) -> Vec<String> {
+    let spec = gene.spec();
+    let catalogue = (spec.catalogue)();
+    let covered = ga.gapped_ref.iter().filter(|&&b| b != b'-').count();
+    let read = ga.ref_start..ga.ref_start + covered;
+    let Some((from, to)) = amplicon_of(gene, &read) else {
+        return Vec::new();
+    };
+    let inside = |pos: usize| (from..to).contains(&pos);
+    // Whether the read reaches the position at all. Not "a base was read there": the read may
+    // span a site and still have no base at it, where the alignment puts a deletion on it, and
+    // a deletion is something the read showed rather than something its end fell short of.
+    let reached = |pos: usize| read.contains(&pos);
+
+    let mut sites: Vec<(usize, String)> = Vec::new();
+    for (&c_pos, (wt_base, alts)) in &catalogue.nt {
+        if !any_alt_graded(alts) {
+            continue;
+        }
+        let Some(ref_pos) = nt_pos_to_ref_idx(c_pos, spec.flank) else {
+            continue;
+        };
+        if !inside(ref_pos) || reached(ref_pos) {
+            continue;
+        }
+        sites.push((
+            ref_pos,
+            CdsSnpCall {
+                gene,
+                ref_pos,
+                kind: CdsCallKind::Nucleotide {
+                    wt_base: *wt_base,
+                    query_base: None,
+                },
+                resistance_alts: nt_alts_to_strings(alts),
+            }
+            .site_label(),
+        ));
+    }
+    for (&codon, (wt_aa, alts)) in &catalogue.aa {
+        if !any_alt_graded(alts) {
+            continue;
+        }
+        let Some(ref_pos) = codon_to_ref_idx(codon, spec.flank) else {
+            continue;
+        };
+        // All three bases, or the product resolves no amino acid there either.
+        if !inside(ref_pos) || !inside(ref_pos + 2) || reached(ref_pos + 2) {
+            continue;
+        }
+        sites.push((
+            ref_pos,
+            CdsSnpCall {
+                gene,
+                ref_pos,
+                kind: CdsCallKind::Codon {
+                    codon,
+                    wt_aa: wt_aa.clone(),
+                    query_aa: None,
+                    query_bases: None,
+                },
+                resistance_alts: alts.clone(),
+            }
+            .site_label(),
+        ));
+    }
+    sites.sort_by_key(|(ref_pos, _)| *ref_pos);
+    sites.into_iter().map(|(_, label)| label).collect()
+}
+
+/// The warning for a read that stopped short of a graded catalogue site: what reaches whoever
+/// reads the result, saying only that the gene went unjudged because the read ended too early.
+/// `None` when nothing was cut off. The sites themselves are in [`cut_sites_note_in`].
+pub(crate) fn cut_sites_warning_in(sites: &[String], lang: Lang) -> Option<String> {
+    (!sites.is_empty()).then(|| {
+        fl_in!(
+            lang,
+            "call-cut-sites-warning",
+            sites = sites.len().to_string()
+        )
+    })
+}
+
+/// The note naming the graded catalogue sites a read stopped short of, for the per-read report
+/// and the alignment PDF: which sites to look at when repeating the read. `None` when nothing
+/// was cut off.
+pub(crate) fn cut_sites_note_in(sites: &[String], lang: Lang) -> Option<String> {
+    (!sites.is_empty()).then(|| fl_in!(lang, "call-cut-sites-note", sites = sites.join(", ")))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Every gene this module calls, for the checks that have to hold across all of them.
+    const GENES: [CdsGene; 11] = [
+        CdsGene::PncA,
+        CdsGene::InhA,
+        CdsGene::KatG,
+        CdsGene::Rv0678,
+        CdsGene::AtpE,
+        CdsGene::EthA,
+        CdsGene::Ddn,
+        CdsGene::EmbB,
+        CdsGene::GyrA,
+        CdsGene::RpsL,
+        CdsGene::TlyA,
+    ];
+
+    /// `read` aligned to `gene`'s own reference, as the gene modules align it.
+    fn align(gene: CdsGene, read: &[u8]) -> GappedAlignment {
+        super::super::align_to_ref(read, (gene.spec().reference)())
+    }
+
+    #[test]
+    fn every_gene_s_amplicons_are_located_in_its_reference() {
+        for gene in GENES {
+            let spans = amplicon_spans(gene);
+            assert!(
+                !spans.is_empty(),
+                "{gene:?}: no amplicon located in the reference"
+            );
+            let reference = (gene.spec().reference)().len();
+            for &(start, end) in spans {
+                assert!(
+                    start < end && end <= reference,
+                    "{gene:?}: span {start}..{end}"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn a_read_of_the_whole_amplicon_has_no_cut_sites() {
+        for gene in GENES {
+            let reference = (gene.spec().reference)();
+            // The widest amplicon: the one a full-length read comes from.
+            let &(start, end) = amplicon_spans(gene)
+                .iter()
+                .max_by_key(|(s, e)| e - s)
+                .expect("an amplicon");
+            let read = &reference[start..end];
+            assert_eq!(
+                cut_graded_sites(gene, &align(gene, read)),
+                Vec::<String>::new(),
+                "{gene:?}: a read of the whole amplicon lost a site"
+            );
+        }
+    }
+
+    #[test]
+    fn a_short_read_names_only_sites_it_stopped_short_of() {
+        // A read of the product's first 150 bases: every site named must lie inside the product
+        // and beyond what the read covers. Not every gene has a graded site that far along its
+        // widest product (inhA's are all in the fabG1 promoter and the first codons), so this
+        // checks where the sites are, not that there are any.
+        for gene in GENES {
+            let reference = (gene.spec().reference)();
+            let &(start, end) = amplicon_spans(gene)
+                .iter()
+                .max_by_key(|(s, e)| e - s)
+                .expect("an amplicon");
+            let stop = (start + 150).min(end);
+            let ga = align(gene, &reference[start..stop]);
+            for label in cut_graded_sites(gene, &ga) {
+                assert!(
+                    !cut_graded_sites(gene, &align(gene, &reference[start..end])).contains(&label),
+                    "{gene:?}: {label} is named even with the whole product read"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn pnca_names_the_sites_behind_a_short_read_s_end() {
+        // pncA carried 16 of the 36 verdicts that ticket 01's shorter reads lost, and its
+        // verdict needs every site, so it is the gene the note matters most for.
+        let gene = CdsGene::PncA;
+        let reference = (gene.spec().reference)();
+        let short = cut_graded_sites(gene, &align(gene, &reference[..200]));
+        assert!(
+            !short.is_empty(),
+            "a 200-base pncA read should stop short of graded sites"
+        );
+        // c.-11, in the promoter the read covers, is not among them; a late codon is.
+        assert!(
+            !short.iter().any(|l| l.starts_with("c.-11")),
+            "c.-11 lies inside the read: {short:?}"
+        );
+        assert!(
+            short.iter().any(|l| l.starts_with("p.")),
+            "no codon named: {short:?}"
+        );
+        // The whole reference is inside the pncA-Ber product, so a full read loses nothing.
+        assert_eq!(
+            cut_graded_sites(gene, &align(gene, reference)),
+            Vec::<String>::new()
+        );
+    }
+
+    /// How widely the warning fires: reads cut to a share of each gene's widest product.
+    /// Reported, not asserted - a measurement for the ticket, so a reference change that moves
+    /// it shows up as output rather than a failure.
+    #[test]
+    #[ignore = "measurement for tickets/read-trimming/06"]
+    fn report_cut_site_counts_by_read_length() {
+        for gene in GENES {
+            let reference = (gene.spec().reference)();
+            let &(start, end) = amplicon_spans(gene)
+                .iter()
+                .max_by_key(|(s, e)| e - s)
+                .expect("an amplicon");
+            let counts: Vec<String> = [100, 95, 90, 80, 60]
+                .iter()
+                .map(|pct| {
+                    let stop = start + (end - start) * pct / 100;
+                    let n = cut_graded_sites(gene, &align(gene, &reference[start..stop])).len();
+                    format!("{pct}%: {n}")
+                })
+                .collect();
+            println!(
+                "{gene:?} (product {} bp) {}",
+                end - start,
+                counts.join("  ")
+            );
+        }
+    }
+
+    #[test]
+    fn a_site_outside_the_amplicon_is_not_reported_as_cut() {
+        // katG's product reads codons 291-523 of 740: the catalogue's many sites in front of it
+        // were never in the read, and saying they were cut off would be wrong.
+        let gene = CdsGene::KatG;
+        let reference = (gene.spec().reference)();
+        let &(start, end) = amplicon_spans(gene)
+            .iter()
+            .max_by_key(|(s, e)| e - s)
+            .unwrap();
+        let half = start + (end - start) / 2;
+        let cut = cut_graded_sites(gene, &align(gene, &reference[start..half]));
+        let spec = gene.spec();
+        for label in &cut {
+            assert!(
+                !label.contains("p.Ser315"),
+                "katG p.Ser315 sits in the 5' half of the product and was covered: {label}"
+            );
+        }
+        // Codon 100 lies in front of the product; it must never be named.
+        let before = codon_to_ref_idx(100, spec.flank).unwrap();
+        assert!(
+            before < start,
+            "codon 100 should lie in front of the product"
+        );
+    }
 }

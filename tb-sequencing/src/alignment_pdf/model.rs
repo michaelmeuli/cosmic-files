@@ -461,6 +461,10 @@ pub(crate) struct Model {
     /// The PCR product the read comes from, if both its primers bind the coordinate
     /// reference. The alignment window spans it.
     pub amplicon: Option<AmpliconSite>,
+    /// The graded catalogue sites inside the read's product that it ended in front of, so that
+    /// the PDF names what a repeat would cover
+    /// ([`crate::batch::cut_catalogue_sites`]). Empty where the read reached them all.
+    pub cut_sites: Vec<String>,
 }
 
 impl Model {
@@ -1887,6 +1891,14 @@ pub(crate) fn build(
         primer,
         primer_note,
         amplicon,
+        // Re-derived from the same hits rather than read from the record, which the PDF
+        // builder does not have: it agrees with `SampleSusceptibilityRecord::cut_sites` as
+        // long as the caller passes the record's hits, whose order `retain_cacheable` keeps.
+        cut_sites: crate::batch::cut_catalogue_sites(
+            Some(gene),
+            hits,
+            &crate::batch::susceptibility_from_hits(hits).1,
+        ),
     };
     model.sites = sites(gene, &model, hits, &coords.seq, coords.calls_offset);
     model.compare_row = closest_row(&model);

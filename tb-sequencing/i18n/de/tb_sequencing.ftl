@@ -147,6 +147,8 @@ call-poor-low-quality = mittlere Qualität {$quality} (Minimum {$minimum})
 call-poor-read-warning = SCHLECHTER READ: {$reason}.
 call-not-mtbc-warning = NICHT DER M. TUBERCULOSIS-KOMPLEX: bester Treffer {$best} ({$identity} %), kein Komplex-Treffer >= {$minimum} % - Kontamination? Der Test ist nur für den Komplex.
 call-mixed-trace-warning = GEMISCHTE KURVE: zweiter Peak an {$sites} von {$examined} Positionen - Mischkultur, Kontamination oder verrauschter Read? Chromatogramm prüfen.
+call-cut-sites-warning = READ ZU KURZ: der Read endet vor {$sites} bewerteten Katalogpositionen seines Amplikons, eine Resistenzmutation dort wäre nicht gesehen worden - Read wiederholen, um sie abzudecken.
+call-cut-sites-note = Bewertete Katalogpositionen hinter dem Readende, innerhalb des Amplikons und daher nicht beurteilt: {$sites}.
 call-no-species-match = kein Treffer >= {$minimum} %
 call-no-species-span = kein Alignment >= {$minimum} bp
 call-no-species-assay = nicht zur Identifikation verwendet
@@ -278,6 +280,7 @@ summary-flag-mtbc-contamination = {$file}: {$call} in einer Kultur für die MTBC
 summary-flag-not-mtbc = {$file}: MTBC-Resistenztest, aber bester Treffer {$best} ({$identity} %), nicht der M. tuberculosis-Komplex - Kontamination?
 summary-flag-sources-differ = {$file}: NCBI ({$ncbi}) und GTDB ({$gtdb}) haben kein Taxon gemeinsam - Alignments prüfen
 summary-flag-mixed-trace = {$file}: zweiter Peak an {$sites} Positionen der Kurve - Mischkultur oder Kontamination?
+summary-flag-cut-sites = {$file}: Read endet vor {$sites} bewerteten Katalogpositionen des Amplikons - eine Resistenzmutation dort wäre nicht gesehen worden
 summary-step-rpob = rpoB-Sequenzierung
 summary-step-erm41 = erm(41)-Sequenzierung (mit rpoB)
 summary-step-hsp65 = hsp65-Sequenzierung + Photochromogenität

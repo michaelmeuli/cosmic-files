@@ -489,6 +489,7 @@ mod tests {
             poor_read: None,
             mixed_trace: None,
             not_mtbc: None,
+            cut_sites: Vec::new(),
         }
     }
 

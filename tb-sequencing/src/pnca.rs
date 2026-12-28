@@ -229,6 +229,25 @@ pub struct PncaSusceptibilityCalls {
     pub snp_calls: Vec<PncaSnpCall>,
     /// Verdict from [`is_susceptible_pnca`].
     pub is_susceptible: Option<bool>,
+    /// How many of the catalogue's substitution sites the read covers, of how many in all, as
+    /// the other ten catalogue genes record it. Derived from [`Self::catalogue_sites_read`]:
+    /// pncA's calls hold every site, covered or not, so the count has always been available —
+    /// the field puts it in the record, in the shape the rest of the engine uses.
+    #[serde(default)]
+    pub sites_read: (usize, usize),
+}
+
+/// pncA's calls, verdict and site coverage, as [`crate::batch::susceptibility_from_hits`] needs
+/// them; the counterpart of [`catalogue_cds::susceptibility_calls`] for the one gene whose
+/// calls predate that engine.
+pub(crate) fn pnca_susceptibility_calls(hit: &SeqIdHit) -> PncaSusceptibilityCalls {
+    let mut calls = PncaSusceptibilityCalls {
+        snp_calls: hit.pnca_snp_calls.clone(),
+        is_susceptible: is_susceptible_pnca(&hit.pnca_snp_calls),
+        sites_read: (0, 0),
+    };
+    calls.sites_read = calls.catalogue_sites_read();
+    calls
 }
 
 impl PncaSusceptibilityCalls {
@@ -950,6 +969,7 @@ mod tests {
             PncaSusceptibilityCalls {
                 snp_calls: identify_sequence_pnca(read).swap_remove(0).pnca_snp_calls,
                 is_susceptible: None,
+                ..Default::default()
             }
             .catalogue_sites_read()
         };
@@ -1334,6 +1354,7 @@ mod tests {
             let calls = PncaSusceptibilityCalls {
                 snp_calls: identify_sequence_pnca(&read)[0].pnca_snp_calls.clone(),
                 is_susceptible: verdict,
+                ..Default::default()
             };
             assert!(calls.warning().is_some());
             assert!(tag.contains("(mixed; pyrazinamide"), "{tag}");

@@ -249,6 +249,19 @@
   differences_gtdb = 1
   aligned_bp_gtdb = 611
 
+[pncA-Ber, H37Rv amplicon 5' half, wild type but cut short]
+  gene = pncA
+  species = not used for identification
+  identity_pct = 100.0
+  species_gtdb = not used for identification
+  identity_gtdb_pct = 100.0
+  warning = READ STOPPED SHORT: the read ends in front of 74 graded catalogue site(s) of its product, so a resistance mutation there would not have been seen - repeat the read to cover them.
+  cut_sites = p.Pro62?, p.Asp63?, p.Tyr64?, p.Ser66?, p.Ser67?, p.Trp68?, p.Pro69?, p.His71?, p.Cys72?, p.Thr76?, p.Gly78?, p.His82?, p.Leu85?, p.Ile90?, p.Glu91?, p.Val93?, p.Phe94?, p.Tyr95?, p.Lys96?, p.Gly97?, p.Tyr99?, p.Thr100?, p.Gly101?, p.Ala102?, p.Tyr103?, p.Ser104?, p.Gly105?, p.Phe106?, p.Glu107?, p.Gly108?, p.Glu111?, p.Thr114?, p.Leu116?, p.Trp119?, p.Leu120?, p.Arg121?, p.Gln122?, p.Val125?, p.Val128?, p.Asp129?, p.Val130?, p.Val131?, p.Gly132?, p.Ile133?, p.Ala134?, p.Thr135?, p.Asp136?, p.His137?, p.Cys138?, p.Val139?, p.Arg140?, p.Gln141?, p.Thr142?, p.Ala143?, p.Glu144?, p.Ala146?, p.Leu151?, p.Arg154?, p.Val155?, p.Leu159?, p.Thr160?, p.Gly162?, p.Val163?, p.Ser164?, p.Thr168?, p.Ala171?, p.Leu172?, p.Glu173?, p.Glu174?, p.Met175?, p.Thr177?, p.Val180?, p.Glu181?, p.Leu182?
+  differences = 0
+  aligned_bp = 233
+  differences_gtdb = 0
+  aligned_bp_gtdb = 233
+
 [inhAprom-for/-rev, H37Rv c.-877..c.-427, wild type]
   gene = inhA
   species = not used for identification

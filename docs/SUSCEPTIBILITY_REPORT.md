@@ -149,7 +149,8 @@ One row per file. Column order is stable: later additions were appended at the e
 | `species_gtdb`, `identity_gtdb_pct` | GTDB species call and identity |
 | `rrs_mtb_snp_calls`, `rrs_mtb_susceptible`, `rrs_mtb_species_validated` | Mtb rrs |
 | `rrl_mtb_snp_calls`, `rrl_mtb_susceptible`, `rrl_mtb_species_validated` | Mtb rrl (linezolid) |
-| `warning` | [mixed-read warnings](RESISTANCE.md#4-mixed-read-warnings), the `MIXED TRACE` warning or the `POOR READ` note, else empty |
+| `warning` | [mixed-read warnings](RESISTANCE.md#4-mixed-read-warnings), the `MIXED TRACE` or `READ STOPPED SHORT` warning, or the `POOR READ` note, else empty |
+| `cut_sites` | the graded catalogue sites the read ended in front of, inside its own product ([read stopped short](RESISTANCE.md#read-stopped-short-of-a-catalogue-site-the-catalogue-genes)), else empty |
 | `mixed_trace_sites` | positions with a second trace peak when there are 5 or more ([mixed trace](RESISTANCE.md#mixed-trace-whole-read-every-gene)), else empty |
 | `differences`, `aligned_bp` | differences and aligned reference bases behind `identity_pct`, counted as in the PDF ([section 4](#4-what-the-pdf-shows)); empty where the PDF has no such line |
 | `differences_gtdb`, `aligned_bp_gtdb` | the same for `identity_gtdb_pct` |

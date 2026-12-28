@@ -144,7 +144,16 @@ fn draw_read_verdict(pdf: &mut Pdf, model: &Model) {
         pdf.text(line, 8.0, MARGIN, pdf.y, &pdf.sans_bold);
         pdf.y += 4.2;
     }
-    if let Some(note) = model.outside_note() {
+    // What the verdict leaves out: the stretch outside the called region, then the graded
+    // catalogue sites the read ended in front of.
+    for note in model
+        .outside_note()
+        .into_iter()
+        .chain(crate::catalogue_cds::cut_sites_note_in(
+            &model.cut_sites,
+            crate::localize::Lang::app(),
+        ))
+    {
         for line in wrapped(&pdf_text(&note), 170) {
             pdf.need(4.2);
             pdf.text(line, 8.0, MARGIN, pdf.y, &pdf.sans);

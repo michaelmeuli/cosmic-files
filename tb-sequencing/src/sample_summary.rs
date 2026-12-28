@@ -760,6 +760,15 @@ fn summarize_sample(
                 sites = mixed.sites
             ));
         }
+        // A gene left unjudged because the read ended in front of a graded catalogue site.
+        if !record.cut_sites.is_empty() {
+            summary.flags.push(fl_in!(
+                lang,
+                "summary-flag-cut-sites",
+                file = record.file_name.as_str(),
+                sites = record.cut_sites.len().to_string()
+            ));
+        }
         // A read of an MTBC resistance assay that isn't the complex; it has no call.
         if let Some(not_mtbc) = &record.not_mtbc {
             summary.flags.push(fl_in!(
@@ -1267,6 +1276,7 @@ mod tests {
             poor_read: None,
             mixed_trace: None,
             not_mtbc: None,
+            cut_sites: Vec::new(),
         }
     }
 
