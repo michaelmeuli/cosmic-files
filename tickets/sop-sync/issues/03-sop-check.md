@@ -13,6 +13,9 @@ Add `just sop-check`: for every row of `docs/sops.tsv`, check that `path` still 
 prints that the index is current. Root overridable by an environment variable, like
 `TB_SSH_HOST` for `just tbdb-check`.
 
+How the lab numbers revisions is set by 32.50107 (*Dokumentation*; see [01](01-uncited-sops.md)):
+`/N` in the footer with a new release date. Check that the file-name suffix follows it.
+
 It reaches the `X:` drive, so it is a local recipe like `just tbdb-check`: not in `just test`, not
 in CI.
 

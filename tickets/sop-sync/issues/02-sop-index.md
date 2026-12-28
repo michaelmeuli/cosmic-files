@@ -17,7 +17,8 @@ Rows come from `primers.tsv`'s `source_file` column and from 01's answer. No quo
 ## Done when
 
 - [ ] Every distinct `source_file` of `primers.tsv` is a row's `path`.
-- [ ] Every SOP 01 found is a row.
+- [ ] Every SOP 01 found is a row, including NZM 10 (rpoB for *M. marinum*), which
+  `tb-refs/data/PRIMERS.md` names but `primers.tsv` does not.
 - [ ] A test or `tb-refs` check fails if a `primers.tsv` `source_file` is not in the index.
 - [ ] [docs/PAPERS.md](../../../docs/PAPERS.md) and the documentation index point at the file.
 

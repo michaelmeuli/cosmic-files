@@ -39,12 +39,13 @@ the documentation against the code; this one checks it against the SOPs. `/wayfi
   per SOP; the SOP owns procedure, the catalogue owns grading, every mismatch is a ticket; SOPs the
   code follows without citing them are in scope; content comparisons go by assay family, one session
   each, with a per-SOP checklist inside. At charting all 38 SOP files cited in `primers.tsv` existed.
+- Uncited SOPs (2026-12-28): 15 non-primer SOPs shape the code, chiefly the culture algorithm
+  32.50103-15, SmartGene thresholds 32.46005-6 and lab-number ranges 32.45006-5; they form an
+  "identification algorithm" and a "lab numbers and file names" group. See
+  [01](issues/01-uncited-sops.md).
 
 ## Not yet specified
 
-- The comparison ticket for the SOPs the code follows without citing them (the culture algorithm
-  and whatever else 01 finds): which family they form, or whether they join an existing one, waits
-  on 01.
 - Whether `sop-check` should also compare each SOP's modification date with the one recorded in the
   index, in case a revision is edited without a new number.
 - Whether the MTBC resistance family, 17 SOPs, fits one session once 04 has fixed the checklist, or
