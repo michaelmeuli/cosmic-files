@@ -3657,9 +3657,7 @@ mod tests {
         assert_eq!(r[2].1, "Mycobacterium avium subsp. paratuberculosis");
     }
 
-    use super::{
-        GappedAlignment, align_to_ref, base_at_ref_pos, parse_multi_fasta,
-    };
+    use super::{GappedAlignment, align_to_ref, base_at_ref_pos, parse_multi_fasta};
 
     /// `min_q` 20, as every call site passes: the bar is Phred 20, so Mott's threshold error
     /// probability is 0.01.
@@ -3873,5 +3871,4 @@ ACGT
         assert!((std(&coded) - std(&other)).abs() < 1e-4);
         assert!(iupac(&coded) > iupac(&other));
     }
-
 }

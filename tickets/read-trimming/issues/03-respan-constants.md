@@ -48,3 +48,23 @@ trim that cuts bad ends raises the very number the gate reads: 125 reads left `L
 mean of what will actually be analysed is the useful quantity — but the constant's justification is
 now as stale as `MIN_SPECIES_SPAN_SHARE`'s, and whether 20 still separates anything has to be
 re-measured here, not assumed.
+
+2026-12-28: **Every identity floor now reads a lower number, and that is one fact, not several.**
+`trim_alignment_ends` never returned an alignment of lower identity than its input — the safety net
+guaranteed it — so removing it (ticket 02) can only lower a hit's identity, never raise it. Every
+threshold compared against an identity is therefore stricter in effect than when it was chosen,
+without anybody having chosen that:
+
+- `MIN_H37RV_IDENTITY` (80 %), three copies of it, in `rpob.rs`, `rrl_mtb.rs` and `rrs_mtb.rs`.
+  It gates whether a read is the gene at all; under it `call_rpob_rif` and its two siblings return
+  no calls, which a report cannot tell apart from a wild-type read. An NTM rpoB read aligning to
+  H37Rv in the low 80s with a noisy tail the old rule cut is the case to look for.
+- `MIN_SEQ_ID_IDENTITY` (96 %), the reportability and caching bar.
+- `MIN_SPECIES_IDENTITY_16S` (99 %) and `MIN_RRS3END_SPECIES_IDENTITY` (99 %).
+- `TIE_MISMATCHES` and `LONG_REFERENCE_MARGIN`, which compare identities to each other rather than
+  to a bar, and so move only if the two hits lose different amounts — which is the asymmetry this
+  epic removed, so these two should now be *more* stable, not less.
+
+None of them is to be moved on that reasoning alone. The before/after run of ticket 02 measures the
+shift directly: it has every hit's identity on both sides for 10,305 reads, so what crossed each bar
+and in which direction is countable rather than arguable. Raised by code review of 50c3bf38.

@@ -636,6 +636,13 @@ impl AlignmentCounts {
             // reports print it as (`99.8 % (1/641)`). A column the reference has no base in is
             // an insertion in the read: it is left out of `ref_span`, out of `identity`, and so
             // out of this count too. A deletion (a gap against a reference base) still counts.
+            //
+            // The column *set* matches `identity`; the scoring does not. This counts a column as
+            // a difference unless it matches outright, while with the `iupac_alignment` setting
+            // on `identity` scores a partly agreeing column (read `R` against reference `A`) as
+            // half a match. A mixed basecall is therefore a whole difference here and half a
+            // match there. `SeqIdHit` does not carry the alignment's `iupac` flag, so this
+            // cannot be reconciled without widening the stored record.
             differences: hit
                 .aligned_query
                 .iter()

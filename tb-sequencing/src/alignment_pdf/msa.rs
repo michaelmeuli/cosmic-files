@@ -4,9 +4,7 @@
 
 use std::collections::BTreeMap;
 
-use super::super::{
-    GappedAlignment, Scoring, align_scored, reverse_complement,
-};
+use super::super::{GappedAlignment, Scoring, align_scored, reverse_complement};
 
 /// A column a row doesn't reach (before its start or after its end).
 pub(crate) const UNCOVERED: u8 = b' ';
@@ -43,6 +41,17 @@ impl Placed {
                 pos += 1;
             }
         }
+        // The read's overhang past either end of the coordinate reference. `Matrix::build` cannot
+        // draw an insertion at its window's first reference position, nor anything at all past the
+        // last, so these bases would be in `sequence()` and not in the row — and the PDF maps the
+        // n-th non-gap base of the row to the n-th trace of `sequence()`, so a leading overhang
+        // would shift every chromatogram under the alignment. Dropping them costs nothing else:
+        // insertion columns are in neither `matches` nor `ref_span`, so `identity` is untouched.
+        // `trim_alignment_ends` peeled them until `ANALYSIS_VERSION` 95; drawing is all that ever
+        // needed it.
+        insertions.remove(&ga.ref_start);
+        insertions.remove(&pos);
+
         Self {
             start: ga.ref_start,
             end: pos,
@@ -192,6 +201,30 @@ mod tests {
 
     fn text(row: &[u8]) -> &str {
         std::str::from_utf8(row).unwrap()
+    }
+
+    /// Every base of `Placed::sequence()` must appear in the drawn row, because the PDF maps the
+    /// *n*-th non-gap base of the row to the *n*-th trace of the read (`draw::draw_blocks`,
+    /// `trace::base_traces`, which makes one trace per base of `Model::read` =
+    /// `Placed::sequence()`). `Matrix::build` cannot draw an insertion at its window's first
+    /// reference position (`if pos > lo`), so a read overhanging the reference's 5' end must not
+    /// carry one: otherwise every chromatogram under the alignment is shifted by the overhang,
+    /// and the peak drawn beneath a flagged resistance site belongs to a different base.
+    #[test]
+    fn a_read_overhanging_the_reference_start_does_not_shift_the_traces() {
+        let read = [b"GGGG".to_vec(), REF[..40].to_vec()].concat();
+        let placed = Placed::align(&read, REF, Scoring::STANDARD).expect("aligns");
+        let m = Matrix::build(REF, placed.start, placed.end, &[&placed]);
+        let drawn = m.rows[0]
+            .iter()
+            .filter(|&&b| b != UNCOVERED && b != b'-')
+            .count();
+        assert_eq!(
+            drawn,
+            placed.sequence().len(),
+            "row holds {drawn} bases, the read {}: the traces would be shifted by the difference",
+            placed.sequence().len()
+        );
     }
 
     #[test]

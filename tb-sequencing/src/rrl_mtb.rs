@@ -592,7 +592,11 @@ pub fn call_rrl_mtb(query: &[u8]) -> Vec<RrlMtbSnpCall> {
     let reference = &*RRL_H37RV;
     let fwd = align_to_ref(query, reference);
     let rev = align_to_ref(&reverse_complement(query), reference);
-    let ga = if rev.identity > fwd.identity { rev } else { fwd };
+    let ga = if rev.identity > fwd.identity {
+        rev
+    } else {
+        fwd
+    };
     if ga.identity < MIN_H37RV_IDENTITY {
         return Vec::new();
     }

@@ -107,3 +107,39 @@ needed the real read's own mismatches against chimaera to leave room for the tri
 above it — and the rule that did it no longer exists to calibrate a synthetic read against. What the
 case does guard is the ranking among the NCBI 16S pool, and incidentally the position-403 subspecies
 logic, which has to resolve T403 for the call to read "subsp. chimaera" at all.
+
+2026-12-28: **Code review of 50c3bf38 found four things; three are fixed here and one is recorded in
+ticket 03.**
+
+**The insertion peel was load-bearing for the PDFs after all, and dropping it shifted every
+chromatogram.** `Matrix::build` cannot draw an insertion at its window's first reference position
+(`if pos > lo`), nor anything past the last, while `Placed::sequence()` includes insertions at both
+ends — and `draw::draw_blocks` maps the *n*-th non-gap base of the drawn row to the *n*-th trace of
+`Model::read`, which is that `sequence()`. With the peel gone a read overhanging the coordinate
+reference's 5' end put its overhang in the read and not in the row, so every trace under the
+alignment was off by the overhang: the peak drawn beneath a flagged resistance site belonged to
+another base. Measured on a synthetic case, not argued: the row held 40 bases where the read had 44.
+Fixed by dropping insertions at `start` and `end` in `Placed::from_alignment` — the drawing path
+only, so `query_start` keeps the single source this ticket gave it — with
+`a_read_overhanging_the_reference_start_does_not_shift_the_traces` pinning the invariant and saying
+why it matters. This restores exactly the behaviour the peel gave; drawing the overhang instead
+would be a change to the PDFs' display windows, which the epic puts out of scope.
+
+**`cargo fmt --check -p tb-sequencing` failed**, which CI runs: the import blocks the deletions left
+behind stayed wrapped across three lines where they now fit on one, in eight places. Formatted.
+
+**The difference count's comment overclaimed.** Its column set matches `identity`, but its *scoring*
+does not: with `iupac_alignment` on, a partly agreeing column (read `R` against reference `A`) is
+half a match in `identity` and a whole difference in the count. `SeqIdHit` does not carry the
+alignment's `iupac` flag, so this cannot be reconciled without widening the stored record. The
+comment now says so rather than claiming the two agree.
+
+**Three `MIN_H37RV_IDENTITY` gates (80 %) now read untrimmed identity**, and under them `call_rpob_rif`
+and its rrl Mtb and rrs Mtb siblings return no calls at all, which a report cannot tell from a
+wild-type read. That is one instance of a general fact — the removed rule never lowered an identity,
+so every identity floor in the codebase is now stricter in effect than when it was chosen — and it is
+written up in [ticket 03](03-respan-constants.md) with the others rather than retuned here, since a
+threshold moved in the same commit as the trimming it answers cannot be measured against it.
+
+447 tests passing, clippy, `cargo check -p cosmic-files` and `cargo fmt --check -p tb-sequencing`
+clean.

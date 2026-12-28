@@ -17,9 +17,7 @@
 //! there whatever the genome has.
 
 use super::{ERM41_ANCHOR_L, ERM41_ANCHOR_R, ERM41_FWD_END, ERM41_FWD_START};
-use super::{
-    GappedAlignment, SeqIdHit, align_to_ref, base_at_ref_pos, parse_fasta_seq,
-};
+use super::{GappedAlignment, SeqIdHit, align_to_ref, base_at_ref_pos, parse_fasta_seq};
 use super::{iupac_bases, reverse_complement};
 use crate::fl_in;
 use crate::localize::Lang;

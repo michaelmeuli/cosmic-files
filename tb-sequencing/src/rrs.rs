@@ -15,8 +15,8 @@
 
 use super::{
     GappedAlignment, REF_AMPLICON_RRS, REF_MYCO_RRS, REF_NTMDB_RRS, RRS403_ANCHOR_L,
-    RRS403_ANCHOR_R, RefEntry, RefOrigin, RefPool, ResistanceEvidence, SeqIdHit,
-    align_to_ref, base_at_ref_pos, ecoli_prefix, find_base_between_anchors, iupac_bases,
+    RRS403_ANCHOR_R, RefEntry, RefOrigin, RefPool, ResistanceEvidence, SeqIdHit, align_to_ref,
+    base_at_ref_pos, ecoli_prefix, find_base_between_anchors, iupac_bases,
     mixed_resistance_warning_in, mixed_with_susceptible, ref_pool, reverse_complement,
     site_display_window,
 };
