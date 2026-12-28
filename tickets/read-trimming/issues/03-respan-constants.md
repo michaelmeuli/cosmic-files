@@ -35,3 +35,8 @@ the record was full length.
 may rest on, not something the data settles on its own. `prefer_long_reference` uses the same
 constant for rpoB and hsp65, where partial records are normal, so a single new value may not serve
 both arms of `needs_covering_hits`.
+
+2026-12-28: Ticket 01's run gives the first half of the input, before 02: on the 3,519 reads whose
+species did not change, mean best identity rose 0.23 points, and 2,938 of them had an identity that
+moved at all, by as much as -6.7 and +12.2. So spans and identities are both moving well beyond
+rounding, and the share a call may rest on cannot be re-derived from the old numbers.

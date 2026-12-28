@@ -34,3 +34,10 @@ then moved, or deliberately kept.
 2026-12-27: Raised during the grilling of lab-comparison/02 and deliberately not folded into tickets
 01 or 02: a threshold moved in the same commit as the trimming it responds to cannot be measured
 against it.
+
+2026-12-28: Ticket 01's before/after run already shows the floors biting, with only the read trim
+changed and the alignment trim still in place: 26 reads fell under 400 and 33 under the culture 600,
+8 came back out, and reads under a floor went 66 -> 117. Nine of the 14 extra `app_no_call` samples
+are `app_less_specific -> app_no_call`, the shape a span floor makes. The Q20 extent the floors are
+measured against lost 76 bases on average. None of that settles the new values — ticket 02 lengthens
+every hit's span again — but it does settle that this ticket is required, not optional.

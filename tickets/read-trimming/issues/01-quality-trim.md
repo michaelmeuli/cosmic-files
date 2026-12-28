@@ -1,6 +1,6 @@
 # Trim the read's ends by quality, not by a window mean
 
-Status: in-progress
+Status: ready-for-human
 Priority: high
 
 ## Problem
@@ -42,10 +42,13 @@ under-trimmed.
 - [x] `ANALYSIS_VERSION` bumped (93 → 94); `golden_calls.txt` is unchanged, which is the correct
       outcome rather than a failed regeneration: `golden_calls.rs` cuts its reads from the reference
       FASTAs, so they carry no quality scores and never reach this function.
-- [ ] `just lab-id-test` run before and after, and the ticket records what moved. If the other genes
+- [x] `just lab-id-test` run before and after, and the ticket records what moved. If the other genes
       move, the criterion gets a per-gene parameter; if only 16S moves, one bar serves all genes.
-- [ ] The resistance calls are diffed before and after, not only the species calls: the read's extent
-      decides which WHO catalogue sites `catalogue_cds.rs` can call across 11 genes.
+      The other genes did move, but the premise is confounded while both trims are stacked, so the
+      per-gene decision belongs after ticket 02 — see the measurement comment.
+- [x] The resistance calls are diffed before and after, not only the species calls: the read's extent
+      decides which WHO catalogue sites `catalogue_cds.rs` can call across 11 genes. 36 verdicts
+      moved, none of them reversed; 29 resistant verdicts were lost to shortened coverage.
 
 ## Comments
 
@@ -75,3 +78,46 @@ window now ends where the read ends, so reads near `MIXED_TRACE_MIN_SITES` (5) c
 either direction. `docs/RESISTANCE.md` §4 calibrates that threshold at 3.9 % of good 16S reads. If
 that fraction has moved materially, recalibrating it is a decision of its own and belongs in a
 ticket of this epic, not folded into this one.
+
+2026-12-28: **Measured, before and after, over 10,305 AB1 files** (sample detail in the private
+notes). Both runs are full cold scans; `ANALYSIS_VERSION` 94 invalidated the cache, and the before
+run's records were snapshotted from `cache.sqlite` before the after run overwrote them, so the diff
+below is per read and per gene, not only per sample.
+
+**What the criterion does well.** On reads that stay above the span floors, identification got
+better: genus-only calls 193 -> 151, reads with no hit at 96 % 114 -> 81, named species 2,848 ->
+2,855, and mean identity +0.23 points on the 3,519 reads whose species did not change. The
+originating regression is gone: lab-comparison/02's sample no longer calls *M. spongiae*, and that
+mismatch has left the list. Mixed-trace flags fell 589 -> 425 (5.73 % -> 4.14 % of reads), the
+largest single block being 93 16S reads that stopped being flagged.
+
+**What it costs, in the current interim state.** Sample concordance fell 86.9 % -> 86.3 %
+(1,600 -> 1,588 of 1,841), and `app_no_call` rose 35 -> 49. The cost has two mechanisms, and
+neither is the criterion being wrong:
+
+1. **The span floors.** 59 reads fell under `MIN_SPECIES_SPAN_16S` (26 under 400, 33 under the
+   culture 600) and 8 came back out, so reads under a floor went 66 -> 117. The floors were set
+   "just below the routine Mbak14 read" under the old trimming; the mixed-trace examined window,
+   which is the same Q20 extent, shrank by 76 bases on average (mean 526 -> 462). A routine read
+   therefore now lands under a floor that was drawn around it. This is ticket 04, and the
+   measurement is the evidence it asked for.
+2. **Catalogue-site coverage.** 36 reads changed verdict: 29 lost a resistant verdict, 6 lost a
+   susceptible one, 1 rrs Mtb gained a resistant one. **None reversed** — no read went from
+   susceptible to resistant or back, which is the guard this ticket set. But only 2 of the 36 became
+   poor reads; the other 34 stayed usable and lost the verdict because the trimmed read no longer
+   reaches the site. pncA carries 16 of the 36, then katG 6, ethA 5, erm(41) 4, rrl 2.
+
+Poor reads overall went 25.17 % -> 26.16 % (240 newly poor, 138 no longer poor); 190 of the 240 are
+files of no known gene, so the gene reads affected are 50.
+
+**Why the per-gene parameter is not decided here.** Box 5 asked whether genes other than 16S move.
+They do — the verdict losses are all on catalogue genes, and 20 rrs Mtb and 13 hsp65 reads became
+poor. But `trim_alignment_ends` still runs at every call site, so every number above is the *sum* of
+the new read trim and the alignment trim this epic removes in ticket 02. Choosing a per-gene bar now
+would tune against a state that ticket 02 is about to change, and would likely over-trim once the
+second trim is gone. The honest reading of box 5's condition is therefore: the premise holds, the
+decision waits. Re-measure after 02, and set the bar then.
+
+**Order this implies for the epic.** 02 before 03 and 04, and 03/04 are no longer optional polish:
+the 14 extra no-calls and the 51 reads newly under a floor are the measured cost of leaving the
+floors at values derived under the old boundary.
