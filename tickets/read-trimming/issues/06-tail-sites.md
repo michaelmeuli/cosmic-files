@@ -138,9 +138,14 @@ So it is quiet on good reads — at 95 % coverage 8 of the 11 genes report nothi
 gyrA never fire at all, their graded rows all sitting at the 5′ end — and concentrates on the
 three genes whose graded sites are spread across the product. That is a long way from the "64 % of
 catalogue-gene reads lose at least one site" the ticket rejected, which counted every site,
-ungraded included. **One question for review**: whether the ten resistant-or-undetermined genes
-should carry the warning at all, since no read of them is ever called susceptible, or whether it
-should be pncA's alone. Left at all eleven, as the ticket decided.
+ungraded included.
+
+2026-12-29: **Decided — the warning stays on all eleven genes**, not pncA's alone. The question was
+whether the ten resistant-or-undetermined genes should carry it, since no read of them is ever
+called susceptible and the "no verdict" clause is therefore near-vacuous for them. They keep it: a
+cut end loses a *resistant* finding just as readily, which is what 29 of the 36 lost verdicts were,
+and katG and ethA account for 11 of them. The reworded text promises only that a resistance
+mutation at the cut sites would not have been seen, which holds for every one of the eleven.
 
 Two findings were left, both narrowing rather than over-reporting, both noted in the code:
 `amplicon_of` prefers the shortest product holding the read, so for tlyA, whose `1fmod_1r` and
