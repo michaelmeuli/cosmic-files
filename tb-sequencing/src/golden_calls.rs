@@ -249,6 +249,25 @@ fn cases() -> Vec<(&'static str, Ab1Gene, Vec<u8>)> {
                 "Mycobacterium intracellulare",
             ),
         ),
+        // The read class of lab-comparison/02: a 5'-part 16S read of M. intracellulare subsp.
+        // chimaera, which M. spongiae NR_178462.1 outranked while alignment end trimming could
+        // cut the 74 columns in which spongiae disagrees and leave them out of the denominator
+        // too. Cut from the chimaera record itself, so what it pins is the ranking among the
+        // NCBI 16S pool, not the original flip: reproducing that needed the real read's own
+        // mismatches against chimaera, and the rule that caused it is gone.
+        (
+            "16S 5' part, M. intracellulare subsp. chimaera (lab-comparison/02)",
+            Ab1Gene::Rrs16S,
+            region(
+                &reference(
+                    super::REF_MYCO_RRS,
+                    "NR_117228",
+                    "Mycobacterium intracellulare subsp. chimaera",
+                ),
+                1,
+                500,
+            ),
+        ),
         (
             "16S Mbak283f/264r, M. avium",
             Ab1Gene::Rrs16S,

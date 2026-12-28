@@ -1,6 +1,6 @@
 # Remove end trimming from every alignment path
 
-Status: ready-for-agent
+Status: in-progress
 Priority: high
 Blocked by: 01
 
@@ -36,22 +36,32 @@ row is still drawn only over the reference span it aligns to.
 
 ## Done when
 
-- [ ] `trim_alignment_ends`, `trim_alignment_ends_with`, `TrimRule`, `TrimRule::STANDARD`,
+- [x] `trim_alignment_ends`, `trim_alignment_ends_with`, `TrimRule`, `TrimRule::STANDARD`,
       `TrimRule::STRICT_16S`, `ALIGN_TRIM_WINDOW` and `ALIGN_TRIM_MIN_IDENTITY` are deleted, with
-      every call site and their inline tests.
-- [ ] `GappedAlignment::query_start`'s doc comment no longer names the trim; the semiglobal clip is
-      its only source. `gap_runs` and `indel_trace` still hold.
-- [ ] The comparison PDF's identities equal the report's for the same read and reference.
-- [ ] `GLOSSARY.md`: **scored span** deleted, since it is the same columns as the aligned span once
+      every call site and their inline tests. 13 files; 11 tests and the `make_ga` helper went with
+      them, and the suite is 446 tests (was 456).
+- [x] `GappedAlignment::query_start`'s doc comment no longer names the trim; the semiglobal clip is
+      its only source. `gap_runs` and `indel_trace` still hold. `docs/RESISTANCE.md` said the same
+      thing and was corrected with it.
+- [x] The comparison PDF's identities equal the report's for the same read and reference — now
+      structurally, both being an untrimmed `align_to_ref`/`align_scored` identity. One caveat
+      stated rather than fixed: erm(41) draws with `Scoring::LONG_DELETIONS`, so its PDF identity
+      can still differ from the report's by *scoring*, which is a deliberate drawing choice and
+      not this ticket's subject.
+- [x] `GLOSSARY.md`: **scored span** deleted, since it is the same columns as the aligned span once
       trimming is read-only and its distinguishing clause ("two hits of one read can have different
       scored spans") is no longer true. **Aligned span** loses "before any end trimming", and the
       retired entry's `_Avoid_: span` line goes with it.
-- [ ] `docs/SEQUENCING_INTERNALS.md`, `docs/SEQUENCING_CONSTANTS.md`, `docs/SHORT_REFERENCES.md` and
+- [x] `docs/SEQUENCING_INTERNALS.md`, `docs/SEQUENCING_CONSTANTS.md`, `docs/SHORT_REFERENCES.md` and
       the `rrs.rs` bullet in `CLAUDE.md` no longer describe alignment end trimming.
-- [ ] `ANALYSIS_VERSION` bumped; `just golden-calls` regenerated and the diff reviewed.
+      `docs/SEQUENCING_TESTING.md` and `docs/RESISTANCE.md` needed the same.
+- [x] `ANALYSIS_VERSION` bumped (94 → 95, and 94's own missing history line added with it);
+      `just golden-calls` regenerated and the diff reviewed: **no existing case moved**, the one
+      change being the case added below. The golden reads are exact cuts from the references, so
+      the removed rule had nothing to trim on them.
 - [ ] `just lab-id-test` and the resistance calls compared before and after.
-- [ ] The regression case of lab-comparison/02 is identified as the laboratory identifies it, and a
-      `golden_calls.txt` case pins it.
+- [x] The regression case of lab-comparison/02 is identified as the laboratory identifies it (since
+      ticket 01: the mismatch left the list), and a `golden_calls.txt` case pins it.
 
 ## Comments
 
@@ -59,3 +69,41 @@ row is still drawn only over the reference span it aligns to.
 01, is deliberate: 2900019d bundled new references with the trimming change, which is why the
 regression had no isolated before/after and took three rounds to find. While 01 is in and 02 is not,
 the tree double-trims, which is stricter than either endpoint and so safe to sit on.
+
+2026-12-28: **Implemented.** `cargo test -p tb-sequencing` 446 passing, `cargo clippy
+-p tb-sequencing --all-features` and `cargo check -p cosmic-files` with no errors. The before/after
+run is going; its "before" is the complete version-94 cache of ticket 01's run, snapshotted before
+this run could overwrite it, so all 10,305 records are comparable (ticket 01's own before was 34
+short).
+
+**The insertion peel was carrying a bug, and deleting it exposed one.** `trim_alignment_ends`'s
+first pass peeled pure-insertion columns — where the read overhangs the reference — off both edges,
+and that pass is identity-neutral by construction, since insertion columns are in neither `matches`
+nor `ref_span`. But `AlignmentCounts::of` counted *every* non-matching column as a difference,
+insertions included, while `aligned_bp` is `ref_span`, which excludes them. The reports print the
+pair as a fraction (`99.8 % (1/641)`), so the numerator and denominator were over different column
+sets and only the peel kept it from showing. `golden_calls` found it at once: four cases went from
+0 and 1 differences to 31, 32, 2 and 3, with identity, species and every call unchanged.
+
+Fixed in the counter rather than by keeping the peel: `differences` now counts only columns the
+reference has a base in, which is the set `aligned_bp` counts and the set `identity` is computed
+over. A deletion still counts; only the read's overhang no longer does. That restored the golden
+snapshot to byte-identical, which is the evidence that the overhang was the whole of the diff.
+
+**This changed behaviour the ticket did not name**, so it is called out rather than buried: the
+existing test `alignment_counts_belong_to_the_identity_shown` deliberately built "a mismatch, a
+deleted and an inserted base" and asserted three differences. Its own comment noted the insertion
+carries no reference base. Three over a 199-base denominator never matched the 197 of 199 reference
+positions that actually differ, so the assertion was changed to two, with
+`alignment_counts_leave_out_the_read_s_overhang` added beside it to pin both halves. If the intended
+meaning really is "differences between read and reference, insertions included", then the fix
+belongs on the *denominator* instead and the reports' fraction needs rewording — say so and it can
+be turned round.
+
+**The golden case pins the ranking, not the original flip.** The case cut from NR_117228.1 calls
+*M. intracellulare* subsp. *chimaera* at 100 % over 500 bases, NCBI and GTDB agreeing, where
+*M. spongiae* NR_178462.1 had outranked it. A clean cut cannot reproduce the flip itself — that
+needed the real read's own mismatches against chimaera to leave room for the trim to raise spongiae
+above it — and the rule that did it no longer exists to calibrate a synthetic read against. What the
+case does guard is the ranking among the NCBI 16S pool, and incidentally the position-403 subspecies
+logic, which has to resolve T403 for the call to read "subsp. chimaera" at all.

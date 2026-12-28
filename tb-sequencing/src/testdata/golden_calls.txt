@@ -46,6 +46,17 @@
   differences_gtdb = 0
   aligned_bp_gtdb = 564
 
+[16S 5' part, M. intracellulare subsp. chimaera (lab-comparison/02)]
+  gene = 16S
+  species = Mycobacterium intracellulare subsp. chimaera
+  identity_pct = 100.0
+  species_gtdb = Mycobacterium intracellulare subsp. chimaera
+  identity_gtdb_pct = 99.8
+  differences = 0
+  aligned_bp = 500
+  differences_gtdb = 1
+  aligned_bp_gtdb = 499
+
 [16S Mbak283f/264r, M. avium]
   gene = 16S
   species = Mycobacterium avium

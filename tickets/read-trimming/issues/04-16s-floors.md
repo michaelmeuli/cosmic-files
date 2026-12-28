@@ -6,7 +6,7 @@ Blocked by: 02
 
 ## Problem
 
-Two changes of the epic push a 16S read's scored span in opposite directions and the net is unknown:
+Two changes of the epic push a 16S read's aligned span in opposite directions and the net is unknown:
 removing alignment trimming lengthens every hit's span, while Mott's trailing-sum with a 5-base end
 run shortens the read itself. Three thresholds sit in that gap:
 
@@ -22,7 +22,7 @@ then moved, or deliberately kept.
 
 ## Done when
 
-- [ ] The before/after run reports, per 16S read, the change in read length, in scored span and in
+- [ ] The before/after run reports, per 16S read, the change in read length, in aligned span and in
       best identity.
 - [ ] It is stated how many reads crossed each of the three thresholds in each direction, and whether
       any crossing is a species call the laboratory contradicts.

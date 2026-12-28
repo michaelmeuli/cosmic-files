@@ -16,7 +16,7 @@ use super::{
     GappedAlignment, REF_AMPLICON_RRL_MTB, REF_MYCO_RRL, REF_NTMDB_RRL, REF_RRL_H37RV, RefEntry,
     RefPool, ResistanceEvidence, SeqIdHit, align_to_ref, base_at_ref_pos, iupac_bases, listed_alt,
     mixed_resistance_warning_in, mixed_with_susceptible, parse_fasta_seq, ref_pool,
-    reverse_complement, sort_hits_by_identity, trim_alignment_ends,
+    reverse_complement, sort_hits_by_identity,
 };
 use crate::fl_in;
 use crate::localize::Lang;
@@ -592,11 +592,7 @@ pub fn call_rrl_mtb(query: &[u8]) -> Vec<RrlMtbSnpCall> {
     let reference = &*RRL_H37RV;
     let fwd = align_to_ref(query, reference);
     let rev = align_to_ref(&reverse_complement(query), reference);
-    let ga = trim_alignment_ends(if rev.identity > fwd.identity {
-        rev
-    } else {
-        fwd
-    });
+    let ga = if rev.identity > fwd.identity { rev } else { fwd };
     if ga.identity < MIN_H37RV_IDENTITY {
         return Vec::new();
     }
@@ -651,7 +647,6 @@ pub fn identify_sequence_rrl_mtb(query: &[u8]) -> Vec<SeqIdHit> {
                 } else {
                     (fwd, false)
                 };
-                let ga = trim_alignment_ends(ga);
                 SeqIdHit {
                     accession: accession.clone(),
                     description: description.clone(),

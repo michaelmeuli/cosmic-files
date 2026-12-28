@@ -16,8 +16,8 @@ Short references come from three places:
   ([REFERENCES.md](REFERENCES.md#4-how-the-gtdb-references-are-built)). Some in-silico products
   are odd off-target fragments (the shortest in the 16S 3′-end pool is 51 bp,
   [PREVIEW_REVIEW.md](PREVIEW_REVIEW.md#9-odd-length-references-in-the-3-end-pool));
-- **alignment trimming**: `trim_alignment_ends` cuts low-identity ends off every alignment, which
-  shortens its reference span.
+- **the read's own usable extent**, decided from its quality alone (`trim_to_min_quality`), which
+  bounds how much reference any hit can span.
 
 This page lists what the app does about it, in the order a read meets the safeguards, and what
 it does not do.
@@ -26,9 +26,16 @@ it does not do.
 
 `align_to_ref` aligns semiglobally (rust-bio `Aligner::semiglobal`): the read is aligned end to
 end, the reference may start and end anywhere. Where the read runs past the end of a reference,
-its extra bases become insertion columns. These columns are removed by `trim_alignment_ends` and
-never count towards `ref_span` or `matches`. This is why a short reference is not penalised for
-the part of the read it does not cover, and why the safeguards below are needed.
+its extra bases become insertion columns, which never count towards `ref_span` or `matches` — nor
+towards the difference count the reports print beneath identity (`AlignmentCounts::of`). This is
+why a short reference is not penalised for the part of the read it does not cover, and why the
+safeguards below are needed.
+
+Nothing trims an alignment's ends (see
+[SEQUENCING_INTERNALS.md](SEQUENCING_INTERNALS.md#no-alignment-end-trimming)): identity is computed
+over every column the read reaches. A rule that cut ends by their agreement with the reference cut
+hardest where a reference was most wrong, and since the cut columns left the denominator too, it
+favoured exactly the references these safeguards exist to catch.
 
 ## 2. Length limits on the NCBI references
 
@@ -105,8 +112,8 @@ drops out and the read is named from the full-length one, with 99.0 %.
 - **Measured against the longest hit, not the read.** Read ends that no reference covers
   (primer or vector sequence) don't push every hit out.
 - **80 %, not more.** Full-length references of the right species still differ in length by
-  a fixed number of bases: end trimming works in 15-column steps and 16S variable regions
-  differ by 10–15 bp between species. On a short read that is a large share (rrs Mtb reads
+  a fixed number of bases: 16S variable regions differ by 10–15 bp between species, and a read
+  does not reach every reference equally far. On a short read that is a large share (rrs Mtb reads
   are ~170 bp: 95 % would leave 8 bp of slack, 80 % leaves 34). Until version 68 the rrs
   Mtb, rrl and rrl Mtb rule used 95 %. A partial record covering 80–95 % of the read now
   counts; it has few uncovered bases and many matching ones, so it is not clearly weaker
@@ -188,9 +195,10 @@ A short GTDB amplicon cannot push the NCBI call aside; where the two disagree, b
 - **The preview's section headline is the top-ranked hit.** "Sequence identity to …" names the
   first hit of the source. For the genes of section 5 this can be a partial hit that the
   species call skips; the call and the record's identity then come from a hit further down.
-- **Trimming shortens every alignment.** `trim_alignment_ends` removes noisy ends from long and
-  short hits alike; a read with poor ends therefore loses span on every hit, and a hit can drop
-  below 100 bp.
+- **A poor read shortens every alignment.** The usable extent is the read's own, so a read with
+  poor ends loses span on every hit alike, and a hit can drop below 100 bp. What it no longer does
+  is lose a *different* amount of span per reference: that was alignment end trimming, removed in
+  `ANALYSIS_VERSION` 95.
 
 ## Constants
 

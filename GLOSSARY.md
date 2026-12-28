@@ -73,10 +73,6 @@ alone, independent of any read.
 _Avoid_: reference length, short reference (for a record that is full length).
 
 **Aligned span**:
-The reference bases an alignment touches, before any end trimming.
-_Avoid_: coverage.
-
-**Scored span**:
-The alignment columns that survive end trimming, and so the only ones identity is computed over.
-Trimming is done per reference, so two hits of one read can have different scored spans.
-_Avoid_: span, covered length, aligned length.
+The reference bases an alignment touches, and so the ones identity is computed over. Nothing trims
+an alignment's ends, so every column the read reaches counts.
+_Avoid_: coverage, span, covered length, aligned length, scored span.

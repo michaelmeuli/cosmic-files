@@ -28,7 +28,7 @@ opens the browser).
 
 | File | Role |
 |---|---|
-| [`lib.rs`](../tb-sequencing/src/lib.rs) | Shared core: AB1 parsing (`abif_entries`, `parse_ab1_sequence`, `parse_ab1_quality`, `Ab1Channels::from_bytes`), quality trimming (`trim_to_min_quality`), primer trimming (`trim_start_end`), `reverse_complement`, alignment (`align_to_ref`, `trim_alignment_ends`, `base_at_ref_pos`), FASTA parsing, reference pools (`ref_pool`, `retain_cacheable`), species groups, the embedded reference FASTAs, the key types (`SeqIdHit`, `SeqData`, `SusceptibilityCalls`) and the report PDFs (`build_report_pdf`, `build_new_files_report_pdf`). |
+| [`lib.rs`](../tb-sequencing/src/lib.rs) | Shared core: AB1 parsing (`abif_entries`, `parse_ab1_sequence`, `parse_ab1_quality`, `Ab1Channels::from_bytes`), quality trimming (`trim_to_min_quality`), primer trimming (`trim_start_end`), `reverse_complement`, alignment (`align_to_ref`, `base_at_ref_pos`), FASTA parsing, reference pools (`ref_pool`, `retain_cacheable`), species groups, the embedded reference FASTAs, the key types (`SeqIdHit`, `SeqData`, `SusceptibilityCalls`) and the report PDFs (`build_report_pdf`, `build_new_files_report_pdf`). |
 | [`ab1_filename.rs`](../tb-sequencing/src/ab1_filename.rs) | `parse_ab1_filename`: lab number → `sample_id`, marker keywords → `Ab1Gene`. |
 | [`batch.rs`](../tb-sequencing/src/batch.rs) | Directory scan (`scan_ab1_directory`), per-file pipeline (`align_ab1`, `analyse_ab1_file`), species calls, combined verdict (`susceptibility_from_hits`), in-memory caches, preview analysis (`analyse_ab1_for_preview`, `analyse_ab1_all_hits`), startup preload, CSV export (`write_ab1_csv`, `write_rare_mutations_csv`), `ANALYSIS_VERSION`. |
 | [`disk_cache.rs`](../tb-sequencing/src/disk_cache.rs) | SQLite cache of analysed files (`DiskCache`): upserts, buffered writes, pruning. |
@@ -157,8 +157,7 @@ flowchart LR
     Q["trimmed read<br/>(primer trim for<br/>erm41, hsp65, pncA)"] --> FW["align_to_ref(read, ref)"]
     Q --> RC["reverse_complement"] --> RV["align_to_ref(rc, ref)"]
     FW & RV --> B{"higher identity"}
-    B --> TR["trim_alignment_ends()"]
-    TR --> SNP["gene-specific calls<br/>via base_at_ref_pos()"]
+    B --> SNP["gene-specific calls<br/>via base_at_ref_pos()"]
     SNP --> HIT["SeqIdHit"]
     HIT --> SORT["repeat for every reference<br/>→ sort by identity, descending"]
 ```
@@ -185,30 +184,25 @@ cost a full mismatch; 419 of 2,206 NCBI 16S references carry such codes.
   gap extend −12), and a pair that agrees by *f* scores `12 · (2f − 1)`. Reads and references
   without codes align exactly as by default.
 - Identity: the agreements summed ÷ reference span × 100, so a column of R against A counts
-  half a match and a read full of mixed calls cannot reach 100 %. `trim_alignment_ends` weighs
-  its windows the same way (`GappedAlignment::iupac`).
+  half a match and a read full of mixed calls cannot reach 100 % (`GappedAlignment::iupac`).
 - The alignment PDFs align IUPAC-aware too (`Scoring::with_current_iupac`), and the preview's
   pairwise listing marks a partly agreeing column with `:`.
 - Site calls are unchanged: they read the read's base at the site and already handle mixed
   basecalls (`iupac_bases`, `listed_alt`).
 
-### `trim_alignment_ends(ga)`
+### No alignment end trimming
 
-Removes junk from the ends of the read that quality trimming missed:
+An alignment's ends are **not** trimmed, and `identity` is computed over every column the read
+reaches. Until `ANALYSIS_VERSION` 95 `trim_alignment_ends` cut low-identity ends by a sliding
+window of match rate, with a stricter rule for the 5′-part 16S. Because identity is matches over
+the surviving span, that cut the stretch in which a reference disagrees *out of the denominator*
+as well, so a reference wrong over one contiguous stretch gained the most — the boundary was a
+property of the (read, reference) pair, not of the read. The read's own extent is decided once,
+from quality alone (`trim_to_min_quality`, **usable extent** in [GLOSSARY.md](../GLOSSARY.md)).
 
-1. Strips columns where only the read has bases (pure insertions) from both edges, for example
-   a read that runs past the amplicon into vector sequence.
-2. Slides a **15-column window** inward from each edge. The first window with a match rate of at
-   least **70 %** marks the trim point.
-3. Recomputes `ref_start` and identity. It never returns an alignment with lower identity than
-   its input.
-
-`trim_alignment_ends_with(ga, rule)` takes the window, the match rate and the end rule from a
-`TrimRule`; `trim_alignment_ends` is `TrimRule::STANDARD` (15 columns, 70 %). The 5′-part 16S
-(`rrs.rs`) uses `TrimRule::STRICT_16S`: 20 columns with at most 2 mismatches (90 %), and each
-end must then sit on 5 full matches in a row (`end_run`), so the scattered basecall errors of a read's
-last bases no longer cost identity (one real read had 5 of its 6 mismatches in the last 6 bases).
-The alignment PDFs keep the standard rule.
+A read running past its reference still aligns as pure-insertion columns. They carry no reference
+base, so they are outside `ref_span`, outside `identity` and outside the difference count the
+reports print beneath it (`AlignmentCounts::of`).
 
 ### `base_at_ref_pos`
 

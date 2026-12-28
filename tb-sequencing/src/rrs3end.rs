@@ -11,7 +11,7 @@ use super::rrs::{RrsSnpCall, is_susceptible_rrs, rrs_mixed_warning, rrs_snp_call
 use super::{
     REF_AMPLICON_RRS3END, REF_MYCO_RRS, REF_NTMDB_RRS, RRS3END_ANCHOR_L, RRS3END_ANCHOR_R,
     RefEntry, RefPool, SeqIdHit, align_to_ref, find_base_between_anchors, ref_pool,
-    reverse_complement, site_display_window, trim_alignment_ends,
+    reverse_complement, site_display_window,
 };
 use crate::fl_in;
 use crate::localize::Lang;
@@ -189,7 +189,6 @@ pub fn identify_sequence_16s3end(query: &[u8]) -> Vec<SeqIdHit> {
                 } else {
                     (fwd, false)
                 };
-                let ga = trim_alignment_ends(ga);
                 let rrs_snp_calls_3end = rrs_snp_calls_for(accession, description, &ga);
                 SeqIdHit {
                     accession: accession.clone(),

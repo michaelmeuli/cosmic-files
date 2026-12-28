@@ -1560,7 +1560,6 @@ pub(super) fn identify_sequence(
             } else {
                 (fwd, false)
             };
-            let ga = super::trim_alignment_ends(ga);
             let calls = if entry.origin.source() == super::RefSource::Ncbi {
                 call_read(gene, &entry.sequence, &ga)
             } else {

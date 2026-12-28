@@ -18,7 +18,7 @@ use super::rrs_mtb::is_mtbc;
 use super::{
     GappedAlignment, REF_AMPLICON_PNCA, REF_PNCA, RefEntry, RefPool, RefSource, SeqIdHit,
     align_to_ref, base_at_ref_pos, iupac_bases, mixed_resistance_warning_in, parse_multi_fasta,
-    ref_pool, reverse_complement, trim_alignment_ends,
+    ref_pool, reverse_complement,
 };
 use crate::localize::Lang;
 use serde::{Deserialize, Serialize};
@@ -568,7 +568,6 @@ pub fn identify_sequence_pnca(query: &[u8]) -> Vec<SeqIdHit> {
                 } else {
                     (fwd, false)
                 };
-                let ga = trim_alignment_ends(ga);
 
                 let mut pnca_snp_calls = Vec::new();
                 if origin.source() == RefSource::Ncbi {

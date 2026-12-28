@@ -22,7 +22,7 @@ use super::{
     GappedAlignment, REF_AMPLICON_RPOB, REF_AMPLICON_RPOB_5PRIME, REF_AMPLICON_RPOB_RRDR,
     REF_AMPLICON_RPOB_XPERT, REF_MYCO_RPOB, REF_NTMDB_RPOB, REF_RPOB_H37RV, RefEntry, RefPool,
     ResistanceEvidence, SeqIdHit, align_to_ref, mixed_resistance_warning_in, parse_fasta_seq,
-    ref_pool, reverse_complement, sort_hits_by_identity, trim_alignment_ends,
+    ref_pool, reverse_complement, sort_hits_by_identity,
 };
 use crate::fl_in;
 use crate::localize::Lang;
@@ -759,11 +759,7 @@ pub fn call_rpob_rif(query: &[u8]) -> Vec<RpobSnpCall> {
     let reference = &*RPOB_H37RV;
     let fwd = align_to_ref(query, reference);
     let rev = align_to_ref(&reverse_complement(query), reference);
-    let ga = trim_alignment_ends(if rev.identity > fwd.identity {
-        rev
-    } else {
-        fwd
-    });
+    let ga = if rev.identity > fwd.identity { rev } else { fwd };
     if ga.identity < MIN_H37RV_IDENTITY {
         return Vec::new();
     }
@@ -882,7 +878,6 @@ pub fn identify_sequence_rpob(query: &[u8], region: RpoBRegion) -> Vec<SeqIdHit>
                 } else {
                     (fwd, false)
                 };
-                let ga = trim_alignment_ends(ga);
                 SeqIdHit {
                     accession: accession.clone(),
                     description: description.clone(),

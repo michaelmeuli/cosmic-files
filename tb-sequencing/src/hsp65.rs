@@ -9,7 +9,7 @@
 use super::reverse_complement;
 use super::{
     REF_AMPLICON_HSP65, REF_MYCO_HSP65, REF_NTMDB_HSP65, RefEntry, RefPool, SeqIdHit, align_to_ref,
-    ref_pool, trim_alignment_ends,
+    ref_pool,
 };
 use std::sync::LazyLock;
 
@@ -66,7 +66,6 @@ pub fn identify_sequence_hsp65(query: &[u8]) -> Vec<SeqIdHit> {
                 } else {
                     (fwd, false)
                 };
-                let ga = trim_alignment_ends(ga);
                 SeqIdHit {
                     accession: accession.clone(),
                     description: description.clone(),

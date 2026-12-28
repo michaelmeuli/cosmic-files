@@ -27,12 +27,9 @@ line for the new version to the history in the constant's doc comment. More chec
 |---|---|---|---|
 | *(literal)* minimum quality | Phred 20 | [batch.rs](../tb-sequencing/src/batch.rs), [item/sequencing.rs](../src/item/sequencing.rs) | `min_q` passed to `trim_to_min_quality`: the bar, from which Mott's threshold error probability follows as 0.01. Written three times (`align_ab1` and `poor_read_reason` in `batch.rs`, and the preview): change them together. If no region passes, the analysis uses the untrimmed read. |
 | `QUAL_TRIM_WINDOW` | 20 bases | `trim_to_min_quality_range` in [lib.rs](../tb-sequencing/src/lib.rs) | Mott trailing-sum window: the stretch a candidate boundary must pay for, scored as the bar's error probability less each base's own, so a base far below the bar costs far more than one just under it. 20 because that was the window of the alignment rule it replaced, which keeps the two comparable in the before/after measurement. Truncated at the read's ends, so a shorter read is judged on what it has. |
-| `QUAL_TRIM_END_RUN` | 5 bases | `trim_to_min_quality_range` in [lib.rs](../tb-sequencing/src/lib.rs) | Bases at or above the bar that each boundary must sit on, so a tail of scattered bad basecalls cannot keep a boundary behind a lone good base. The read-only transcription of `TrimRule::end_run`. A read shorter than this is bounded by its outermost bases at the bar. |
+| `QUAL_TRIM_END_RUN` | 5 bases | `trim_to_min_quality_range` in [lib.rs](../tb-sequencing/src/lib.rs) | Bases at or above the bar that each boundary must sit on, so a tail of scattered bad basecalls cannot keep a boundary behind a lone good base. The read-only transcription of the end rule the removed alignment trim had. A read shorter than this is bounded by its outermost bases at the bar. |
 | *(literal)* match / mismatch | +1 / −1 | `align_to_ref` in [lib.rs](../tb-sequencing/src/lib.rs) | Alignment score, case-insensitive. |
 | *(literal)* gap open / extend | −5 / −1 | `align_to_ref` | Gap penalties of the semiglobal alignment. |
-| `ALIGN_TRIM_WINDOW` | 15 columns | [lib.rs](../tb-sequencing/src/lib.rs) | Sliding window of `trim_alignment_ends`. |
-| `ALIGN_TRIM_MIN_IDENTITY` | 70 | [lib.rs](../tb-sequencing/src/lib.rs) | Minimum match rate of a window at an alignment end. With 15 columns the threshold rounds to 11 matches. Deliberately looser than `MIN_SEQ_ID_IDENTITY`. |
-| `TrimRule::STRICT_16S` | 20 columns, 90 %, ends on 5 matches | [lib.rs](../tb-sequencing/src/lib.rs) | End trimming of the 5′-part 16S alignments (`rrs.rs`): at most 2 mismatches in the boundary window, and each end on 5 full matches in a row. |
 
 ## 3. Identity thresholds and hit limits
 

@@ -11,7 +11,7 @@
 use super::{
     Ab1Channels, GappedAlignment, REF_NTMDB_RRL, RefEntry, RefOrigin, RefPool, ResistanceEvidence,
     SeqIdHit, align_to_ref, base_at_ref_pos, iupac_bases, mixed_resistance_warning_in,
-    mixed_with_susceptible, ref_pool, trim_alignment_ends,
+    mixed_with_susceptible, ref_pool,
 };
 use super::{REF_AMPLICON_RRL, REF_MYCO_RRL, RRL_ANCHOR_L, RRL_ANCHOR_R};
 use super::{ecoli_prefix, reverse_complement};
@@ -718,7 +718,6 @@ pub fn identify_sequence_rrl_ntm(query: &[u8]) -> Vec<SeqIdHit> {
                 } else {
                     (fwd, false)
                 };
-                let ga = trim_alignment_ends(ga);
                 // The catalogue positions are coordinates in the ntm-db full genes.
                 let rrl_snp_calls = if *origin == RefOrigin::NtmDb {
                     RRL_RESISTANCE_SNPS

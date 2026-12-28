@@ -147,47 +147,6 @@ pub const MIN_RRS3END_SPECIES_IDENTITY: f32 = 99.0;
 /// [`truncate_per_source`] keeps further hits that the calls need.
 pub const MAX_HITS_PER_SOURCE: usize = 10;
 
-/// Sliding-window size (aligned columns) for [`trim_alignment_ends`].
-const ALIGN_TRIM_WINDOW: usize = 15;
-/// Minimum per-window match rate for [`trim_alignment_ends`] to accept a window as
-/// well-supported. Deliberately looser than `MIN_SEQ_ID_IDENTITY`, which is the final
-/// whole-alignment reportability gate, not a per-window trim threshold — trimming should
-/// only shave off genuinely bad ends, not chase the reportability bar.
-const ALIGN_TRIM_MIN_IDENTITY: f32 = 70.0;
-
-/// How [`trim_alignment_ends_with`] cuts an alignment's ends.
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub struct TrimRule {
-    /// Sliding-window size in aligned columns.
-    pub window: usize,
-    /// Minimum match rate (%) of the window that sets each boundary.
-    pub min_identity: f32,
-    /// Then move each edge inward until it sits on this many full matches in a row (0: off),
-    /// so a tail of scattered errors can't keep one of them behind a lone match.
-    pub end_run: usize,
-}
-
-impl TrimRule {
-    /// The rule of every gene: only genuinely bad ends go ([`ALIGN_TRIM_WINDOW`] columns at
-    /// [`ALIGN_TRIM_MIN_IDENTITY`] %).
-    pub const STANDARD: Self = Self {
-        window: ALIGN_TRIM_WINDOW,
-        min_identity: ALIGN_TRIM_MIN_IDENTITY,
-        end_run: 0,
-    };
-    /// The 5'-part 16S (Mbak14 reads): the read's last bases are its noisiest, and a culture
-    /// read of 500 bases and more can lose them without losing the species. Each end must sit
-    /// in 20 columns with at most 2 mismatches and on 5 matches in a row, so a tail of
-    /// scattered basecall errors no longer costs identity (one real read: 5 of 6 mismatches in the
-    /// last 6 bases, kept by [`Self::STANDARD`]). A true difference within a read's last 5
-    /// aligned bases is lost with them.
-    pub const STRICT_16S: Self = Self {
-        window: 20,
-        min_identity: 90.0,
-        end_run: 5,
-    };
-}
-
 /// Minimum length of a reference in the NTM-region rpoB pool (2573f/3337r). A guard, not an
 /// active filter: it currently drops nothing, since the bulk NCBI query already bounds its
 /// records (`400:4500[SLEN]`, `MYCO_TARGETS` in `build.rs`), the 2573f/3337r amplicons are
@@ -1087,11 +1046,12 @@ const QUAL_TRIM_END_RUN: usize = 5;
 /// go with the patch, and through the species span floors the read could lose its species call
 /// without saying why. A bad middle is reported instead, by `mixed_trace`.
 ///
-/// A window *mean* was not enough, which is why `TrimRule::STRICT_16S` was once added at the
-/// alignment layer instead: a 15-base window averaging Phred 20 passes twelve bases at Phred 40
-/// together with three at Phred 5, so a handful of unusable bases survived at the read's end and
-/// only disagreement with a reference revealed them. Deciding a read's extent from a reference is
-/// what this function exists to make unnecessary (`tickets/read-trimming/`).
+/// A window *mean* was not enough, which is why a stricter rule (`TrimRule::STRICT_16S`, since
+/// removed) was once added at the alignment layer instead: a 15-base window averaging Phred 20
+/// passes twelve bases at Phred 40 together with three at Phred 5, so a handful of unusable bases
+/// survived at the read's end and only disagreement with a reference revealed them. Deciding a
+/// read's extent from a reference is what this function exists to make unnecessary
+/// (`tickets/read-trimming/`).
 pub fn trim_to_min_quality<'a>(seq: &'a [u8], qual: &[u8], min_q: u8) -> Option<&'a [u8]> {
     trim_to_min_quality_range(seq, qual, min_q).map(|r| &seq[r])
 }
@@ -1562,8 +1522,8 @@ pub struct GappedAlignment {
     /// 0-based index into the full reference where this alignment starts.
     pub ref_start: usize,
     /// 0-based index into the query where this alignment starts: the query bases the semiglobal
-    /// clip and [`trim_alignment_ends`] left outside it. Lets a column be traced back to the
-    /// read base it holds, which [`gap_runs`] needs.
+    /// clip left outside it, its only source now that no rule trims an alignment's ends. Lets a
+    /// column be traced back to the read base it holds, which [`gap_runs`] needs.
     pub query_start: usize,
     /// Aligned IUPAC-aware ([`Scoring::IUPAC`]): ambiguity codes count by [`base_agreement`],
     /// in the identity too.
@@ -1862,142 +1822,6 @@ pub(crate) fn align_scored(query: &[u8], reference: &[u8], scoring: Scoring) -> 
         ref_start: alignment.ystart,
         query_start: alignment.xstart,
         iupac: scoring.iupac,
-    }
-}
-
-/// Trim leading and trailing low-identity columns from a gapped alignment.
-///
-/// `align_to_ref` forces the entire query into the alignment, so non-homologous read ends
-/// that quality/primer trimming missed (a noisy-but-technically-passing tail, stray
-/// off-target sequence) show up as mismatches/insertions at the ends. Two passes:
-///
-/// 1. Peel any run of pure query-insertion columns (`gapped_ref == '-'`) off both edges
-///    unconditionally. Insertion columns never contribute to `ref_span`/`matches` — e.g. a
-///    read that continues past the end of the true amplicon into vector/primer sequence —
-///    so removing them can never change `identity`, but left alone they show up as a
-///    prominent, misleading run of dashes in the alignment viewer under an unaffected
-///    (possibly 100%) identity figure.
-/// 2. Scan inward from each remaining edge with a window of [`ALIGN_TRIM_WINDOW`] aligned
-///    columns — the first window (from each end) whose match rate ≥
-///    [`ALIGN_TRIM_MIN_IDENTITY`] defines the trim boundary, scored on match/mismatch per
-///    column. [`trim_to_min_quality`] once used the same sliding-window idiom on Phred
-///    quality; it no longer does, and this rule is on its way out with it (the epic
-///    `tickets/read-trimming/`). A second insertion-peel pass then strips any residual pure
-///    insertion columns the window's match-rate slack left sitting at the boundary.
-///
-/// `ref_start` and `identity` are recomputed for the retained slice.
-///
-/// Note: this trims purely by local match rate, with no awareness of where any
-/// gene's diagnostic SNP positions fall — a genuine mutation sitting in a noisy edge region
-/// could in principle be trimmed away along with the junk. Never returns an alignment with
-/// lower identity than `ga`'s original identity; falls back to returning `ga` unchanged
-/// whenever trimming would not help.
-fn trim_alignment_ends(ga: GappedAlignment) -> GappedAlignment {
-    trim_alignment_ends_with(ga, TrimRule::STANDARD)
-}
-
-/// [`trim_alignment_ends`] with the window, match rate and end rule of `rule`.
-pub(crate) fn trim_alignment_ends_with(ga: GappedAlignment, rule: TrimRule) -> GappedAlignment {
-    let window = rule.window.max(1);
-    let n = ga.gapped_query.len();
-    if n == 0 {
-        return ga;
-    }
-
-    // 1 for the same base, a fraction for IUPAC codes that agree in part (`ga.iupac`), else 0.
-    let match_weight =
-        |i: usize| -> f32 { column_match(ga.gapped_query[i], ga.gapped_ref[i], ga.iupac) };
-    let is_match = |i: usize| -> bool { match_weight(i) > 0.0 };
-
-    let mut lo = 0;
-    let mut hi = n;
-    while lo < hi && ga.gapped_ref[lo] == b'-' {
-        lo += 1;
-    }
-    while hi > lo && ga.gapped_ref[hi - 1] == b'-' {
-        hi -= 1;
-    }
-    if lo >= hi {
-        return ga;
-    }
-    let window_n = hi - lo;
-
-    let (mut start, mut end) = if window_n < window {
-        let start = (lo..hi).find(|&i| is_match(i));
-        let end = (lo..hi).rev().find(|&i| is_match(i)).map(|i| i + 1);
-        match (start, end) {
-            (Some(s), Some(e)) if s < e => (s, e),
-            _ => (lo, hi),
-        }
-    } else {
-        let threshold = (rule.min_identity / 100.0 * window as f32).round();
-
-        // Exact matches count 1 each, so without IUPAC codes this is the plain match count.
-        let window_matches = |from: usize| -> f32 { (from..from + window).map(match_weight).sum() };
-
-        let start = (lo..=(hi - window)).find(|&i| window_matches(i) >= threshold);
-        let end = (lo + window..=hi)
-            .rev()
-            .find(|&e| window_matches(e - window) >= threshold);
-        match (start, end) {
-            (Some(s), Some(e)) if s < e => (s, e),
-            _ => (lo, hi),
-        }
-    };
-
-    while start < end && ga.gapped_ref[start] == b'-' {
-        start += 1;
-    }
-    while end > start && ga.gapped_ref[end - 1] == b'-' {
-        end -= 1;
-    }
-    if rule.end_run > 0 {
-        // Full matches only: a partly agreeing IUPAC column is no anchor for an end.
-        let full = |i: usize| match_weight(i) >= 1.0;
-        let run = rule.end_run;
-        while start + run <= end && !(start..start + run).all(full) {
-            start += 1;
-        }
-        while end >= start + run && !(end - run..end).all(full) {
-            end -= 1;
-        }
-        if start + run > end {
-            return ga;
-        }
-    }
-
-    if start == 0 && end == n {
-        return ga;
-    }
-
-    let removed_prefix_ref_bases = ga.gapped_ref[..start]
-        .iter()
-        .filter(|&&b| b != b'-')
-        .count();
-    let removed_prefix_query_bases = ga.gapped_query[..start]
-        .iter()
-        .filter(|&&b| b != b'-')
-        .count();
-
-    let trimmed_query = ga.gapped_query[start..end].to_vec();
-    let trimmed_ref = ga.gapped_ref[start..end].to_vec();
-
-    let identity = gapped_identity(&trimmed_query, &trimmed_ref, ga.iupac);
-
-    // Defensive safety net: the windowed heuristic only removes columns that fail a
-    // minimum-match-rate window, which should not pull the average down, but guard
-    // explicitly rather than rely on that holding in every rounding edge case.
-    if identity < ga.identity {
-        return ga;
-    }
-
-    GappedAlignment {
-        identity,
-        gapped_query: trimmed_query,
-        gapped_ref: trimmed_ref,
-        ref_start: ga.ref_start + removed_prefix_ref_bases,
-        query_start: ga.query_start + removed_prefix_query_bases,
-        iupac: ga.iupac,
     }
 }
 
@@ -2548,8 +2372,8 @@ pub struct SeqIdHit {
     /// Reference database the hit comes from.
     #[serde(default)]
     pub source: RefSource,
-    /// Percent identity (0.0–100.0) after `trim_alignment_ends`: matches / aligned reference
-    /// span × 100 (see [`align_to_ref`]).
+    /// Percent identity (0.0–100.0): matches / aligned reference span × 100 (see
+    /// [`align_to_ref`]). Over every column the alignment has; no rule trims its ends.
     pub identity: f32,
     /// `true` when the reverse complement of the query was the better match.
     pub is_reverse: bool,
@@ -3834,7 +3658,7 @@ mod tests {
     }
 
     use super::{
-        GappedAlignment, align_to_ref, base_at_ref_pos, parse_multi_fasta, trim_alignment_ends,
+        GappedAlignment, align_to_ref, base_at_ref_pos, parse_multi_fasta,
     };
 
     /// `min_q` 20, as every call site passes: the bar is Phred 20, so Mott's threshold error
@@ -3846,8 +3670,8 @@ mod tests {
 
     #[test]
     fn quality_trim_cuts_a_tail_of_scattered_bad_basecalls() {
-        // The case `TrimRule::STRICT_16S` was added for: 5 of the last 6 bases unusable, kept by
-        // a 15-base window mean (9 x Q40 + 5 + 5 + 40 + 5 + 5 + 5 averages 28, over the bar).
+        // The case the removed `TrimRule::STRICT_16S` was added for: 5 of the last 6 bases
+        // unusable, kept by a 15-base window mean (9 x Q40 + 5 + 5 + 40 + 5 + 5 + 5 averages 28).
         let mut qual = vec![40u8; 100];
         qual[94..].copy_from_slice(&[5, 5, 40, 5, 5, 5]);
         assert_eq!(qual_range(&qual), Some(0..94));
@@ -3911,27 +3735,6 @@ mod tests {
     }
 
     #[test]
-    fn test_trim_alignment_ends_strips_unmatched_insertion_tail() {
-        // A read that continues past the end of the true amplicon (e.g. into vector/primer
-        // sequence) aligns as a pure insertion tail (`gapped_ref == '-'`), which never lowers
-        // `identity` (matches / ref_span excludes insertion columns) even though it's a
-        // visibly unaligned run of dashes in the alignment viewer.
-        let refseq: Vec<u8> = b"ACGTACGTACGTACGTACGTACGTACGTAC".to_vec();
-        let mut query = refseq.clone();
-        query.extend(b"TTTTTTTTTTTTTTTTTTTT");
-        let ga = align_to_ref(&query, &refseq);
-        assert!((ga.identity - 100.0).abs() < f32::EPSILON); // already 100% before trimming
-        assert_eq!(ga.gapped_query.len(), 50);
-
-        let trimmed = trim_alignment_ends(ga);
-
-        assert_eq!(trimmed.gapped_query, refseq);
-        assert_eq!(trimmed.gapped_ref, refseq);
-        assert!(!trimmed.gapped_ref.contains(&b'-'));
-        assert!((trimmed.identity - 100.0).abs() < f32::EPSILON);
-    }
-
-    #[test]
     fn test_parse_multi_fasta_distinguishes_infrasubspecific_descriptions() {
         // The bovis and H37Rv pncA references share a binomial name, differing only in the
         // "variant bovis" qualifier NCBI tucks into the defline after the species — without
@@ -3961,30 +3764,6 @@ ACGT
                 "Mycobacterium abscessus",
             ]
         );
-    }
-
-    /// Build a `GappedAlignment` from raw gapped strings, computing `identity` with the same
-    /// `matches / ref_span * 100` formula `align_to_ref` uses.
-    fn make_ga(gapped_query: &[u8], gapped_ref: &[u8], ref_start: usize) -> GappedAlignment {
-        let ref_span = gapped_ref.iter().filter(|&&b| b != b'-').count();
-        let matches = gapped_query
-            .iter()
-            .zip(gapped_ref.iter())
-            .filter(|&(&q, &r)| q != b'-' && r != b'-' && q.eq_ignore_ascii_case(&r))
-            .count();
-        let identity = if ref_span > 0 {
-            matches as f32 / ref_span as f32 * 100.0
-        } else {
-            0.0
-        };
-        GappedAlignment {
-            identity,
-            gapped_query: gapped_query.to_vec(),
-            gapped_ref: gapped_ref.to_vec(),
-            ref_start,
-            query_start: 0,
-            iupac: false,
-        }
     }
 
     /// A fixed pseudo-random sequence of plain bases.
@@ -4095,168 +3874,4 @@ ACGT
         assert!(iupac(&coded) > iupac(&other));
     }
 
-    /// The 16S rule cuts a noisy tail down to a match (5 of the last 6 bases wrong),
-    /// where the standard rule keeps part of it; a clean alignment is left alone by both.
-    #[test]
-    fn strict_16s_trim_cuts_a_noisy_tail_to_a_match() {
-        use super::{TrimRule, trim_alignment_ends_with};
-        let refseq = plain_bases(200, 7);
-        let mut query = refseq.clone();
-        for i in [194, 196, 197, 198, 199] {
-            query[i] = if refseq[i] == b'A' { b'C' } else { b'A' };
-        }
-        let standard = trim_alignment_ends(make_ga(&query, &refseq, 0));
-        let strict = trim_alignment_ends_with(make_ga(&query, &refseq, 0), TrimRule::STRICT_16S);
-        assert!(standard.identity < 100.0, "{}", standard.identity);
-        assert!(
-            (strict.identity - 100.0).abs() < 1e-4,
-            "{}",
-            strict.identity
-        );
-        assert_eq!(strict.gapped_query.len(), 194);
-        assert_eq!(strict.ref_start, 0);
-
-        let clean = trim_alignment_ends_with(make_ga(&refseq, &refseq, 0), TrimRule::STRICT_16S);
-        assert_eq!(clean.gapped_query.len(), 200);
-    }
-
-    /// End trimming weighs mixed basecalls by their agreement: a tail of `R` against `A` is
-    /// trimmed less deep than with the standard rule, which counts them as mismatches.
-    #[test]
-    fn trim_alignment_ends_weighs_mixed_basecalls() {
-        let query = [vec![b'A'; 20], vec![b'R'; 15]].concat();
-        let refseq = vec![b'A'; 35];
-        let standard = trim_alignment_ends(make_ga(&query, &refseq, 0));
-        assert_eq!(standard.gapped_query.len(), 24);
-
-        let mut ga = make_ga(&query, &refseq, 0);
-        ga.iupac = true;
-        ga.identity = super::gapped_identity(&ga.gapped_query, &ga.gapped_ref, true);
-        let iupac = trim_alignment_ends(ga);
-        // A window of 15 needs 11 matches: 7 A and 8 R (4) is the last that passes.
-        assert_eq!(iupac.gapped_query.len(), 28);
-        assert!(iupac.iupac);
-        assert!((iupac.identity - 24.0 / 28.0 * 100.0).abs() < 1e-3);
-    }
-
-    #[test]
-    fn test_trim_alignment_ends_junk_tail() {
-        let query = [vec![b'A'; 20], vec![b'T'; 15]].concat();
-        let refseq = vec![b'A'; 35];
-        let ga = make_ga(&query, &refseq, 100);
-
-        let trimmed = trim_alignment_ends(ga);
-
-        assert_eq!(trimmed.gapped_query.len(), 24);
-        assert_eq!(trimmed.gapped_ref.len(), 24);
-        assert_eq!(trimmed.ref_start, 100); // nothing trimmed from the front
-        assert!((trimmed.identity - 83.333_336).abs() < 0.01);
-    }
-
-    #[test]
-    fn test_trim_alignment_ends_junk_head() {
-        let query = [vec![b'T'; 15], vec![b'A'; 20]].concat();
-        let refseq = vec![b'A'; 35];
-        let ga = make_ga(&query, &refseq, 100);
-
-        let trimmed = trim_alignment_ends(ga);
-
-        assert_eq!(trimmed.gapped_query.len(), 24);
-        assert_eq!(trimmed.gapped_ref.len(), 24);
-        assert_eq!(trimmed.ref_start, 111); // 11 non-gap ref bases trimmed off the front
-        assert!((trimmed.identity - 83.333_336).abs() < 0.01);
-    }
-
-    #[test]
-    fn test_trim_alignment_ends_fully_clean_no_trim() {
-        let seq = vec![b'A'; 30];
-        let ga = make_ga(&seq, &seq, 50);
-
-        let trimmed = trim_alignment_ends(ga);
-
-        assert_eq!(trimmed.gapped_query, seq);
-        assert_eq!(trimmed.gapped_ref, seq);
-        assert_eq!(trimmed.ref_start, 50);
-        assert!((trimmed.identity - 100.0).abs() < f32::EPSILON);
-    }
-
-    #[test]
-    fn test_trim_alignment_ends_fully_junk_unchanged() {
-        let query = vec![b'T'; 30];
-        let refseq = vec![b'A'; 30];
-        let ga = make_ga(&query, &refseq, 7);
-
-        let trimmed = trim_alignment_ends(ga);
-
-        assert_eq!(trimmed.gapped_query, query);
-        assert_eq!(trimmed.gapped_ref, refseq);
-        assert_eq!(trimmed.ref_start, 7);
-        assert!((trimmed.identity - 0.0).abs() < f32::EPSILON);
-    }
-
-    #[test]
-    fn test_trim_alignment_ends_shorter_than_window_unchanged() {
-        // n < ALIGN_TRIM_WINDOW exercises the short-alignment fallback path.
-        let query = vec![b'T'; 5];
-        let refseq = vec![b'A'; 5];
-        let ga = make_ga(&query, &refseq, 3);
-
-        let trimmed = trim_alignment_ends(ga);
-
-        assert_eq!(trimmed.gapped_query, query);
-        assert_eq!(trimmed.gapped_ref, refseq);
-        assert_eq!(trimmed.ref_start, 3);
-    }
-
-    #[test]
-    fn test_trim_alignment_ends_empty_no_panic() {
-        let ga = make_ga(&[], &[], 0);
-        let trimmed = trim_alignment_ends(ga);
-        assert!(trimmed.gapped_query.is_empty());
-        assert!(trimmed.gapped_ref.is_empty());
-    }
-
-    #[test]
-    fn test_trim_alignment_ends_ref_start_excludes_insertions_in_removed_prefix() {
-        // 15-column junk prefix containing one query-insertion column (gapped_ref == '-')
-        // at index 5, followed by a 20-column clean matching core.
-        let mut query = vec![b'T'; 15];
-        let mut refseq = vec![b'A'; 15];
-        query[5] = b'G';
-        refseq[5] = b'-';
-        query.extend(vec![b'A'; 20]);
-        refseq.extend(vec![b'A'; 20]);
-        let ga = make_ga(&query, &refseq, 200);
-
-        let trimmed = trim_alignment_ends(ga);
-
-        assert_eq!(trimmed.gapped_query.len(), 24);
-        // 11 columns removed from the front, only 10 of which advance the reference
-        // (index 5 is a query insertion and consumes no reference coordinate).
-        assert_eq!(trimmed.ref_start, 210);
-        assert_eq!(
-            base_at_ref_pos(
-                &trimmed.gapped_query,
-                &trimmed.gapped_ref,
-                trimmed.ref_start,
-                trimmed.ref_start
-            ),
-            Some(trimmed.gapped_query[0].to_ascii_uppercase())
-        );
-    }
-
-    #[test]
-    fn test_trim_alignment_ends_never_decreases_identity() {
-        let fixtures: Vec<GappedAlignment> = vec![
-            make_ga(&[vec![b'A'; 20], vec![b'T'; 15]].concat(), &[b'A'; 35], 0),
-            make_ga(&[vec![b'T'; 15], vec![b'A'; 20]].concat(), &[b'A'; 35], 0),
-            make_ga(&[b'A'; 30], &[b'A'; 30], 0),
-            make_ga(&[b'T'; 30], &[b'A'; 30], 0),
-        ];
-        for ga in fixtures {
-            let original_identity = ga.identity;
-            let trimmed = trim_alignment_ends(ga);
-            assert!(trimmed.identity >= original_identity);
-        }
-    }
 }

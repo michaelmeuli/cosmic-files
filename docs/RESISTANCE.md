@@ -369,7 +369,7 @@ against the chromatogram ([indel_trace.rs](../tb-sequencing/src/indel_trace.rs),
 
 [`batch::check_gap_traces`](../tb-sequencing/src/batch.rs) runs it, since `align_ab1` is the only
 place holding both the hits and the file. It maps a column back to its peak through
-`GappedAlignment::query_start` (the query bases the semiglobal clip and `trim_alignment_ends` left
+`GappedAlignment::query_start` (the query bases the semiglobal clip left
 outside the alignment, carried onto `SeqIdHit::query_start`), the Q20 trim offset, and
 `is_reverse` — the trace runs the other way from the alignment in a reverse-complemented read.
 pncA aligns only the part of the read between its primers, so its hits count `query_start` from

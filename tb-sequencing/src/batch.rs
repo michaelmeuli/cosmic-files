@@ -563,7 +563,7 @@ impl std::fmt::Display for PoorRead {
 ///     ([`Ab1Gene::is_mtbc_resistance_assay`]: rpoB RRDR, 5' and Xpert, rrs Mtb, 23S Mtb, pncA, inhA,
 ///     katG, Rv0678, atpE);
 ///     instead their reads warn when they don't look like the complex ([`NotMtbc`]).
-/// 82: 5'-part 16S alignments are end-trimmed by [`crate::TrimRule::STRICT_16S`], and a 16S
+/// 82: 5'-part 16S alignments are end-trimmed by `TrimRule::STRICT_16S` (removed in 95), and a 16S
 ///     culture read needs an alignment of [`MIN_SPECIES_SPAN_16S_CULTURE`] bases.
 /// 83: inhA (with the fabG1 promoter) and katG reads are analysed, with WHO-catalogue calls of
 ///     their own ([`crate::inha`], [`crate::katg`]); resistant or undetermined only.
@@ -590,10 +590,18 @@ impl std::fmt::Display for PoorRead {
 ///     own; resistant or undetermined only.
 /// 93: tlyA reads are analysed ([`crate::tlya`]), with WHO-catalogue capreomycin calls of their
 ///     own; resistant or undetermined only.
+/// 94: a read's ends are trimmed by Mott's trailing sum over its own quality instead of a 15-base
+///     window mean ([`crate::trim_to_min_quality`]), so the usable extent is shorter and a handful
+///     of unusable end bases no longer survive among good ones.
+/// 95: nothing trims an alignment's ends by their agreement with the reference any more
+///     (`trim_alignment_ends`, `trim_alignment_ends_with` and `TrimRule` are gone, version 82's
+///     strict 16S rule with them). A hit's identity is computed over every column it aligns, so
+///     the boundary no longer depends on which reference the read is compared to, and the
+///     catalogue sites a read can be called at no longer shrink where a reference disagrees.
 ///
 /// Changes to the embedded reference data (FASTAs, ntm-db `variants.csv`, the WHO catalogue)
 /// don't need a bump: [`REF_FINGERPRINT`] covers them. Bump for changes to the calls' code.
-pub(crate) const ANALYSIS_VERSION: u32 = 94;
+pub(crate) const ANALYSIS_VERSION: u32 = 95;
 
 /// Hash of the reference data the analysis embeds, computed by `build.rs`
 /// (`reference_fingerprint`). Part of the disk-cache key next to [`ANALYSIS_VERSION`], so a
@@ -624,10 +632,15 @@ pub struct AlignmentCounts {
 impl AlignmentCounts {
     fn of(hit: &SeqIdHit) -> Self {
         Self {
+            // Over the columns `aligned_bp` counts, so the pair reads as the fraction the
+            // reports print it as (`99.8 % (1/641)`). A column the reference has no base in is
+            // an insertion in the read: it is left out of `ref_span`, out of `identity`, and so
+            // out of this count too. A deletion (a gap against a reference base) still counts.
             differences: hit
                 .aligned_query
                 .iter()
                 .zip(&hit.aligned_ref)
+                .filter(|&(_, &r)| r != b'-')
                 .filter(|&(&q, &r)| crate::column_match(q, r, false) == 0.0)
                 .count(),
             aligned_bp: hit.ref_span(),
@@ -2946,6 +2959,31 @@ fn days_to_ymd(days: u32) -> (u32, u32, u32) {
 mod tests {
     use super::*;
 
+    /// A read overhanging its reference aligns as pure-insertion columns, which carry no
+    /// reference base. They are outside `ref_span` and outside `identity`, so they are outside
+    /// the difference count as well: `100.0 % (0/4)`, never `100.0 % (3/4)`. Until the read's
+    /// ends stopped being trimmed against the reference (`ANALYSIS_VERSION` 95) such columns
+    /// were peeled off before anything counted them, which hid the inconsistency.
+    #[test]
+    fn alignment_counts_leave_out_the_read_s_overhang() {
+        let overhang = SeqIdHit {
+            aligned_query: b"ACGTTTT".to_vec(),
+            aligned_ref: b"ACGT---".to_vec(),
+            ..hit("Mycobacterium kansasii", 100.0)
+        };
+        let counts = AlignmentCounts::of(&overhang);
+        assert_eq!((counts.differences, counts.aligned_bp), (0, 4));
+
+        // A gap against a reference base is a deletion, and still a difference.
+        let deletion = SeqIdHit {
+            aligned_query: b"AC-T".to_vec(),
+            aligned_ref: b"ACGT".to_vec(),
+            ..hit("Mycobacterium kansasii", 75.0)
+        };
+        let counts = AlignmentCounts::of(&deletion);
+        assert_eq!((counts.differences, counts.aligned_bp), (1, 4));
+    }
+
     #[test]
     fn alignment_counts_belong_to_the_identity_shown() {
         let read = b"ACGT".repeat(50);
@@ -2955,7 +2993,9 @@ mod tests {
             aligned_ref: reference,
             ..hit("Mycobacterium kansasii", identity)
         };
-        // NCBI: a mismatch, a deleted and an inserted base, the last not a reference base.
+        // NCBI: a mismatch, a deleted and an inserted base. The insertion carries no reference
+        // base, so it is outside `ref_span`, outside `identity` and outside the difference count
+        // ([`alignment_counts_leave_out_the_read_s_overhang`]): two differences, not three.
         let (mut query, mut reference) = (read.clone(), read.clone());
         query[10] = b'N';
         query[20] = b'-';
@@ -2978,15 +3018,15 @@ mod tests {
                 aligned_bp,
             })
         };
-        assert_eq!(record.alignment_counts(RefSource::Ncbi), counts(3, 199));
+        assert_eq!(record.alignment_counts(RefSource::Ncbi), counts(2, 199));
         assert_eq!(record.alignment_counts(RefSource::Gtdb), counts(0, 200));
-        assert_eq!(csv_cell(&record, "differences"), "3");
+        assert_eq!(csv_cell(&record, "differences"), "2");
         assert_eq!(csv_cell(&record, "aligned_bp"), "199");
         assert_eq!(csv_cell(&record, "differences_gtdb"), "0");
         assert_eq!(csv_cell(&record, "aligned_bp_gtdb"), "200");
         assert_eq!(
             crate::pdf_alignment_text(&record, RefSource::Ncbi).as_deref(),
-            Some("98.5 % (3/199)")
+            Some("98.5 % (2/199)")
         );
 
         // The hit behind the identity isn't stored: no counts of another one.

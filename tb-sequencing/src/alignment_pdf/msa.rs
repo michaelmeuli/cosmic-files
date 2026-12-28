@@ -5,7 +5,7 @@
 use std::collections::BTreeMap;
 
 use super::super::{
-    GappedAlignment, Scoring, align_scored, reverse_complement, trim_alignment_ends,
+    GappedAlignment, Scoring, align_scored, reverse_complement,
 };
 
 /// A column a row doesn't reach (before its start or after its end).
@@ -63,7 +63,7 @@ impl Placed {
         } else {
             fwd
         };
-        let placed = Self::from_alignment(&trim_alignment_ends(best));
+        let placed = Self::from_alignment(&best);
         (placed.end > placed.start).then_some(placed)
     }
 

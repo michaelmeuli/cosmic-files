@@ -18,7 +18,7 @@
 
 use super::{ERM41_ANCHOR_L, ERM41_ANCHOR_R, ERM41_FWD_END, ERM41_FWD_START};
 use super::{
-    GappedAlignment, SeqIdHit, align_to_ref, base_at_ref_pos, parse_fasta_seq, trim_alignment_ends,
+    GappedAlignment, SeqIdHit, align_to_ref, base_at_ref_pos, parse_fasta_seq,
 };
 use super::{iupac_bases, reverse_complement};
 use crate::fl_in;
@@ -648,7 +648,7 @@ pub fn identify_sequence_erm41(query: &[u8]) -> Vec<SeqIdHit> {
             } else {
                 (fwd, false)
             };
-            (accession, description, trim_alignment_ends(ga), is_reverse)
+            (accession, description, ga, is_reverse)
         })
         .collect();
     // Only M. abscessus has a loss-of-function catalogue, in its reference's coordinates. The
