@@ -93,6 +93,12 @@ _Avoid_: mutation test, verdict test.
 Agreement between a sequence of a known reference and the species name it should produce.
 _Avoid_: identification test, species test.
 
+**Verdict comparison**:
+Agreement between the verdict the app reaches on a read the laboratory produced and the
+laboratory's own result for that sample. A comparison, not a check: it is reported, and a
+disagreement is a finding to look into rather than a failure.
+_Avoid_: verdict check, resistance check, validation.
+
 **Constructed read**:
 A sequence cut from an embedded reference and used where the analysis expects a read, with any
 mutation planted by hand. Deliberately an exception to _read_, which elsewhere means the basecalls
