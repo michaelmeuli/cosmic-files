@@ -83,6 +83,17 @@ fn cases() -> Vec<(&'static str, Ab1Gene, Vec<u8>)> {
         399 * 3 + 1,
         &[(449 * 3 + 2, b'C', b'T')], // second base of codon 450
     );
+    // The Tb176-f/Tb176-r product of the 5' region, CDS bases 276–640, i.e. from the third base
+    // of codon 92 into codon 214. The p.Val170Phe of
+    // `rpob::tests::partial_rrdr_or_5prime_read_gives_no_susceptible_verdict` (GTC → TTC, the
+    // codon's first base) is the one catalogued site this product reaches; wild type it is, so
+    // the region gets no susceptible verdict, the RRDR being out of its reach.
+    let rpob_5prime = region(&rpob_h37rv, 276, 640);
+    let rpob_v170f = mutate(&rpob_5prime, 276, &[(169 * 3 + 1, b'G', b'T')]);
+    // The rpoB-F1/-R product of the GeneXpert region, CDS bases 1206–1397, which does reach the
+    // RRDR: the same S450L, through this region's own reference pool and `Ab1Gene` value.
+    let rpob_xpert = region(&rpob_h37rv, 1206, 1397);
+    let rpob_xpert_s450l = mutate(&rpob_xpert, 1206, &[(449 * 3 + 2, b'C', b'T')]);
     // The #289/#261 rrs product, positions 1324–1535.
     let rrs_mtb = region(&rrs_h37rv, 1324, 1535);
     // The SP1 F / SP2 R mod rrl product, positions 2199–2926.
@@ -101,6 +112,16 @@ fn cases() -> Vec<(&'static str, Ab1Gene, Vec<u8>)> {
         &inha_prom,
         inha_flank - 877 + 1,
         &[(inha_flank - 777 + 1, b'C', b'T')],
+    );
+    // The other inhA pair, inhA-for/-rev over the gene itself: `c.-84 .. c.960`, 150 bases past
+    // the stop codon, and the p.Ser94Ala of `inha::tests::ser94ala_is_resistant` (TCG → GCG, the
+    // codon's first base). The two products don't overlap, so this is the gene's second product,
+    // not a longer read of the promoter one; both are called in the one frame of `INHA_H37RV`.
+    let inha_gene = region(inha_h37rv, inha_flank - 84 + 1, inha_flank + 960);
+    let inha_s94a = mutate(
+        &inha_gene,
+        inha_flank - 84 + 1,
+        &[(flank_codon(inha_flank, 94), b'T', b'G')],
     );
     // The katG core product, codons 291-523, and the p.Ser315Thr of
     // `katg::tests::ser315thr_is_resistant` (AGC -> ACC, the codon's second base).
@@ -343,6 +364,26 @@ fn cases() -> Vec<(&'static str, Ab1Gene, Vec<u8>)> {
             rpob_s450l,
         ),
         (
+            "rpoB 5' Tb176-f/Tb176-r, H37Rv CDS 276-640, wild type",
+            Ab1Gene::RpoB(RpoBRegion::Mtb5Prime),
+            rpob_5prime.clone(),
+        ),
+        (
+            "rpoB 5' Tb176-f/Tb176-r, H37Rv CDS 276-640, V170F",
+            Ab1Gene::RpoB(RpoBRegion::Mtb5Prime),
+            rpob_v170f,
+        ),
+        (
+            "rpoB Xpert F1/R, H37Rv CDS 1206-1397, wild type",
+            Ab1Gene::RpoB(RpoBRegion::MtbXpert),
+            rpob_xpert.clone(),
+        ),
+        (
+            "rpoB Xpert F1/R, H37Rv CDS 1206-1397, S450L",
+            Ab1Gene::RpoB(RpoBRegion::MtbXpert),
+            rpob_xpert_s450l,
+        ),
+        (
             "rrs #289/#261, H37Rv 1324-1535, wild type",
             Ab1Gene::RrsMtb,
             rrs_mtb.clone(),
@@ -397,6 +438,16 @@ fn cases() -> Vec<(&'static str, Ab1Gene, Vec<u8>)> {
             "inhAprom-for/-rev, H37Rv c.-877..c.-427, c.-777C>T",
             Ab1Gene::InhA,
             inha_prom_c777t,
+        ),
+        (
+            "inhA-for/-rev, H37Rv c.-84..c.960, wild type",
+            Ab1Gene::InhA,
+            inha_gene.clone(),
+        ),
+        (
+            "inhA-for/-rev, H37Rv c.-84..c.960, p.Ser94Ala",
+            Ab1Gene::InhA,
+            inha_s94a,
         ),
         (
             "katG core, H37Rv codons 291-523, wild type",

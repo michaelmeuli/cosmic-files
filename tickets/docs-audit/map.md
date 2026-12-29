@@ -81,6 +81,15 @@ Standing preference for this effort: a claim nobody can check is worse than no c
   [11](issues/11-mark-remaining-families.md) and
   [12](issues/12-stale-rust-doc-comments.md).
 
+- Snapshot gaps closed (2026-12-29): the golden snapshot now has a case for every `Ab1Gene`
+  variant — the rpoB 5′ and Xpert regions and the inhA gene amplicon were the three it did not
+  reach. Two facts fell out of writing them, and both corrected `EVIDENCE.md`: the Xpert product
+  spans the whole RRDR, so that region **can** be called susceptible, which the page had claimed
+  of the RRDR alone; and a wild-type 5′ read carries no verdict at all, the region reaching no
+  RRDR codon. Nothing yet *forces* a new assay to have a case, the way the exhaustive `match` in
+  `evidence.rs` forces a note — that is [13](issues/13-every-assay-has-a-golden-case.md). See
+  [08](issues/08-golden-cases-for-three-amplicons.md).
+
 ## Not yet specified
 
 - Whether the 28 files in `docs/` are the right 28. Several overlap (`SEQUENCING.md`,

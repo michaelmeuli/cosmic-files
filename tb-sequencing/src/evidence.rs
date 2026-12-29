@@ -96,7 +96,12 @@ impl Material {
 enum Strand {
     Both,
     ForwardOnly,
-    /// No such read exists, so there is no strand to report.
+    /// No such read exists, so there is no strand to report. No row carries this since
+    /// docs-audit/08 gave the Xpert region its golden case. The value stays because the strand
+    /// cell is a three-value set settled in docs-audit/02 (not one of ADR 0003's two closed
+    /// vocabularies, which are the check and the material), and a claim whose allele no read
+    /// carries has to have a cell to sit in.
+    #[expect(dead_code, reason = "a strand value no row needs today")]
     NotApplicable,
 }
 
@@ -500,8 +505,8 @@ fn claims(gene: Ab1Gene) -> &'static [Curated] {
                        (docs-audit/06). The two primer pairs are one gene with one frame: the \
                        promoter product and the gene product share these calls, and \
                        `a_read_of_the_promoter_amplicon_reads_only_its_own_sites` is what keeps \
-                       them apart. Of the two, only the promoter product has a case in the golden \
-                       snapshot (docs-audit/08).",
+                       them apart. Both products are in the golden snapshot, wild type and \
+                       mutant: `c.-777C>T` for the promoter, `p.Ser94Ala` for the gene.",
             },
             Curated {
                 claim: "ethionamide",
@@ -514,8 +519,10 @@ fn claims(gene: Ab1Gene) -> &'static [Curated] {
                 fluent: &["call-cds-resistant", "call-inha-no-sites"],
                 note: "The same rows and the same test as isoniazid: the catalogue lists the \
                        fabG1 promoter sites for both drugs, and \
-                       `promoter_c_minus_777_t_is_resistant` asserts this drug's name too. \
-                       Ethionamide resistance also arises in *ethA*, a separate assay and row.",
+                       `promoter_c_minus_777_t_is_resistant` asserts this drug's name too, as \
+                       does the golden snapshot's case for the gene product — `p.Ser94Ala`, the \
+                       one codon graded for this drug. Ethionamide resistance also arises in \
+                       *ethA*, a separate assay and row.",
             },
         ],
         Ab1Gene::KatG => &[Curated {
@@ -748,10 +755,10 @@ fn claims(gene: Ab1Gene) -> &'static [Curated] {
                    `uncatalogued_rrdr_missense_is_resistant_by_rule_synonymous_is_not`, \
                    `wildtype_rrdr_read_is_susceptible_on_both_strands` and \
                    `mixed_codon_with_a_resistance_allele_is_resistant` the calls, on both \
-                   strands. With pncA this is one of only two WHO-catalogue claims that can be \
-                   called **susceptible**, and only on a read covering the whole RRDR \
-                   (`partial_rrdr_or_5prime_read_gives_no_susceptible_verdict`). A read of this \
-                   region is also in the golden snapshot, wild type and mutant.",
+                   strands. Like pncA, and like the Xpert product which spans the same \
+                   RRDR, this claim can be called **susceptible**, and only on a read covering \
+                   the whole RRDR (`partial_rrdr_or_5prime_read_gives_no_susceptible_verdict`). \
+                   A read of this region is also in the golden snapshot, wild type and mutant.",
         }],
         Ab1Gene::RpoB(RpoBRegion::Mtb5Prime) => &[Curated {
             claim: "rifampicin",
@@ -769,16 +776,16 @@ fn claims(gene: Ab1Gene) -> &'static [Curated] {
                    inside `partial_rrdr_or_5prime_read_gives_no_susceptible_verdict`, which \
                    plants V170F in a codon 120–220 read: the finding and the resistant verdict \
                    are asserted, and the drug name by the RRDR row's tests on the same calling \
-                   code. What no test does is \
-                   route such a read through this region's own reference pool — \
-                   `every_region_has_mtb_references` only asserts the pool is not empty — and the \
-                   golden snapshot has no case for this region (docs-audit/08). A 5' read can \
-                   never be susceptible: it reaches no RRDR codon.",
+                   code. The golden snapshot adds the one thing that test cannot show: the \
+                   Tb176-f/Tb176-r product itself, wild type and V170F, routed through this \
+                   region's own reference pool, with the drug in the committed cell. A 5' read \
+                   can never be susceptible — it reaches no RRDR codon — and the snapshot's \
+                   wild-type case carries no verdict at all.",
         }],
         Ab1Gene::RpoB(RpoBRegion::MtbXpert) => &[Curated {
             claim: "rifampicin",
-            checks: &[Check::Frame],
-            strand: Strand::NotApplicable,
+            checks: &[Check::Frame, Check::Call],
+            strand: Strand::ForwardOnly,
             material: &[Material::ConstructedRead],
             limits: &[Limit::Identity, Limit::Mixed],
             reference: &["res/sequences/rpob/rpob_h37rv.fasta"],
@@ -787,13 +794,14 @@ fn claims(gene: Ab1Gene) -> &'static [Curated] {
                     protocol NZM 21) spans the RRDR",
             ),
             fluent: &["call-rif-resistant", "call-rif-susceptible"],
-            note: "**Call not checked.** `mtb_xpert_read_identifies_tuberculosis` runs a read of \
-                   this region's own reference through its pool and checks the hit, and \
-                   `every_region_has_mtb_references` checks the pool is not empty — but no test \
-                   plants a mutation in an Xpert-region read, and the golden snapshot has no case \
-                   for it (docs-audit/08). The calling code is the RRDR region's, checked there, \
-                   and the frame is the same H37Rv CDS; what is unchecked is this region's own \
-                   path from read to call.",
+            note: "The frame is the RRDR region's, checked there, and the calling code is the \
+                   same. This region's own path from read to call is the golden snapshot's: the \
+                   rpoB-F1/-R product, wild type and S450L, through its own reference pool, \
+                   with the finding, the verdict and the drug in the committed cells. \
+                   `mtb_xpert_read_identifies_tuberculosis` runs a reverse-complemented read of \
+                   the pool's own M. tuberculosis reference and checks the hit, but no read \
+                   carrying the allele has been run on the reverse strand (docs-audit/06). The \
+                   product spans the whole RRDR, so unlike a 5' read it can be susceptible.",
         }],
     }
 }
@@ -1307,9 +1315,9 @@ reference, mutation planted by hand), `constructed trace` (chromatogram channels
 (a hit or call made directly, the alignment skipped), `real read` (instrument output).
 
 **Strand** — which strands a read carrying this claim's own allele has been run on: `both`,
-`forward only`, or `n/a` where no such read exists. A reverse read is routine laboratory output,
-so `forward only` is a fact the signer-off has to see; `SEQUENCING_TESTING.md` §5 prescribes both
-strands for every new call.
+`forward only`, or `n/a` where no such read exists — which, like `none` above, no row carries
+today. A reverse read is routine laboratory output, so `forward only` is a fact the signer-off
+has to see; `SEQUENCING_TESTING.md` §5 prescribes both strands for every new call.
 
 **Limits** — the keys of [section 6](#6-what-limits-every-row) that bite on this row. `trace`,
 `cut-sites` and `no-species` are read off the code; `96%` and `mixed` are curated.
@@ -1331,9 +1339,10 @@ const RESISTANCE_INTRO: &str = r"Every row here rests on material this project m
 from a reference, a trace built in memory, a file it wrote itself. Several of these assays are
 **resistant or undetermined only** — a wild-type read gets no susceptible verdict, because the
 product reads part of the gene, or because the drug's resistance also arises in a gene the assay
-does not read. Of the WHO-catalogue genes only pncA and the rpoB RRDR can be called susceptible at
-all; of the rest, erm(41) and NTM rrl can, their wild-type base at one position being the whole
-claim ([RESISTANCE.md §2](RESISTANCE.md#2-per-gene) lists each assay's possible verdicts).
+does not read. Of the WHO-catalogue genes only pncA and rpoB can be called susceptible at all,
+and rpoB only from a read that spans the whole RRDR, so of its three Mtb regions the RRDR and the
+Xpert product; of the rest, erm(41) and NTM rrl can, their wild-type base at one position being
+the whole claim ([RESISTANCE.md §2](RESISTANCE.md#2-per-gene) lists each assay's possible verdicts).
 ";
 
 const LIMITS: &str = r"
