@@ -614,10 +614,14 @@ impl std::fmt::Display for PoorRead {
 ///     entry, so the contamination check ([`not_mtbc`]) names the organism an off-target read
 ///     matches rather than falling back to the complex. The calls are unchanged — they come
 ///     from the NCBI hits — but the stored hits are not.
+/// 98: a pncA read is judged on the catalogue's graded sites instead of all 191 listed ones
+///     ([`crate::pnca::is_susceptible_pnca`]), so a read short of only sites whose alleles can
+///     never make it resistant keeps its susceptible verdict; the sites it missed are named
+///     (`PncaSusceptibilityCalls::ungraded_sites_missed`).
 ///
 /// Changes to the embedded reference data (FASTAs, ntm-db `variants.csv`, the WHO catalogue)
 /// don't need a bump: [`REF_FINGERPRINT`] covers them. Bump for changes to the calls' code.
-pub(crate) const ANALYSIS_VERSION: u32 = 97;
+pub(crate) const ANALYSIS_VERSION: u32 = 98;
 
 /// Hash of the reference data the analysis embeds, computed by `build.rs`
 /// (`reference_fingerprint`). Part of the disk-cache key next to [`ANALYSIS_VERSION`], so a
@@ -4752,6 +4756,130 @@ mod tests {
         let poor = record(Some(PoorRead::TooShort { len: 45 }));
         assert!(poor.cut_sites.is_empty());
         assert_eq!(csv_cell(&poor, "cut_sites"), "");
+    }
+
+    /// A pncA read without a verdict always has something to repeat: either it stopped short of
+    /// a graded site (the cut-site warning) or it holds a call with a tag of its own. Since
+    /// version 98 the ungraded sites no longer withhold the verdict, so no read falls in the
+    /// gap between the two scopes and says nothing at all (`tickets/mtbc-assays/14`).
+    #[test]
+    fn a_pnca_read_without_a_verdict_says_why() {
+        let reference = crate::pnca::PNCA_H37RV.to_vec();
+        for end in [200, 400, 500, 560, 580, 596, 600, reference.len()] {
+            for start in [0, 40] {
+                let hits = identify_sequence_pnca(&reference[start..end]);
+                let calls = susceptibility_from_hits(&hits).1;
+                if calls.pnca.is_susceptible.is_some() {
+                    continue;
+                }
+                let cut = cut_catalogue_sites(Some(Ab1Gene::PncA), &hits, &calls);
+                let tagged = calls
+                    .pnca
+                    .snp_calls
+                    .iter()
+                    .any(crate::pnca::PncaSnpCall::has_tag);
+                let (read, _) = calls.pnca.catalogue_sites_read();
+                assert!(
+                    !cut.is_empty() || tagged || read == 0,
+                    "{start}..{end} has no verdict and nothing to say"
+                );
+            }
+        }
+        // The class of `tickets/mtbc-assays/14` is judged rather than merely explained.
+        let hits = identify_sequence_pnca(&reference[..596]);
+        let calls = susceptibility_from_hits(&hits).1;
+        assert_eq!(calls.pnca.is_susceptible, Some(true));
+        assert!(cut_catalogue_sites(Some(Ab1Gene::PncA), &hits, &calls).is_empty());
+    }
+
+    /// What the pncA reads of the laboratory set are judged as, by verdict and by what the read
+    /// has to say when there is none: the measurement of `tickets/mtbc-assays/14`. The counts
+    /// are printed, not asserted, so a reference or catalogue change that moves them shows up as
+    /// output rather than a failure; the one thing it does assert is the ticket's result, that
+    /// no read reports nothing at all. Only pncA files are analysed, so it runs in a fraction of
+    /// `just lab-id-test`; nothing is cached and no lab number is printed.
+    #[test]
+    #[ignore = "needs the lab's reads (TB_LAB_ID_TEST_DIR); run with `just pnca-verdict-count`"]
+    fn report_pnca_verdicts_on_the_lab_set() {
+        let sequences = crate::sample_summary::lab_comparison::lab_test_dir().join("sequences");
+        if !sequences.is_dir() {
+            eprintln!(
+                "pncA measurement skipped: {} not found (set TB_LAB_ID_TEST_DIR)",
+                sequences.display()
+            );
+            return;
+        }
+        let mut files: Vec<PathBuf> = walkdir::WalkDir::new(&sequences)
+            .into_iter()
+            .filter_map(Result::ok)
+            .map(walkdir::DirEntry::into_path)
+            .filter(|path| {
+                path.extension()
+                    .is_some_and(|e| e.eq_ignore_ascii_case("ab1"))
+                    && matches!(
+                        path.file_name()
+                            .and_then(|n| n.to_str())
+                            .map(|n| parse_ab1_filename(n).1),
+                        Some(Some(Ab1Gene::PncA))
+                    )
+            })
+            .collect();
+        files.sort();
+
+        let (mut poor, mut susceptible, mut resistant) = (0, 0, 0);
+        let (mut silent, mut cut, mut tagged, mut no_sites) = (0, 0, 0, 0);
+        let (mut two_short, mut two_short_susceptible) = (0, 0);
+        for path in &files {
+            let Some((sample_id, gene, file_name, poor_read, _mixed, hits)) = align_ab1(path)
+            else {
+                continue;
+            };
+            let record = record_from_hits(
+                sample_id,
+                gene,
+                file_name,
+                path.clone(),
+                None,
+                poor_read,
+                hits,
+            );
+            if record.poor_read.is_some() {
+                poor += 1;
+                continue;
+            }
+            let pnca = &record.susceptibility_calls.pnca;
+            let sites = pnca.catalogue_sites_read();
+            if sites == (189, 191) {
+                two_short += 1;
+                two_short_susceptible += usize::from(pnca.is_susceptible == Some(true));
+            }
+            match pnca.is_susceptible {
+                Some(true) => susceptible += 1,
+                Some(false) => resistant += 1,
+                None => {
+                    if sites.0 == 0 {
+                        no_sites += 1;
+                    } else if !record.cut_sites.is_empty() {
+                        cut += 1;
+                    } else if pnca.snp_calls.iter().any(crate::pnca::PncaSnpCall::has_tag) {
+                        tagged += 1;
+                    } else {
+                        silent += 1;
+                        println!("  silent: {}", pnca.ungraded_sites_missed().join(", "));
+                    }
+                }
+            }
+        }
+        println!(
+            "pncA reads: {} ({poor} poor, {} usable)\n  \
+             susceptible {susceptible}, resistant {resistant}\n  \
+             no verdict: {cut} cut short, {tagged} with a finding, {no_sites} without a site, \
+             {silent} silent\n  \
+             sites_read == (189, 191): {two_short}, of them susceptible {two_short_susceptible}",
+            files.len(),
+            files.len() - poor,
+        );
+        assert_eq!(silent, 0, "a pncA read reported nothing at all");
     }
 
     /// Every gene's calls are computed from the same hit, so the warning has to go by the

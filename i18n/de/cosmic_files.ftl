@@ -576,6 +576,7 @@ seq-gyra-source = (gyrA, WHO-Mutationskatalog):
 seq-rpsl-source = (rpsL, WHO-Mutationskatalog):
 seq-tlya-source = (tlyA, WHO-Mutationskatalog):
 seq-catalogue-sites-read = Gelesene Katalogstellen: {$read} von {$listed}
+seq-catalogue-sites-ungraded-missed = Nicht erreicht; dort ist kein resistenzassoziiertes Allel gelistet: {$sites}
 seq-no-catalogued-sites = Keine Katalogstellen abgedeckt.
 seq-all-wild-type = Alle gelesenen Stellen sind Wildtyp; keine weitere Änderung gefunden.
 seq-pza-susceptible = Voraussichtlich empfindlich auf Pyrazinamid.

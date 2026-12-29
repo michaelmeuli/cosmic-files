@@ -1703,4 +1703,4 @@ mod tests {
 
 /// Comparison with the lab's identifications (`just lab-id-test`, ignored by default).
 #[cfg(test)]
-mod lab_comparison;
+pub(crate) mod lab_comparison;

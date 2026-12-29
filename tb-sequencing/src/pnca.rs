@@ -279,15 +279,70 @@ impl PncaSusceptibilityCalls {
             (read + usize::from(covered), listed + 1)
         })
     }
+
+    /// The catalogue sites the read didn't reach that carry no resistance grade, in HGVS with
+    /// `?` for the allele, in reference order: what a susceptible verdict deliberately does not
+    /// rest on ([`is_susceptible_pnca`]).
+    ///
+    /// The test is the one [`is_susceptible_pnca`] excuses a site by, so the two cannot drift:
+    /// uncovered (`evidence()` is `None`) and carrying no resistance grade. The graded sites a
+    /// read stopped short of are the cut-site warning's business
+    /// ([`crate::catalogue_cds::cut_graded_sites`]); these are the rest, named so a reader can
+    /// see which of the 191 listed sites a verdict of "susceptible" left out. Every site of
+    /// pncA's reference lies inside the pncA-Ber product, so there is nothing to filter by
+    /// amplicon here: a site this read missed is one a longer read of the same product reaches.
+    pub fn ungraded_sites_missed(&self) -> Vec<String> {
+        self.snp_calls
+            .iter()
+            .filter(|call| uncovered_and_ungraded(call))
+            .map(PncaSnpCall::site_label)
+            .collect()
+    }
+}
+
+/// A site [`is_susceptible_pnca`] may pass over: one the read never reached
+/// (`evidence()` is `None`) whose listed alleles are all graded too weakly to make a read
+/// resistant. The one definition of "the verdict doesn't rest on this site", shared with
+/// [`PncaSusceptibilityCalls::ungraded_sites_missed`], which names them.
+///
+/// A site the catalogue lists **no** allele for is not one of these: `resistance_alts` is
+/// recomputed from the catalogue when a record is deserialised, so an empty map means the site
+/// and the catalogue have lost touch, and such a site keeps blocking the verdict as before.
+/// (`call_read` never produces one; `call_unlisted`'s calls are covered by definition and so
+/// never reach this test.)
+fn uncovered_and_ungraded(call: &PncaSnpCall) -> bool {
+    call.evidence().is_none() && !call.resistance_alts.is_empty() && !call.has_resistance_grade()
 }
 
 /// Returns `Some(false)` when any covered site's allele matches a catalogued resistance-
 /// conferring alt at confidence rank `< 2` (e.g. "Assoc w R"), also through a mixed basecall.
-/// Returns `Some(true)` only when every diagnostic site is covered *and* every observed allele
+/// Returns `Some(true)` only when every **graded** site is covered *and* every observed allele
 /// is wildtype or graded "Not assoc w R" / "Not assoc w R - Interim" (rank 3 or 4: WHO calls
-/// those neutral). Returns `None` whenever any site went uncovered or unresolved, an
-/// uncatalogued variant or an indel was found, uncertain resistance evidence was seen, or no
-/// diagnostic site was reached at all.
+/// those neutral). Returns `None` whenever a graded site went uncovered, any covered site was
+/// unresolved, an uncatalogued variant or an indel was found, uncertain resistance evidence was
+/// seen, or no diagnostic site was reached at all.
+///
+/// A graded site is one with a listed **allele** at rank below [`RESISTANT_RANK_BELOW`]
+/// ([`PncaSnpCall::has_resistance_grade`], the shared [`uncovered_and_ungraded`]), i.e. one
+/// whose substitution could have made the read resistant. Until `ANALYSIS_VERSION` 98 every
+/// listed site had to be covered, which withheld the verdict from reads two sites short of the
+/// catalogue's last two rows — codon 183 ("Uncertain significance") and `c.560` ("Not assoc w R
+/// - Interim"), neither of which can support a resistance call. The sites the read missed are
+/// named instead ([`PncaSusceptibilityCalls::ungraded_sites_missed`]); the graded ones it
+/// missed carry the cut-site warning ([`crate::catalogue_cds::cut_graded_sites`]). The
+/// catalogue is pinned (`tbprofiler/tbdb.toml`), so a WHO regrade of such a site arrives with a
+/// deliberate `just tbdb-pin`, not silently.
+///
+/// **What the verdict then does not exclude.** The test is on alleles, while the catalogue also
+/// grades pncA's loss-of-function *classes* — `frameshift_variant`, `stop_gained` and
+/// `start_lost` — at "Assoc w R" wherever they fall ([`crate::catalogue_cds::Catalogue::lof`]).
+/// A frameshift or premature stop confined to the stretch the read never reached is therefore
+/// outside a susceptible verdict, as it is outside the cut-site warning, which can only name
+/// substitution sites. Consulting the classes here would grade every position of the CDS and
+/// leave nothing to relax; naming the sites is what points a reader at the unread stretch
+/// instead. For this class of reads that stretch is the 15 bases `c.547..c.561`, the last five
+/// codons of 187, and a frameshift reaching back into the read would have been called.
+/// See `tickets/mtbc-assays/14` and `docs/RESISTANCE.md`.
 pub fn is_susceptible_pnca(snp_calls: &[PncaSnpCall]) -> Option<bool> {
     let mut saw_wildtype = false;
     let mut saw_problem = false;
@@ -295,7 +350,8 @@ pub fn is_susceptible_pnca(snp_calls: &[PncaSnpCall]) -> Option<bool> {
 
     for call in snp_calls {
         match call.evidence() {
-            None => saw_problem = true,
+            // Uncovered: only a graded site could have changed the verdict.
+            None => saw_problem |= !uncovered_and_ungraded(call),
             Some(CdsEvidence::Wildtype) => saw_wildtype = true,
             Some(CdsEvidence::Uncatalogued) => saw_problem = true,
             Some(CdsEvidence::Catalogued(3 | 4)) => saw_wildtype = true,
@@ -964,6 +1020,83 @@ mod tests {
                 && tag.contains("pyrazinamide")),
             "{calls:?}"
         );
+    }
+
+    #[test]
+    fn an_uncovered_site_withholds_the_verdict_only_when_it_is_graded() {
+        // A site the read never reached can only have changed the verdict if one of its alleles
+        // is graded strongly enough to make a read resistant. An uncovered site whose strongest
+        // allele is "Uncertain significance" could not have, so it must not cost the verdict.
+        let site = |confidence: &str| PncaSnpCall {
+            gene: CdsGene::PncA,
+            ref_pos: 0,
+            kind: PncaCallKind::Nucleotide {
+                wt_base: b'A',
+                query_base: None,
+            },
+            resistance_alts: BTreeMap::from([(
+                "C".to_string(),
+                (vec!["pyrazinamide".to_string()], confidence.to_string()),
+            )]),
+        };
+        let wt = PncaSnpCall {
+            gene: CdsGene::PncA,
+            ref_pos: 1,
+            kind: PncaCallKind::Nucleotide {
+                wt_base: b'A',
+                query_base: Some(b'A'),
+            },
+            resistance_alts: BTreeMap::from([(
+                "C".to_string(),
+                (vec!["pyrazinamide".to_string()], "Assoc w R".to_string()),
+            )]),
+        };
+        for ungraded in ["Uncertain significance", "Not assoc w R - Interim"] {
+            assert_eq!(
+                is_susceptible_pnca(&[wt.clone(), site(ungraded)]),
+                Some(true),
+                "{ungraded}"
+            );
+        }
+        for graded in ["Assoc w R", "Assoc w R - Interim"] {
+            assert_eq!(
+                is_susceptible_pnca(&[wt.clone(), site(graded)]),
+                None,
+                "{graded}"
+            );
+        }
+        // An uncovered ungraded site is no evidence of its own: without a covered wild-type
+        // site there is still nothing to call.
+        assert_eq!(is_susceptible_pnca(&[site("Uncertain significance")]), None);
+    }
+
+    #[test]
+    fn a_read_two_ungraded_sites_short_is_still_susceptible() {
+        // The pncA-Ber forward read ends at reference 596 of the 611-base called region, in
+        // front of codon 183 ("Uncertain significance") and `c.560` ("Not assoc w R - Interim")
+        // and of no graded site at all. On the laboratory set this is the largest class of pncA
+        // reads; before `ANALYSIS_VERSION` 98 all of them went without a verdict
+        // (`tickets/mtbc-assays/14`).
+        let read = edited(|_| {});
+        let calls = identify_sequence_pnca(&read[..596])
+            .swap_remove(0)
+            .pnca_snp_calls;
+        let sites = PncaSusceptibilityCalls {
+            snp_calls: calls.clone(),
+            ..Default::default()
+        };
+        assert_eq!(
+            sites.catalogue_sites_read(),
+            (189, 191),
+            "the class is two listed sites short"
+        );
+        assert!(
+            calls.iter().all(|c| c.call_tag().is_empty()),
+            "a wild-type read carries no findings"
+        );
+        assert_eq!(is_susceptible_pnca(&calls), Some(true));
+        // And the sites it missed are named, since the verdict does not rest on them.
+        assert_eq!(sites.ungraded_sites_missed(), ["p.Val183?", "c.560G>?"]);
     }
 
     #[test]

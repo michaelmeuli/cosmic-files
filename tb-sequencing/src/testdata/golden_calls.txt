@@ -262,6 +262,19 @@
   differences_gtdb = 0
   aligned_bp_gtdb = 233
 
+[pncA-Ber, H37Rv amplicon to c.546, two ungraded sites short]
+  gene = pncA
+  overall_susceptible = susceptible
+  species = not used for identification
+  identity_pct = 100.0
+  pnca_susceptible = susceptible
+  species_gtdb = not used for identification
+  identity_gtdb_pct = 100.0
+  differences = 0
+  aligned_bp = 596
+  differences_gtdb = 0
+  aligned_bp_gtdb = 596
+
 [inhAprom-for/-rev, H37Rv c.-877..c.-427, wild type]
   gene = inhA
   species = not used for identification

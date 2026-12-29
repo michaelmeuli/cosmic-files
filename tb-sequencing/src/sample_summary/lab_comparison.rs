@@ -23,6 +23,14 @@ use std::path::{Path, PathBuf};
 use super::*;
 use crate::batch::scan_ab1_directory;
 
+/// The folder of the lab's own data: `TB_LAB_ID_TEST_DIR`, or the default above. The one place
+/// the variable and its default are read, for every test that works on the lab set — this
+/// module's and [`crate::batch`]'s pncA verdict measurement.
+pub(crate) fn lab_test_dir() -> PathBuf {
+    std::env::var_os("TB_LAB_ID_TEST_DIR")
+        .map_or_else(|| PathBuf::from(r"D:\cosmic-myc\id-test"), PathBuf::from)
+}
+
 /// How the app's identification of a sample relates to the lab's.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 enum Outcome {
@@ -222,8 +230,7 @@ fn percent(part: usize, whole: usize) -> f64 {
 #[test]
 #[ignore = "needs the lab's reads and export (TB_LAB_ID_TEST_DIR); run with `just lab-id-test`"]
 fn lab_identification_matches_keim() {
-    let data = std::env::var_os("TB_LAB_ID_TEST_DIR")
-        .map_or_else(|| PathBuf::from(r"D:\cosmic-myc\id-test"), PathBuf::from);
+    let data = lab_test_dir();
     let sequences = data.join("sequences");
     if !sequences.is_dir() {
         eprintln!(
@@ -427,8 +434,7 @@ fn lab_identification_matches_keim() {
 #[test]
 #[ignore = "needs a finished lab_comparison.tsv; run with `just lab-id-fasta`"]
 fn write_mismatch_fasta() {
-    let data = std::env::var_os("TB_LAB_ID_TEST_DIR")
-        .map_or_else(|| PathBuf::from(r"D:\cosmic-myc\id-test"), PathBuf::from);
+    let data = lab_test_dir();
     let out = std::env::var_os("TB_LAB_ID_TEST_OUT").map_or_else(
         || Path::new(env!("CARGO_MANIFEST_DIR")).join("../target/lab-id-test"),
         PathBuf::from,
@@ -492,8 +498,7 @@ fn print_read_hits() {
         eprintln!("set TB_LAB_ID_READS to the file names to look at");
         return;
     };
-    let data = std::env::var_os("TB_LAB_ID_TEST_DIR")
-        .map_or_else(|| PathBuf::from(r"D:\cosmic-myc\id-test"), PathBuf::from);
+    let data = lab_test_dir();
     let reads = reads.to_string_lossy().into_owned();
     for wanted in reads.split(';').map(str::trim).filter(|s| !s.is_empty()) {
         let path = if Path::new(wanted).is_file() {

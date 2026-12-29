@@ -224,3 +224,8 @@ sop-check:
 sop-check-test:
     rustc --edition 2024 --test --out-dir target/sop-check/test scripts/sop_check.rs
     ./target/sop-check/test/sop_check
+
+# Reports what the lab set's pncA reads are judged as (TB_LAB_ID_TEST_DIR), and that none of them
+# is silent: no verdict, no cut-site warning and no finding (tickets/mtbc-assays/14)
+pnca-verdict-count *args:
+    cargo test --release -p tb-sequencing {{args}} report_pnca_verdicts_on_the_lab_set -- --ignored --nocapture

@@ -40,7 +40,7 @@ The analysis lives in the workspace crate `tb-sequencing`; the app re-exports it
 selects the tests of [item/sequencing.rs](../src/item/sequencing.rs) (the preview side) and of
 `src/sequencing/` (Microsynth download, email and ntfy).
 
-The whole crate takes a few minutes to run after compiling. Seven tests are ignored by default
+The whole crate takes a few minutes to run after compiling. Six of its tests are ignored by default
 (section 6).
 
 ## 3. How the tests are organised
@@ -143,6 +143,7 @@ the files in `ALIGNMENT_AB1_DIR` whose names contain one of the comma-separated
 | `smtp_send_test_email` | Sends a `[TEST]` email to the configured recipients | Same |
 | `microsynth_live` | Logs in, lists recent orders, downloads the newest zip and prints its entries | `MICROSYNTH_USER`, password in keyring, network |
 | `lab_identification_matches_keim` | Compares the sample summary with the laboratory's `KEIM` and writes `lab_comparison.tsv`; never fails on a disagreement | The reads and the export in `TB_LAB_ID_TEST_DIR`; hours on the first run |
+| `report_pnca_verdicts_on_the_lab_set` | Counts what the lab set's pncA reads are judged as and asserts that none is silent (no verdict, no cut-site warning, no finding); pncA files only, so it needs neither a full scan nor a cache | The reads in `TB_LAB_ID_TEST_DIR` |
 | `write_mismatch_fasta`, `print_read_hits` | The FASTA of the contradicting reads, and the hit list of single reads, for examining a difference | A finished `lab_comparison.tsv` / `TB_LAB_ID_READS` |
 
 ```bash

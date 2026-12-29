@@ -2082,6 +2082,24 @@ impl Item {
                     listed = sites_listed.to_string()
                 )
             )));
+            // The sites the verdict deliberately doesn't rest on: a read short of only these
+            // keeps its susceptible verdict (`tickets/mtbc-assays/14`), so say which they are.
+            // Only under that verdict: it is the one that passed them over, and requiring every
+            // graded site also bounds the list to the read's own end. A read without a verdict
+            // has the cut-site warning instead, and a resistant one stands on its finding.
+            let ungraded_missed = match pnca.is_susceptible {
+                Some(true) => pnca.ungraded_sites_missed(),
+                _ => Vec::new(),
+            };
+            if !ungraded_missed.is_empty() {
+                details = details.push(widget::text::body(format!(
+                    "    {}",
+                    fl!(
+                        "seq-catalogue-sites-ungraded-missed",
+                        sites = ungraded_missed.join(", ")
+                    )
+                )));
+            }
             if sites_read == 0 && called.is_empty() {
                 details = details.push(widget::text::body(format!(
                     "    {}",

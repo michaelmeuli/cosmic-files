@@ -34,7 +34,7 @@ numbering.
 | rrs (16S 5′) | [rrs.rs](../tb-sequencing/src/rrs.rs) | ntm-db `variants.csv` | Aminoglycoside SNPs, e.g. `n.1401A>G` | resistant, none |
 | 16S 3′ end | [rrs3end.rs](../tb-sequencing/src/rrs3end.rs) | ntm-db `variants.csv` | Same SNPs; plus position 1248 (anchor), which is a species marker | resistant, none |
 | rrs, Mtb | [rrs_mtb.rs](../tb-sequencing/src/rrs_mtb.rs) | WHO catalogue | H37Rv rrs 1401, 1402, 1403, 1483, 1484 | resistant, none |
-| pncA | [pnca.rs](../tb-sequencing/src/pnca.rs) | WHO catalogue (`tbprofiler/mutations.csv`) | Every listed site, plus indels | susceptible, resistant, none |
+| pncA | [pnca.rs](../tb-sequencing/src/pnca.rs) | WHO catalogue (`tbprofiler/mutations.csv`) | Every listed site, plus indels (the verdict rests on the graded ones) | susceptible, resistant, none |
 | inhA (and the fabG1 promoter) | [inha.rs](../tb-sequencing/src/inha.rs) | WHO catalogue | Listed sites the read covers, plus indels | resistant, none |
 | katG | [katg.rs](../tb-sequencing/src/katg.rs) | WHO catalogue | Listed sites the read covers, plus indels | resistant, none |
 | Rv0678 (mmpR5) | [rv0678.rs](../tb-sequencing/src/rv0678.rs) | WHO catalogue | Listed sites the read covers, plus indels | resistant, none |
@@ -186,16 +186,61 @@ specific indel rows. The generic `frameshift_variant` and ablation rows are not 
   includes is such an allele: a mixed base at a listed
   nucleotide (tagged e.g. `R (mixed A/G; pyrazinamide, Assoc w R)`), or a codon whose possible
   translations include a listed amino acid (shown e.g. `p.His57Asp/His`, tagged `(mixed; …)`).
-- **Susceptible** only if every site is covered and wild type or carries a variant WHO grades
-  "Not assoc w R" or "Not assoc w R - Interim" (shown with its grade), and the read has no indel
-  and no amino-acid or promoter change at an unlisted position (synonymous changes don't
-  count).
-- Otherwise **none**: a site is uncovered or unresolved, a variant is not in the catalogue, the
-  read has an unlisted indel, or the evidence is uncertain. Unlisted changes are shown as
-  untested; a premature stop, a frameshift, an `N` base or a codon with an unresolved base as
-  "check read", including at a listed site.
+- **Susceptible** only if every **graded** site is covered and wild type or carries a variant WHO
+  grades "Not assoc w R" or "Not assoc w R - Interim" (shown with its grade), and the read has no
+  indel and no amino-acid or promoter change at an unlisted position (synonymous changes don't
+  count). A graded site is one with an allele at confidence rank < 2, i.e. one whose reading
+  could have made the read resistant; the other listed sites are read where the read reaches
+  them, and their alleles are shown, but a read that stops short of them keeps its verdict (next
+  point).
+- Otherwise **none**: a *graded* site is uncovered, a covered site is unresolved, a variant is not
+  in the catalogue, the read has an unlisted indel, or the evidence is uncertain. Unlisted changes
+  are shown as untested; a premature stop, a frameshift, an `N` base or a codon with an unresolved
+  base as "check read", including at a listed site.
 - Catalogue rows whose wild type doesn't match H37Rv, or whose position lies outside the
   reference (promoter flank + CDS), are skipped with a warning in the log.
+
+#### Which sites a susceptible pncA verdict rests on
+
+Of the catalogue's 191 pncA substitution sites, only the **graded** ones — those with an allele at
+confidence rank < 2 — can produce a resistant verdict, so only those are required for a susceptible
+one (`is_susceptible_pnca`, `CdsSnpCall::has_resistance_grade`). A read that covers every graded
+site and is wild type at it is susceptible even where it stopped short of a site whose strongest
+allele is "Uncertain significance" or "Not assoc w R": reading that site could not have changed the
+answer, so withholding the verdict for it says less than it seems to.
+
+This is what the verdict already means in the report — *no resistance-associated allele was found* —
+and the two scopes have to agree for a read to say anything at all. The cut-site warning
+([§4](#read-stopped-short-of-a-catalogue-site-the-catalogue-genes)) names only graded sites, which is
+what keeps it quiet on good reads; before `ANALYSIS_VERSION` 98 the verdict asked about all 191, so
+a read short of only ungraded sites fell between the two and carried neither verdict nor warning. On
+the laboratory set that was the largest class of silent pncA reads: 72 of 237 usable reads sat at
+exactly `sites_read = (189, 191)` — the pncA-Ber forward read ends at reference 596 of the 611-base
+called region (`c.-50..c.561`), in front of codon 183 (`p.Val183Leu`, "Uncertain significance") and
+`c.560` (`c.560G>A`, "Not assoc w R - Interim") — and 55 of them reported nothing. Since the change
+no usable pncA read of that set is silent: of 237, 146 are susceptible, 47 resistant, 28 carry the
+cut-site warning and 16 a finding (`just pnca-verdict-count`, `tickets/mtbc-assays/14`).
+
+The listed sites a read missed are **named**, not passed over
+(`PncaSusceptibilityCalls::ungraded_sites_missed`, shown in the pncA pane under the site count,
+under a susceptible verdict only — the one verdict that passed them over). The catalogue is pinned
+(`tbprofiler/tbdb.toml`), so a WHO regrade that turns one of those sites into a graded one arrives
+with a deliberate `just tbdb-pin` and re-analysis, not silently.
+
+**What a susceptible pncA verdict does not exclude.** "Graded" is a property of the site's listed
+**alleles**. The catalogue also grades pncA's loss-of-function *classes* — `frameshift_variant`,
+`stop_gained` and `start_lost` — at "Assoc w R" wherever they fall
+([Loss of function](#loss-of-function)), and a class needs no row at the position. So a frameshift
+or premature stop confined to the stretch the read never reached lies outside the verdict, exactly
+as it lies outside the cut-site warning, which can only name substitution sites. Consulting the
+classes in the graded test would mark every position of the CDS graded and leave nothing to relax;
+naming the unread sites is what points a reader at that stretch instead. For the class of reads
+above the stretch is the 15 bases `c.547..c.561` — the last five of 187 codons — and a frameshift
+reaching back into the read would have been called.
+
+The ten other catalogue genes have no susceptible verdict to withhold
+([below](#inha-katg-rv0678-atpe-etha-ddn-embb-gyra-rpsl-and-tlya-the-other-catalogue-genes)), so
+there is nothing to relax for them.
 
 ### inhA, katG, Rv0678, atpE, ethA, ddn, embB, gyrA, rpsL and tlyA: the other catalogue genes
 
@@ -529,7 +574,10 @@ when all three hold:
 Only sites the catalogue grades below `RESISTANT_RANK_BELOW` count, since reading a site graded
 more weakly could not have produced a verdict either; a codon counts only with all three of its
 bases inside the product. The condition needs no allele from the cut region: the catalogue says
-which positions are graded whatever the read holds there.
+which positions are graded whatever the read holds there. pncA's verdict asks the same question
+of the same sites ([§2](#which-sites-a-susceptible-pnca-verdict-rests-on)), so no read of it falls
+between the two scopes and says nothing at all; the ungraded sites it missed are named next to its
+site count instead.
 
 The gene is read off the **file name**, not the calls: `susceptibility_from_hits` computes every
 gene's calls from the same hit, so only the read's own gene has an alignment in the frame its

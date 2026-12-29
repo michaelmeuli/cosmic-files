@@ -381,6 +381,14 @@ fn cases() -> Vec<(&'static str, Ab1Gene, Vec<u8>)> {
             pnca_amplicon[..pnca_amplicon.len() / 2].to_vec(),
         ),
         (
+            // Reference 0..596 of the called region: short of codon 183 and `c.560`, both
+            // ungraded, and of no graded site, so the gene is susceptible all the same and the
+            // read carries no cut-site warning (mtbc-assays/14).
+            "pncA-Ber, H37Rv amplicon to c.546, two ungraded sites short",
+            Ab1Gene::PncA,
+            pnca_amplicon[..pnca_offset + 596].to_vec(),
+        ),
+        (
             "inhAprom-for/-rev, H37Rv c.-877..c.-427, wild type",
             Ab1Gene::InhA,
             inha_prom.clone(),

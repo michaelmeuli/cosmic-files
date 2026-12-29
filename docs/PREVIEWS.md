@@ -118,7 +118,7 @@ mixed-trace warning; the calls are still shown.
 | **rrs Mtb** | Hits per source | WHO-catalogue bases at H37Rv 1401, 1402, 1403, 1483, 1484 | Aminoglycoside / capreomycin: resistant, or "no resistance mutation found" without a verdict |
 | **rrl Mtb** | Hits per source | H37Rv rrl positions from the WHO catalogue and protocol 32.43604 | Linezolid: resistant (with the source), or "no resistance mutation found" without a verdict |
 | **rrl** | 16S call of the same sample; hits per source | Catalogue SNPs, chromatogram around *E. coli* 2058/2059 | Macrolide, from 2058/2059 and catalogue SNPs |
-| **pncA** | Best hit only | WHO-catalogue sites, alignment link | Pyrazinamide |
+| **pncA** | Best hit only | WHO-catalogue sites, the number of catalogue sites read and the ungraded ones the read missed, alignment link | Pyrazinamide |
 | **inhA** | Identity of the best hit; hits per source | Catalogue findings, the number of catalogue sites read, alignment link | Isoniazid and ethionamide: resistant, or "no catalogued resistance mutation found" without a verdict |
 | **katG** | Identity of the best hit; hits per source | Catalogue findings, the number of catalogue sites read, alignment link | Isoniazid: resistant, or "no catalogued resistance mutation found" without a verdict |
 | **Rv0678** | Identity of the best hit; hits per source | the same | Bedaquiline and clofazimine: resistant, or "no catalogued resistance mutation found" without a verdict |
