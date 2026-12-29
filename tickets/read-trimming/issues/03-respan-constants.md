@@ -76,3 +76,13 @@ and the analysis scripts. What 02's run showed for this
 ticket: `app_level` moved species -4 and genus +6 over the 1,841 compared samples, so six reads now
 fall below a species floor that untrimmed identity has made stricter. Those six are the first
 reads to look at; they are named in the private notes (`read-trimming-06.md`).
+
+The clearest single case is older than 02 and comes from ticket 01, found while reconciling the
+mismatch checklist: one hsp65 read named its species at 96.85 % over 381 reference bases, agreeing
+with the laboratory, and the shorter read scores 95.99 % - just under `MIN_SEQ_ID_IDENTITY` (96 %).
+With that read silent, only a 16S read naming a different complex is left, and a sample that was
+concordant became a `mismatch`. The floor did not move; what it measures did. Both directions are
+in the lab-set record now - that sample is the regression, and a direct-detection 16S read whose
+alignment fell from 419 to 369 bases (below `MIN_SPECIES_SPAN_16S`, 400) stopped naming anything at
+all, while a third sample was *fixed* when trimming stopped a 400-base reference outscoring the
+full-length records. Details in the private notes (`LAB_MISMATCHES.md`).
