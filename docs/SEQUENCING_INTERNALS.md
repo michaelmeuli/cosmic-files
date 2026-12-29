@@ -44,7 +44,7 @@ opens the browser).
 | [`hsp65.rs`](../tb-sequencing/src/hsp65.rs) | hsp65/groEL2: primer trimming and species ID. |
 | [`rpob.rs`](../tb-sequencing/src/rpob.rs) | rpoB: `RpoBRegion`, species ID per region, rifampicin calls for the Mtb regions. |
 | [`pnca.rs`](../tb-sequencing/src/pnca.rs) | pncA, *M. tuberculosis* complex: pyrazinamide calls from the WHO catalogue. |
-| [`catalogue_cds.rs`](../tb-sequencing/src/catalogue_cds.rs) | The WHO-catalogue engine the coding genes share: catalogue parsing, HGVS naming, `CdsSnpCall`, call loops and verdicts for the eight catalogue genes, and the loss-of-function classes. |
+| [`catalogue_cds.rs`](../tb-sequencing/src/catalogue_cds.rs) | The WHO-catalogue engine the coding genes share: catalogue parsing, HGVS naming, `CdsSnpCall`, call loops and verdicts for the eleven catalogue genes, and the loss-of-function classes. `site_readings` is its one walk over a gene's catalogue sites, which the calls, the coverage count and the cut-site warning are each a fold over. |
 | [`codon.rs`](../tb-sequencing/src/codon.rs) | The genetic code and reading a codon out of an alignment: `translate_codon`, `translate_read_codon` (mixed basecalls), `codon_at_ref_pos`. Gene-agnostic, used by `catalogue_cds.rs` and by `rpob.rs`, which calls with an engine of its own. |
 | [`inha.rs`](../tb-sequencing/src/inha.rs) | inhA and the fabG1 promoter, *M. tuberculosis* complex: isoniazid and ethionamide calls. |
 | [`katg.rs`](../tb-sequencing/src/katg.rs) | katG, *M. tuberculosis* complex: isoniazid calls. |

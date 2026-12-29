@@ -24,6 +24,15 @@ _Avoid_: result, call.
 The WHO catalogue's confidence label for an allele or a class, such as "Assoc w R". Only a grade
 makes a call a finding.
 
+**Site reading**:
+What one read shows at one site the mutation catalogue lists: the allele it resolved there, or
+nothing where it resolved none. Every listed site has a reading, whether the read reached it or
+not, which is what tells "read as wild type" apart from "never read". A reading is not a call:
+for the ten genes the shared engine calls, a call says the read differs from the reference, while
+a reading also covers a site that agrees with it and one the read never got to. pncA's calls still
+carry every site themselves, which is what the reading is there to take over.
+_Avoid_: coverage, site coverage, covered site (see _Aligned span_).
+
 ### Loss of function
 
 **Loss-of-function class**:

@@ -1269,6 +1269,227 @@ pub(super) enum CdsEvidence {
     Catalogued(u8),
 }
 
+// --- the catalogue's sites, as one read shows them ----------------------------------------
+
+/// One site the catalogue lists for a gene, with what one read showed there.
+///
+/// This is the engine's one walk over a gene's catalogue sites. The calls ([`call_read`]), the
+/// coverage count ([`sites_covered`]) and the sites a read's end fell short of
+/// ([`cut_graded_sites`]) are each a fold over it, so the arithmetic that turns a catalogue
+/// position into a reference index and reads the query there lives in one place rather than in
+/// each of them.
+///
+/// Borrowed from the gene's [`Catalogue`], which is a `LazyLock` living as long as the process:
+/// a reading names its alleles rather than copying them, and only a call that is actually
+/// produced pays for the copy.
+pub(super) struct SiteReading<'a> {
+    /// 0-based index of the site in the gene's reference: the base itself, or the first base of
+    /// the codon. `None` when the catalogue's position doesn't resolve against the reference at
+    /// all — such a row is still listed, which is why [`sites_covered`] counts it.
+    pub(super) ref_pos: Option<usize>,
+    /// Whether the read's aligned span reaches the site's last base, gaps included.
+    ///
+    /// Not the same as having resolved an allele (`query_base` / `query_bases` being `Some`): a
+    /// read can span a site and resolve nothing there, where the alignment puts a deletion on
+    /// it, and a deletion is something the read showed rather than something its end fell short
+    /// of. [`cut_graded_sites`] wants this one; [`sites_covered`] and [`call_read`] want the
+    /// allele. `false` when [`Self::ref_pos`] is `None`.
+    pub(super) reached: bool,
+    /// The site, its wild type, the alleles the catalogue lists for it, and what the read
+    /// resolved.
+    pub(super) kind: SiteReadingKind<'a>,
+}
+
+/// The two kinds of site the catalogue lists a substitution for, each with the read's own allele.
+pub(super) enum SiteReadingKind<'a> {
+    /// A nucleotide site, promoter or coding.
+    Nucleotide {
+        wt_base: u8,
+        alts: &'a BTreeMap<u8, (Vec<String>, String)>,
+        /// The base the read resolved here, uppercased.
+        query_base: Option<u8>,
+    },
+    /// A codon, for an amino-acid substitution or a nonsense call.
+    Codon {
+        /// 1-based codon number.
+        codon: usize,
+        wt_aa: &'a str,
+        alts: &'a BTreeMap<String, (Vec<String>, String)>,
+        /// The three bases the read resolved here, uppercased.
+        query_bases: Option<[u8; 3]>,
+    },
+}
+
+impl SiteReading<'_> {
+    /// Bases the site spans in the reference: 1 for a nucleotide site, 3 for a codon.
+    pub(super) fn span(&self) -> usize {
+        match self.kind {
+            SiteReadingKind::Nucleotide { .. } => 1,
+            SiteReadingKind::Codon { .. } => 3,
+        }
+    }
+
+    /// Whether the read resolved an allele here. A site the read spans but puts a gap on is not
+    /// resolved ([`Self::reached`] tells the two apart).
+    pub(super) fn resolved(&self) -> bool {
+        match self.kind {
+            SiteReadingKind::Nucleotide { query_base, .. } => query_base.is_some(),
+            SiteReadingKind::Codon { query_bases, .. } => query_bases.is_some(),
+        }
+    }
+
+    /// Whether the catalogue lists an allele here that could make a read resistant, i.e. one
+    /// graded below [`RESISTANT_RANK_BELOW`].
+    pub(super) fn graded(&self) -> bool {
+        match self.kind {
+            SiteReadingKind::Nucleotide { alts, .. } => any_alt_graded(alts),
+            SiteReadingKind::Codon { alts, .. } => any_alt_graded(alts),
+        }
+    }
+
+    /// The site's HGVS label, as the reports and the cut-site warning name it, e.g. `"c.-11A>?"`
+    /// or `"p.Val183?"`.
+    pub(super) fn label(&self, gene: CdsGene) -> String {
+        // Through a call with no allele, which is the one place that spelling lives. When
+        // `CdsCallKind` stops carrying `Option`s this becomes a method on the reading itself.
+        self.as_unread_call(gene).site_label()
+    }
+
+    /// This site as a call with no allele observed — the shape [`Self::label`] needs.
+    fn as_unread_call(&self, gene: CdsGene) -> CdsSnpCall {
+        let ref_pos = self.ref_pos.unwrap_or_default();
+        match &self.kind {
+            SiteReadingKind::Nucleotide { wt_base, alts, .. } => CdsSnpCall {
+                gene,
+                ref_pos,
+                kind: CdsCallKind::Nucleotide {
+                    wt_base: *wt_base,
+                    query_base: None,
+                },
+                resistance_alts: nt_alts_to_strings(alts),
+            },
+            SiteReadingKind::Codon {
+                codon, wt_aa, alts, ..
+            } => CdsSnpCall {
+                gene,
+                ref_pos,
+                kind: CdsCallKind::Codon {
+                    codon: *codon,
+                    wt_aa: (*wt_aa).to_string(),
+                    query_aa: None,
+                    query_bases: None,
+                },
+                resistance_alts: (*alts).clone(),
+            },
+        }
+    }
+
+    /// The call this reading carries, or `None` when there is nothing to say: the read resolved
+    /// no allele here, or the allele it resolved is the wild type.
+    ///
+    /// `reference` is the gene's own reference (promoter flank + CDS), needed because codon 1 is
+    /// judged base by base ([`codon_is_wildtype`]).
+    pub(super) fn call(&self, gene: CdsGene, reference: &[u8]) -> Option<CdsSnpCall> {
+        let ref_pos = self.ref_pos?;
+        match &self.kind {
+            SiteReadingKind::Nucleotide {
+                wt_base,
+                alts,
+                query_base,
+            } => {
+                let query_base = (*query_base)?;
+                if query_base == wt_base.to_ascii_uppercase() {
+                    return None;
+                }
+                Some(CdsSnpCall {
+                    gene,
+                    ref_pos,
+                    kind: CdsCallKind::Nucleotide {
+                        wt_base: *wt_base,
+                        query_base: Some(query_base),
+                    },
+                    resistance_alts: nt_alts_to_strings(alts),
+                })
+            }
+            SiteReadingKind::Codon {
+                codon,
+                wt_aa,
+                alts,
+                query_bases,
+            } => {
+                let bases = (*query_bases)?;
+                let query_aa = translate_read_codon(&bases);
+                let wt_codon = reference.get(ref_pos..ref_pos + 3).unwrap_or_default();
+                if codon_is_wildtype(*codon, wt_codon, &bases, &query_aa, wt_aa) {
+                    return None;
+                }
+                Some(CdsSnpCall {
+                    gene,
+                    ref_pos,
+                    kind: CdsCallKind::Codon {
+                        codon: *codon,
+                        wt_aa: (*wt_aa).to_string(),
+                        query_aa: Some(query_aa),
+                        query_bases: Some(String::from_utf8_lossy(&bases).to_uppercase()),
+                    },
+                    resistance_alts: (*alts).clone(),
+                })
+            }
+        }
+    }
+}
+
+/// Every substitution site the catalogue lists for `gene`, with what `ga` shows at it:
+/// nucleotide sites first in catalogue order, then codons, as the three folds over this have
+/// always walked them.
+///
+/// Indels are not sites and are not here ([`call_indels`]); neither are the changes a read shows
+/// where the catalogue lists nothing ([`call_unlisted`]).
+pub(super) fn site_readings(gene: CdsGene, ga: &GappedAlignment) -> Vec<SiteReading<'static>> {
+    let spec = gene.spec();
+    // The gene's catalogue is a `LazyLock`, so a reading can borrow from it for as long as the
+    // process lives and never has to copy an allele map it may not need.
+    let catalogue: &'static Catalogue = (spec.catalogue)();
+    // The reference bases the alignment touches: what `reached` is tested against.
+    let ref_bases = ga.gapped_ref.iter().filter(|&&b| b != b'-').count();
+    let read = ga.ref_start..ga.ref_start + ref_bases;
+
+    let mut readings = Vec::with_capacity(catalogue.nt.len() + catalogue.aa.len());
+    for (&c_pos, (wt_base, alts)) in &catalogue.nt {
+        let ref_pos = nt_pos_to_ref_idx(c_pos, spec.flank);
+        let query_base = ref_pos.and_then(|p| {
+            base_at_ref_pos(&ga.gapped_query, &ga.gapped_ref, ga.ref_start, p)
+                .map(|b| b.to_ascii_uppercase())
+        });
+        readings.push(SiteReading {
+            ref_pos,
+            reached: ref_pos.is_some_and(|p| read.contains(&p)),
+            kind: SiteReadingKind::Nucleotide {
+                wt_base: *wt_base,
+                alts,
+                query_base,
+            },
+        });
+    }
+    for (&codon, (wt_aa, alts)) in &catalogue.aa {
+        let ref_pos = codon_to_ref_idx(codon, spec.flank);
+        let query_bases = ref_pos
+            .and_then(|p| codon_at_ref_pos(&ga.gapped_query, &ga.gapped_ref, ga.ref_start, p));
+        readings.push(SiteReading {
+            // All three bases, or the product resolves no amino acid here either.
+            reached: ref_pos.is_some_and(|p| read.contains(&(p + 2))),
+            ref_pos,
+            kind: SiteReadingKind::Codon {
+                codon,
+                wt_aa,
+                alts,
+                query_bases,
+            },
+        });
+    }
+    readings
+}
+
 // --- calling a read ---------------------------------------------------------------------
 
 /// Every call a read of a partly sequenced gene carries: the catalogued sites it covers whose
@@ -1277,64 +1498,19 @@ pub(super) enum CdsEvidence {
 ///
 /// Unlike [`pnca`], covered wild-type sites produce no call: such a read is never
 /// called susceptible (it reaches only part of the gene), so the calls are the findings alone.
-/// That also keeps the disk cache small, since katG lists about a thousand sites.
+/// That also keeps the disk cache small, since katG lists about a thousand sites. The sites
+/// themselves, wild-type and unreached ones included, are [`site_readings`]; this is the fold
+/// over them that keeps the differences.
 pub(super) fn call_read(gene: CdsGene, refseq: &[u8], ga: &GappedAlignment) -> Vec<CdsSnpCall> {
     let spec = gene.spec();
     let catalogue = (spec.catalogue)();
     let reference = (spec.reference)();
-    let mut calls = Vec::new();
 
-    // Catalogued nucleotide sites.
-    for (&c_pos, (wt_base, alts)) in &catalogue.nt {
-        let Some(ref_pos) = nt_pos_to_ref_idx(c_pos, spec.flank) else {
-            continue;
-        };
-        let Some(query_base) =
-            base_at_ref_pos(&ga.gapped_query, &ga.gapped_ref, ga.ref_start, ref_pos)
-                .map(|b| b.to_ascii_uppercase())
-        else {
-            continue;
-        };
-        if query_base == wt_base.to_ascii_uppercase() {
-            continue;
-        }
-        calls.push(CdsSnpCall {
-            gene,
-            ref_pos,
-            kind: CdsCallKind::Nucleotide {
-                wt_base: *wt_base,
-                query_base: Some(query_base),
-            },
-            resistance_alts: nt_alts_to_strings(alts),
-        });
-    }
-
-    // Catalogued codons.
-    for (&codon, (wt_aa, alts)) in &catalogue.aa {
-        let Some(ref_pos) = codon_to_ref_idx(codon, spec.flank) else {
-            continue;
-        };
-        let Some(bases) = codon_at_ref_pos(&ga.gapped_query, &ga.gapped_ref, ga.ref_start, ref_pos)
-        else {
-            continue;
-        };
-        let query_aa = translate_read_codon(&bases);
-        let wt_codon = reference.get(ref_pos..ref_pos + 3).unwrap_or_default();
-        if codon_is_wildtype(codon, wt_codon, &bases, &query_aa, wt_aa) {
-            continue;
-        }
-        calls.push(CdsSnpCall {
-            gene,
-            ref_pos,
-            kind: CdsCallKind::Codon {
-                codon,
-                wt_aa: wt_aa.clone(),
-                query_aa: Some(query_aa),
-                query_bases: Some(String::from_utf8_lossy(&bases).to_uppercase()),
-            },
-            resistance_alts: alts.clone(),
-        });
-    }
+    // The catalogued sites whose allele isn't wild type.
+    let mut calls: Vec<CdsSnpCall> = site_readings(gene, ga)
+        .iter()
+        .filter_map(|reading| reading.call(gene, reference))
+        .collect();
 
     calls.extend(call_indels(gene, refseq, ga));
     calls.extend(call_unlisted(gene, reference, catalogue, ga));
@@ -1506,27 +1682,11 @@ fn call_indels(gene: CdsGene, reference: &[u8], ga: &GappedAlignment) -> Vec<Cds
 /// catalogue lists in all. Lets a pane tell "nothing found in what was read" from "the read
 /// reached no site at all". Indel rows are not sites and are not counted.
 pub(super) fn sites_covered(gene: CdsGene, ga: &GappedAlignment) -> (usize, usize) {
-    let spec = gene.spec();
-    let catalogue = (spec.catalogue)();
-    let mut read = 0;
-    let mut listed = 0;
-    for &c_pos in catalogue.nt.keys() {
-        listed += 1;
-        if let Some(ref_pos) = nt_pos_to_ref_idx(c_pos, spec.flank)
-            && base_at_ref_pos(&ga.gapped_query, &ga.gapped_ref, ga.ref_start, ref_pos).is_some()
-        {
-            read += 1;
-        }
-    }
-    for &codon in catalogue.aa.keys() {
-        listed += 1;
-        if let Some(ref_pos) = codon_to_ref_idx(codon, spec.flank)
-            && codon_at_ref_pos(&ga.gapped_query, &ga.gapped_ref, ga.ref_start, ref_pos).is_some()
-        {
-            read += 1;
-        }
-    }
-    (read, listed)
+    let readings = site_readings(gene, ga);
+    // Every listed site counts, including one whose position doesn't fit the reference: it is
+    // listed, and the read can never resolve it.
+    let read = readings.iter().filter(|r| r.resolved()).count();
+    (read, readings.len())
 }
 
 // --- the findings of a partly sequenced gene ----------------------------------------------
@@ -1901,71 +2061,25 @@ fn any_alt_graded<K>(alts: &BTreeMap<K, (Vec<String>, String)>) -> bool {
 /// this gene — and so are sites the catalogue grades too weakly to carry a verdict, since
 /// reading them could not have produced one.
 pub(crate) fn cut_graded_sites(gene: CdsGene, ga: &GappedAlignment) -> Vec<String> {
-    let spec = gene.spec();
-    let catalogue = (spec.catalogue)();
     let covered = ga.gapped_ref.iter().filter(|&&b| b != b'-').count();
     let read = ga.ref_start..ga.ref_start + covered;
     let Some((from, to)) = amplicon_of(gene, &read) else {
         return Vec::new();
     };
+    // Whether the site lies in the PCR product the read comes from. A site outside every product
+    // is one no read of this assay could reach, so its absence is not this read's end falling
+    // short of it.
     let inside = |pos: usize| (from..to).contains(&pos);
-    // Whether the read reaches the position at all. Not "a base was read there": the read may
-    // span a site and still have no base at it, where the alignment puts a deletion on it, and
-    // a deletion is something the read showed rather than something its end fell short of.
-    let reached = |pos: usize| read.contains(&pos);
 
-    let mut sites: Vec<(usize, String)> = Vec::new();
-    for (&c_pos, (wt_base, alts)) in &catalogue.nt {
-        if !any_alt_graded(alts) {
-            continue;
-        }
-        let Some(ref_pos) = nt_pos_to_ref_idx(c_pos, spec.flank) else {
-            continue;
-        };
-        if !inside(ref_pos) || reached(ref_pos) {
-            continue;
-        }
-        sites.push((
-            ref_pos,
-            CdsSnpCall {
-                gene,
-                ref_pos,
-                kind: CdsCallKind::Nucleotide {
-                    wt_base: *wt_base,
-                    query_base: None,
-                },
-                resistance_alts: nt_alts_to_strings(alts),
-            }
-            .site_label(),
-        ));
-    }
-    for (&codon, (wt_aa, alts)) in &catalogue.aa {
-        if !any_alt_graded(alts) {
-            continue;
-        }
-        let Some(ref_pos) = codon_to_ref_idx(codon, spec.flank) else {
-            continue;
-        };
-        // All three bases, or the product resolves no amino acid there either.
-        if !inside(ref_pos) || !inside(ref_pos + 2) || reached(ref_pos + 2) {
-            continue;
-        }
-        sites.push((
-            ref_pos,
-            CdsSnpCall {
-                gene,
-                ref_pos,
-                kind: CdsCallKind::Codon {
-                    codon,
-                    wt_aa: wt_aa.clone(),
-                    query_aa: None,
-                    query_bases: None,
-                },
-                resistance_alts: alts.clone(),
-            }
-            .site_label(),
-        ));
-    }
+    let mut sites: Vec<(usize, String)> = site_readings(gene, ga)
+        .iter()
+        .filter(|r| r.graded() && !r.reached)
+        .filter_map(|r| {
+            let ref_pos = r.ref_pos?;
+            (inside(ref_pos) && inside(ref_pos + r.span() - 1))
+                .then(|| (ref_pos, r.label(gene)))
+        })
+        .collect();
     sites.sort_by_key(|(ref_pos, _)| *ref_pos);
     sites.into_iter().map(|(_, label)| label).collect()
 }
