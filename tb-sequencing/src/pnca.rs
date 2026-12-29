@@ -298,6 +298,21 @@ impl PncaSusceptibilityCalls {
             .map(PncaSnpCall::site_label)
             .collect()
     }
+
+    /// [`Self::ungraded_sites_missed`] under the verdict that passed those sites over, empty
+    /// under any other: the form every reader wants, and the one rule for which verdict that is.
+    ///
+    /// Only a susceptible verdict passed a site over. A gene with no verdict has the cut-site
+    /// warning instead, and naming its ungraded sites too would be noise — a read covering
+    /// little of the gene misses dozens of them. A resistant one stands on its finding. Keeping
+    /// the test here rather than at each surface is what stops the pane, the CSV and the PDF
+    /// from drifting apart (`tickets/mtbc-assays/15`).
+    pub fn ungraded_sites_missed_under_verdict(&self) -> Vec<String> {
+        match self.is_susceptible {
+            Some(true) => self.ungraded_sites_missed(),
+            _ => Vec::new(),
+        }
+    }
 }
 
 /// A site [`is_susceptible_pnca`] may pass over: one the read never reached

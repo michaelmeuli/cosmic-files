@@ -274,6 +274,7 @@
   aligned_bp = 596
   differences_gtdb = 0
   aligned_bp_gtdb = 596
+  ungraded_cut_sites = p.Val183?, c.560G>?
 
 [inhAprom-for/-rev, H37Rv c.-877..c.-427, wild type]
   gene = inhA

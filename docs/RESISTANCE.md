@@ -222,8 +222,12 @@ no usable pncA read of that set is silent: of 237, 146 are susceptible, 47 resis
 cut-site warning and 16 a finding (`just pnca-verdict-count`, `tickets/mtbc-assays/14`).
 
 The listed sites a read missed are **named**, not passed over
-(`PncaSusceptibilityCalls::ungraded_sites_missed`, shown in the pncA pane under the site count,
-under a susceptible verdict only — the one verdict that passed them over). The catalogue is pinned
+(`PncaSusceptibilityCalls::ungraded_sites_missed`, under a susceptible verdict only — the one
+verdict that passed them over): in the pncA pane under the site count, in the CSV's
+`ungraded_cut_sites` column and as a note after the calls in the report PDF
+(`SampleSusceptibilityRecord::ungraded_cut_sites`, [SUSCEPTIBILITY_REPORT.md](SUSCEPTIBILITY_REPORT.md#5-what-the-csv-shows)).
+It is deliberately no warning: the verdict was given, so there is nothing to repeat, only
+something to see. The catalogue is pinned
 (`tbprofiler/tbdb.toml`), so a WHO regrade that turns one of those sites into a graded one arrives
 with a deliberate `just tbdb-pin` and re-analysis, not silently.
 

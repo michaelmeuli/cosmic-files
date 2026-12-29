@@ -18,6 +18,11 @@ For where they go, see [CONFIGURATION.md](CONFIGURATION.md).
 | email | only after scans with new Microsynth files, if configured | `ab1_new_files_report.pdf` and `kansasii_complex_alignment.pdf` plus the main PDFs and sample summaries of both directories; not the alignment PDFs |
 | ntfy push | same, if configured | the new-files report as one text message |
 
+The main report's columns and the PDF's are listed in
+[SUSCEPTIBILITY_REPORT.md](SUSCEPTIBILITY_REPORT.md) (§4 the PDF, §5 the CSV), down to the cells a
+reader has to interpret: the warnings, `cut_sites` (graded sites a read stopped short of) and
+`ungraded_cut_sites` (listed sites a susceptible pncA verdict passed over).
+
 The second scan directory writes the main report and the rare-mutation list with a `_2` suffix
 (`ab1_susceptibility_report_2.csv`, `ab1_susceptibility_report_2.pdf`, `rare_mutations_2.csv`).
 Its PDF is sent along with the first one's. It has no new-files report.

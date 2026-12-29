@@ -751,6 +751,58 @@ impl SampleSusceptibilityRecord {
                 .collect(),
         }
     }
+
+    /// The listed catalogue sites a **susceptible** verdict passed over: the ones the read never
+    /// reached whose alleles no grade could have made it resistant by
+    /// ([`crate::pnca::PncaSusceptibilityCalls::ungraded_sites_missed`]). Empty for every other
+    /// read.
+    ///
+    /// The sibling of [`Self::cut_sites`]: both answer "which catalogue sites did this read not
+    /// reach", split by whether reading one could have changed the verdict. The conditions are
+    /// the mirror of each other — `cut_sites` fires where the gene has **no** verdict, since a
+    /// judged gene has nothing left for a longer read to decide, this one only where the gene
+    /// *is* judged susceptible, since that is the verdict that passed a site over. A read with
+    /// neither is one that reached every site it is judged on.
+    ///
+    /// pncA is the only gene that can fill it, and unlike [`cut_catalogue_sites`] this needs no
+    /// `gene` to be sure of that: [`align_ab1`] calls one gene per read and leaves the other
+    /// genes' calls empty, so a read of any other target — 16S, rpoB, erm(41) or one of the ten
+    /// other catalogue genes — has no pncA calls to pass over in the first place. (That the ten
+    /// others are resistant-or-undetermined, and so have no susceptible verdict either, is a
+    /// second reason, not the one this rests on.)
+    ///
+    /// Derived from the record's own calls, which hold every site covered or not, so it needs no
+    /// stored field and no cache bump (`tickets/mtbc-assays/15`). A cached record carries them:
+    /// `resistance_alts` is recomputed from the catalogue on deserialisation, and the catalogue
+    /// is part of [`REF_FINGERPRINT`], so a `just tbdb-pin` drops the cache rather than leaving
+    /// a verdict resting on grades it never saw.
+    #[must_use]
+    pub fn ungraded_cut_sites(&self) -> Vec<String> {
+        // `record_from_hits` already empties a poor read's calls, so this only restates that
+        // invariant where the cell is read: a record that carries both must not report sites.
+        if self.poor_read.is_some() {
+            return Vec::new();
+        }
+        self.susceptibility_calls
+            .pnca
+            .ungraded_sites_missed_under_verdict()
+    }
+
+    /// The note naming [`Self::ungraded_cut_sites`] for the PDF report, in `lang`; `None` when
+    /// the verdict passed no site over. The counterpart of
+    /// [`crate::catalogue_cds::cut_sites_note_in`], for the verdict that was given rather than
+    /// the one that was withheld.
+    #[must_use]
+    pub fn ungraded_cut_sites_note_in(&self, lang: Lang) -> Option<String> {
+        let sites = self.ungraded_cut_sites();
+        (!sites.is_empty()).then(|| {
+            fl_in!(
+                lang,
+                "call-ungraded-cut-sites-note",
+                sites = sites.join(", ")
+            )
+        })
+    }
 }
 
 /// Species call of a source whose best hit is below [`MIN_SEQ_ID_IDENTITY`]: the closest
@@ -2444,7 +2496,7 @@ pub fn within_report_age(created: Option<SystemTime>, max_age_days: u32, now: Sy
 }
 
 /// The columns of [`write_ab1_csv`], one per cell of [`ab1_csv_row`].
-pub(crate) const AB1_CSV_HEADER: [&str; 68] = [
+pub(crate) const AB1_CSV_HEADER: [&str; 69] = [
     "file_name",
     "sample_id",
     "gene",
@@ -2513,10 +2565,11 @@ pub(crate) const AB1_CSV_HEADER: [&str; 68] = [
     "tlya_snp_calls",
     "tlya_susceptible",
     "tlya_species_validated",
+    "ungraded_cut_sites",
 ];
 
 /// One record's row of [`write_ab1_csv`], under [`AB1_CSV_HEADER`].
-pub(crate) fn ab1_csv_row(rec: &SampleSusceptibilityRecord) -> [String; 68] {
+pub(crate) fn ab1_csv_row(rec: &SampleSusceptibilityRecord) -> [String; 69] {
     let file_created = rec
         .file_created
         .map(system_time_to_iso8601)
@@ -2635,6 +2688,9 @@ pub(crate) fn ab1_csv_row(rec: &SampleSusceptibilityRecord) -> [String; 68] {
     let overall = fmt_susceptible(rec.is_susceptible);
     // The graded sites the read stopped short of, the note behind the `warning` cell.
     let cut_sites = rec.cut_sites.join(", ");
+    // And the listed sites a susceptible verdict passed over, which carry no warning: the
+    // verdict was given, so there is nothing to repeat, only something to see.
+    let ungraded_cut_sites = rec.ungraded_cut_sites().join(", ");
     let mixed_trace_sites = rec
         .mixed_trace
         .map(|m| m.sites.to_string())
@@ -2721,6 +2777,7 @@ pub(crate) fn ab1_csv_row(rec: &SampleSusceptibilityRecord) -> [String; 68] {
         tlya_snps.as_str(),
         tlya_sus.as_str(),
         tlya_validated,
+        ungraded_cut_sites.as_str(),
     ]
     .map(str::to_owned)
 }
@@ -4756,6 +4813,77 @@ mod tests {
         let poor = record(Some(PoorRead::TooShort { len: 45 }));
         assert!(poor.cut_sites.is_empty());
         assert_eq!(csv_cell(&poor, "cut_sites"), "");
+    }
+
+    /// The listed sites a susceptible pncA verdict passed over reach the CSV and the PDF, not
+    /// only the pane (`tickets/mtbc-assays/15`): the report of a read called susceptible says
+    /// which of the 191 sites it never reached.
+    #[test]
+    fn a_susceptible_pnca_read_reports_the_sites_its_verdict_passed_over() {
+        let reference = crate::pnca::PNCA_H37RV.to_vec();
+        let read_as = |read: &[u8], poor| {
+            record_from_hits(
+                "2024900053".to_string(),
+                Some(Ab1Gene::PncA),
+                "2024900053_pncA-Ber-fw.ab1".to_string(),
+                PathBuf::from("2024900053_pncA-Ber-fw.ab1"),
+                None,
+                poor,
+                identify_sequence_pnca(read),
+            )
+        };
+        let record = |read: &[u8]| read_as(read, None);
+
+        // The class of `mtbc-assays/14`: susceptible, two listed sites short.
+        let short = record(&reference[..596]);
+        assert_eq!(short.susceptibility_calls.pnca.is_susceptible, Some(true));
+        assert_eq!(short.ungraded_cut_sites(), ["p.Val183?", "c.560G>?"]);
+        assert_eq!(
+            csv_cell(&short, "ungraded_cut_sites"),
+            "p.Val183?, c.560G>?"
+        );
+        let note = short.ungraded_cut_sites_note_in(Lang::english()).unwrap();
+        assert!(note.contains("p.Val183?, c.560G>?"), "{note}");
+
+        // A read of the whole called region passed nothing over, and says nothing.
+        let full = record(&reference);
+        assert_eq!(full.susceptibility_calls.pnca.is_susceptible, Some(true));
+        assert!(full.ungraded_cut_sites().is_empty());
+        assert_eq!(csv_cell(&full, "ungraded_cut_sites"), "");
+        assert_eq!(full.ungraded_cut_sites_note_in(Lang::english()), None);
+
+        // Without a susceptible verdict there is nothing that passed a site over: a half read
+        // has the cut-site warning instead, and its ungraded cell stays empty even though it
+        // missed dozens of ungraded sites too.
+        let half = record(&reference[..reference.len() / 2]);
+        assert_eq!(half.susceptibility_calls.pnca.is_susceptible, None);
+        assert!(!half.cut_sites.is_empty());
+        assert!(
+            !half
+                .susceptibility_calls
+                .pnca
+                .ungraded_sites_missed()
+                .is_empty(),
+            "the half read does miss ungraded sites"
+        );
+        assert_eq!(csv_cell(&half, "ungraded_cut_sites"), "");
+
+        // A poor read reports nothing at all, like every other derived cell. Built through
+        // `record_from_hits`, whose own calls are already empty, and then with the verdict and
+        // the calls left in place, which is what the guard in `ungraded_cut_sites` is for.
+        let poor = read_as(&reference[..596], Some(PoorRead::TooShort { len: 45 }));
+        assert_eq!(csv_cell(&poor, "ungraded_cut_sites"), "");
+        let poor_with_calls = SampleSusceptibilityRecord {
+            poor_read: Some(PoorRead::TooShort { len: 45 }),
+            ..short.clone()
+        };
+        assert_eq!(
+            poor_with_calls.susceptibility_calls.pnca.is_susceptible,
+            Some(true),
+            "the calls are still there, so only the poor-read guard can empty the cell"
+        );
+        assert!(poor_with_calls.ungraded_cut_sites().is_empty());
+        assert_eq!(csv_cell(&poor_with_calls, "ungraded_cut_sites"), "");
     }
 
     /// A pncA read without a verdict always has something to repeat: either it stopped short of
