@@ -121,3 +121,16 @@ _Avoid_: stub, fixture, mock.
 The basecalls of an AB1 file a sequencer wrote. Reserved for instrument output, so that "checked on
 a real read" can never be read of a constructed one.
 _Avoid_: genuine read, true read, lab read.
+
+### Documentation
+
+**Generated document**:
+A document a recipe writes from the code, with no hand-written facts in it. Its generator is its
+check, and it carries a line in its head saying which recipe writes it and not to edit it.
+_Avoid_: generated file, auto-generated doc, report.
+
+**Audited document**:
+A hand-written document whose claims are checked against the code and corrected in place, and which
+carries one dated line saying when its prose was last read. A document is generated or audited,
+never both.
+_Avoid_: manual doc, hand-written doc, prose doc.

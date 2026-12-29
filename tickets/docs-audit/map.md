@@ -54,6 +54,23 @@ Standing preference for this effort: a claim nobody can check is worse than no c
   [06](issues/06-reverse-strand-call-tests.md), [07](issues/07-clofazimine-and-pretomanid.md) and
   [08](issues/08-golden-cases-for-three-amplicons.md).
 
+- Pinned claims (2026-12-29): four classes pinned, prose rejected, each judged by **drift cost ×
+  drift likelihood** rather than by drift found today — the sweep found the documents almost clean,
+  so the checks are a regression guard against the next 2026-12-27, when three genes landed in a day
+  and the one claim care missed was in a Rust doc comment. Constants are keyed on **(file, name)**,
+  three names existing in several modules at once; exact counts are checked and hedged ones skipped,
+  with a count that merely restates a nearby list **deleted** instead; **completeness is the
+  priority class**, keyed on a marked list rather than a document, since partial enumerations are
+  legitimate, and matched on the Rust identifier, which confines the first pass to `CdsGene`.
+  Classes 1–3 live in `tb-sequencing/src/docs_check.rs` behind `include_str!`, so they are in
+  `just test` and all four CI `cargo test` runs by construction; links live in
+  `scripts/doc_links.rs` with a CI step of its own. `CLAUDE.md` is in scope. Unpinnable prose
+  gets one dated line that [04](issues/04-audit-procedure.md) writes and the checker only parses,
+  never judging the date recent. See [03](issues/03-pinned-claims.md); building it is
+  [09](issues/09-docs-check-module.md), [10](issues/10-doc-link-check.md),
+  [11](issues/11-mark-remaining-families.md) and
+  [12](issues/12-stale-rust-doc-comments.md).
+
 ## Not yet specified
 
 - Whether the 28 files in `docs/` are the right 28. Several overlap (`SEQUENCING.md`,
@@ -63,9 +80,10 @@ Standing preference for this effort: a claim nobody can check is worse than no c
 - Language. The reports and PDFs are localised (`de`, `de-CH`); the documentation is English only.
   Settled for `EVIDENCE.md` alone (English, with each row naming its Fluent key, so a German reader
   can join a report line to its row); open for every other page.
-- How far `GLOSSARY.md` should grow. It holds the nine call-and-indel terms settled on 2026-12-26
-  and the nine evidence terms of 2026-12-29; the identification side (tied hit, refining gene,
-  sample unit, placeholder species, poor read) has no entries yet, and whether those belong there or in the audit's wake is unclear.
+- How far `GLOSSARY.md` should grow. It holds the nine call-and-indel terms settled on 2026-12-26,
+  the nine evidence terms and the two documentation terms of 2026-12-29; the identification side
+  (tied hit, refining gene, sample unit, placeholder species, poor read) has no entries yet, and
+  whether those belong there or in the audit's wake is unclear.
 
 ## Out of scope
 
