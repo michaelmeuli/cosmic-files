@@ -219,11 +219,11 @@ The pools use these amplicons:
 - the NTM rpoB pool: `rpoB_2573f_3337r`.
 - the NTM 23S pool: `23S_MCLR19F_MCLR21R`.
 - the MTBC resistance pools, for the contamination check only: `rpoB_TR1_TR2b`, `rpoB_Tb176f_Tb176r`,
-  `rpoB_Xpert_F1_R`, `rpoB_Xpert_F2_R`, `rpoB_Xpert_F2_R2`, `rrs_289_261`, `23S_SP1F_SP2Rmod`, and the
-  *M. tuberculosis* complex entries of `pncA_Ber`, `inhAprom_for_rev`, `inhA_for_rev`, `katG_core`,
-  `Rv0678_F4_R1`, `Rv0678_F1_R2`, `Rv0678_F2_R2`, `atpE_F_R`, `ethA_f1_r1`, `ethA_f2_r2`,
-  `embB_1f_1r`, `embB_2f_2r`, `gyrA_174f1_72r2`, `rpsL_S13_S16`, `tlyA_F3_R3`, `tlyA_1f_1r`,
-  `tlyA_1fmod_1r`, `tlyA_2f_2r`, `tlyA_2fmod_2rmod` and `ddn_Rv3547_F_R`.
+  `rpoB_Xpert_F1_R`, `rpoB_Xpert_F2_R`, `rpoB_Xpert_F2_R2`, `rrs_289_261`, `23S_SP1F_SP2Rmod`,
+  `pncA_Ber`, `inhAprom_for_rev`, `inhA_for_rev`, `katG_core`, `Rv0678_F4_R1`, `Rv0678_F1_R2`,
+  `Rv0678_F2_R2`, `atpE_F_R`, `ethA_f1_r1`, `ethA_f2_r2`, `embB_1f_1r`, `embB_2f_2r`,
+  `gyrA_174f1_72r2`, `rpsL_S13_S16`, `tlyA_F3_R3`, `tlyA_1f_1r`, `tlyA_1fmod_1r`, `tlyA_2f_2r`,
+  `tlyA_2fmod_2rmod` and `ddn_Rv3547_F_R`.
 
 `erm41_f2_r2` is only the alignment PDFs' coordinate reference; the other exported amplicons
 (`ITS_1f_2r` and those of the assays in [Primers not (yet) used](#primers-not-yet-used-by-this-app)) are in

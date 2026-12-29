@@ -53,7 +53,7 @@ one — the `keep` predicate runs over all three):
 | Pool | Minimum | Constant | What it drops today |
 |---|---|---|---|
 | rpoB, NTM region | 400 bp | `MIN_RPOB_REF_LEN` | nothing — a guard, see below |
-| pncA | 500 bp | `MIN_PNCA_REF_LEN` | short NCBI pncA records |
+| pncA | 500 bp | `MIN_PNCA_REF_LEN` | short NCBI pncA records, and the 113 pncA-Ber products under 500 bp |
 
 `MIN_RPOB_REF_LEN` is **redundant with the build-time filter** and currently removes no
 reference at all: the bulk query already bounds the NCBI records at 400 bp, the 2573f/3337r

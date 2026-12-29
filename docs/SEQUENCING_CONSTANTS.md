@@ -176,7 +176,7 @@ rebuild. Paths are relative to `res/sequences/`.
 | `REF_AMPLICON_RRL` | `references/23S_MCLR19F_MCLR21R.fasta` | GTDB |
 | `REF_AMPLICON_RRL_MTB` | `references/23S_SP1F_SP2Rmod.fasta` | GTDB |
 | `REF_RRL_H37RV` | `rrl/rrl_h37rv.fasta` | NCBI, via `sequences.toml` |
-| `REF_AMPLICON_PNCA` | `references/pncA_Ber.fasta` | GTDB; only the *M. tuberculosis* complex entries are used |
+| `REF_AMPLICON_PNCA` | `references/pncA_Ber.fasta` | GTDB; contamination check only |
 | `REF_SPECIES_GROUPS` | `references/tables/species_groups.tsv` | species → complex label |
 
 The `references/` folder is written by the `tb-refs` crate (`just refs export`); do not edit

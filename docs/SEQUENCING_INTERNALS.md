@@ -232,7 +232,7 @@ pncA lists all NCBI hits before the GTDB hits, since only the NCBI hits carry ca
 | rrs_mtb | `myco_rrs.fasta`, `ntmdb_rrs.fasta` + `rrs_289_261`; calls on H37Rv rrs | WHO catalogue |
 | hsp65 | `myco_hsp65.fasta`, `ntmdb_hsp65.fasta` + `hsp65_TB11_TB12`, `hsp65_TB11_TB12w` | none |
 | rpob | per region (see `RpoBRegion`); calls on H37Rv rpoB CDS | rifampicin, Mtb regions only |
-| pnca | H37Rv, *M. bovis*, *M. canettii* + `pncA_Ber` (*M. tuberculosis* complex entries) | WHO catalogue, indels |
+| pnca | H37Rv, *M. bovis*, *M. canettii* + `pncA_Ber` (contamination check only) | WHO catalogue, indels |
 | inha | H37Rv inhA (CDS + 1,000 bp promoter + 200 bp downstream) + `inhAprom_for_rev`, `inhA_for_rev` | WHO catalogue, indels |
 | katg | H37Rv katG (CDS + 600 bp promoter) + `katG_core` | WHO catalogue, indels |
 | rv0678 | H37Rv Rv0678 (CDS + 200 bp upstream) + the three Rv0678 amplicons | WHO catalogue, indels |

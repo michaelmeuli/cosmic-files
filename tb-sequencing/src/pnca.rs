@@ -14,7 +14,6 @@
 //! those calls are combined into one verdict.
 
 use super::catalogue_cds::{self, AaSnpMap, Catalogue, CdsEvidence, CdsGene, GeneSpec, NtSnpMap};
-use super::rrs_mtb::is_mtbc;
 use super::{
     GappedAlignment, REF_AMPLICON_PNCA, REF_PNCA, RefEntry, RefPool, RefSource, SeqIdHit,
     align_to_ref, base_at_ref_pos, iupac_bases, mixed_resistance_warning_in, parse_multi_fasta,
@@ -540,15 +539,15 @@ fn call_pnca_indels(reference: &[u8], ga: &GappedAlignment) -> Vec<PncaSnpCall> 
     .collect()
 }
 
-/// NCBI pncA references ([`REF_PNCA`]) plus the *M. tuberculosis* complex entries of the GTDB
-/// pncA-Ber amplicons. The other entries of that file (off-target products of other genera) are
-/// left out: the assay and its catalogue apply to the complex only.
+/// NCBI pncA references ([`REF_PNCA`], which carry the calls) plus the whole GTDB pncA-Ber
+/// amplicon file, for the contamination check ([`crate::batch::not_mtbc`]), as the other
+/// catalogue genes keep theirs. The off-target products of other genera are what that check
+/// names the organism by; they add no species call, since a pncA read identifies nothing
+/// ([`crate::batch::identifying_assay`]).
 static PNCA_REFS: LazyLock<RefPool> = LazyLock::new(|| {
-    let mut pool = ref_pool(&[REF_PNCA], &[], &[REF_AMPLICON_PNCA], |seq| {
+    ref_pool(&[REF_PNCA], &[], &[REF_AMPLICON_PNCA], |seq| {
         seq.len() >= super::MIN_PNCA_REF_LEN
-    });
-    pool.retain(|e| e.source() == RefSource::Ncbi || is_mtbc(&e.description));
-    pool
+    })
 });
 
 /// The NCBI part of the database is `REF_PNCA`: the pncA CDS plus a 50bp upstream promoter flank
@@ -657,6 +656,7 @@ pub fn identify_sequence_pnca(query: &[u8]) -> Vec<SeqIdHit> {
 
 #[cfg(test)]
 mod tests {
+    use super::super::rrs_mtb::is_mtbc;
     use super::super::tb_data::confidence_rank;
     use super::*;
     use crate::iupac_pair;
@@ -851,11 +851,14 @@ mod tests {
     #[test]
     fn test_identify_sequence_pnca_perfect_match() {
         // Aligning the H37Rv reference against the whole database should return one hit per
-        // reference (NCBI H37Rv, bovis AF2122/97, canettii and the GTDB M. tuberculosis
-        // amplicon), with NCBI H37Rv itself sorted first at 100% identity.
+        // reference: the three NCBI complex members (H37Rv, bovis AF2122/97, canettii) and
+        // every pncA-Ber amplicon, with NCBI H37Rv itself sorted first at 100% identity and
+        // the complex's own amplicon the best of the GTDB side.
         let (_, _, refseq) = parse_multi_fasta(REF_PNCA).into_iter().next().unwrap();
         let hits = identify_sequence_pnca(&refseq);
-        assert_eq!(hits.len(), 4);
+        let per_source = |source| hits.iter().filter(|h| h.source == source).count();
+        assert_eq!(per_source(RefSource::Ncbi), 3);
+        assert_eq!(per_source(RefSource::Gtdb), 323);
         let hit = &hits[0];
         assert_eq!(hit.source, RefSource::Ncbi);
         assert_eq!(hit.accession, "NC_000962.3:c2289291-2288681");
@@ -1463,5 +1466,82 @@ mod tests {
         assert!(nt_map.is_empty(), "wrong wild type and outside the flank");
         assert_eq!(aa_map.keys().collect::<Vec<_>>(), [&102]);
         assert_eq!(aa_map[&102].0, "Ala");
+    }
+
+    /// The pool's own pncA-Ber entries that are not the complex: the off-target products a
+    /// contaminated read can match. Read off [`PNCA_REFS`] rather than filtered out of
+    /// [`REF_AMPLICON_PNCA`] again, so the test cannot drift from what [`ref_pool`] keeps.
+    fn off_target_amplicons() -> Vec<&'static RefEntry> {
+        PNCA_REFS
+            .iter()
+            .filter(|e| e.origin.source() == RefSource::Gtdb && !is_mtbc(&e.description))
+            .collect()
+    }
+
+    /// A read of an off-target pncA-Ber product must reach the contamination check and name the
+    /// organism it matches. The pool used to hold only the complex, so
+    /// [`crate::batch::not_mtbc`]'s "first tied hit that isn't the complex" fallback could only
+    /// ever return the complex itself: the warning named *M. tuberculosis* as the best
+    /// non-complex match of a read that is not the complex at all.
+    #[test]
+    fn an_off_target_read_names_its_own_organism_and_not_the_complex() {
+        let amplicons = off_target_amplicons();
+        // One of another genus and one of a non-complex mycobacterium: the first is named
+        // "Nocardia sp." like every hit outside the Mycobacteriaceae
+        // ([`crate::display_description`]), the second by its species.
+        let cases: Vec<&RefEntry> = ["Nocardia ", "Mycobacterium "]
+            .iter()
+            .map(|genus| {
+                *amplicons
+                    .iter()
+                    .find(|e| e.description.starts_with(genus))
+                    .unwrap_or_else(|| panic!("the pncA pool has {genus}entries"))
+            })
+            .collect();
+        for entry in cases {
+            let desc = &entry.description;
+            let hits = identify_sequence_pnca(&entry.sequence);
+            let not_mtbc = crate::batch::not_mtbc(Some(crate::Ab1Gene::PncA), &hits)
+                .expect("an off-target product is not the complex");
+            // The read is a copy of a pool entry, so it matches that entry exactly.
+            assert_eq!(
+                not_mtbc.best,
+                crate::display_description(desc),
+                "for a {desc} read; best hits {:?}",
+                hits.iter()
+                    .map(|h| (h.description.clone(), h.identity))
+                    .take(3)
+                    .collect::<Vec<_>>()
+            );
+            // Only the NCBI references carry calls, whatever the read matches.
+            assert!(
+                hits.iter()
+                    .filter(|h| h.source == RefSource::Gtdb)
+                    .all(|h| h.pnca_snp_calls.is_empty())
+            );
+        }
+    }
+
+    /// A complex read keeps the H37Rv hit on top and is not the contamination case, so widening
+    /// the GTDB side changed nothing for the reads the assay is for.
+    #[test]
+    fn a_complex_read_is_unaffected_by_the_wider_pool() {
+        let (_, _, h37rv) = parse_multi_fasta(REF_PNCA).into_iter().next().unwrap();
+        let hits = identify_sequence_pnca(&h37rv);
+        assert_eq!(hits[0].source, RefSource::Ncbi);
+        assert!(hits[0].identity > 99.0, "{}", hits[0].identity);
+        assert_eq!(
+            crate::batch::not_mtbc(Some(crate::Ab1Gene::PncA), &hits),
+            None
+        );
+        let best_gtdb = hits
+            .iter()
+            .find(|h| h.source == RefSource::Gtdb)
+            .expect("the amplicons are in the pool");
+        assert!(
+            is_mtbc(&best_gtdb.description),
+            "{:?}",
+            best_gtdb.description
+        );
     }
 }

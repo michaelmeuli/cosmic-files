@@ -610,10 +610,14 @@ impl std::fmt::Display for PoorRead {
 ///     cut-site warning and names those sites ([`crate::catalogue_cds::cut_graded_sites`],
 ///     `CdsSusceptibilityCalls::cut_sites`), so a gene left unjudged is told apart from one read
 ///     as wild type; pncA records `sites_read` like the other ten catalogue genes.
+/// 97: the pncA pool keeps the whole GTDB pncA-Ber amplicon file instead of its one complex
+///     entry, so the contamination check ([`not_mtbc`]) names the organism an off-target read
+///     matches rather than falling back to the complex. The calls are unchanged — they come
+///     from the NCBI hits — but the stored hits are not.
 ///
 /// Changes to the embedded reference data (FASTAs, ntm-db `variants.csv`, the WHO catalogue)
 /// don't need a bump: [`REF_FINGERPRINT`] covers them. Bump for changes to the calls' code.
-pub(crate) const ANALYSIS_VERSION: u32 = 96;
+pub(crate) const ANALYSIS_VERSION: u32 = 97;
 
 /// Hash of the reference data the analysis embeds, computed by `build.rs`
 /// (`reference_fingerprint`). Part of the disk-cache key next to [`ANALYSIS_VERSION`], so a

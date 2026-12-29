@@ -1,6 +1,6 @@
 # Name the contaminant on a pncA read, instead of the complex
 
-Status: ready-for-agent
+Status: done
 Priority: normal
 
 ## Problem
@@ -33,16 +33,16 @@ hits are not used for identification. pncA reads name no species
 
 ## Done when
 
-- [ ] A pncA read that matches no complex reference names the organism it does match, as the other
+- [x] A pncA read that matches no complex reference names the organism it does match, as the other
       MTBC resistance assays do.
-- [ ] A read of the complex is unaffected: same species call (none), same calls, same verdict.
-- [ ] Off-target products are still kept out of anything that identifies; only the contamination
+- [x] A read of the complex is unaffected: same species call (none), same calls, same verdict.
+- [x] Off-target products are still kept out of anything that identifies; only the contamination
       check sees them.
-- [ ] A test covers the warning on a non-complex pncA read, so the fallback cannot silently return
+- [x] A test covers the warning on a non-complex pncA read, so the fallback cannot silently return
       to naming the complex.
-- [ ] `ANALYSIS_VERSION` is raised (the stored hits change) and `golden_calls.txt` is rewritten if
+- [x] `ANALYSIS_VERSION` is raised (the stored hits change) and `golden_calls.txt` is rewritten if
       its pncA cells move; `just test` passes.
-- [ ] The alignment time of a pncA read is still acceptable with the wider pool.
+- [x] The alignment time of a pncA read is still acceptable with the wider pool.
 
 ## Comments
 
@@ -51,3 +51,29 @@ every amplicon file holds just one complex entry, and several of the files are s
 (`Rv0678_F4_R1` 1 entry, `ethA_f1_r1` and `tlyA_F3_R3` 7, `katG_core` 8), so those genes have no
 contaminant pool to name from whatever the filter does. Whether the in-silico PCR should allow more
 primer mismatches for those pairs is a question for the reference generator, not for this ticket.
+
+2026-12-29: done. The `retain` is gone; the pool keeps the whole file. It comes to 326 entries:
+the 3 NCBI complex references plus 323 amplicons, of the 681 that clear `MIN_PNCA_REF_LEN`
+(500 bp) — 352 of those are GTDB placeholder species (`sp<digits>`, which `ref_pool` always
+leaves out) and 6 more are substring duplicates of an entry with the same description.
+`ANALYSIS_VERSION` 97. `golden_calls.txt` did not move: its pncA cases are H37Rv amplicon reads,
+and the complex's own amplicon is still the best GTDB hit at 100 %.
+
+Alignment time, release build, one 620 bp read against the whole pool: **9.8 s** for pncA against
+**14.8 s** for an rrl Mtb read, which keeps its whole file today (`23S_SP1F_SP2Rmod`, 1.1 Mbp,
+plus the full-length NCBI and ntm-db 23S records — 905 references in all). So pncA is now the
+second most expensive assay, under the one already in use, and the disk cache aligns each read
+once per `ANALYSIS_VERSION`. It is the amplicon file, not the entry count, that costs: the
+pncA-Ber off-target products in the pool run to 3,000 bp (median 1,802), because the in-silico PCR allowed
+3+3 primer mismatches and found distant binding sites, and semiglobal alignment is
+O(read x reference). Narrowing them is the reference generator's question, as the note above says.
+
+One visible side effect, not asked for and left as it is: the **preview pane** of a contaminated
+pncA read now shows its calls. `Item::read_is_callable` counts a read as callable when any hit
+reaches `MIN_SEQ_ID_IDENTITY`; before, such a read had no hit that did, so the pane said "no match
+>= 96 %", while now the contaminant's own pncA-Ber amplicon clears it and `preview_pnca` shows the
+identity line, the alignment link and the pncA verdict read off the ~85 % H37Rv alignment, under
+the contamination warning. The CSV and the PDF always carried those calls (`align_ab1` computes
+them from all hits before any identity filter), so this only brings the pane into line with the
+reports — but it does mean a contaminated read now shows a verdict in the pane instead of
+nothing. Worth a look before the next release; a separate ticket if it should be suppressed.

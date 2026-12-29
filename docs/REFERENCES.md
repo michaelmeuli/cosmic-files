@@ -76,7 +76,7 @@ the calls need, `truncate_per_source`) and turned into its own species call.
 | rpoB, Mtb Xpert region | none; calls on the H37Rv rpoB CDS | `rpoB_Xpert_F1_R`, `_F2_R`, `_F2_R2` |
 | hsp65 | `myco_hsp65.fasta` + `ntmdb_hsp65.fasta` (type material + ntm-db groEL2) | `hsp65_TB11_TB12`, `hsp65_TB11_TB12w` |
 | erm(41) | three subspecies references (*abscessus*, *bolletii*, *massiliense*) | none; the GTDB call repeats the NCBI call from the same three references |
-| pncA | H37Rv, *M. bovis*, *M. canettii* (CDS + 50 bp promoter, ≥ 500 bp) | `pncA_Ber`, *M. tuberculosis* complex entries only (species call; no resistance calls) |
+| pncA | H37Rv, *M. bovis*, *M. canettii* (CDS + 50 bp promoter, ≥ 500 bp) | `pncA_Ber` (contamination check only; ≥ 500 bp) |
 | inhA (promoter and gene) | H37Rv `inha/inha_h37rv.fasta` (CDS + 1,000 bp promoter + 200 bp downstream) | `inhAprom_for_rev`, `inhA_for_rev` (contamination check only) |
 | katG | H37Rv `katg/katg_h37rv.fasta` (CDS + 600 bp promoter) | `katG_core` (contamination check only) |
 | Rv0678 (mmpR5) | H37Rv `rv0678/rv0678_h37rv.fasta` (CDS + 200 bp upstream) | `Rv0678_F4_R1`, `Rv0678_F1_R2`, `Rv0678_F2_R2` (contamination check only) |
