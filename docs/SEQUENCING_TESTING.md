@@ -76,6 +76,7 @@ files.
 | [alignment_pdf/](../tb-sequencing/src/alignment_pdf/mod.rs) | Merging pairwise alignments, trace mapping, flagged sites per gene, year subfolders, no overwriting, concurrent exports; one test on real files (ignored) |
 | [item/sequencing.rs](../src/item/sequencing.rs) | File reading, which files get a gene preview, 16S sibling lookup, verdict texts |
 | [golden_calls.rs](../tb-sequencing/src/golden_calls.rs) | Golden snapshot: the calls for a fixed set of reads, against `testdata/golden_calls.txt` |
+| [evidence.rs](../tb-sequencing/src/evidence.rs) | The curated notes of [EVIDENCE.md](EVIDENCE.md) and the generator that writes it: every graded drug has a row, every reference path is the one the code aligns to, every Fluent key exists, and the committed document matches |
 
 These files have no tests of their own: `bed.rs` and `serde_helpers.rs`. Count the current tests
 with `cargo test -p tb-sequencing -- --list` (plus `cargo test -p cosmic-files -- sequencing --list`
@@ -109,6 +110,9 @@ or catalogue change that moves a species call or a resistance call fails loudly;
 `res/sequences/references.lock`. Rewrite them with `just golden-calls` and `just references-lock`
 after a reviewed change, and commit them with it. See
 [REFERENCES.md](REFERENCES.md#3a-safeguards-against-unnoticed-reference-changes).
+[EVIDENCE.md](EVIDENCE.md) is a third such snapshot: its provenance header carries
+`REF_FINGERPRINT` and the lock's own digest, so a reference change moves it too
+(`just evidence`).
 
 ## 5. Writing a new test
 
@@ -240,6 +244,12 @@ requests, in two jobs:
 
 ## 9. Not covered
 
+What a **claim** of the analysis lacks — a gene × drug without a call test, a call checked on the
+forward strand only, an assay with no golden case — is not listed here any more. It is a cell of
+that claim's own row in [EVIDENCE.md](EVIDENCE.md), where a reader holding a gene or a drug will
+find it, and the document is generated from the code, so the absences cannot go stale. This list
+keeps only what no claim's row can carry:
+
 - Drawing of the preview panes and the chromatogram.
 - Most of the scan scheduling in `app.rs` (see [SCAN_SCHEDULING.md](SCAN_SCHEDULING.md)).
   `app.rs` tests the scan slot (queued rerun, stalled scan), for example
@@ -247,5 +257,8 @@ requests, in two jobs:
   `just test` does.
 - Network transfer, keyring and SMTP delivery, except through the live tests.
 - The layout of the generated PDFs.
-- Validation against real reads with known results.
 - Code coverage is not measured.
+
+The one absence that is both claim-level and project-wide is stated at the top of
+[EVIDENCE.md](EVIDENCE.md) instead of here: no resistance call has ever been checked against a real
+read whose result was known from another method.

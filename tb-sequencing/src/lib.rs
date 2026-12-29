@@ -85,6 +85,8 @@ pub mod embb;
 pub mod erm41;
 pub mod etha;
 #[cfg(test)]
+mod evidence;
+#[cfg(test)]
 mod golden_calls;
 pub mod gyra;
 pub mod hsp65;

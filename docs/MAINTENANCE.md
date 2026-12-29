@@ -93,7 +93,10 @@ species groups are edited in `tb-refs/data/`.
    and the branch in `App::sequence_view` ([app.rs](../src/app.rs)). The **TB Lab genes** menu
    lists every `Ab1Gene`, so check that its label reads well there.
 7. Raise `ANALYSIS_VERSION`, add tests.
-8. Update [SEQUENCING.md](SEQUENCING.md#2-genes-and-what-they-give), [PREVIEWS.md](PREVIEWS.md),
+8. Its row in [EVIDENCE.md](EVIDENCE.md): write the curated notes in
+   [evidence.rs](../tb-sequencing/src/evidence.rs) — the `match` on `Ab1Gene` is exhaustive, so
+   the tests do not compile without them — then `just evidence`.
+9. Update [SEQUENCING.md](SEQUENCING.md#2-genes-and-what-they-give), [PREVIEWS.md](PREVIEWS.md),
    [RESISTANCE.md](RESISTANCE.md), [REFERENCES.md](REFERENCES.md),
    [SUSCEPTIBILITY_REPORT.md](SUSCEPTIBILITY_REPORT.md), [REPORTS.md](REPORTS.md) and
    [SEQUENCING_INTERNALS.md](SEQUENCING_INTERNALS.md#1-module-map).
@@ -128,7 +131,9 @@ cluster's job script moves to a new TB-Profiler container, not on its own.
    a row has the same grade as an existing one), leave it and say why in the commit message.
    `REF_FINGERPRINT` covers `mutations.csv`, so cached files are re-analysed either way.
 7. Update the commit and its date in [RESISTANCE.md](RESISTANCE.md#2-per-gene). The pncA PDF
-   takes its commit from `tbdb.toml`.
+   takes its commit from `tbdb.toml`; [EVIDENCE.md](EVIDENCE.md) carries both in its provenance
+   header and every gene's graded-site counts, so rewrite it with `just evidence` — a drug the
+   new catalogue grades for a gene that has no row for it fails the tests until a note is written.
 8. Commit with the old and new tbdb commit and a per-gene summary of what changed.
 
 ## Change a resistance rule or catalogue
@@ -137,7 +142,9 @@ cluster's job script moves to a new TB-Profiler container, not on its own.
 2. If a `DESC_*` string or species name is involved: those are compared exactly, so check every
    use.
 3. Raise `ANALYSIS_VERSION`, add a test with the new case.
-4. Update [RESISTANCE.md](RESISTANCE.md).
+4. Update [RESISTANCE.md](RESISTANCE.md), and the affected row of
+   [evidence.rs](../tb-sequencing/src/evidence.rs) when the new test changes what was checked or
+   on what (`just evidence`).
 
 ## Change the cache layout
 

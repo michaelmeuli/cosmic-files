@@ -85,6 +85,12 @@ references-lock *args:
 golden-calls *args:
     cargo test --release -p tb-sequencing {{args}} golden_calls -- --nocapture
 
+# Rewrites docs/EVIDENCE.md, what each claim of the analysis rests on (the curated notes live in
+# tb-sequencing/src/evidence.rs); run after a new assay, a new drug or a changed coordinate frame
+[env('UPDATE_EVIDENCE', '1')]
+evidence *args:
+    cargo test -p tb-sequencing {{args}} evidence -- --nocapture
+
 # Compares the sample summary with the lab's identifications (KEIM of the strain-collection
 # export): scans TB_LAB_ID_TEST_DIR/sequences (default D:\cosmic-myc\id-test), writes
 # lab_comparison.tsv and the disk cache to TB_LAB_ID_TEST_OUT (default target/lab-id-test).

@@ -8,6 +8,10 @@ A verdict has three values: **susceptible** (`Some(true)`), **resistant** (`Some
 **none** (`None`, undetermined). "None" is not "susceptible": several genes never give a
 susceptible verdict.
 
+This page says how a verdict is reached. What it rests on — the catalogue version behind it, what
+has been checked for that gene and drug, what that check ran on, and where the honest answer is
+"not checked" — is [EVIDENCE.md](EVIDENCE.md), one row per assay and claim.
+
 ## 1. Two kinds of call
 
 - **Anchor calls** find a fixed left and right flanking sequence (`*_ANCHOR_L` / `*_ANCHOR_R` in

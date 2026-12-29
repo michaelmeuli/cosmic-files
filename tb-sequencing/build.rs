@@ -1,6 +1,7 @@
 //! Build script of the AB1 analysis: assembles the reference FASTAs under the workspace's
 //! `res/sequences/` (NCBI fetches, `sequences.toml`, the ntm-db submodule), checks them, and
-//! exposes `REF_FINGERPRINT` and this build's `references.lock` (in `OUT_DIR`). Paths in the
+//! exposes `REF_FINGERPRINT`, this build's `references.lock` (in `OUT_DIR`) and its SHA-256
+//! (`REFERENCES_LOCK_SHA256`). Paths in the
 //! fingerprint and the lock are relative to the workspace root, where `res/` and `tbprofiler/` live.
 
 use std::io::Write;
@@ -1083,9 +1084,18 @@ fn references_lock(named: &[(String, PathBuf)]) -> String {
 }
 
 /// Writes this build's [`references_lock`] to `OUT_DIR` (for the test that compares it with the
-/// committed one) and, with `UPDATE_REFERENCES_LOCK` set, to [`REFERENCES_LOCK`].
+/// committed one) and, with `UPDATE_REFERENCES_LOCK` set, to [`REFERENCES_LOCK`]. Its SHA-256 is
+/// exposed as `REFERENCES_LOCK_SHA256`: one value naming the whole reference set, which
+/// `docs/EVIDENCE.md` carries in its provenance header.
 fn write_references_lock(root: &Path, named: &[(String, PathBuf)]) {
+    use sha2::{Digest, Sha256};
+
     let lock = references_lock(named);
+    let sum: String = Sha256::digest(lock.as_bytes())
+        .iter()
+        .map(|b| format!("{b:02x}"))
+        .collect();
+    println!("cargo:rustc-env=REFERENCES_LOCK_SHA256={sum}");
     let out_dir = PathBuf::from(env::var("OUT_DIR").expect("OUT_DIR"));
     fs::write(out_dir.join("references.lock"), &lock)
         .unwrap_or_else(|e| panic!("references lock: cannot write to OUT_DIR: {e}"));

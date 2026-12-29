@@ -45,6 +45,7 @@ committing. `tb-refs` is linted in CI with `-D warnings`.
 |---|---|
 | `just test` | `cargo test -p cosmic-files -p tb-sequencing`: every non-ignored test of the app and the analysis crate |
 | `just golden-calls` | Rewrites `tb-sequencing/src/testdata/golden_calls.txt` (`UPDATE_GOLDEN_CALLS=1`, release build) |
+| `just evidence` | Rewrites [EVIDENCE.md](EVIDENCE.md), what each claim rests on (`UPDATE_EVIDENCE=1`); the curated notes are in `tb-sequencing/src/evidence.rs` |
 | `just lab-id-test` | Ignored test `lab_identification_matches_keim`: sample summary vs the lab's identifications, report only; the written evaluation names samples and is kept outside the repository |
 | `just pnca-verdict-count` | Ignored test `report_pnca_verdicts_on_the_lab_set`: what the lab set's pncA reads are judged as, and that none is silent ([RESISTANCE.md](RESISTANCE.md)); pncA files only, so it needs no full scan |
 | `just lab-id-fasta` | Ignored test `write_mismatch_fasta`: the contradicting samples' reads as one FASTA for NCBI BLAST |
@@ -74,11 +75,12 @@ that caused it ([MAINTENANCE.md](MAINTENANCE.md), [REFERENCES.md](REFERENCES.md)
 | `just refetch-sequences` | Rebuilds with `REFETCH_SEQUENCES=1`: deletes and downloads again every `res/sequences/myco_*.fasta` and the `sequences.toml` `[[genome]]` outputs |
 | `just references-lock` | Rebuilds with `UPDATE_REFERENCES_LOCK=1`: rewrites `res/sequences/references.lock` (checksums and entry counts of the embedded references) |
 | `just golden-calls` | Rewrites the golden calls snapshot (see above); bump `ANALYSIS_VERSION` if calls moved |
+| `just evidence` | Rewrites [EVIDENCE.md](EVIDENCE.md) (see above): its provenance header carries `REF_FINGERPRINT` and the `references.lock` digest, so a reference change moves it too |
 | `just refs [subcommand] [args]` | Runs the `tb-refs` CLI: `check`, `update-gtdb`, `species-groups`, `amplicons` (downloads ~1,800 genomes), `export`, or `all` (default). Use `--dry-run` with `export` and `update-gtdb` first |
 | `just tbdb-pin <commit>` | Pins the WHO catalogue to a tbdb commit: runs the `tbdbpin` example (downloads `mutations.csv`, rewrites `tbprofiler/tbdb.toml`), then `tbassocwr` (`filtered_mutations.csv`) |
 
 Usual order after a reference change: `just refs export` (or `just refetch-sequences`) → review →
-`just references-lock` → `just golden-calls` → `just test`.
+`just references-lock` → `just golden-calls` → `just evidence` → `just test`.
 
 ### Tickets
 
@@ -167,12 +169,13 @@ Details and the PowerShell forms are in
 
 ### Snapshots that fail on purpose
 
-Two tests fail when committed reference data change, so that every such change is reviewed:
+Three tests fail when committed reference data change, so that every such change is reviewed:
 
 | Test | Snapshot | Rewrite with |
 |---|---|---|
 | `references_lock_is_current` | `res/sequences/references.lock` | `just references-lock` |
 | golden calls (`golden_calls.rs`) | `tb-sequencing/src/testdata/golden_calls.txt` | `just golden-calls` |
+| `evidence_document_is_current` | [EVIDENCE.md](EVIDENCE.md) | `just evidence` |
 
 Rewrite only after checking that the change is intended.
 
