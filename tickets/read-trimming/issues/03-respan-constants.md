@@ -86,3 +86,9 @@ in the lab-set record now - that sample is the regression, and a direct-detectio
 alignment fell from 419 to 369 bases (below `MIN_SPECIES_SPAN_16S`, 400) stopped naming anything at
 all, while a third sample was *fixed* when trimming stopped a 400-base reference outscoring the
 full-length records. Details in the private notes (`LAB_MISMATCHES.md`).
+
+2026-12-29: The criterion by which `MIN_SEQ_ID_IDENTITY` is kept or moved here is ticket 07's, not
+this ticket's to re-argue: a withheld call beats a wrong one, but a floor earns its cost only where
+it is shown to prevent wrong calls at the height it sits. The hsp65 case above is the awkward one
+for that rule - the floor silenced a read that agreed with the laboratory - so it is evidence the
+floor is too high for hsp65, not evidence that caution worked.

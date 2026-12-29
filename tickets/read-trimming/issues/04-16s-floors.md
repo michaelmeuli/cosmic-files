@@ -2,7 +2,7 @@
 
 Status: ready-for-human
 Priority: normal
-Blocked by: 02
+Blocked by: 08
 
 ## Problem
 
@@ -26,8 +26,11 @@ then moved, or deliberately kept.
       best identity.
 - [ ] It is stated how many reads crossed each of the three thresholds in each direction, and whether
       any crossing is a species call the laboratory contradicts.
-- [ ] Each threshold is moved with a stated reason or deliberately kept, and
-      `docs/SEQUENCING_CONSTANTS.md` matches.
+- [ ] Each threshold is moved with a stated reason or deliberately kept, by the rule of ticket 07,
+      and `docs/SEQUENCING_CONSTANTS.md` matches.
+- [ ] `MIN_SPECIES_SPAN_16S` is not closed as a single number: a floor is measured for
+      `Ab1Origin::Direct` reads of their own, and `min_species_span_for` either gains a `Direct` arm
+      or this ticket states why one number serves both origins.
 
 ## Comments
 
@@ -57,3 +60,18 @@ both directions: two gained a species where only the complex label had survived,
 `Mycobacterium sp.`, and `M. avium complex (MAC)` replaced `Mycobacterium sp.` on three. Net
 concordance rose by 3 samples, so the floors are close but no longer sitting on the quantity they
 were calibrated against.
+
+2026-12-29: **The 400 floor is not one number.** `min_species_span_for` special-cases only
+`(Rrs16S, Culture) => 600`; direct-detection reads fall through to the general 400 although their
+product is the 566 bp IMM F / IMM R2 one, which aligns over only 450-500 bases, leaving them a
+margin of some 50 where a culture read has 400 or more. The floor that bites hardest is the one that
+was never set for the reads it bites. Measuring it belongs here rather than in a ticket of its own
+(decided 2026-12-29): this ticket already owns all three thresholds, and the same before/after run
+answers both questions - over candidate heights of roughly 300-600, count correct calls gained
+against wrong calls gained, separately per `Ab1Origin`, and pick by the rule of ticket 07.
+
+The labels that scoring needs come from ticket 08, which is why this ticket is now blocked by 08
+rather than by the finished 02: at version 96 the floors silence 113 16S reads (39 under 400, 74
+under the culture 600) and not one of them is yet labelled correct or wrong. Laboratory concordance
+is no substitute - the epic found a silenced call that was right against a laboratory result that
+was itself a contamination (private notes).
