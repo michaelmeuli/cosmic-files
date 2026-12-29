@@ -1,5 +1,7 @@
 # Review of the previews: file names, primers and amplicons
 
+<!-- read against the code: 2026-12-29 -->
+
 Do the preview panes make sense for the reads the lab produces? This page compares the file-name
 parser and the reference pools with the cosmic-seq `PRIMERS.md` (generated 2026-11-24; frozen copy
 in [`tb-refs/data/PRIMERS.md`](../tb-refs/data/PRIMERS.md)).

@@ -1,5 +1,7 @@
 # AB1 susceptibility report: the "Calls" and "Susceptible" columns
 
+<!-- read against the code: 2026-12-29 -->
+
 How to read `ab1_susceptibility_report*.pdf`, written by the AB1 module of cosmic-files.
 
 - When the report is written, which files it lists and how to adjust it:
@@ -33,7 +35,7 @@ alone, e.g. `Corynebacterium sp.`; tied genera are all listed, joined by `/`
   they are read only for the *rrl* warning below. Quality trimming (Phred 20, 15-base window) cuts only the ends of a
   read; a low-quality base inside the read is used as called.
 - Technically each gene has its own verdict, and the row shows the first one that is not empty, in the order erm(41),
-  rrl, rrs, 16S 3′ end, rrs Mtb, rrl Mtb, pncA, inhA, katG, Rv0678, atpE, ethA, ddn, embB, gyrA, rpsL, tlyA, rpoB. A file holds one amplicon, so normally only one gene contributes.
+  rrl, rrs, 16S 3′ end, rrs Mtb, rrl Mtb, pncA, inhA, katG, Rv0678, atpE, ethA, ddn, embB, gyrA, rpsL, tlyA, rpoB. A file holds one amplicon, so normally only one gene contributes. <!-- complete: CdsGene -->
 
 | Gene column | Can be `S` | Can be `R` | Can be empty |
 |---|---|---|---|
@@ -93,9 +95,9 @@ does not change the verdict. A read can have several warnings, listed in the ord
 | Warning | Given for | When |
 |---|---|---|
 | `POOR READ: …` | every gene | the read is too poor to use ([Poor reads](#poor-reads)); no other warning is given |
-| `NOT THE M. TUBERCULOSIS COMPLEX: best match …` | the *M. tuberculosis* complex resistance assays: rpoB (Mtb regions), rrs Mtb, rrl Mtb, pncA, inhA, katG, Rv0678, atpE, ethA, ddn, embB, gyrA, rpsL, tlyA | no complex member is among the best matches, or the best match is below 96 %: possible contamination |
+| `NOT THE M. TUBERCULOSIS COMPLEX: best match …` | the *M. tuberculosis* complex resistance assays: rpoB (Mtb regions), rrs Mtb, rrl Mtb, pncA, inhA, katG, Rv0678, atpE, ethA, ddn, embB, gyrA, rpsL, tlyA | no complex member is among the best matches, or the best match is below 96 %: possible contamination <!-- complete: CdsGene --> |
 | `MIXED TRACE: second peak at … positions` | every gene | second peaks (at least 25 % of the stronger signal) or mixed basecalls at 5 or more positions of the good-quality part of the read: mixed culture, contamination or a noisy read ([RESISTANCE.md](RESISTANCE.md#mixed-trace-whole-read-every-gene)) |
-| `WARNING mixed read: resistance rests on a mixed basecall …` | rrl, 16S, 16S 3'-End, rrs Mtb, rrl Mtb, pncA, inhA, katG, Rv0678, atpE, ethA, ddn, embB, gyrA, rpsL, tlyA, rpoB | `R`, and every resistance finding is a mixed call that also includes a susceptible allele |
+| `WARNING mixed read: resistance rests on a mixed basecall …` | rrl, 16S, 16S 3'-End, rrs Mtb, rrl Mtb, pncA, inhA, katG, Rv0678, atpE, ethA, ddn, embB, gyrA, rpsL, tlyA, rpoB | `R`, and every resistance finding is a mixed call that also includes a susceptible allele <!-- complete: CdsGene --> |
 | `WARNING possible mixed read: second peak …` | rrl (NTM) only | `S`, but the trace has a second peak at *E. coli* 2058 or 2059 (at least 25 % of the stronger signal) |
 | `WARNING mixed read: erm(41) position 28 …` | erm(41) | empty verdict, position 28 mixed including T |
 

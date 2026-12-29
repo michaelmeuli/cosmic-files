@@ -1,5 +1,7 @@
 # AB1 file name parsing
 
+<!-- read against the code: 2026-12-29 -->
+
 An AB1 file's name decides which sample the read belongs to and which analysis it gets. Both
 come from one function, `parse_ab1_filename` in
 [`tb-sequencing/src/ab1_filename.rs`](../tb-sequencing/src/ab1_filename.rs). The batch scan, the disk

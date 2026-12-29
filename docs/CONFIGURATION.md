@@ -1,5 +1,7 @@
 # Configuration and files
 
+<!-- read against the code: 2026-12-29 -->
+
 The settings that control the sequencing module, and the files it reads and writes. The settings
 are `TBConfig` in [config.rs](../src/config.rs) and appear in the app's settings page under
 **TB Profiler**. The View-menu options for AB1 files (Show sequence analysis, Show susceptible

@@ -1,5 +1,7 @@
 # Primers of the routine Sanger reads
 
+<!-- read against the code: 2026-12-29 -->
+
 The primers the lab's mycobacterial Sanger reads are sequenced with: what each assay is for
 (identification or resistance testing), sequence, binding site on the *M. tuberculosis* H37Rv 16S, the
 16S amplicons, the handbook chapter that documents each one, how often each appears in the

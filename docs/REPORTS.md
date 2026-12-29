@@ -1,5 +1,7 @@
 # Reports and notifications
 
+<!-- read against the code: 2026-12-29 -->
+
 What the module writes after a scan. The main report, `ab1_susceptibility_report*`, has its own
 page: [SUSCEPTIBILITY_REPORT.md](SUSCEPTIBILITY_REPORT.md). This page covers the other outputs.
 For when they are written, see [SCAN_SCHEDULING.md](SCAN_SCHEDULING.md#5-when-reports-are-generated).
@@ -140,7 +142,7 @@ pncA-Ber amplicon (from `pncA_Ber.fasta`, `pnca::PNCA_AMPLICON_H37RV`), for erm(
 *M. abscessus* ATCC 19977 erm41f2/erm41r2 amplicon (from `erm41_f2_r2.fasta`,
 `erm41::ERM41_AMPLICON_ABSCESSUS`; it also holds erm41f and erm41r; gene numbered from 1,
 bases before it from -1). Both draw the whole read, not the stretch the analysis cuts it to
-for the calls (pncA c.-50..c.561, erm(41) the gene). inhA, katG, Rv0678, atpE, ethA, ddn, embB, gyrA, rpsL and tlyA need no such amplicon reference:
+for the calls (pncA c.-50..c.561, erm(41) the gene). inhA, katG, Rv0678, atpE, ethA, ddn, embB, gyrA, rpsL and tlyA need no such amplicon reference: <!-- complete: CdsGene -->
 their flanks already hold the primers. They likewise draw the whole read, and their called region is
 the promoter flank and the CDS, every position the catalogue numbers; the downstream flank of the
 inhA reference is outside it.
@@ -240,7 +242,7 @@ detection reads form a second unit.
 a read without an NCBI call contributes nothing, and a read whose NCBI and GTDB calls share no
 taxon gets a flag ("NCBI (…) and GTDB (…) share no taxon - check the alignments"), so the two
 sources check each other. Reads of the *M. tuberculosis* complex resistance assays (Mtb rpoB
-regions, rrs Mtb, rrl Mtb, pncA, inhA, katG, Rv0678, atpE, ethA, ddn, embB, gyrA, rpsL, tlyA) contribute no taxon: the complex is identified outside
+regions, rrs Mtb, rrl Mtb, pncA, inhA, katG, Rv0678, atpE, ethA, ddn, embB, gyrA, rpsL, tlyA) contribute no taxon: the complex is identified outside <!-- complete: CdsGene -->
 sequencing ([PRIMERS.md](PRIMERS.md#identification-or-resistance-testing)). A sample of only
 such reads has no identification. Where such a read's hits are not the complex, it is flagged
 as a possible contamination ("MTBC resistance assay, but best match …").
@@ -261,7 +263,7 @@ are combined by intersecting these sets:
 4. Genes that share no taxon (e.g. 16S MAC, rpoB *M. abscessus*) make the sample discordant.
 5. The *M. tuberculosis* complex species are widened to the complex for every gene, the
    resistance genes included: the complex is differentiated by GenoType MTBC (gyrB, handbook
-   32.43502), outside this app, and pncA, inhA, katG, Rv0678, atpE, ethA, ddn, embB, gyrA, rpsL and tlyA are sequenced for resistance
+   32.43502), outside this app, and pncA, inhA, katG, Rv0678, atpE, ethA, ddn, embB, gyrA, rpsL and tlyA are sequenced for resistance <!-- complete: CdsGene -->
    only (32.43616, 32.43609, 32.43610, 32.43620, 32.43618). An identified
    complex always lists "differentiation (GenoType MTBC)" as the next step.
 

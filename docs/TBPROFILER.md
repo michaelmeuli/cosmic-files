@@ -1,5 +1,7 @@
 # The `tbprofiler/` folder and the WHO catalogue
 
+<!-- read against the code: 2026-12-29 -->
+
 `tbprofiler/` (at the workspace root) holds the WHO resistance catalogue the AB1 analysis embeds,
 the commit it is pinned to, a derived list and working notes. The catalogue must be the one the
 cluster's TB-Profiler uses, so that a sample's AB1 calls and its WGS results are graded against

@@ -1,5 +1,7 @@
 # The justfile and the tests
 
+<!-- read against the code: 2026-12-29 -->
+
 What each recipe in the [`justfile`](../justfile) does, and which tests exist across the
 workspace and how to run them. For how the sequencing tests are written and what they cover in
 detail, see [SEQUENCING_TESTING.md](SEQUENCING_TESTING.md).

@@ -1,5 +1,7 @@
 # Release and operation on Windows
 
+<!-- read against the code: 2026-12-29 -->
+
 How to build a release of `tb-explorer.exe` on GitHub and keep it running on a Windows PC. All
 commands are for PowerShell.
 

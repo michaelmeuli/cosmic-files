@@ -1,5 +1,7 @@
 # Resistance calls and verdicts
 
+<!-- read against the code: 2026-12-29 -->
+
 How each gene module turns an alignment into resistance calls, and how the calls become one
 verdict per read. The thresholds and sequences mentioned here are listed in
 [SEQUENCING_CONSTANTS.md](SEQUENCING_CONSTANTS.md).
@@ -24,7 +26,7 @@ has been checked for that gene and drug, what that check ran on, and where the h
 The rrl, rrs and 16S 3′-end catalogue calls are made only on the ntm-db full-gene references
 (`RefOrigin::NtmDb`, the `res/sequences/ntmdb_*.fasta` feed), whose coordinates the catalogue
 uses. The Mtb modules (rrs Mtb,
-rrl Mtb, rpoB, pncA, inhA, katG, Rv0678, atpE, ethA, ddn, embB, gyrA, rpsL, tlyA) align the read to an H37Rv reference
+rrl Mtb, rpoB, pncA, inhA, katG, Rv0678, atpE, ethA, ddn, embB, gyrA, rpsL, tlyA) align the read to an H37Rv reference <!-- complete: CdsGene -->
 and use its
 numbering.
 
@@ -302,7 +304,7 @@ routine `tlyA_F3_R3` (`c.-81 .. c.900`, the whole 807 bp gene) and the four alte
 read it in two overlapping halves: `tlyA_1f_1r` spans `c.-97 .. c.488` and `tlyA_1fmod_1r`
 `c.-237 .. c.488`, `tlyA_2f_2r` spans `c.295 .. c.917` and `tlyA_2fmod_2rmod` `c.196 .. c.1008`.
 
-The catalogue carries Rv0678's WHO rows under the gene name `Rv0678` (461 rows) and nine literature
+The catalogue carries Rv0678's WHO rows under the gene name `Rv0678` (<!-- count: rows Rv0678 -->461 rows) and <!-- count: rows mmpR5 -->nine literature
 rows under `mmpR5`; the latter are graded "Uncertain significance" or not at all, so only the
 `Rv0678` rows are read.
 
@@ -314,8 +316,8 @@ whole class instead of naming positions, in rows whose mutation column is `frame
 Interim" for ddn. ethA activates ethionamide, Ddn activates both nitroimidazoles and TlyA methylates
 the ribosome capreomycin binds, so for those three the class carries more of the catalogue’s
 resistance evidence than the individual rows do — of ethA’s
-1,055 rows, 618 are graded "Uncertain significance" and only 9 "Assoc w R"; of tlyA’s 71 graded
-rows, 63 are a frameshift or a premature stop at a named codon and only two are missense. embB and gyrA are essential and
+<!-- count: variants ethA -->1,055 rows, <!-- count: confidence ethA Uncertain significance -->618 are graded "Uncertain significance" and only <!-- count: confidence ethA Assoc w R -->9 "Assoc w R"; of tlyA’s <!-- count: graded tlyA -->71 graded
+rows, <!-- count: graded-lof-named tlyA -->63 are a frameshift or a premature stop at a named codon and only <!-- count: graded-missense tlyA -->two are missense. embB and gyrA are essential and
 the catalogue grades no class for either, so a frameshift or a premature stop in an embB or gyrA
 read is a finding without a verdict.
 
@@ -466,7 +468,7 @@ preview, in the CSV (`*_species_validated`) and in the "Calls" column.
 ### Confidence ranks
 
 `confidence_rank` ([tb_data.rs](../tb-sequencing/src/tb_data.rs)) turns a WHO label into a number;
-lower is stronger. pncA, inhA, katG, Rv0678, atpE, ethA, ddn, embB, gyrA, rpsL, tlyA and rpoB treat rank < 2 as
+lower is stronger. pncA, inhA, katG, Rv0678, atpE, ethA, ddn, embB, gyrA, rpsL, tlyA and rpoB treat rank < 2 as <!-- complete: CdsGene -->
 resistance.
 
 | Rank | Label |
@@ -483,6 +485,7 @@ resistance.
 `susceptibility_from_hits` ([batch.rs](../tb-sequencing/src/batch.rs)) computes all per-gene calls
 from the hits and then takes **the first gene whose verdict is not none**, in this order:
 
+<!-- complete: CdsGene -->
 ```mermaid
 flowchart LR
     E["erm(41)"] --> RL["rrl"] --> RS["rrs"] --> R3["16S 3′ end"] --> RSM["rrs Mtb"] --> RLM["rrl Mtb"] --> P["pncA"] --> IN["inhA"] --> KG["katG"] --> RV["Rv0678"] --> AT["atpE"] --> EA["ethA"] --> DD["ddn"] --> EB["embB"] --> GA["gyrA"] --> RL2["rpsL"] --> TY["tlyA"] --> RB["rpoB"]
@@ -513,7 +516,7 @@ changes a verdict**. `SusceptibilityCalls::warnings` collects one text per gene.
 
 | Case | Genes | Condition |
 |---|---|---|
-| Mixed resistance | rrl, rrs, 16S 3′ end, rrs Mtb, rrl Mtb, pncA, rpoB, inhA, katG, Rv0678, atpE, ethA, ddn, embB, gyrA, rpsL, tlyA | The gene is resistant and **all** its resistance evidence is a mixed call that includes a non-resistance allele (wild type or not graded as resistance) |
+| Mixed resistance | rrl, rrs, 16S 3′ end, rrs Mtb, rrl Mtb, pncA, rpoB, inhA, katG, Rv0678, atpE, ethA, ddn, embB, gyrA, rpsL, tlyA | The gene is resistant and **all** its resistance evidence is a mixed call that includes a non-resistance allele (wild type or not graded as resistance) <!-- complete: CdsGene --> |
 | Hidden second peak | rrl (NTM) only | The gene is susceptible, a base at *E. coli* 2058/2059 is called A, and another channel has a local peak at least 0.25 times the stronger of the two signals (`RRL_SECONDARY_PEAK_RATIO`) |
 | Mixed position 28 | erm(41) | Position 28 is a mixed basecall including T and the gene has no verdict |
 

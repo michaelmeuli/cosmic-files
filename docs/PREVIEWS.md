@@ -1,5 +1,7 @@
 # Preview panes
 
+<!-- read against the code: 2026-12-29 -->
+
 What the **Sequence analysis** page shows when you select an AB1 file or a TB-Profiler
 `*.results.json` report. Open it with **View → Show sequence analysis** (Ctrl+S). Whether it is open is
 kept across restarts (`show_sequence_analysis` in the config). The side drawer holds one page at
@@ -94,12 +96,12 @@ left out. A species call whose best hit is below 96 % reads `no match >= 96%`, a
 alignments below 96% identity**. The NTM rpoB pane shows this for a source with no cached hit.
 Shorter alignments than 100 reference bases don't count for the call, 400 in the 16S pane
 (`MIN_SPECIES_SPAN_16S`); if every hit is that short, it reads `no alignment >= 100 bp`
-(`>= 400 bp` for 16S). For 16S, 16S 3′ end, rrs Mtb, rrl, rrl Mtb, pncA, inhA, katG, Rv0678, atpE, ethA, ddn, embB, gyrA, rpsL, tlyA and erm(41),
+(`>= 400 bp` for 16S). For 16S, 16S 3′ end, rrs Mtb, rrl, rrl Mtb, pncA, inhA, katG, Rv0678, atpE, ethA, ddn, embB, gyrA, rpsL, tlyA and erm(41), <!-- complete: CdsGene -->
 hits covering less than 80 % of the longest hit's length don't count either, so the call can
 name a hit further down the list than a shorter one with higher identity.
 
 The reads of the *M. tuberculosis* complex resistance assays (Mtb rpoB regions, rrs Mtb, rrl
-Mtb, pncA, inhA, katG, Rv0678, atpE, ethA, ddn, embB, gyrA, rpsL, tlyA) name no species of their own: their species column in the CSV report reads `not used
+Mtb, pncA, inhA, katG, Rv0678, atpE, ethA, ddn, embB, gyrA, rpsL, tlyA) name no species of their own: their species column in the CSV report reads `not used <!-- complete: CdsGene -->
 for identification` (`NO_SPECIES_ASSAY`), since the complex is identified outside sequencing
 ([PRIMERS.md](PRIMERS.md#identification-or-resistance-testing)). They are scored for resistance
 only. When none of the best tied hits is the complex at ≥ 96 %, the pane shows the warning "NOT

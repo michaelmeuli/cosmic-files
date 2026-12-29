@@ -1,5 +1,7 @@
 # Sequencing constants
 
+<!-- read against the code: 2026-12-29 -->
+
 The thresholds, sequences, names and other fixed values used by `tb-sequencing/src/`, and what
 changes when you edit them.
 
@@ -11,6 +13,12 @@ reference databases, see [REFERENCES.md](REFERENCES.md); for the calls,
 
 Identity values are percentages (0–100) unless stated otherwise. Constants defined only in
 tests are not listed. Values written inline in the code, without a name, are marked *(literal)*.
+
+Every numeric row here is checked against the file its "Defined in" column links
+(`tb-sequencing/src/docs_check.rs`; [README.md](README.md#how-these-pages-are-checked)). Two things
+the rows have to keep to, both of which the check would otherwise read wrongly: where a row names
+several files, **the values must be in the same order as the links** (as `CDS_LEN` is), and a cell
+must hold no `|`, which would shift the columns after it.
 
 ## 1. Before you change a value
 
@@ -135,7 +143,7 @@ matches ([lib.rs](../tb-sequencing/src/lib.rs)).
 | `UPSTREAM_FLANK` | 400 bp | [gyra.rs](../tb-sequencing/src/gyra.rs) | gyrA needs the widest flank: its product starts at `c.-308`, inside *gyrB*, so the flank has to hold the forward primer as well as the catalogue sites (down to `c.-34`). |
 | `UPSTREAM_FLANK` | 300 bp | [tlya.rs](../tb-sequencing/src/tlya.rs) | tlyA has five products to hold: `tlyA_1fmod_1r` reaches back to `c.-237` and `tlyA_2fmod_2rmod` forward to `c.1008`, so the reference carries a 300 bp flank at each end. The upstream one also covers the catalogue sites, which reach `c.-234`. |
 | `UPSTREAM_FLANK` | 300 bp | [rpsl.rs](../tb-sequencing/src/rpsl.rs) | rpsL is the only one of these genes whose flank is set by the catalogue rather than by the product: the catalogue lists promoter rows down to `c.-233`, while the S13/S16 product only starts at `c.-46`. Its reference also carries a 200 bp **downstream** flank, since the 504 bp product runs 83 bases past the 375 bp gene's stop codon. |
-| `CDS_LEN` | 810 bp (inhA), 2,223 bp (katG), 498 bp (Rv0678), 246 bp (atpE), 1,470 bp (ethA), 456 bp (ddn), 3,297 bp (embB), 2,517 bp (gyrA), 375 bp (rpsL), 807 bp (tlyA), 561 bp (pncA) | [inha.rs](../tb-sequencing/src/inha.rs), [katg.rs](../tb-sequencing/src/katg.rs), [rv0678.rs](../tb-sequencing/src/rv0678.rs), [atpe.rs](../tb-sequencing/src/atpe.rs), [etha.rs](../tb-sequencing/src/etha.rs), [ddn.rs](../tb-sequencing/src/ddn.rs), [embb.rs](../tb-sequencing/src/embb.rs), [gyra.rs](../tb-sequencing/src/gyra.rs), [rpsl.rs](../tb-sequencing/src/rpsl.rs), [tlya.rs](../tb-sequencing/src/tlya.rs) | Coding length behind the flank, stop codon included; it bounds the called region. |
+| `CDS_LEN` | 810 bp (inhA), 2,223 bp (katG), 498 bp (Rv0678), 246 bp (atpE), 1,470 bp (ethA), 456 bp (ddn), 3,297 bp (embB), 2,517 bp (gyrA), 375 bp (rpsL), 807 bp (tlyA), 561 bp (pncA) | [inha.rs](../tb-sequencing/src/inha.rs), [katg.rs](../tb-sequencing/src/katg.rs), [rv0678.rs](../tb-sequencing/src/rv0678.rs), [atpe.rs](../tb-sequencing/src/atpe.rs), [etha.rs](../tb-sequencing/src/etha.rs), [ddn.rs](../tb-sequencing/src/ddn.rs), [embb.rs](../tb-sequencing/src/embb.rs), [gyra.rs](../tb-sequencing/src/gyra.rs), [rpsl.rs](../tb-sequencing/src/rpsl.rs), [tlya.rs](../tb-sequencing/src/tlya.rs), [pnca.rs](../tb-sequencing/src/pnca.rs) | Coding length behind the flank, stop codon included; it bounds the called region. <!-- complete: CdsGene --> |
 | `AA3` | 20 three-letter codes | [catalogue_cds.rs](../tb-sequencing/src/catalogue_cds.rs) | Amino acid codes of the catalogue's `p.` notation, shared by pncA, inhA and katG. |
 | `START_CODONS` | `ATG`, `GTG`, `TTG` | [catalogue_cds.rs](../tb-sequencing/src/catalogue_cds.rs) | The codons that start a mycobacterial protein (61.6 %, 33.8 % and 4.5 % of the 3,906 RefSeq H37Rv coding sequences; katG and Rv0678 begin with `GTG`). Codon 1 is judged by its bases against these, so a change among them is no loss of function. |
 | `MET1_UNKNOWN` | `p.Met1?` | [catalogue_cds.rs](../tb-sequencing/src/catalogue_cds.rs) | The catalogue's own notation for a lost start codon, read as the `start_lost` class. Only this exact row; the `p.Ter…ext*?` stop-loss rows stay excluded. |
@@ -266,7 +274,7 @@ A bare ntfy topic name is sent to the public server `https://ntfy.sh`
 
 Renaming a keyring service orphans the stored password, which then has to be entered again.
 
-### Related configuration defaults
+### Related configuration defaults ([config.rs](../src/config.rs))
 
 These are user settings (`TBConfig` in [config.rs](../src/config.rs)); the constants only set
 their defaults.
@@ -308,7 +316,7 @@ number of entries.
 | `MIN_IDENTITY` | 0.98 | A **fraction**, unlike the other identity constants. A best hit below it is `divergent`. |
 | `MIN_MARGIN` | 2 | A next-best species with fewer than this many additional differences makes the call `ambiguous`. |
 | `BLOCK` | 80 | Alignment columns per block. |
-| `PAGE_W` × `PAGE_H`, `MARGIN` | 297 × 210, 10 | Page size and margin. |
+| `PAGE_W` × `PAGE_H`, `MARGIN` ([canvas.rs](../tb-sequencing/src/alignment_pdf/canvas.rs)) | 297 × 210, 10 | Page size and margin, shared with the per-read alignment PDFs. |
 | `FONT_PT` | 6.5 pt | Alignment font size. |
 | `CHAR_W` | `FONT_PT × 0.6 × 0.352778` | Width of one Courier character. |
 | `LINE_H` | 3.0 | Line height. |

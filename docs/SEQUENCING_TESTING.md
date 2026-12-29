@@ -1,5 +1,7 @@
 # Testing the sequencing module
 
+<!-- read against the code: 2026-12-29 -->
+
 How [`tb-sequencing/src/`](../tb-sequencing/src/) is tested: the automated Rust tests, the opt-in tests
 against real servers, and the manual check of the preview panes with synthetic reads.
 
@@ -40,8 +42,8 @@ The analysis lives in the workspace crate `tb-sequencing`; the app re-exports it
 selects the tests of [item/sequencing.rs](../src/item/sequencing.rs) (the preview side) and of
 `src/sequencing/` (Microsynth download, email and ntfy).
 
-The whole crate takes a few minutes to run after compiling. Six of its tests are ignored by default
-(section 6).
+The whole crate takes a few minutes to run after compiling. Some of its tests are ignored by
+default; [section 6](#6-live-tests-opt-in) names every one of them.
 
 ## 3. How the tests are organised
 
@@ -77,6 +79,7 @@ files.
 | [item/sequencing.rs](../src/item/sequencing.rs) | File reading, which files get a gene preview, 16S sibling lookup, verdict texts |
 | [golden_calls.rs](../tb-sequencing/src/golden_calls.rs) | Golden snapshot: the calls for a fixed set of reads, against `testdata/golden_calls.txt` |
 | [evidence.rs](../tb-sequencing/src/evidence.rs) | The curated notes of [EVIDENCE.md](EVIDENCE.md) and the generator that writes it: every graded drug has a row, every reference path is the one the code aligns to, every Fluent key exists, and the committed document matches |
+| [docs_check.rs](../tb-sequencing/src/docs_check.rs) | The documentation's checkable claims: the constant values of [SEQUENCING_CONSTANTS.md](SEQUENCING_CONSTANTS.md), the marked counts over the WHO catalogue, the lists marked complete, and the dated line each audited page carries ([README.md](README.md#how-these-pages-are-checked)) |
 
 These files have no tests of their own: `bed.rs` and `serde_helpers.rs`. Count the current tests
 with `cargo test -p tb-sequencing -- --list` (plus `cargo test -p cosmic-files -- sequencing --list`
@@ -131,12 +134,14 @@ What else a change requires (`ANALYSIS_VERSION`, documentation) is in
 [MAINTENANCE.md](MAINTENANCE.md).
 
 ## 6. Live tests (opt-in)
+<!-- complete: IgnoredTests section -->
 
-Three tests are `#[ignore]`d because they contact real servers. They use the saved app
-configuration or environment variables, and passwords from the OS keyring. The others need real
-AB1 files: the three of the laboratory comparison (`just lab-id-test`) and `export_real_files` in `alignment_pdf/tests.rs`, which exports the PDFs of
-the files in `ALIGNMENT_AB1_DIR` whose names contain one of the comma-separated
-`ALIGNMENT_AB1_FILTER` parts into `ALIGNMENT_OUT_DIR`, for looking at.
+Every `#[ignore]`d test of the app and of `tb-sequencing` is named in this section; the tables
+below are complete and checked against the sources by `tb-sequencing/src/docs_check.rs`, so no
+count of them is kept here. They are ignored for one of three reasons: they contact a real server
+(saved app configuration or environment variables, passwords from the OS keyring), they need real
+AB1 files the repository does not carry, or they report a measurement instead of asserting
+anything.
 
 > **Run them by name.** `cargo test -- --ignored` without a name runs all of them, including the
 > one that **sends a real email**.
@@ -175,6 +180,15 @@ $env:TB_OUT_DIR = '/shares/sander.imm.uzh/MM/PRJEB57919/out'
 $env:TB_SCRIPT = '/shares/sander.imm.uzh/MM/PRJEB57919/scripts/tbprofiler.sh'
 just tbdb-check
 ```
+
+Two more contact nothing and assert nothing. They are ignored because one needs files the
+repository does not carry and the other is a measurement whose numbers a reference change is
+allowed to move:
+
+| Test | Effect | Needs |
+|---|---|---|
+| `export_real_files` ([alignment_pdf/tests.rs](../tb-sequencing/src/alignment_pdf/tests.rs)) | Exports the alignment PDFs of every `.ab1` file of `ALIGNMENT_AB1_DIR` whose name holds one of the comma-separated `ALIGNMENT_AB1_FILTER` parts, into `ALIGNMENT_OUT_DIR`, for looking at | Real AB1 files |
+| `report_cut_site_counts_by_read_length` ([catalogue_cds.rs](../tb-sequencing/src/catalogue_cds.rs)) | Prints how widely the `READ STOPPED SHORT` warning fires, for reads cut to a share of each gene's widest product; reported, not asserted, so a reference change that moves it shows up as output rather than as a failure (`tickets/read-trimming/06`) | Nothing |
 
 Use PowerShell (or `MSYS_NO_PATHCONV=1`) on Windows: Git Bash rewrites `/shares/…` values into
 Windows paths.

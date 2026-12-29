@@ -1,5 +1,7 @@
 # Notifications: email and ntfy
 
+<!-- read against the code: 2026-12-29 -->
+
 The app can send AB1 results in two independent ways: an **email** with the report PDFs and an
 **ntfy push** with the new files' results as text, for reading on a phone. Both are sent at the
 same time, and only after the scans that follow newly downloaded Microsynth files. A scan without new files, including the one at launch, sends nothing. Both are

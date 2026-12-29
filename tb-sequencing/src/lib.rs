@@ -81,6 +81,8 @@ pub mod blast;
 pub(crate) mod catalogue_cds;
 pub mod ddn;
 pub(crate) mod disk_cache;
+#[cfg(test)]
+mod docs_check;
 pub mod embb;
 pub mod erm41;
 pub mod etha;

@@ -1,5 +1,7 @@
 # Logging
 
+<!-- read against the code: 2026-12-29 -->
+
 How the app writes log messages, how to choose what you see, and how to keep a log in a file.
 
 **In short:** logs go to **stderr** only. `RUST_LOG` selects what is printed; without it you see

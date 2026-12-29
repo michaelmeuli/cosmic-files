@@ -1,5 +1,7 @@
 # Papers
 
+<!-- read against the code: 2026-12-29 -->
+
 The published work the analysis rests on: the sequencing targets, the numbering systems, the
 resistance mechanisms, the taxonomy behind the species labels, and the software and catalogues
 the code reuses. Every entry says where in this repository it is used.

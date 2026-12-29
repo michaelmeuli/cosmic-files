@@ -1,5 +1,7 @@
 # Short references and inflated identity
 
+<!-- read against the code: 2026-12-29 -->
+
 A read is compared with every reference of its gene, and the species call rests on the hit with
 the highest identity. Identity is **matches ÷ aligned reference span × 100** (see
 [SEQUENCING.md](SEQUENCING.md)). Bases of the read beyond the end of a reference are not counted

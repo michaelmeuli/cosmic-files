@@ -1,5 +1,7 @@
 # Remote servers (SSH) and TB-Profiler
 
+<!-- read against the code: 2026-12-29 -->
+
 The file manager can browse a server over SFTP, download from it, delete files on it, and submit
 TB-Profiler jobs to a Slurm cluster. The code is in [`src/russh/`](../src/russh/). It needs the
 Cargo feature `russh`, which is on by default. Without it the app shows nothing remote.

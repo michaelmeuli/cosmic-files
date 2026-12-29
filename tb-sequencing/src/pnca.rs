@@ -34,12 +34,16 @@ pub use super::catalogue_cds::{CdsCallKind as PncaCallKind, CdsSnpCall as PncaSn
 /// HGVS `c.-N` positions are resolved against this flank.
 pub(super) const UPSTREAM_FLANK: isize = 50;
 
+/// Coding length of pncA behind the flank, stop codon included; it bounds the called region.
+/// Named, like the ten sibling genes', so that `docs/SEQUENCING_CONSTANTS.md` can pin it.
+pub(super) const CDS_LEN: usize = 561;
+
 /// pncA's coordinate frame, catalogue and reference, for
 /// [`catalogue_cds`].
 pub(super) static SPEC: GeneSpec = GeneSpec {
     catalogue_gene: "pncA",
     flank: UPSTREAM_FLANK as usize,
-    cds_len: 561,
+    cds_len: CDS_LEN,
     reference: || &PNCA_H37RV,
     catalogue: || &CATALOGUE,
 };

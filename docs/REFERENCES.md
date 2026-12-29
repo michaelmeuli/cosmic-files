@@ -1,5 +1,7 @@
 # Reference sequences: NCBI and GTDB
 
+<!-- read against the code: 2026-12-29 -->
+
 Which sequences a read is compared with, where they come from, how to update them and how a
 species name is made from the hits.
 
