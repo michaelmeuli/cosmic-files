@@ -76,3 +76,42 @@ _Avoid_: reference length, short reference (for a record that is full length).
 The reference bases an alignment touches, and so the ones identity is computed over. Nothing trims
 an alignment's ends, so every column the read reaches counts.
 _Avoid_: coverage, span, covered length, aligned length, scored span.
+
+### Evidence
+
+**Frame check**:
+Agreement between a gene's reference and the mutation catalogue: the wild-type base or residue the
+catalogue names is the one the reference carries, at the position the code computes.
+_Avoid_: coordinate test, reference test.
+
+**Call check**:
+Agreement between a sequence carrying a graded allele and the finding, verdict and drug name it
+should produce.
+_Avoid_: mutation test, verdict test.
+
+**Naming check**:
+Agreement between a sequence of a known reference and the species name it should produce.
+_Avoid_: identification test, species test.
+
+**Constructed read**:
+A sequence cut from an embedded reference and used where the analysis expects a read, with any
+mutation planted by hand. Deliberately an exception to _read_, which elsewhere means the basecalls
+of an AB1 file: a constructed read never passes through one.
+_Avoid_: synthetic read, mock read, test read, in-silico read.
+
+**Constructed trace**:
+Chromatogram channels built in memory, with no file behind them.
+_Avoid_: fake trace, mock trace.
+
+**Synthetic AB1**:
+An AB1 file written by the project itself rather than by a sequencer.
+_Avoid_: generated AB1, fake AB1.
+
+**Hand-built result**:
+A hit or call made directly, where the step that would have produced it is skipped.
+_Avoid_: stub, fixture, mock.
+
+**Real read**:
+The basecalls of an AB1 file a sequencer wrote. Reserved for instrument output, so that "checked on
+a real read" can never be read of a constructed one.
+_Avoid_: genuine read, true read, lab read.
