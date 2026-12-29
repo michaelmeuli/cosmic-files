@@ -49,3 +49,11 @@ across — what a routine Mbak14 read's usable extent actually is now — so the
 should record the extent itself, per gene, alongside the span and identity the boxes above ask for.
 `QUAL_TRIM_WINDOW` (20) is also parked here by ticket 01, since the window and the floors cannot both
 move in one step and still be measurable.
+
+2026-12-29: Unblocked - ticket 02 is done and measured, and its run is the before/after this ticket
+needs (`cache.v94.baseline.sqlite` / `lab_comparison.v94.tsv` vs `cache.sqlite` /
+`lab_comparison.tsv`). Of the 23 samples whose identification changed, the moves at 16S were in
+both directions: two gained a species where only the complex label had survived, five lost one to
+`Mycobacterium sp.`, and `M. avium complex (MAC)` replaced `Mycobacterium sp.` on three. Net
+concordance rose by 3 samples, so the floors are close but no longer sitting on the quantity they
+were calibrated against.

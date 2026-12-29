@@ -68,3 +68,10 @@ without anybody having chosen that:
 None of them is to be moved on that reasoning alone. The before/after run of ticket 02 measures the
 shift directly: it has every hit's identity on both sides for 10,305 reads, so what crossed each bar
 and in which direction is countable rather than arguable. Raised by code review of 50c3bf38.
+
+2026-12-29: Unblocked - ticket 02 is done and measured. The baseline this ticket needs now exists:
+`target/lab-id-test/cache.v94.baseline.sqlite` + `lab_comparison.v94.tsv` (version 94, before 02)
+against `cache.sqlite` + `lab_comparison.tsv` (version 96, after). What 02's run showed for this
+ticket: `app_level` moved species -4 and genus +6 over the 1,841 compared samples, so six reads now
+fall below a species floor that untrimmed identity has made stricter. Those six are the first
+reads to look at; they are named in the private notes (`read-trimming-06.md`).

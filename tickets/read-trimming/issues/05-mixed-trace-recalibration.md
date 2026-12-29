@@ -53,3 +53,10 @@ The direction is worth keeping in mind when the number is set. The fall is not b
 warning on a read whose bad end was never trimmed off is a warning about the basecaller, not about a
 mixed culture, and ticket 01's premise is that those ends were the mean's fault. The 10 reads that
 *started* being flagged are the more interesting set, since nothing about them got noisier.
+
+2026-12-29: Unblocked - ticket 02 is done and measured. Its run gives this ticket a useful negative:
+the mixed-trace flags are **unchanged** at 305 read flags across 231 of 1,841 samples (12.5 %),
+identical before and after. That is the expected result - `mixed_trace` reads the trace over the
+Q20 window, not the alignment, so removing alignment trimming cannot move it - and it means the
+recalibration this ticket is about rests on ticket 01's change to the Q20 window alone, with no
+contribution from 02.

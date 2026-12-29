@@ -1,6 +1,6 @@
 # Remove end trimming from every alignment path
 
-Status: in-progress
+Status: done
 Priority: high
 Blocked by: 01
 
@@ -59,7 +59,7 @@ row is still drawn only over the reference span it aligns to.
       `just golden-calls` regenerated and the diff reviewed: **no existing case moved**, the one
       change being the case added below. The golden reads are exact cuts from the references, so
       the removed rule had nothing to trim on them.
-- [ ] `just lab-id-test` and the resistance calls compared before and after.
+- [x] `just lab-id-test` and the resistance calls compared before and after.
 - [x] The regression case of lab-comparison/02 is identified as the laboratory identifies it (since
       ticket 01: the mismatch left the list), and a `golden_calls.txt` case pins it.
 
@@ -143,3 +143,41 @@ threshold moved in the same commit as the trimming it answers cannot be measured
 
 447 tests passing, clippy, `cargo check -p cosmic-files` and `cargo fmt --check -p tb-sequencing`
 clean.
+
+2026-12-29: **Measured on the lab set**, version 94 -> 96, 10,305 AB1 files in 29,627 s against the
+snapshotted version-94 cache. Ticket 06 rode along in the same run: it changes no calls (the golden
+snapshot moved no existing case when it landed, and `pnca_susceptibility_calls` reproduces the
+verdict it replaced), so every difference below is this ticket's. Per-sample detail in the private
+notes (`read-trimming-06.md`).
+
+**Identification, over the 1,841 compared samples:**
+
+| outcome | 94 | 96 |
+|---|---|---|
+| match | 1,098 | 1,099 |
+| app_less_specific | 407 | 411 |
+| app_more_specific | 68 | 66 |
+| mismatch | 18 | **16** |
+| app_no_call | 49 | **48** |
+| concordant | 1,588 | **1,591** |
+
+Twenty-three samples changed identification, in 6 transition classes. The net is small and in the
+right direction - two fewer mismatches, one fewer no-call, three more concordant, 86.4 % concordant
+overall and 95.1 % of the samples with an identifying read - but the *shape* of the change is the
+point: `app_level` moves species -4 and genus +6. Untrimmed ends mean identity now counts every
+column the read reaches, including the disagreeing stretch at the end that trimming used to cut out
+of the denominator, so a handful of reads fall below the 99 % species floor and name the genus
+instead. Two samples gained a species where the complex label had been all that survived
+(`M. avium complex (MAC)` -> `M. intracellulare subsp. chimaera`, `Mycobacterium sp.` ->
+`Mycobacterium avium`); five lost one the other way. Nothing reversed into a wrong species.
+
+That the floors now sit on a different quantity is exactly what tickets 03 and 04 exist to respan,
+and this measurement is their baseline: the 6 reads that dropped to genus are the ones to look at
+first.
+
+**Resistance: 2 verdict changes across the 456 catalogue-gene reads, both gains.** An ethA and a ddn
+read went from no verdict to resistant, each because the alignment now starts further into the
+reference (ethA `sites_read` 141 -> 163 of 458, ddn 2 -> 24 of 59) and reaches a graded site it
+previously ended in front of. **Nothing lost a verdict.** `reads_without_call` over the whole set:
+805 -> 804 of 3,157 (25.50 % -> 25.47 %). Mixed-trace flags are unchanged at 305 across 231 samples,
+as expected - `mixed_trace` reads the trace, not the alignment.

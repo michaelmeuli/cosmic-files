@@ -1,6 +1,6 @@
 # Say when a catalogue site was cut off, instead of dropping the verdict silently
 
-Status: in-progress
+Status: done
 Priority: high
 
 ## Problem
@@ -48,7 +48,7 @@ The laboratory can repeat a read it knows was cut. It cannot repeat one that rep
 - [x] The texts are Fluent entries (`call-*` / `summary-*`), and the CSV keeps English
       (`Lang::english()`), as the other warnings do.
 - [x] `ANALYSIS_VERSION` bumped: the warning and pncA's `sites_read` are both stored in the record.
-- [ ] Counted on the lab set: how many reads carry the warning, and whether the 29 reads that lost a
+- [x] Counted on the lab set: how many reads carry the warning, and whether the 29 reads that lost a
       resistant verdict are among them.
 
 ## Comments
@@ -159,3 +159,54 @@ Still open: the lab-set count. The version-95 run that ticket 02 is waiting on d
 out-of-memory abort (`STATUS_STACK_BUFFER_OVERRUN` after `memory allocation of 2360862 bytes
 failed`) while this work's builds and test runs competed with it for memory, so 02's measurement
 and 06's have to be run again, one at a time and with nothing else building.
+
+2026-12-29: **Measured on the lab set.** Version 94 -> 96, 10,305 AB1 files in 29,627 s; the
+version-94 cache was snapshotted first, so the comparison is against a complete baseline. Per-read
+detail is in the private notes (`read-trimming-06.md`).
+
+**78 of the 10,305 reads carry the warning (0.76 %), 17 % of the 456 catalogue-gene reads:**
+
+| gene | reads | warned | share | sites named (min/median/max) |
+|---|---|---|---|---|
+| pncA | 253 | 28 | 11 % | 1 / 9 / 84 |
+| katG | 28 | 18 | 64 % | 1 / 1 / 5 |
+| ethA | 20 | 13 | 65 % | 1 / 7 / 38 |
+| atpE | 14 | 8 | 57 % | 1 / 2 / 3 |
+| Rv0678 | 22 | 7 | 32 % | 4 / 4 / 5 |
+| inhA | 64 | 2 | 3 % | 1 / 2 / 4 |
+| ddn | 36 | 1 | 3 % | 3 / 3 / 3 |
+| embB | 11 | 1 | 9 % | 1 / 1 / 1 |
+| gyrA, rpsL, tlyA | 8 | 0 | 0 % | - |
+
+The synthetic measurement above predicted the shape but not the rate: katG, ethA and atpE fire on
+well over half their reads, because a single Sanger read is one direction of a product that the
+protocol reads from both ends, so the far end of a 697 bp katG or 839 bp ethA product is routinely
+beyond one read. Mostly it is **one site** (katG's median is 1), which is the honest signal - the
+read did stop in front of a graded site - but it is a per-read statement, not a per-sample one: a
+sample whose partner read covers the site is reported as covered by that read. Naming the gap at
+sample level would be a different feature; the warning is attached to the read the lab repeats.
+
+At sample level the flag reaches **35 of the 1,841 compared samples (1.9 %)**, and 30 of those 35
+are `resistance_only` - samples whose only reads are MTBC resistance assays, identified outside
+sequencing. That is where a dropped verdict matters and nothing else in the report speaks, so the
+flag lands where it was aimed.
+
+**Of the 29 reads that lost a resistant verdict in ticket 01, 11 now carry the warning.** Only 22
+of the 29 were ever eligible: 7 are of genes the warning does not cover (erm(41) x3, rrl x2,
+rrs Mtb x1, rpoB RRDR x1), none of which is a WHO-catalogue CDS gene. So **11 of 22 eligible reads
+(50 %) now say why they went silent**, and the split is by gene: katG 6 of 6 and ethA 3 of 5 are
+explained, pncA only 2 of 9.
+
+The other 11 are silent for a reason the warning is right not to give, and the pncA class is worth
+recording because it is a finding of its own. Seven of them sit at exactly `sites_read = (189, 191)`
+- and so do 72 pncA reads in all, 55 of which have no verdict and no warning. They are all reads
+whose alignment covers reference 0..596 of pncA's 611-base called region, two listed sites short:
+`c.546` (codon 183) and `c.560`. Neither carries a resistance grade - the catalogue lists
+`p.Val183Leu` as "Uncertain significance" and `c.560G>A` as "Not assoc w R - Interim" - so the
+warning correctly says nothing. What produces the silence is that **`is_susceptible_pnca` requires
+all 191 listed sites, while the warning names only the graded ones**: a pncA read can be two
+clinically meaningless sites short of a susceptible verdict and have nothing to report. No
+resistance mutation is being missed on those 55 reads; they simply give no verdict where they could
+give "susceptible". That is a follow-up (relax the pncA verdict to the graded sites), not a defect
+in this work, and it is the single largest remaining source of silent catalogue-gene reads: 157 of
+the 456 have no verdict, no warning and are not poor reads.
