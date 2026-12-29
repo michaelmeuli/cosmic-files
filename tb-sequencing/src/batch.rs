@@ -766,6 +766,10 @@ pub(crate) const MIN_SPECIES_SPAN: usize = 100;
 /// comparison (`just lab-id-test`) only 9 of 2,323 fell below this, where 500 bp would
 /// have silenced a sixth of them. A floor under the routine read, not a diagnostic threshold:
 /// a shorter 16S read names no species rather than the wrong one.
+///
+/// Moving it is governed by `docs/adr/0002-withheld-identification-beats-a-wrong-one.md`: a
+/// withheld call beats a wrong one, but a floor earns its cost only where it is shown to prevent
+/// wrong calls at the height it sits.
 pub(crate) const MIN_SPECIES_SPAN_16S: usize = 400;
 
 /// Identity (percent) the best hit of a 5'-part 16S read needs for a species or complex call;

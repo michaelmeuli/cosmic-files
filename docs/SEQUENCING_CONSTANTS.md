@@ -21,6 +21,16 @@ tie handling or verdict rules. A disk-cached record with another version is re-a
 line for the new version to the history in the constant's doc comment. More checklists are in
 [MAINTENANCE.md](MAINTENANCE.md).
 
+The identity and span floors below — the values that decide whether a read names a species at all —
+are not free to be set by judgement. ADR
+[0002](adr/0002-withheld-identification-beats-a-wrong-one.md) records the rule they are chosen by (a
+withheld call beats a wrong one, but a floor earns its cost only where it prevents wrong calls at the
+height it sits) and what moving one has to be measured against. Read it before changing
+`MIN_SEQ_ID_IDENTITY`, `MIN_SPECIES_IDENTITY_16S`, `MIN_RRS3END_SPECIES_IDENTITY`,
+`MIN_SPECIES_SPAN*` or `MIN_H37RV_IDENTITY`. It deliberately does **not** govern
+`RESISTANT_RANK_BELOW` and the confidence ranks, which are the WHO catalogue's statement rather than
+ours.
+
 ## 2. Read trimming and alignment
 
 | Name | Value | Defined in | Meaning |
@@ -53,6 +63,10 @@ line for the new version to the history in the constant's doc comment. More chec
 | `MIN_RPOB_REF_LEN` | 400 bp | [lib.rs](../tb-sequencing/src/lib.rs) | Minimum length of NTM-region rpoB references. A guard only: it drops nothing today, since the bulk NCBI query already bounds its records at 400 bp and every other feed is full length ([SHORT_REFERENCES.md](SHORT_REFERENCES.md#2-length-limits-on-the-ncbi-references) §2). Not applied to the Mtb regions, whose amplicons are shorter by design. |
 | `MIN_PNCA_REF_LEN` | 500 bp | [lib.rs](../tb-sequencing/src/lib.rs) | Minimum length of pncA references. |
 | `MIN_CDS_AMPLICON_REF_LEN` | 200 bp | [lib.rs](../tb-sequencing/src/lib.rs) | Minimum length of the GTDB amplicon references in the inhA, katG, Rv0678, atpE, ethA, ddn, embB, gyrA, rpsL and tlyA pools (contamination check only); the shortest of their products is the 244 bp atpE amplicon. |
+
+`MIN_SEQ_ID_IDENTITY`, `MIN_RRS3END_SPECIES_IDENTITY`, `MIN_SPECIES_IDENTITY_16S` and
+`MIN_H37RV_IDENTITY` are floors in the sense of ADR
+[0002](adr/0002-withheld-identification-beats-a-wrong-one.md): see it before moving one.
 
 ## 4. Primers and anchors
 
@@ -205,6 +219,12 @@ without a named constant.
 
 The `DESC_*` strings are compared exactly, in the verdicts and in the preview code. Changing one
 can silently change calls.
+
+The `MIN_SPECIES_SPAN*` values are floors in the sense of ADR
+[0002](adr/0002-withheld-identification-beats-a-wrong-one.md), which records what raising or lowering
+one has to be measured against. `MIN_SPECIES_SPAN_16S` in particular is not one number: only culture
+reads are special-cased today, while direct-detection reads fall through to 400 on a product that
+aligns over 450–500 bases.
 
 ## 8. Caches and scanning
 

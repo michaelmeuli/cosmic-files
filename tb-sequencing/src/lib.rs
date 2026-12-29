@@ -135,7 +135,10 @@ use rrs3end::{Rrs3EndPosition1248, RrsSnpCall3End, RrsSusceptibilityCalls3End};
 ///   preview disk caches; [`retain_cacheable`]). Lower hits are only shown when the preview
 ///   asks for them ([`batch::analyse_ab1_all_hits`]), and those are never cached.
 ///
-/// One constant for both, so the cached preview shows exactly what the reports use.
+/// One constant for both, so the cached preview shows exactly what the reports use. Only the
+/// reporting side is a clinical decision, governed by
+/// `docs/adr/0002-withheld-identification-beats-a-wrong-one.md`; what is worth storing follows
+/// from it rather than constraining it.
 pub const MIN_SEQ_ID_IDENTITY: f32 = 96.0;
 
 /// Without a 16S read of the sample, the reports name a 16S 3'-end read *M. marinum* /

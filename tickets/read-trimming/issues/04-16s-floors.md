@@ -26,7 +26,7 @@ then moved, or deliberately kept.
       best identity.
 - [ ] It is stated how many reads crossed each of the three thresholds in each direction, and whether
       any crossing is a species call the laboratory contradicts.
-- [ ] Each threshold is moved with a stated reason or deliberately kept, by the rule of ticket 07,
+- [ ] Each threshold is moved with a stated reason or deliberately kept, by the rule of ADR 0002,
       and `docs/SEQUENCING_CONSTANTS.md` matches.
 - [ ] `MIN_SPECIES_SPAN_16S` is not closed as a single number: a floor is measured for
       `Ab1Origin::Direct` reads of their own, and `min_species_span_for` either gains a `Direct` arm
@@ -55,7 +55,8 @@ move in one step and still be measurable.
 
 2026-12-29: Unblocked - ticket 02 is done and measured, and its run is the before/after this ticket
 needs (`cache.v94.sqlite` / `lab_comparison.v94.tsv` vs `cache.v96.sqlite` /
-`lab_comparison.v96.tsv`, under `D:\cosmic-myc\baselines\read-trimming\`). Of the 23 samples whose identification changed, the moves at 16S were in
+`lab_comparison.v96.tsv`, under `D:\cosmic-myc\baselines\read-trimming\`). Of the 23 samples whose
+identification changed, the moves at 16S were in
 both directions: two gained a species where only the complex label had survived, five lost one to
 `Mycobacterium sp.`, and `M. avium complex (MAC)` replaced `Mycobacterium sp.` on three. Net
 concordance rose by 3 samples, so the floors are close but no longer sitting on the quantity they
@@ -64,11 +65,13 @@ were calibrated against.
 2026-12-29: **The 400 floor is not one number.** `min_species_span_for` special-cases only
 `(Rrs16S, Culture) => 600`; direct-detection reads fall through to the general 400 although their
 product is the 566 bp IMM F / IMM R2 one, which aligns over only 450-500 bases, leaving them a
-margin of some 50 where a culture read has 400 or more. The floor that bites hardest is the one that
-was never set for the reads it bites. Measuring it belongs here rather than in a ticket of its own
+margin of some 50 where a culture read has 400 or more. That 400 was a stated choice for them, not
+an oversight - the doc comment on `MIN_SPECIES_SPAN_16S_CULTURE` says direct reads keep it - but it
+was reasoned from the product length, never measured against the calls it costs. Measuring it belongs here rather than in a ticket of its own
 (decided 2026-12-29): this ticket already owns all three thresholds, and the same before/after run
 answers both questions - over candidate heights of roughly 300-600, count correct calls gained
-against wrong calls gained, separately per `Ab1Origin`, and pick by the rule of ticket 07.
+against wrong calls gained, separately per `Ab1Origin`, and pick by the rule of ADR 0002
+(`docs/adr/0002-withheld-identification-beats-a-wrong-one.md`).
 
 The labels that scoring needs come from ticket 08, which is why this ticket is now blocked by 08
 rather than by the finished 02: at version 96 the floors silence 113 16S reads (39 under 400, 74
