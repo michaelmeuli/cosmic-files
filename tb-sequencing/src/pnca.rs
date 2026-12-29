@@ -14,18 +14,19 @@
 //! those calls are combined into one verdict.
 
 use super::catalogue_cds::{self, AaSnpMap, Catalogue, CdsEvidence, CdsGene, GeneSpec, NtSnpMap};
+use super::catalogue_cds::read_applied;
+use super::codon::{codon_at_ref_pos, translate_codon, translate_read_codon};
 use super::{
     GappedAlignment, REF_AMPLICON_PNCA, REF_PNCA, RefEntry, RefPool, RefSource, SeqIdHit,
-    align_to_ref, base_at_ref_pos, iupac_bases, mixed_resistance_warning_in, parse_multi_fasta,
-    ref_pool, reverse_complement,
+    align_to_ref, base_at_ref_pos, mixed_resistance_warning_in, parse_multi_fasta, ref_pool,
+    reverse_complement,
 };
 use crate::localize::Lang;
 use serde::{Deserialize, Serialize};
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeMap;
 use std::sync::LazyLock;
 
 pub(crate) use super::catalogue_cds::RESISTANT_RANK_BELOW;
-pub(super) use super::catalogue_cds::{AA3, UNRESOLVED_AA};
 /// The call type of every WHO-catalogue coding gene; pncA's own name for it.
 pub use super::catalogue_cds::{CdsCallKind as PncaCallKind, CdsSnpCall as PncaSnpCall};
 
@@ -47,55 +48,6 @@ pub(super) static SPEC: GeneSpec = GeneSpec {
     reference: || &PNCA_H37RV,
     catalogue: || &CATALOGUE,
 };
-
-/// One row of `tbprofiler/mutations.csv` (the WHO resistance catalogue).
-#[derive(Debug, Deserialize, Clone)]
-pub(super) struct MutationRow {
-    #[serde(rename = "Gene")]
-    pub(super) gene: String,
-    #[serde(rename = "Mutation")]
-    pub(super) mutation: String,
-    #[serde(rename = "drug")]
-    pub(super) drug: String,
-    /// WHO confidence label; empty means this row carries no resistance evidence and is
-    /// skipped (see [`confidence_rank`](super::tb_data::confidence_rank)).
-    #[serde(rename = "confidence")]
-    pub(super) confidence: String,
-}
-
-/// Translate a single codon to its 3-letter amino acid code (`"*"` for a stop codon).
-/// Returns `None` for incomplete codons or non-ACGT bytes.
-pub(super) fn translate_codon(codon: &[u8]) -> Option<&'static str> {
-    let c = [
-        codon.first()?.to_ascii_uppercase(),
-        codon.get(1)?.to_ascii_uppercase(),
-        codon.get(2)?.to_ascii_uppercase(),
-    ];
-    Some(match &c {
-        b"TTT" | b"TTC" => "Phe",
-        b"TTA" | b"TTG" | b"CTT" | b"CTC" | b"CTA" | b"CTG" => "Leu",
-        b"ATT" | b"ATC" | b"ATA" => "Ile",
-        b"ATG" => "Met",
-        b"GTT" | b"GTC" | b"GTA" | b"GTG" => "Val",
-        b"TCT" | b"TCC" | b"TCA" | b"TCG" | b"AGT" | b"AGC" => "Ser",
-        b"CCT" | b"CCC" | b"CCA" | b"CCG" => "Pro",
-        b"ACT" | b"ACC" | b"ACA" | b"ACG" => "Thr",
-        b"GCT" | b"GCC" | b"GCA" | b"GCG" => "Ala",
-        b"TAT" | b"TAC" => "Tyr",
-        b"TAA" | b"TAG" | b"TGA" => "*",
-        b"CAT" | b"CAC" => "His",
-        b"CAA" | b"CAG" => "Gln",
-        b"AAT" | b"AAC" => "Asn",
-        b"AAA" | b"AAG" => "Lys",
-        b"GAT" | b"GAC" => "Asp",
-        b"GAA" | b"GAG" => "Glu",
-        b"TGT" | b"TGC" => "Cys",
-        b"TGG" => "Trp",
-        b"CGT" | b"CGC" | b"CGA" | b"CGG" | b"AGA" | b"AGG" => "Arg",
-        b"GGT" | b"GGC" | b"GGA" | b"GGG" => "Gly",
-        _ => return None,
-    })
-}
 
 /// 0-based index into `REF_PNCA` of a signed HGVS coding-sequence position. There is no
 /// `c.0` — `c.-1` sits immediately before `c.1` (the `A` of the start codon).
@@ -161,70 +113,6 @@ static CATALOGUE: LazyLock<Catalogue> = LazyLock::new(|| {
         SPEC.flank,
     )
 });
-/// The amino acid of a read's codon. A codon with a mixed basecall (IUPAC code such as `M` =
-/// A/C) gives every amino acid it can encode, sorted and joined by `/` (e.g. `"His/Pro"`), or
-/// just one if they all agree; a codon with an `N` or other unresolvable base gives
-/// [`UNRESOLVED_AA`].
-pub(super) fn translate_read_codon(codon: &[u8]) -> String {
-    if let Some(aa) = translate_codon(codon) {
-        return aa.to_string();
-    }
-    let options: Vec<&[u8]> = codon.iter().map(|&b| iupac_bases(b)).collect();
-    if options.len() != 3 || options.iter().any(|o| o.is_empty()) {
-        return UNRESOLVED_AA.to_string();
-    }
-    let mut aas = BTreeSet::new();
-    for &a in options[0] {
-        for &b in options[1] {
-            for &c in options[2] {
-                aas.extend(translate_codon(&[a, b, c]));
-            }
-        }
-    }
-    if aas.is_empty() {
-        return UNRESOLVED_AA.to_string();
-    }
-    aas.into_iter().collect::<Vec<_>>().join("/")
-}
-
-/// HGVS protein name of the in-frame change from the amino acids `wt` to `new` (codon 1 first),
-/// e.g. `"p.Glu127_Asp129del"`, `"p.Asp63_Ser67delinsGlu"`, `"p.Phe433dup"`. Trimming the
-/// common start before the common end places a change inside a repeat at its 3′-most position,
-/// as HGVS requires.
-pub(super) fn in_frame_name_aa(wt: &[&str], new: &[&str]) -> Option<String> {
-    let shortest = wt.len().min(new.len());
-    let start = (0..shortest).find(|&i| wt[i] != new[i]).unwrap_or(shortest);
-    let end = (0..shortest - start)
-        .find(|&i| wt[wt.len() - 1 - i] != new[new.len() - 1 - i])
-        .unwrap_or(shortest - start);
-    let removed = &wt[start..wt.len() - end];
-    let added = new[start..new.len() - end].concat();
-    // Residues `from..to` (0-based) as "Xaa12" or "Xaa12_Yaa14".
-    let range = |from: usize, to: usize| {
-        if to - from == 1 {
-            format!("{}{to}", wt[from])
-        } else {
-            format!("{}{}_{}{to}", wt[from], from + 1, wt[to - 1])
-        }
-    };
-    let stop = wt.len() - end;
-    match (removed.is_empty(), added.is_empty()) {
-        (true, true) => None,
-        (false, true) => Some(format!("p.{}del", range(start, stop))),
-        (false, false) => Some(format!("p.{}delins{added}", range(start, stop))),
-        (true, false) => {
-            let n = new.len() - wt.len();
-            if start >= n && wt[start - n..start] == new[start..start + n] {
-                Some(format!("p.{}dup", range(start - n, start)))
-            } else if start > 0 && start < wt.len() {
-                Some(format!("p.{}ins{added}", range(start - 1, start + 1)))
-            } else {
-                None
-            }
-        }
-    }
-}
-
 /// All pncA susceptibility evidence for one sample, ready for UI display.
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 pub struct PncaSusceptibilityCalls {
@@ -390,43 +278,6 @@ pub fn is_susceptible_pnca(snp_calls: &[PncaSnpCall]) -> Option<bool> {
     }
 }
 
-/// Collect 3 consecutive non-deleted query bases at reference positions `ref_pos..ref_pos+3`.
-/// Returns `None` if the position is outside the aligned region or any of the 3 ref positions
-/// has a deletion in the query (indels are called separately).
-pub(super) fn codon_at_ref_pos(
-    gapped_query: &[u8],
-    gapped_ref: &[u8],
-    ref_start: usize,
-    ref_pos: usize,
-) -> Option<[u8; 3]> {
-    if ref_pos < ref_start {
-        return None;
-    }
-    let mut current = ref_start;
-    let mut codon = [0u8; 3];
-    let mut idx = 0usize;
-    let mut collecting = false;
-    for (&q, &r) in gapped_query.iter().zip(gapped_ref.iter()) {
-        if r != b'-' {
-            if current == ref_pos {
-                collecting = true;
-            }
-            if collecting {
-                if q == b'-' {
-                    return None;
-                }
-                codon[idx] = q.to_ascii_uppercase();
-                idx += 1;
-                if idx == 3 {
-                    return Some(codon);
-                }
-            }
-            current += 1;
-        }
-    }
-    None
-}
-
 /// Maps each catalogued nucleotide SNP position to the base observed in the query sequence.
 fn call_pnca_nt_snps(map: &NtSnpMap, ga: &GappedAlignment) -> Vec<PncaSnpCall> {
     map.iter()
@@ -526,26 +377,6 @@ fn call_pnca_unlisted(
             })
         });
     promoter.chain(coding).collect()
-}
-
-/// `reference` with the aligned part replaced by the read: every difference the read shows, not
-/// just one indel. A delins aligns as a gap plus mismatches, so only this names it.
-pub(super) fn read_applied(reference: &[u8], ga: &GappedAlignment) -> Option<Vec<u8>> {
-    let paired = |(q, r): (&u8, &u8)| *q != b'-' && *r != b'-';
-    let columns = || ga.gapped_query.iter().zip(&ga.gapped_ref);
-    let first = columns().position(paired)?;
-    let last = columns().rposition(paired)?;
-    let ref_bases = |end: usize| ga.gapped_ref[..end].iter().filter(|&&b| b != b'-').count();
-    let from = ga.ref_start + ref_bases(first);
-    let to = ga.ref_start + ref_bases(last + 1);
-    let read = ga.gapped_query[first..=last]
-        .iter()
-        .copied()
-        .filter(|&b| b != b'-');
-    let mut mutant = reference.get(..from)?.to_vec();
-    mutant.extend(read);
-    mutant.extend_from_slice(reference.get(to..)?);
-    Some(mutant)
 }
 
 /// Name of the catalogue row matching the indel of `bases` at `pos` in `reference`.
@@ -736,16 +567,6 @@ mod tests {
     use super::*;
     use crate::iupac_pair;
     use regex::Regex;
-
-    #[test]
-    fn test_translate_codon() {
-        assert_eq!(translate_codon(b"ATG"), Some("Met"));
-        assert_eq!(translate_codon(b"atg"), Some("Met")); // case-insensitive
-        assert_eq!(translate_codon(b"TGA"), Some("*"));
-        assert_eq!(translate_codon(b"GCC"), Some("Ala"));
-        assert_eq!(translate_codon(b"NNN"), None);
-        assert_eq!(translate_codon(b"AT"), None); // incomplete
-    }
 
     #[test]
     fn test_nt_pos_to_ref_idx_and_site_label_roundtrip() {
@@ -1485,14 +1306,6 @@ mod tests {
                 })
             })
             .expect("a catalogued codon change")
-    }
-
-    #[test]
-    fn mixed_codons_translate_to_every_amino_acid() {
-        assert_eq!(translate_read_codon(b"CAC"), "His");
-        assert_eq!(translate_read_codon(b"CMC"), "His/Pro");
-        assert_eq!(translate_read_codon(b"CAY"), "His");
-        assert_eq!(translate_read_codon(b"CAN"), UNRESOLVED_AA);
     }
 
     #[test]

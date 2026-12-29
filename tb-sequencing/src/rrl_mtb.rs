@@ -10,7 +10,7 @@
 //! "Uncertain significance") are reported when the read carries one. Linezolid resistance
 //! through rplC is a separate assay.
 
-use super::pnca::MutationRow;
+use super::catalogue_cds::MutationRow;
 use super::tb_data::confidence_rank;
 use super::{
     GappedAlignment, REF_AMPLICON_RRL_MTB, REF_MYCO_RRL, REF_NTMDB_RRL, REF_RRL_H37RV, RefEntry,

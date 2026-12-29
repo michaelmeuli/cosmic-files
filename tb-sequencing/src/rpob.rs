@@ -13,9 +13,9 @@
 //! a mixed basecall stands for every amino acid it can encode. See [`is_susceptible_rpob`] for
 //! the verdict and [`rpob_statement`] for the preview's sentence.
 
-use super::pnca::{
-    AA3, MutationRow, UNRESOLVED_AA, codon_at_ref_pos, in_frame_name_aa, read_applied,
-    translate_codon, translate_read_codon,
+use super::catalogue_cds::{MutationRow, in_frame_name_aa, read_applied};
+use super::codon::{
+    AA3, UNRESOLVED_AA, codon_at_ref_pos, translate_codon, translate_read_codon,
 };
 use super::tb_data::confidence_rank;
 use super::{
@@ -278,7 +278,7 @@ pub enum RpobCallKind {
         wt_aa: String,
         /// Amino acid translated from the read, or `None` if the codon isn't fully covered. A
         /// codon with a mixed basecall gives its possible amino acids joined by `/` (e.g.
-        /// `"Leu/Ser"`), an unresolvable one `"?"` (see `pnca::translate_read_codon`).
+        /// `"Leu/Ser"`), an unresolvable one `"?"` (see `codon::translate_read_codon`).
         query_aa: Option<String>,
         /// `Some(confidence)` for RRDR codons: any missense change there is resistance.
         rrdr_rule: Option<String>,

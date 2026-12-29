@@ -79,6 +79,7 @@ pub mod batch;
 pub mod bed;
 pub mod blast;
 pub(crate) mod catalogue_cds;
+pub(crate) mod codon;
 pub mod ddn;
 pub(crate) mod disk_cache;
 #[cfg(test)]

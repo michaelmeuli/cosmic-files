@@ -140,7 +140,7 @@ mod tests {
         // The start codon follows the flank, and the CDS ends in a stop codon.
         assert_eq!(&INHA_H37RV[UPSTREAM_FLANK..UPSTREAM_FLANK + 3], b"ATG");
         assert_eq!(
-            crate::pnca::translate_codon(&INHA_H37RV[UPSTREAM_FLANK + CDS_LEN - 3..][..3]),
+            crate::codon::translate_codon(&INHA_H37RV[UPSTREAM_FLANK + CDS_LEN - 3..][..3]),
             Some("*")
         );
         // Every catalogue row was placed: the parser skips any whose wild type disagrees, so a

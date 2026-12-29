@@ -142,7 +142,7 @@ mod tests {
         assert_eq!(EMBB_H37RV.len(), UPSTREAM_FLANK + CDS_LEN);
         assert_eq!(&EMBB_H37RV[..3], b"ATG");
         assert_eq!(
-            crate::pnca::translate_codon(&EMBB_H37RV[CDS_LEN - 3..]),
+            crate::codon::translate_codon(&EMBB_H37RV[CDS_LEN - 3..]),
             Some("*")
         );
         // Every catalogue row was placed: the parser skips any whose wild type disagrees.

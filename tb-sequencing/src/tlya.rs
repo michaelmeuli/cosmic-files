@@ -172,7 +172,7 @@ mod tests {
             )
         );
         assert_eq!(
-            crate::pnca::translate_codon(&TLYA_H37RV[UPSTREAM_FLANK + CDS_LEN - 3..][..3]),
+            crate::codon::translate_codon(&TLYA_H37RV[UPSTREAM_FLANK + CDS_LEN - 3..][..3]),
             Some("*")
         );
         // The reference carries a downstream flank too, for the products that run past the stop.

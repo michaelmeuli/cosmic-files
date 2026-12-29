@@ -157,7 +157,7 @@ mod tests {
         assert_eq!(GYRA_H37RV.len(), UPSTREAM_FLANK + CDS_LEN);
         assert_eq!(&GYRA_H37RV[UPSTREAM_FLANK..UPSTREAM_FLANK + 3], b"ATG");
         assert_eq!(
-            crate::pnca::translate_codon(&GYRA_H37RV[UPSTREAM_FLANK + CDS_LEN - 3..]),
+            crate::codon::translate_codon(&GYRA_H37RV[UPSTREAM_FLANK + CDS_LEN - 3..]),
             Some("*")
         );
         // Every catalogue row was placed: the parser skips any whose wild type disagrees.

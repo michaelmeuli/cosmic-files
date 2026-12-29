@@ -17,7 +17,7 @@
 //! and atpE because their drugs' resistance also arises in genes these assays don't read.
 //! The gene modules own those rules; this module is only the shared frame.
 
-use super::pnca::{self, MutationRow};
+use super::codon::{AA3, UNRESOLVED_AA, codon_at_ref_pos, translate_codon, translate_read_codon};
 use super::tb_data::confidence_rank;
 use super::{GappedAlignment, SeqIdHit, base_at_ref_pos, iupac_bases};
 use crate::fl_in;
@@ -51,7 +51,7 @@ impl CdsGene {
     /// The gene's coordinate frame, catalogue and reference.
     pub(super) fn spec(self) -> &'static GeneSpec {
         match self {
-            Self::PncA => &pnca::SPEC,
+            Self::PncA => &super::pnca::SPEC,
             Self::InhA => &super::inha::SPEC,
             Self::KatG => &super::katg::SPEC,
             Self::Rv0678 => &super::rv0678::SPEC,
@@ -163,9 +163,6 @@ pub(crate) const RESISTANT_RANK_BELOW: u8 = 2;
 /// change ([`CdsSnpCall::start_loss_excused`]).
 const NOT_ASSOCIATED_RANK_FROM: u8 = 3;
 
-/// [`CdsCallKind::Codon::query_aa`] of a covered codon with an unresolved base.
-pub(super) const UNRESOLVED_AA: &str = "?";
-
 /// The codons that start a mycobacterial protein. Of the 3,906 RefSeq H37Rv coding sequences
 /// `ATG` begins 2,406 (61.6 %), `GTG` 1,319 (33.8 %) and `TTG` 176 (4.5 %); katG and Rv0678 begin
 /// with `GTG`. So codon 1 is judged by its bases, not by the amino acid it translates to: Val also
@@ -179,12 +176,6 @@ pub(super) const START_CODONS: [&[u8; 3]; 3] = [b"ATG", b"GTG", b"TTG"];
 /// this exact row: the catalogue's other `?` rows are stop-codon extensions
 /// (`p.Ter166Argext*?`), which a read of an amplicon is not judged on.
 const MET1_UNKNOWN: &str = "p.Met1?";
-
-/// Standard 3-letter amino acid codes used by the WHO catalogue `p.` notation.
-pub(super) const AA3: [&str; 20] = [
-    "Ala", "Arg", "Asn", "Asp", "Cys", "Gln", "Glu", "Gly", "His", "Ile", "Leu", "Lys", "Met",
-    "Phe", "Pro", "Ser", "Thr", "Trp", "Tyr", "Val",
-];
 
 // --- coordinate frame -------------------------------------------------------------------
 
@@ -213,7 +204,7 @@ pub(super) fn translate_cds(seq: &[u8], flank: usize) -> Vec<&'static str> {
     seq.get(flank..)
         .unwrap_or_default()
         .chunks_exact(3)
-        .map(|codon| pnca::translate_codon(codon).unwrap_or("?"))
+        .map(|codon| translate_codon(codon).unwrap_or("?"))
         .collect()
 }
 
@@ -228,10 +219,71 @@ pub(super) fn frameshift_name(reference: &[u8], mutant: &[u8], flank: usize) -> 
     Some(format!("p.{}{}fs", wt[first], first + 1))
 }
 
+/// HGVS protein name of the in-frame change from the amino acids `wt` to `new` (codon 1 first),
+/// e.g. `"p.Glu127_Asp129del"`, `"p.Asp63_Ser67delinsGlu"`, `"p.Phe433dup"`. Trimming the
+/// common start before the common end places a change inside a repeat at its 3′-most position,
+/// as HGVS requires.
+///
+/// [`in_frame_name`] is this over two whole references; [`rpob`](crate::rpob) names its own
+/// in-frame RRDR indels with it.
+pub(super) fn in_frame_name_aa(wt: &[&str], new: &[&str]) -> Option<String> {
+    let shortest = wt.len().min(new.len());
+    let start = (0..shortest).find(|&i| wt[i] != new[i]).unwrap_or(shortest);
+    let end = (0..shortest - start)
+        .find(|&i| wt[wt.len() - 1 - i] != new[new.len() - 1 - i])
+        .unwrap_or(shortest - start);
+    let removed = &wt[start..wt.len() - end];
+    let added = new[start..new.len() - end].concat();
+    // Residues `from..to` (0-based) as "Xaa12" or "Xaa12_Yaa14".
+    let range = |from: usize, to: usize| {
+        if to - from == 1 {
+            format!("{}{to}", wt[from])
+        } else {
+            format!("{}{}_{}{to}", wt[from], from + 1, wt[to - 1])
+        }
+    };
+    let stop = wt.len() - end;
+    match (removed.is_empty(), added.is_empty()) {
+        (true, true) => None,
+        (false, true) => Some(format!("p.{}del", range(start, stop))),
+        (false, false) => Some(format!("p.{}delins{added}", range(start, stop))),
+        (true, false) => {
+            let n = new.len() - wt.len();
+            if start >= n && wt[start - n..start] == new[start..start + n] {
+                Some(format!("p.{}dup", range(start - n, start)))
+            } else if start > 0 && start < wt.len() {
+                Some(format!("p.{}ins{added}", range(start - 1, start + 1)))
+            } else {
+                None
+            }
+        }
+    }
+}
+
+/// `reference` with the aligned part replaced by the read: every difference the read shows, not
+/// just one indel. A delins aligns as a gap plus mismatches, so only this names it.
+pub(super) fn read_applied(reference: &[u8], ga: &GappedAlignment) -> Option<Vec<u8>> {
+    let paired = |(q, r): (&u8, &u8)| *q != b'-' && *r != b'-';
+    let columns = || ga.gapped_query.iter().zip(&ga.gapped_ref);
+    let first = columns().position(paired)?;
+    let last = columns().rposition(paired)?;
+    let ref_bases = |end: usize| ga.gapped_ref[..end].iter().filter(|&&b| b != b'-').count();
+    let from = ga.ref_start + ref_bases(first);
+    let to = ga.ref_start + ref_bases(last + 1);
+    let read = ga.gapped_query[first..=last]
+        .iter()
+        .copied()
+        .filter(|&b| b != b'-');
+    let mut mutant = reference.get(..from)?.to_vec();
+    mutant.extend(read);
+    mutant.extend_from_slice(reference.get(to..)?);
+    Some(mutant)
+}
+
 /// HGVS protein name of the in-frame change from `reference` to `mutant`, e.g.
-/// `"p.Glu127_Asp129del"` or `"p.Asp63_Ser67delinsGlu"` (see [`pnca::in_frame_name_aa`]).
+/// `"p.Glu127_Asp129del"` or `"p.Asp63_Ser67delinsGlu"` (see [`in_frame_name_aa`]).
 pub(super) fn in_frame_name(reference: &[u8], mutant: &[u8], flank: usize) -> Option<String> {
-    pnca::in_frame_name_aa(
+    in_frame_name_aa(
         &translate_cds(reference, flank),
         &translate_cds(mutant, flank),
     )
@@ -282,6 +334,23 @@ pub(super) fn promoter_indel_name(
 }
 
 // --- catalogue parsing ------------------------------------------------------------------
+
+/// One row of `tbprofiler/mutations.csv` (the WHO resistance catalogue). Read here and by
+/// [`rpob`](crate::rpob), [`rrs_mtb`](crate::rrs_mtb) and [`rrl_mtb`](crate::rrl_mtb), which
+/// parse the same file against engines of their own.
+#[derive(Debug, Deserialize, Clone)]
+pub(super) struct MutationRow {
+    #[serde(rename = "Gene")]
+    pub(super) gene: String,
+    #[serde(rename = "Mutation")]
+    pub(super) mutation: String,
+    #[serde(rename = "drug")]
+    pub(super) drug: String,
+    /// WHO confidence label; empty means this row carries no resistance evidence and is
+    /// skipped (see [`confidence_rank`](super::tb_data::confidence_rank)).
+    #[serde(rename = "confidence")]
+    pub(super) confidence: String,
+}
 
 /// Parses `csv` (the WHO catalogue), keeping the rows of `gene`: nucleotide substitutions
 /// (`c.POS[wt]>[alt]`, promoter or coding), single-codon amino acid substitutions and nonsense
@@ -381,7 +450,7 @@ pub(super) fn parse_catalogue(csv: &str, gene: &str, reference: &[u8], flank: us
             };
             let ref_aa = codon_to_ref_idx(codon, flank)
                 .and_then(|i| reference.get(i..i + 3))
-                .and_then(pnca::translate_codon);
+                .and_then(translate_codon);
             if ref_aa != Some(wt_aa.as_str()) {
                 log::warn!(
                     "WHO catalogue {gene}: {m} doesn't match the reference ({}), skipped",
@@ -478,7 +547,7 @@ pub enum CdsCallKind {
         wt_aa: String,
         /// Amino acid translated from the query's codon, or `None` if not fully covered. A mixed
         /// codon gives its possible amino acids joined by `/` (e.g. `"His/Pro"`), an unresolved
-        /// one [`UNRESOLVED_AA`] (see [`pnca::translate_read_codon`]).
+        /// one [`UNRESOLVED_AA`] (see [`translate_read_codon`]).
         query_aa: Option<String>,
         /// The query's three bases, uppercase, as they were translated — the amino acid alone
         /// cannot say whether codon 1 is still a start codon ([`START_CODONS`]). `None` in a
@@ -1245,12 +1314,11 @@ pub(super) fn call_read(gene: CdsGene, refseq: &[u8], ga: &GappedAlignment) -> V
         let Some(ref_pos) = codon_to_ref_idx(codon, spec.flank) else {
             continue;
         };
-        let Some(bases) =
-            pnca::codon_at_ref_pos(&ga.gapped_query, &ga.gapped_ref, ga.ref_start, ref_pos)
+        let Some(bases) = codon_at_ref_pos(&ga.gapped_query, &ga.gapped_ref, ga.ref_start, ref_pos)
         else {
             continue;
         };
-        let query_aa = pnca::translate_read_codon(&bases);
+        let query_aa = translate_read_codon(&bases);
         let wt_codon = reference.get(ref_pos..ref_pos + 3).unwrap_or_default();
         if codon_is_wildtype(codon, wt_codon, &bases, &query_aa, wt_aa) {
             continue;
@@ -1349,11 +1417,10 @@ fn call_unlisted(
             if catalogue.aa.contains_key(&codon) {
                 return None;
             }
-            let wt_aa = pnca::translate_codon(wt_codon)?;
+            let wt_aa = translate_codon(wt_codon)?;
             let ref_pos = codon_to_ref_idx(codon, flank)?;
-            let bases =
-                pnca::codon_at_ref_pos(&ga.gapped_query, &ga.gapped_ref, ga.ref_start, ref_pos)?;
-            let query_aa = pnca::translate_read_codon(&bases);
+            let bases = codon_at_ref_pos(&ga.gapped_query, &ga.gapped_ref, ga.ref_start, ref_pos)?;
+            let query_aa = translate_read_codon(&bases);
             (!codon_is_wildtype(codon, wt_codon, &bases, &query_aa, wt_aa)).then(|| {
                 CdsSnpCall::unlisted(
                     gene,
@@ -1399,7 +1466,7 @@ fn match_indel(
         return listed(frameshift_name(reference, &mutant, flank));
     }
     listed(in_frame_name(reference, &mutant, flank)).or_else(|| {
-        let whole = pnca::read_applied(reference, ga)?;
+        let whole = read_applied(reference, ga)?;
         // Only if the read as a whole keeps the frame.
         if whole.len().abs_diff(reference.len()) % 3 != 0 {
             return None;
@@ -1454,8 +1521,7 @@ pub(super) fn sites_covered(gene: CdsGene, ga: &GappedAlignment) -> (usize, usiz
     for &codon in catalogue.aa.keys() {
         listed += 1;
         if let Some(ref_pos) = codon_to_ref_idx(codon, spec.flank)
-            && pnca::codon_at_ref_pos(&ga.gapped_query, &ga.gapped_ref, ga.ref_start, ref_pos)
-                .is_some()
+            && codon_at_ref_pos(&ga.gapped_query, &ga.gapped_ref, ga.ref_start, ref_pos).is_some()
         {
             read += 1;
         }

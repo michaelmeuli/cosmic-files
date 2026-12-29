@@ -137,7 +137,7 @@ mod tests {
     fn the_reference_frame_matches_the_catalogue() {
         assert_eq!(&DDN_H37RV[UPSTREAM_FLANK..UPSTREAM_FLANK + 3], b"ATG");
         assert_eq!(
-            crate::pnca::translate_codon(&DDN_H37RV[UPSTREAM_FLANK + CDS_LEN - 3..][..3]),
+            crate::codon::translate_codon(&DDN_H37RV[UPSTREAM_FLANK + CDS_LEN - 3..][..3]),
             Some("*")
         );
         // The downstream flank holds the amplicon's overhang past the stop codon.

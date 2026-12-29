@@ -133,7 +133,7 @@ mod tests {
         // katG starts with GTG, and the CDS ends in a stop codon.
         assert_eq!(&KATG_H37RV[UPSTREAM_FLANK..UPSTREAM_FLANK + 3], b"GTG");
         assert_eq!(
-            crate::pnca::translate_codon(&KATG_H37RV[UPSTREAM_FLANK + CDS_LEN - 3..][..3]),
+            crate::codon::translate_codon(&KATG_H37RV[UPSTREAM_FLANK + CDS_LEN - 3..][..3]),
             Some("*")
         );
         assert_eq!(KATG_H37RV.len(), UPSTREAM_FLANK + CDS_LEN);

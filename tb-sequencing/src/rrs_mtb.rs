@@ -8,7 +8,7 @@
 //! significance") are reported when the read carries one. The streptomycin positions of rrs lie
 //! outside the amplicon.
 
-use super::pnca::MutationRow;
+use super::catalogue_cds::MutationRow;
 use super::tb_data::confidence_rank;
 use super::{
     REF_AMPLICON_RRS_MTB, REF_MYCO_RRS, REF_NTMDB_RRS, REF_RRS_H37RV, RefEntry, RefPool,

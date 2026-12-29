@@ -194,7 +194,7 @@ mod tests {
         );
         assert_eq!(&RPSL_H37RV[UPSTREAM_FLANK..UPSTREAM_FLANK + 3], b"ATG");
         assert_eq!(
-            crate::pnca::translate_codon(
+            crate::codon::translate_codon(
                 &RPSL_H37RV[UPSTREAM_FLANK + CDS_LEN - 3..UPSTREAM_FLANK + CDS_LEN]
             ),
             Some("*")
