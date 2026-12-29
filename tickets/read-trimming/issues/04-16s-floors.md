@@ -51,8 +51,8 @@ should record the extent itself, per gene, alongside the span and identity the b
 move in one step and still be measurable.
 
 2026-12-29: Unblocked - ticket 02 is done and measured, and its run is the before/after this ticket
-needs (`cache.v94.baseline.sqlite` / `lab_comparison.v94.tsv` vs `cache.sqlite` /
-`lab_comparison.tsv`). Of the 23 samples whose identification changed, the moves at 16S were in
+needs (`cache.v94.sqlite` / `lab_comparison.v94.tsv` vs `cache.v96.sqlite` /
+`lab_comparison.v96.tsv`, under `D:\cosmic-myc\baselines\read-trimming\`). Of the 23 samples whose identification changed, the moves at 16S were in
 both directions: two gained a species where only the complex label had survived, five lost one to
 `Mycobacterium sp.`, and `M. avium complex (MAC)` replaced `Mycobacterium sp.` on three. Net
 concordance rose by 3 samples, so the floors are close but no longer sitting on the quantity they

@@ -162,7 +162,8 @@ and 06's have to be run again, one at a time and with nothing else building.
 
 2026-12-29: **Measured on the lab set.** Version 94 -> 96, 10,305 AB1 files in 29,627 s; the
 version-94 cache was snapshotted first, so the comparison is against a complete baseline. Per-read
-detail is in the private notes (`read-trimming-06.md`).
+detail is in the private notes (`read-trimming-06.md`); the caches and per-sample reports are
+kept under `D:\cosmic-myc\baselines\read-trimming\`.
 
 **78 of the 10,305 reads carry the warning (0.76 %), 17 % of the 456 catalogue-gene reads:**
 
