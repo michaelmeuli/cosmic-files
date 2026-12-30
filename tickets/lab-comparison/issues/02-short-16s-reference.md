@@ -126,3 +126,7 @@ Two findings were separated out. `TIE_MISMATCHES` stays as it is, by decision, a
 alone by 0.008 identity points (window 0.5 / 400 = 0.125 %, gap 0.133 %). The *M. spongiae* record
 itself is [03](03-spongiae-record.md): it is the sole tied hit in both samples it appears in, in two
 unrelated neighbourhoods, and only the first of them is this trimming defect.
+
+2026-12-30: The second sample turned out to depend on trimming as well: read-trimming/01's quality
+trim of the read (version 94), not this ticket's alignment-end trim. See
+[03](03-spongiae-record.md), closed as `wontfix`.

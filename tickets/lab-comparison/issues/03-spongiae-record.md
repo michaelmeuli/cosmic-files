@@ -1,6 +1,6 @@
 # Check whether the M. spongiae 16S record is itself the common factor
 
-Status: ready-for-human
+Status: wontfix
 Priority: high
 
 ## Problem
@@ -46,3 +46,20 @@ so the two-source cross-check cannot see this: `sources_differ` can never fire o
 2026-12-27: Raised during the grilling of
 [02](02-short-16s-reference.md). Kept out of the read-trimming epic on purpose: that epic's subject
 is a rule, this one's is a reference record, and the second sample shows the two are independent.
+
+## Answer
+
+2026-12-30: **Not done; the premise is gone.** By version 96 *M. spongiae* `NR_178462.1` is not the
+sole tied hit in either sample (figures in the private notes):
+
+- In the first sample it is no longer among the hits at all; the read names *M. intracellulare*
+  subsp. *chimaera* at 100 %.
+- In the second, the ticket was wrong that the trimming work would not touch the call. The
+  alignment-end trim of 02 did not, but the quality trim of
+  [read-trimming/01](../../read-trimming/issues/01-quality-trim.md) (version 94) shortened the
+  read, and spongiae's one-mismatch lead was in the removed tail. It now ties at the same identity
+  over the same span with *M. intracellulare* subsp. *chimaera*, *M. marinum*, *M. ulcerans*,
+  *M. haemophilum* and *M. vulneris*, and the read reports *Mycobacterium* sp.
+
+So both sole ties came from the read's tail, not from the record. No call rests on spongiae, so the
+chimera check was not run. If the record wins alone again, that is a new ticket.
