@@ -9,7 +9,9 @@ and predicts drug resistance from the WHO catalogue and from ntm-db.
 
 **Call**:
 One observation at one site of one gene in one read — a base, a codon, or an indel — whether or not
-the catalogue grades it.
+the catalogue grades it. For the WHO-catalogue genes (pncA, katG, embB and the rest) a call is
+always a difference from the reference; a site there read as wild type is a _site reading_, not a
+call. The rRNA, erm(41) and rpoB calls still include sites read as wild type.
 
 **Finding**:
 A call that carries a resistance grade, and so makes the read resistant.

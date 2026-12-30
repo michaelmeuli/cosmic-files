@@ -1,21 +1,23 @@
-//! WHO-catalogue resistance calling for a protein-coding gene, shared by [`pnca`](crate::pnca),
-//! [`inha`](crate::inha), [`katg`](crate::katg), [`rv0678`](crate::rv0678) and
-//! [`atpe`](crate::atpe).
+//! WHO-catalogue resistance calling for a protein-coding gene, shared by the eleven genes of
+//! [`CdsGene`]: pncA, inhA, katG, Rv0678, atpE, ethA, ddn, embB, gyrA, rpsL and tlyA.
 //!
 //! All of them read the same catalogue (`tbprofiler/mutations.csv`) against a reference built as
 //! *promoter flank + CDS*, so a catalogue row's HGVS name resolves to a position the same way
 //! for each: `c.-11` sits in the flank, `c.1` is the `A`/`G` of the start codon, `p.Ser315Thr`
 //! names codon 315. This module owns that coordinate frame ([`nt_pos_to_ref_idx`] and its
-//! siblings), the catalogue parsing ([`parse_catalogue`]), the call type [`CdsSnpCall`] with its
-//! HGVS labels and annotations, and the HGVS naming of indels.
+//! siblings), the catalogue parsing ([`parse_catalogue`]), the one walk over a gene's listed
+//! sites ([`site_readings`]), the call type [`CdsSnpCall`] with its HGVS labels and annotations,
+//! and the HGVS naming of indels.
 //!
-//! What differs per gene is only which part of the gene a read can reach, and therefore what a
-//! wild-type read means. pncA is sequenced whole, so it can be called susceptible and lists
-//! every catalogue site, covered or not. The other four are called resistant or undetermined
-//! only and carry calls for what the read actually shows ([`call_read`]): inhA and katG because
-//! they are sequenced in part (the katG core amplicon covers roughly 230 of 740 codons), Rv0678
-//! and atpE because their drugs' resistance also arises in genes these assays don't read.
-//! The gene modules own those rules; this module is only the shared frame.
+//! Every gene stores the same calls: the differences from the reference [`call_read`] finds, so a
+//! site read as wild type is a [`SiteReading`], never a call. What differs per gene is only which
+//! part of the gene a read can reach, and therefore what a wild-type read means. pncA is
+//! sequenced whole, so it can be called susceptible, and its verdict folds the site readings as
+//! well as the calls ([`pnca`](crate::pnca)). The other ten are called resistant or undetermined
+//! only ([`is_susceptible`]), because their reads cover only part of the gene (the katG core
+//! amplicon reads roughly 230 of 740 codons) or because their drug's resistance also arises in
+//! genes these assays don't read. The gene modules own those rules; this module is the shared
+//! frame and the walk over it.
 
 use super::codon::{AA3, UNRESOLVED_AA, codon_at_ref_pos, translate_codon, translate_read_codon};
 use super::tb_data::confidence_rank;
