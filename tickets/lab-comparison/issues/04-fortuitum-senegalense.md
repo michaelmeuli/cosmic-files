@@ -1,8 +1,8 @@
-# A M. fortuitum group sample reads M. senegalense on rpoB and the complex on 16S
+# A M. fortuitum group sample reads M. senegalense on rpoB
 
 Status: ready-for-agent
 Priority: high
-Blocked by: read-trimming/01, read-trimming/02, read-trimming/03, read-trimming/04
+Blocked by: 05
 
 ## Problem
 
@@ -13,12 +13,12 @@ called wrongly on both of its usable reads (sample and reads: see the private no
 - **rpoB** (2573f): the app calls *M. farcinogenes* at 98.61 % (GTDB *M. fortuitum* at 96.94 %).
   It should be ***M. senegalense***. The laboratory's BLAST places *M. senegalense* and
   *M. farcinogenes* one mismatch apart over ~685 bases (99.9 % each).
-- **16S** (Mbak14, culture): the app calls "*Mycobacterium* sp." at 99.77 % (GTDB
-  *M. houstonense*, also 99.77 %). It should be the ***M. fortuitum* complex**. The laboratory
-  reads it as the *M. fortuitum* group at 100 %.
+- **16S** (Mbak14, culture): "*Mycobacterium* sp." where it should be the *M. fortuitum* complex.
+  This read is now [05](05-farcinogenes-fortuitum-complex.md).
 
-The sample summary therefore contradicts the laboratory, and it will keep doing so after both reads
-are fixed unless *M. senegalense* shares a taxon with the *M. fortuitum* complex.
+The sample summary therefore contradicts the laboratory. *M. senegalense* is in the
+*M. fortuitum* complex, so an rpoB *M. senegalense* call agrees with the 16S complex call once 05
+has fixed that read.
 
 What is known already (`LAB_COMPARISON.md` §7.2 and §7.7, private folder):
 
@@ -27,35 +27,30 @@ What is known already (`LAB_COMPARISON.md` §7.2 and §7.7, private folder):
   species' only genome (NZ_CP080510.1) reads such reads 1.8 % worse than *M. fortuitum* does. Which
   *M. senegalense* rpoB records the pool holds, and why `AY262742.1` beats them on this read, is not
   yet known.
-- NCBI places neither *M. farcinogenes* (taxid 1802) nor *M. senegalense* in subgenus
-  *Mycolicibacterium*, so both are in no group of `tables/species_groups.tsv`. A tied ungrouped
-  species counts as a taxon of its own (`batch::mycobacterial_call`), so a 16S tie spanning the
-  *M. fortuitum* complex and either of them gives "*Mycobacterium* sp." This is the likely cause of
-  the 16S call. §7.2 left the question of whether the curated table should re-adopt the
-  farcinogenes–senegalense clade open. This ticket answers it for *M. senegalense* at least, since
-  the expected 16S call needs it.
+- NCBI does not place *M. farcinogenes* (taxid 1802) in subgenus *Mycolicibacterium*, but it does
+  place *M. senegalense* there (see the comment of 2026-12-30). Ticket 05 adds *M. farcinogenes* to
+  the complex by an override row, which answers §7.2's open question of re-adopting the
+  farcinogenes–senegalense clade.
 - Another sample (§7.10) reads 16S *M. syngnathidarum* against rpoB *M. senegalense* at 99.16 %
-  and is discordant because neither has a subgenus. It will move too.
+  and is discordant. *M. senegalense* is in the complex already; *M. syngnathidarum* is in no group,
+  so 05 does not move it.
 
 ## Done when
 
-- [ ] Both reads are re-run after the [read-trimming](../../read-trimming/epic.md) epic. If they
-      already give the expected calls, record that, pin them in `golden_calls.txt` and close the
-      ticket without the items below.
-- [ ] `just lab-id-hits` on both reads is recorded in the private notes: the tied hits, their
-      spans and which hit each call rests on.
+- [ ] The rpoB read is re-run after [05](05-farcinogenes-fortuitum-complex.md). If it already
+      gives *M. senegalense*, record that, pin it in `golden_calls.txt` and close the ticket without
+      the items below.
+- [ ] `just lab-id-hits` on the rpoB read is recorded in the private notes: the tied hits, their
+      spans and which hit the call rests on.
 - [ ] The cause of the rpoB call is stated: the pool's *M. senegalense* records (length, coverage
       of the 2573f/3337r read), the tie rule, `prefer_long_reference`, or the record `AY262742.1`
       itself.
 - [ ] The rpoB read is called *M. senegalense*, without breaking the three samples §7.2 fixed with
       `AY262742.1` (still *M. farcinogenes* where the laboratory reports *M. fortuitum*), or the
       case is left open with what was found.
-- [ ] The 16S read is called the *M. fortuitum* complex. If that takes a curated row in
-      `tb-refs/data/species_groups.tsv` (an override, which needs the word "override" in its note),
-      the note gives the reason, and the bundle is re-exported with `just refs export`.
 - [ ] The sample summary for the sample is no longer discordant with the laboratory, and its entry
       in the private `LAB_MISMATCHES.md` is ticked.
-- [ ] `just lab-id-test` before and after says what else moved (at least the §7.10 sample), and a
+- [ ] `just lab-id-test` before and after says what else moved, and a
       `golden_calls.txt` case pins each changed call. `ANALYSIS_VERSION` is bumped if the calls
       change by rule and not only by reference data.
 
@@ -68,3 +63,11 @@ data folder is missing.
 2026-12-28: Blocked by the read-trimming epic, at the user's request. Its new read extent and the
 removal of alignment end trimming change the spans and identities that decide both calls, so the
 problem may already be solved.
+
+2026-12-30: Narrowed to the rpoB read at the user's request. The 16S read is now
+[05](05-farcinogenes-fortuitum-complex.md), which blocks this ticket in place of the read-trimming
+tickets (01 and 02 are done). On version 96 that read still gives "*Mycobacterium* sp."; five NCBI
+hits tie over 868 bases: *M. houstonense*, *M. farcinogenes* and *M. senegalense*. The bundle's
+`species_groups.tsv` lists *M. senegalense* (taxid 1796) in subgenus *Mycolicibacterium*, so the
+claim above that it is in no group was wrong: *M. farcinogenes* is the only ungrouped species of the
+tie.
