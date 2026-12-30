@@ -1,6 +1,6 @@
 # Decide the verdict's scope: a drug prediction or a gene statement
 
-Status: ready-for-human
+Status: done
 Priority: normal
 
 ## Problem
@@ -81,14 +81,33 @@ susceptible verdict for a drug whose other mechanisms were not examined, and in 
 question for whoever signs the method off against the accredited handbook. The handbook's own
 wording for these assays (32.43600 ff.) should settle the replacement texts.
 
+## Decided
+
+2026-12-30: **the verdict is a statement about the gene the read covers, not a prediction about the
+drug.** It is given per read and never per sample, and all eleven catalogue genes answer by the same
+rule, pncA included: susceptible when every site the pinned WHO catalogue grades as able to confer
+resistance was read as wild type in that gene. Because the scope is the catalogue's, a regrade can
+change which genes are able to answer, and it arrives only through a deliberate `just tbdb-pin`; a
+test pins the present set so such a change fails loudly.
+
+A verdict for a *sample* was considered and rejected for now: it would have to combine genes per
+drug (capreomycin from tlyA **and** rrs), which nothing in the sample summary does, so
+`ab1_sample_summary` is deliberately left without verdicts.
+
+The implementation is `mtbc-assays/19`, with the wording and the documentation sweep, and the
+decision is recorded in `docs/adr/0004-a-verdict-is-about-the-gene.md`. Two surfaces were dropped
+along the way because no verdict rests on them: the rare-mutation list (`mtbc-assays/17`) and the
+ungraded sites a susceptible verdict passed over (`mtbc-assays/18`).
+
 ## Done when
 
-- [ ] The method owner has decided whether the verdict is a drug prediction or a gene statement.
-- [ ] If a gene statement: the texts above are reworded, each gene's `GeneSpec` names
-      `Verdict::GradedSitesWildType`, and `docs/AB1_REPORT_CALLS.md` no longer says "never `S`".
-- [ ] If a drug prediction: this ticket is closed `wontfix` with that reason, so the next review
-      does not re-suggest it.
-- [ ] `ANALYSIS_VERSION` is bumped and `golden_calls` regenerated, since verdicts change.
+- [x] The method owner has decided whether the verdict is a drug prediction or a gene statement: a
+      gene statement, see above.
+- [x] If a gene statement: carried out by `mtbc-assays/19`, which rewords the texts, replaces the
+      per-gene property with the one rule and takes the "never `S`" rule out of
+      `docs/AB1_REPORT_CALLS.md`.
+- [x] `ANALYSIS_VERSION` is bumped and `golden_calls` regenerated, since verdicts change: in
+      `mtbc-assays/19`.
 
 ## Comments
 

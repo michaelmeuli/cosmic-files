@@ -87,3 +87,9 @@ stay as `mtbc-assays/14` left them"):
 2026-12-29: Opened from the spec review of `mtbc-assays/14`, which found the pane/report gap while
 checking that ticket's own claim that "a reader sees the verdict, the coverage and exactly which two
 sites it left out" — true in the pane, not in the report.
+
+2026-12-30: Reverted by `mtbc-assays/18`. The sites this ticket carried into the CSV and the PDF are
+ungraded, so no verdict can rest on them: they cannot change susceptible versus resistant, and the
+sites that could are reported as the `READ STOPPED SHORT` warning with its own column. The pane's
+site count stays. The pane/report gap this ticket closed is closed the other way round now: neither
+shows them.
