@@ -618,10 +618,14 @@ impl std::fmt::Display for PoorRead {
 ///     ([`crate::pnca::is_susceptible_pnca`]), so a read short of only sites whose alleles can
 ///     never make it resistant keeps its susceptible verdict; the sites it missed are named
 ///     (`PncaSusceptibilityCalls::ungraded_sites_missed`).
+/// 99: a pncA call is a difference, as every other catalogue gene's: the calls no longer hold
+///     the sites read as wild type or not reached, so a record of 98 would read as one with no
+///     site covered. The verdict, `sites_read` and the ungraded sites missed are folded from the
+///     site readings ([`crate::catalogue_cds::site_readings`]) and the last is stored.
 ///
 /// Changes to the embedded reference data (FASTAs, ntm-db `variants.csv`, the WHO catalogue)
 /// don't need a bump: [`REF_FINGERPRINT`] covers them. Bump for changes to the calls' code.
-pub(crate) const ANALYSIS_VERSION: u32 = 98;
+pub(crate) const ANALYSIS_VERSION: u32 = 99;
 
 /// Hash of the reference data the analysis embeds, computed by `build.rs`
 /// (`reference_fingerprint`). Part of the disk-cache key next to [`ANALYSIS_VERSION`], so a
@@ -765,16 +769,17 @@ impl SampleSusceptibilityRecord {
     /// neither is one that reached every site it is judged on.
     ///
     /// pncA is the only gene that can fill it, and unlike [`cut_catalogue_sites`] this needs no
-    /// `gene` to be sure of that: [`align_ab1`] calls one gene per read and leaves the other
-    /// genes' calls empty, so a read of any other target — 16S, rpoB, erm(41) or one of the ten
-    /// other catalogue genes — has no pncA calls to pass over in the first place. (That the ten
+    /// `gene` to be sure of that: [`crate::pnca::pnca_susceptibility_calls`] reads the sites only
+    /// on a hit against one of pncA's own references, so a read of any other target (16S,
+    /// rpoB, erm(41) or one of the ten other catalogue genes) has no pncA site to pass over in
+    /// the first place. (That the ten
     /// others are resistant-or-undetermined, and so have no susceptible verdict either, is a
     /// second reason, not the one this rests on.)
     ///
-    /// Derived from the record's own calls, which hold every site covered or not, so it needs no
-    /// stored field and no cache bump (`tickets/mtbc-assays/15`). A cached record carries them:
-    /// `resistance_alts` is recomputed from the catalogue on deserialisation, and the catalogue
-    /// is part of [`REF_FINGERPRINT`], so a `just tbdb-pin` drops the cache rather than leaving
+    /// Stored in the record (`PncaSusceptibilityCalls::ungraded_sites_missed`, since
+    /// `ANALYSIS_VERSION` 99), folded from the site readings when the record is made, since
+    /// the calls hold differences only (`tickets/mtbc-assays/15`). The grades it rests on come
+    /// from the catalogue, which is part of [`REF_FINGERPRINT`], so a `just tbdb-pin` drops the cache rather than leaving
     /// a verdict resting on grades it never saw.
     #[must_use]
     pub fn ungraded_cut_sites(&self) -> Vec<String> {
@@ -4862,7 +4867,7 @@ mod tests {
             !half
                 .susceptibility_calls
                 .pnca
-                .ungraded_sites_missed()
+                .ungraded_sites_missed
                 .is_empty(),
             "the half read does miss ungraded sites"
         );
@@ -4906,7 +4911,7 @@ mod tests {
                     .snp_calls
                     .iter()
                     .any(crate::pnca::PncaSnpCall::has_tag);
-                let (read, _) = calls.pnca.catalogue_sites_read();
+                let (read, _) = calls.pnca.sites_read;
                 assert!(
                     !cut.is_empty() || tagged || read == 0,
                     "{start}..{end} has no verdict and nothing to say"
@@ -4976,7 +4981,7 @@ mod tests {
                 continue;
             }
             let pnca = &record.susceptibility_calls.pnca;
-            let sites = pnca.catalogue_sites_read();
+            let sites = pnca.sites_read;
             if sites == (189, 191) {
                 two_short += 1;
                 two_short_susceptible += usize::from(pnca.is_susceptible == Some(true));
@@ -4993,7 +4998,7 @@ mod tests {
                         tagged += 1;
                     } else {
                         silent += 1;
-                        println!("  silent: {}", pnca.ungraded_sites_missed().join(", "));
+                        println!("  silent: {}", pnca.ungraded_sites_missed.join(", "));
                     }
                 }
             }
@@ -5523,7 +5528,10 @@ mod tests {
                 .find(|c| c.single_gap().is_some())
                 .expect("the deletion is called")
                 .call_tag_in(Lang::english());
-            (crate::pnca::is_susceptible_pnca(&hit.pnca_snp_calls), tag)
+            (
+                crate::pnca::pnca_susceptibility_calls(&hit).is_susceptible,
+                tag,
+            )
         };
         let (even, tag) = verdict(None);
         assert_eq!(

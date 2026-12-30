@@ -479,7 +479,7 @@ fn claims(gene: Ab1Gene) -> &'static [Curated] {
                    `catalogue_rows_that_do_not_fit_h37rv_are_skipped` check the frame, \
                    `listed_indels_are_resistant`, `a_lost_start_codon_is_resistant` and \
                    `mixed_basecall_at_a_resistance_codon_is_resistant` (both strands) the calls, \
-                   and `test_is_susceptible_pnca` the combination from hand-built calls. pncA is \
+                   and `test_is_susceptible_pnca` the combination from hand-built readings and calls. pncA is \
                    the only gene whose single-base gaps are checked against a chromatogram \
                    shape: `indel_trace.rs` judges peak spacing on 15 traces built in memory, and \
                    `batch.rs` writes synthetic AB1 files with peak positions and runs the \

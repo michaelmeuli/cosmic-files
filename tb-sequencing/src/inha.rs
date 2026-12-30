@@ -258,7 +258,7 @@ mod tests {
             at(-777),
             CdsCallKind::Nucleotide {
                 wt_base: b'C',
-                query_base: Some(b'T'),
+                query_base: b'T',
             },
         );
         let json = serde_json::to_string(&call).unwrap();

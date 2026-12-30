@@ -2073,7 +2073,7 @@ impl Item {
             details = details.push(widget::text::body(""));
             details = details.push(widget::text::heading(fl!("seq-pza-heading")));
             details = details.push(widget::text::body(fl!("seq-pnca-source")));
-            let (sites_read, sites_listed) = pnca.catalogue_sites_read();
+            let (sites_read, sites_listed) = pnca.sites_read;
             details = details.push(widget::text::body(format!(
                 "    {}",
                 fl!(

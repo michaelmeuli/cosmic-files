@@ -1,4 +1,4 @@
-//! WHO-catalogue resistance calling for a protein-coding gene, shared by [`pnca`],
+//! WHO-catalogue resistance calling for a protein-coding gene, shared by [`pnca`](crate::pnca),
 //! [`inha`](crate::inha), [`katg`](crate::katg), [`rv0678`](crate::rv0678) and
 //! [`atpe`](crate::atpe).
 //!
@@ -535,9 +535,8 @@ pub enum CdsCallKind {
     /// A single promoter or coding-sequence nucleotide substitution (HGVS `c.` notation).
     Nucleotide {
         wt_base: u8,
-        /// Base observed in the query at this position (uppercase, possibly an IUPAC code), or
-        /// `None` if not covered.
-        query_base: Option<u8>,
+        /// Base observed in the query at this position (uppercase, possibly an IUPAC code).
+        query_base: u8,
     },
     /// A single-codon amino acid substitution or nonsense call (HGVS `p.` notation).
     Codon {
@@ -545,15 +544,13 @@ pub enum CdsCallKind {
         codon: usize,
         /// Wild-type amino acid, as a 3-letter code.
         wt_aa: String,
-        /// Amino acid translated from the query's codon, or `None` if not fully covered. A mixed
-        /// codon gives its possible amino acids joined by `/` (e.g. `"His/Pro"`), an unresolved
-        /// one [`UNRESOLVED_AA`] (see [`translate_read_codon`]).
-        query_aa: Option<String>,
+        /// Amino acid translated from the query's codon. A mixed codon gives its possible amino
+        /// acids joined by `/` (e.g. `"His/Pro"`), an unresolved one [`UNRESOLVED_AA`] (see
+        /// [`translate_read_codon`]).
+        query_aa: String,
         /// The query's three bases, uppercase, as they were translated — the amino acid alone
-        /// cannot say whether codon 1 is still a start codon ([`START_CODONS`]). `None` in a
-        /// call cached before this field existed, and in one the read doesn't cover.
-        #[serde(default)]
-        query_bases: Option<String>,
+        /// cannot say whether codon 1 is still a start codon ([`START_CODONS`]).
+        query_bases: String,
     },
     /// An insertion or deletion relative to the reference.
     Indel {
@@ -707,18 +704,9 @@ impl CdsSnpCall {
         }
     }
 
-    /// Whether any catalogued allele of this site is graded "Assoc w R" or "Assoc w R -
-    /// Interim" (rank below [`RESISTANT_RANK_BELOW`]), i.e. can make a read resistant.
-    pub(crate) fn has_resistance_grade(&self) -> bool {
-        self.resistance_alts
-            .values()
-            .any(|(_, confidence)| confidence_rank(confidence) < RESISTANT_RANK_BELOW)
-    }
-
     /// HGVS-style label for this site, e.g. `"c.-11A>C"`, `"p.Ala102Pro"`, `"c.151del"` or
     /// `"c.150_151insTT"`. An indel inside a repeat may be placed at any of its equivalent
     /// positions, not necessarily the 3′-most one HGVS asks for.
-    /// When the query didn't cover the site (`query_base`/`query_aa` is `None`), the alt is `"?"`.
     pub fn site_label(&self) -> String {
         let flank = self.gene.flank();
         match &self.kind {
@@ -729,18 +717,14 @@ impl CdsSnpCall {
                 // Recover the signed c. position from ref_pos for display.
                 let offset = self.ref_pos as isize - flank as isize;
                 let pos = if offset >= 0 { offset + 1 } else { offset };
-                format!(
-                    "c.{pos}{}>{}",
-                    *wt_base as char,
-                    query_base.map(|b| b as char).unwrap_or('?')
-                )
+                format!("c.{pos}{}>{}", *wt_base as char, *query_base as char)
             }
             CdsCallKind::Codon {
                 codon,
                 wt_aa,
                 query_aa,
                 ..
-            } => format!("p.{}{}{}", wt_aa, codon, query_aa.as_deref().unwrap_or("?")),
+            } => format!("p.{wt_aa}{codon}{query_aa}"),
             CdsCallKind::Indel {
                 deletion, bases, ..
             } => {
@@ -765,7 +749,7 @@ impl CdsSnpCall {
         let (alleles, wt): (Vec<String>, String) = match &self.kind {
             CdsCallKind::Nucleotide {
                 wt_base,
-                query_base: Some(b),
+                query_base: b,
             } => (
                 iupac_bases(*b)
                     .iter()
@@ -775,7 +759,7 @@ impl CdsSnpCall {
             ),
             CdsCallKind::Codon {
                 wt_aa,
-                query_aa: Some(aa),
+                query_aa: aa,
                 ..
             } => (aa.split('/').map(str::to_string).collect(), wt_aa.clone()),
             _ => return None,
@@ -789,13 +773,8 @@ impl CdsSnpCall {
     /// `true` for a covered nucleotide or codon whose base can't be resolved (`N`).
     pub(super) fn is_unresolved(&self) -> bool {
         match &self.kind {
-            CdsCallKind::Nucleotide {
-                query_base: Some(b),
-                ..
-            } => iupac_bases(*b).is_empty(),
-            CdsCallKind::Codon {
-                query_aa: Some(aa), ..
-            } => aa == UNRESOLVED_AA,
+            CdsCallKind::Nucleotide { query_base: b, .. } => iupac_bases(*b).is_empty(),
+            CdsCallKind::Codon { query_aa: aa, .. } => aa == UNRESOLVED_AA,
             _ => false,
         }
     }
@@ -803,21 +782,16 @@ impl CdsSnpCall {
     /// This call's part in a resistant verdict, if any: [`super::ResistanceEvidence::Mixed`]
     /// when it is a mixed call whose alleles (wild type included) aren't all resistant ones.
     pub(super) fn resistance_evidence(&self, lang: Lang) -> Option<super::ResistanceEvidence> {
-        if !matches!(self.evidence(), Some(CdsEvidence::Catalogued(rank)) if rank < RESISTANT_RANK_BELOW)
+        if !matches!(self.evidence(), CdsEvidence::Catalogued(rank) if rank < RESISTANT_RANK_BELOW)
         {
             return None;
         }
         let alleles: Vec<String> = match &self.kind {
-            CdsCallKind::Nucleotide {
-                query_base: Some(b),
-                ..
-            } => iupac_bases(*b)
+            CdsCallKind::Nucleotide { query_base: b, .. } => iupac_bases(*b)
                 .iter()
                 .map(|&x| (x as char).to_string())
                 .collect(),
-            CdsCallKind::Codon {
-                query_aa: Some(aa), ..
-            } => aa.split('/').map(str::to_string).collect(),
+            CdsCallKind::Codon { query_aa: aa, .. } => aa.split('/').map(str::to_string).collect(),
             _ => Vec::new(),
         };
         let resistant = |a: &String| {
@@ -839,13 +813,8 @@ impl CdsSnpCall {
     /// `true` for a mixed basecall or a codon that can encode more than one amino acid.
     pub(super) fn is_mixed(&self) -> bool {
         match &self.kind {
-            CdsCallKind::Nucleotide {
-                query_base: Some(b),
-                ..
-            } => iupac_bases(*b).len() > 1,
-            CdsCallKind::Codon {
-                query_aa: Some(aa), ..
-            } => aa.contains('/'),
+            CdsCallKind::Nucleotide { query_base: b, .. } => iupac_bases(*b).len() > 1,
+            CdsCallKind::Codon { query_aa: aa, .. } => aa.contains('/'),
             _ => false,
         }
     }
@@ -873,14 +842,14 @@ impl CdsSnpCall {
             CdsCallKind::Codon {
                 codon,
                 wt_aa,
-                query_aa: Some(aa),
+                query_aa: aa,
                 query_bases,
             } => {
                 let alleles = || aa.split('/');
                 if wt_aa != "*" && alleles().any(|a| a == "*") {
                     Some(LofKind::StopGained)
                 } else if *codon == 1
-                    && self.start_codon_lost(query_bases.as_deref())
+                    && self.start_codon_lost(query_bases)
                     && !self.codon_not_associated()
                 {
                     Some(LofKind::StartLost)
@@ -901,10 +870,10 @@ impl CdsSnpCall {
     /// Without the bases (an unresolved base, a codon the read doesn't cover, or a call cached
     /// before [`CdsCallKind::Codon::query_bases`] existed) no grade is given: the check only ever
     /// withholds one.
-    fn start_codon_lost(&self, bases: Option<&str>) -> bool {
-        let Some(bases) = bases.filter(|b| b.len() == 3) else {
+    fn start_codon_lost(&self, bases: &str) -> bool {
+        if bases.len() != 3 {
             return false;
-        };
+        }
         let options: Vec<&[u8]> = bases.bytes().map(iupac_bases).collect();
         if options.iter().any(|o| o.is_empty()) {
             return false;
@@ -956,7 +925,7 @@ impl CdsSnpCall {
         matches!(
             &self.kind,
             CdsCallKind::Codon {
-                query_bases: Some(bases),
+                query_bases: bases,
                 ..
             } if self.bases_not_associated(bases)
         )
@@ -976,10 +945,10 @@ impl CdsSnpCall {
             &self.kind,
             CdsCallKind::Codon {
                 codon: 1,
-                query_aa: Some(aa),
-                query_bases: bases @ Some(_),
+                query_aa: aa,
+                query_bases: bases,
                 ..
-            } if aa != UNRESOLVED_AA && !self.start_codon_lost(bases.as_deref())
+            } if aa != UNRESOLVED_AA && !self.start_codon_lost(bases)
         )
     }
 
@@ -1028,7 +997,7 @@ impl CdsSnpCall {
     /// The drugs the catalogue names for the allele the read shows here, if that allele is
     /// graded as conferring resistance.
     pub(super) fn resistance_drugs(&self) -> Vec<String> {
-        if !matches!(self.evidence(), Some(CdsEvidence::Catalogued(rank)) if rank < RESISTANT_RANK_BELOW)
+        if !matches!(self.evidence(), CdsEvidence::Catalogued(rank) if rank < RESISTANT_RANK_BELOW)
         {
             return Vec::new();
         }
@@ -1053,10 +1022,6 @@ impl CdsSnpCall {
     pub fn has_tag(&self) -> bool {
         match &self.kind {
             CdsCallKind::Indel { .. } => true,
-            CdsCallKind::Nucleotide {
-                query_base: None, ..
-            }
-            | CdsCallKind::Codon { query_aa: None, .. } => false,
             _ => {
                 self.is_unresolved()
                     || self.start_lost()
@@ -1101,13 +1066,8 @@ impl CdsSnpCall {
             };
         }
         let observed = match &self.kind {
-            CdsCallKind::Nucleotide {
-                query_base: Some(b),
-                ..
-            } => (*b as char).to_string(),
-            CdsCallKind::Codon {
-                query_aa: Some(aa), ..
-            } => aa.clone(),
+            CdsCallKind::Nucleotide { query_base: b, .. } => (*b as char).to_string(),
+            CdsCallKind::Codon { query_aa: aa, .. } => aa.clone(),
             _ => return String::new(),
         };
         if self.is_unresolved() {
@@ -1118,8 +1078,7 @@ impl CdsSnpCall {
         }
         if self.alternative_start()
             && let CdsCallKind::Codon {
-                query_bases: Some(bases),
-                ..
+                query_bases: bases, ..
             } = &self.kind
         {
             // The read differs from the reference, but the protein still starts.
@@ -1142,10 +1101,7 @@ impl CdsSnpCall {
         let catalogued = self.grade(&alleles).map(|grade| grade.annotation_in(lang));
         if self.is_mixed() {
             let mixed = match &self.kind {
-                CdsCallKind::Nucleotide {
-                    query_base: Some(b),
-                    ..
-                } => {
+                CdsCallKind::Nucleotide { query_base: b, .. } => {
                     let bases: Vec<String> = iupac_bases(*b)
                         .iter()
                         .map(|&x| (x as char).to_string())
@@ -1166,36 +1122,37 @@ impl CdsSnpCall {
         }
     }
 
-    /// Classifies the allele observed at this site, or `None` when the read doesn't cover it
-    /// at all (as opposed to covering it and finding wildtype — those are not the same thing).
+    /// Classifies the allele this call reports. Total, every call being a difference the read
+    /// resolved: "the read did not reach this site" is a [`SiteReading`], not a call.
     /// A mixed call is classified by the alleles it includes besides wild type: catalogued at
     /// rank < 2 if any is, otherwise uncatalogued if any is, otherwise catalogued at the
     /// strongest rank.
-    pub(super) fn evidence(&self) -> Option<CdsEvidence> {
+    pub(super) fn evidence(&self) -> CdsEvidence {
         let lof_rank = self.lof_grade().map(|(_, (_, conf))| confidence_rank(conf));
         if matches!(self.kind, CdsCallKind::Indel { .. }) {
             // A gap the chromatogram speaks against carries no grade, whatever row it matches.
-            return Some(match (self.indel_row(), lof_rank) {
+            return match (self.indel_row(), lof_rank) {
                 (Some((_, conf)), _) => CdsEvidence::Catalogued(confidence_rank(conf)),
                 (None, Some(rank)) => CdsEvidence::Catalogued(rank),
                 (None, None) => CdsEvidence::Uncatalogued,
-            });
+            };
         }
         if self.is_unresolved() {
-            return Some(CdsEvidence::Uncatalogued);
+            return CdsEvidence::Uncatalogued;
         }
         if self.alternative_start() {
             // A start codon is a start codon: nothing here says the product changed.
-            return Some(CdsEvidence::Wildtype);
+            return CdsEvidence::Wildtype;
         }
-        let alleles = self.non_wt_alleles()?;
+        // Only an indel and an unresolved call have none, and both have returned by now.
+        let alleles = self.non_wt_alleles().unwrap_or_default();
         if alleles.is_empty() {
             // A codon 1 that keeps its amino acid can still have lost the start codon.
-            return Some(match (lof_rank, self.start_lost()) {
+            return match (lof_rank, self.start_lost()) {
                 (Some(rank), true) => CdsEvidence::Catalogued(rank),
                 (None, true) => CdsEvidence::Uncatalogued,
                 _ => CdsEvidence::Wildtype,
-            });
+            };
         }
         let ranks: Vec<Option<u8>> = alleles
             .iter()
@@ -1206,7 +1163,7 @@ impl CdsSnpCall {
             })
             .collect();
         let strongest = ranks.iter().flatten().copied().chain(lof_rank).min();
-        Some(match strongest {
+        match strongest {
             Some(rank) if rank < RESISTANT_RANK_BELOW => CdsEvidence::Catalogued(rank),
             // The amino acid is not listed, but the catalogue grades every base this codon
             // changes as not associated with resistance: it has judged this very change.
@@ -1214,12 +1171,12 @@ impl CdsSnpCall {
             _ if ranks.contains(&None) => CdsEvidence::Uncatalogued,
             Some(rank) => CdsEvidence::Catalogued(rank),
             None => CdsEvidence::Uncatalogued,
-        })
+        }
     }
 
     /// `true` when the read shows a catalogued resistance-conferring allele here.
     pub fn is_resistant(&self) -> bool {
-        matches!(self.evidence(), Some(CdsEvidence::Catalogued(rank)) if rank < RESISTANT_RANK_BELOW)
+        matches!(self.evidence(), CdsEvidence::Catalogued(rank) if rank < RESISTANT_RANK_BELOW)
     }
 }
 
@@ -1257,7 +1214,7 @@ impl Grade<'_> {
     }
 }
 
-/// What the read showed at one diagnostic site.
+/// What the read showed at one diagnostic site it differs from the reference at.
 pub(super) enum CdsEvidence {
     /// Matches the wildtype allele — positive evidence of susceptibility at this site.
     Wildtype,
@@ -1304,6 +1261,8 @@ pub(super) struct SiteReading<'a> {
 pub(super) enum SiteReadingKind<'a> {
     /// A nucleotide site, promoter or coding.
     Nucleotide {
+        /// The catalogue's signed HGVS position, which [`SiteReading::unread_label`] names.
+        c_pos: isize,
         wt_base: u8,
         alts: &'a BTreeMap<u8, (Vec<String>, String)>,
         /// The base the read resolved here, uppercased.
@@ -1347,40 +1306,37 @@ impl SiteReading<'_> {
         }
     }
 
-    /// The site's HGVS label, as the reports and the cut-site warning name it, e.g. `"c.-11A>?"`
-    /// or `"p.Val183?"`.
-    pub(super) fn label(&self, gene: CdsGene) -> String {
-        // Through a call with no allele, which is the one place that spelling lives. When
-        // `CdsCallKind` stops carrying `Option`s this becomes a method on the reading itself.
-        self.as_unread_call(gene).site_label()
+    /// The site's name without an allele, as the catalogue grid heads its row: `"c.-11A"`,
+    /// `"p.Val183"`.
+    pub(super) fn site_heading(&self) -> String {
+        match &self.kind {
+            SiteReadingKind::Nucleotide { c_pos, wt_base, .. } => {
+                format!("c.{c_pos}{}", *wt_base as char)
+            }
+            SiteReadingKind::Codon { codon, wt_aa, .. } => format!("p.{wt_aa}{codon}"),
+        }
     }
 
-    /// This site as a call with no allele observed — the shape [`Self::label`] needs.
-    fn as_unread_call(&self, gene: CdsGene) -> CdsSnpCall {
-        let ref_pos = self.ref_pos.unwrap_or_default();
+    /// What the read resolved here, spelled as a reader sees it: the base, or the amino acid the
+    /// codon translates to. `None` where the read resolved nothing ([`Self::resolved`]).
+    pub(super) fn allele(&self) -> Option<String> {
         match &self.kind {
-            SiteReadingKind::Nucleotide { wt_base, alts, .. } => CdsSnpCall {
-                gene,
-                ref_pos,
-                kind: CdsCallKind::Nucleotide {
-                    wt_base: *wt_base,
-                    query_base: None,
-                },
-                resistance_alts: nt_alts_to_strings(alts),
-            },
-            SiteReadingKind::Codon {
-                codon, wt_aa, alts, ..
-            } => CdsSnpCall {
-                gene,
-                ref_pos,
-                kind: CdsCallKind::Codon {
-                    codon: *codon,
-                    wt_aa: (*wt_aa).to_string(),
-                    query_aa: None,
-                    query_bases: None,
-                },
-                resistance_alts: (*alts).clone(),
-            },
+            SiteReadingKind::Nucleotide { query_base, .. } => {
+                query_base.map(|b| (b as char).to_string())
+            }
+            SiteReadingKind::Codon { query_bases, .. } => {
+                query_bases.map(|b| translate_read_codon(&b))
+            }
+        }
+    }
+
+    /// The site's HGVS label with `?` for the allele, naming a site a read did not resolve:
+    /// `"c.-11A>?"`, `"p.Val183?"`. The spelling [`CdsSnpCall::site_label`] gives a call, which
+    /// now always has an allele to name.
+    pub(super) fn unread_label(&self) -> String {
+        match self.kind {
+            SiteReadingKind::Nucleotide { .. } => format!("{}>?", self.site_heading()),
+            SiteReadingKind::Codon { .. } => format!("{}?", self.site_heading()),
         }
     }
 
@@ -1396,6 +1352,7 @@ impl SiteReading<'_> {
                 wt_base,
                 alts,
                 query_base,
+                ..
             } => {
                 let query_base = (*query_base)?;
                 if query_base == wt_base.to_ascii_uppercase() {
@@ -1406,7 +1363,7 @@ impl SiteReading<'_> {
                     ref_pos,
                     kind: CdsCallKind::Nucleotide {
                         wt_base: *wt_base,
-                        query_base: Some(query_base),
+                        query_base,
                     },
                     resistance_alts: nt_alts_to_strings(alts),
                 })
@@ -1429,8 +1386,8 @@ impl SiteReading<'_> {
                     kind: CdsCallKind::Codon {
                         codon: *codon,
                         wt_aa: (*wt_aa).to_string(),
-                        query_aa: Some(query_aa),
-                        query_bases: Some(String::from_utf8_lossy(&bases).to_uppercase()),
+                        query_aa,
+                        query_bases: String::from_utf8_lossy(&bases).to_uppercase(),
                     },
                     resistance_alts: (*alts).clone(),
                 })
@@ -1465,6 +1422,7 @@ pub(super) fn site_readings(gene: CdsGene, ga: &GappedAlignment) -> Vec<SiteRead
             ref_pos,
             reached: ref_pos.is_some_and(|p| read.contains(&p)),
             kind: SiteReadingKind::Nucleotide {
+                c_pos,
                 wt_base: *wt_base,
                 alts,
                 query_base,
@@ -1492,15 +1450,15 @@ pub(super) fn site_readings(gene: CdsGene, ga: &GappedAlignment) -> Vec<SiteRead
 
 // --- calling a read ---------------------------------------------------------------------
 
-/// Every call a read of a partly sequenced gene carries: the catalogued sites it covers whose
+/// Every call a read of a catalogue gene carries: the catalogued sites it covers whose
 /// allele isn't wild type (an unresolved base included), the changes it shows at positions the
 /// catalogue doesn't list, and its indels.
 ///
-/// Unlike [`pnca`], covered wild-type sites produce no call: such a read is never
-/// called susceptible (it reaches only part of the gene), so the calls are the findings alone.
-/// That also keeps the disk cache small, since katG lists about a thousand sites. The sites
-/// themselves, wild-type and unreached ones included, are [`site_readings`]; this is the fold
-/// over them that keeps the differences.
+/// A site read as wild type produces no call, for pncA too: the calls are the differences, which
+/// keeps the disk cache small, since katG lists about a thousand sites. The sites themselves,
+/// wild-type and unreached ones included, are [`site_readings`]; this is the fold over them that
+/// keeps the differences, and pncA's susceptible verdict folds them again
+/// ([`crate::pnca::is_susceptible_pnca`]).
 pub(super) fn call_read(gene: CdsGene, refseq: &[u8], ga: &GappedAlignment) -> Vec<CdsSnpCall> {
     let spec = gene.spec();
     let catalogue = (spec.catalogue)();
@@ -1579,7 +1537,7 @@ fn call_unlisted(
             ref_pos,
             CdsCallKind::Nucleotide {
                 wt_base,
-                query_base: Some(query_base),
+                query_base,
             },
         ))
     });
@@ -1604,8 +1562,8 @@ fn call_unlisted(
                     CdsCallKind::Codon {
                         codon,
                         wt_aa: wt_aa.to_string(),
-                        query_aa: Some(query_aa),
-                        query_bases: Some(String::from_utf8_lossy(&bases).to_uppercase()),
+                        query_aa,
+                        query_bases: String::from_utf8_lossy(&bases).to_uppercase(),
                     },
                 )
             })
@@ -1682,7 +1640,11 @@ fn call_indels(gene: CdsGene, reference: &[u8], ga: &GappedAlignment) -> Vec<Cds
 /// catalogue lists in all. Lets a pane tell "nothing found in what was read" from "the read
 /// reached no site at all". Indel rows are not sites and are not counted.
 pub(super) fn sites_covered(gene: CdsGene, ga: &GappedAlignment) -> (usize, usize) {
-    let readings = site_readings(gene, ga);
+    sites_read_of(&site_readings(gene, ga))
+}
+
+/// [`sites_covered`] over readings a caller already has, so the count has one spelling.
+pub(super) fn sites_read_of(readings: &[SiteReading<'_>]) -> (usize, usize) {
     // Every listed site counts, including one whose position doesn't fit the reference: it is
     // listed, and the read can never resolve it.
     let read = readings.iter().filter(|r| r.resolved()).count();
@@ -1848,19 +1810,25 @@ pub(super) fn susceptibility_calls(
     calls: &[CdsSnpCall],
     species_validated: bool,
 ) -> CdsSusceptibilityCalls {
-    let ga = GappedAlignment {
+    let ga = alignment_of(hit);
+    CdsSusceptibilityCalls {
+        snp_calls: calls.to_vec(),
+        is_susceptible: is_susceptible(calls),
+        species_validated: species_validated && hit.source == super::RefSource::Ncbi,
+        sites_read: sites_covered(gene, &ga),
+    }
+}
+
+/// The alignment `hit` carries, as [`site_readings`] reads it: what a record keeps of the
+/// alignment its calls were made from.
+pub(super) fn alignment_of(hit: &SeqIdHit) -> GappedAlignment {
+    GappedAlignment {
         identity: hit.identity,
         gapped_query: hit.aligned_query.clone(),
         gapped_ref: hit.aligned_ref.clone(),
         ref_start: hit.ref_start,
         query_start: hit.query_start,
         iupac: super::iupac_alignment(),
-    };
-    CdsSusceptibilityCalls {
-        snp_calls: calls.to_vec(),
-        is_susceptible: is_susceptible(calls),
-        species_validated: species_validated && hit.source == super::RefSource::Ncbi,
-        sites_read: sites_covered(gene, &ga),
     }
 }
 
@@ -2076,8 +2044,7 @@ pub(crate) fn cut_graded_sites(gene: CdsGene, ga: &GappedAlignment) -> Vec<Strin
         .filter(|r| r.graded() && !r.reached)
         .filter_map(|r| {
             let ref_pos = r.ref_pos?;
-            (inside(ref_pos) && inside(ref_pos + r.span() - 1))
-                .then(|| (ref_pos, r.label(gene)))
+            (inside(ref_pos) && inside(ref_pos + r.span() - 1)).then(|| (ref_pos, r.unread_label()))
         })
         .collect();
     sites.sort_by_key(|(ref_pos, _)| *ref_pos);

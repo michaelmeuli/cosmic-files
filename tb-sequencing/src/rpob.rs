@@ -14,9 +14,7 @@
 //! the verdict and [`rpob_statement`] for the preview's sentence.
 
 use super::catalogue_cds::{MutationRow, in_frame_name_aa, read_applied};
-use super::codon::{
-    AA3, UNRESOLVED_AA, codon_at_ref_pos, translate_codon, translate_read_codon,
-};
+use super::codon::{AA3, UNRESOLVED_AA, codon_at_ref_pos, translate_codon, translate_read_codon};
 use super::tb_data::confidence_rank;
 use super::{
     GappedAlignment, REF_AMPLICON_RPOB, REF_AMPLICON_RPOB_5PRIME, REF_AMPLICON_RPOB_RRDR,

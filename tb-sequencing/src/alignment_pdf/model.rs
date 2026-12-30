@@ -5,7 +5,7 @@ use tb_refs::bundle::compact_primer_name;
 
 use super::super::ab1_filename::{Ab1Gene, Primer, RpoBRegion, amplicon_primers};
 use super::super::atpe;
-use super::super::catalogue_cds::CdsSnpCall;
+use super::super::catalogue_cds::{self, CdsEvidence, CdsGene, CdsSnpCall};
 use super::super::ddn;
 use super::super::embb;
 use super::super::erm41::{self, Erm41Position28};
@@ -1388,40 +1388,29 @@ fn pnca_catalogue(hits: &[SeqIdHit]) -> Vec<CatalogueSite> {
     let Some(top) = hits.first() else {
         return Vec::new();
     };
-    let mut sites: Vec<CatalogueSite> = top
-        .pnca_snp_calls
+    let gene = CdsGene::PncA;
+    let reference = (gene.spec().reference)();
+    let ga = catalogue_cds::alignment_of(top);
+    let mut sites: Vec<CatalogueSite> = catalogue_cds::site_readings(gene, &ga)
         .iter()
-        .filter(|c| c.has_resistance_grade())
-        .filter_map(|c| {
-            let (label, read) = match &c.kind {
-                PncaCallKind::Nucleotide {
-                    wt_base,
-                    query_base,
-                } => (
-                    format!(
-                        "c.{}{}",
-                        pnca::ref_idx_to_nt_pos(c.ref_pos)?,
-                        *wt_base as char
-                    ),
-                    query_base.map(|b| (b as char).to_string()),
-                ),
-                PncaCallKind::Codon {
-                    codon,
-                    wt_aa,
-                    query_aa,
-                    ..
-                } => (format!("p.{wt_aa}{codon}"), query_aa.clone()),
-                PncaCallKind::Indel { .. } => return None,
-            };
-            let status = match (&read, pnca::is_susceptible_pnca(std::slice::from_ref(c))) {
+        .filter(|r| r.graded())
+        .filter_map(|r| {
+            let start = pnca_offset() + r.ref_pos?;
+            let read = r.allele();
+            // A site read as wild type is no call; a difference is judged by its own grade.
+            let status = match (&read, r.call(gene, reference).map(|c| c.evidence())) {
                 (None, _) => Status::NotRead,
-                (_, Some(false)) => Status::Resistant,
-                (_, Some(true)) => Status::WildType,
-                (_, None) => Status::Variant,
+                (_, Some(CdsEvidence::Catalogued(rank))) if rank < pnca::RESISTANT_RANK_BELOW => {
+                    Status::Resistant
+                }
+                (_, None | Some(CdsEvidence::Wildtype | CdsEvidence::Catalogued(3 | 4))) => {
+                    Status::WildType
+                }
+                (_, Some(_)) => Status::Variant,
             };
             Some(CatalogueSite {
-                start: pnca_offset() + c.ref_pos,
-                label,
+                start,
+                label: r.site_heading(),
                 read: read.unwrap_or_default(),
                 status,
             })

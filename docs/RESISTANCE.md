@@ -210,7 +210,8 @@ specific indel rows. The generic `frameshift_variant` and ablation rows are not 
 
 Of the catalogue's 191 pncA substitution sites, only the **graded** ones — those with an allele at
 confidence rank < 2 — can produce a resistant verdict, so only those are required for a susceptible
-one (`is_susceptible_pnca`, `CdsSnpCall::has_resistance_grade`). A read that covers every graded
+one (`is_susceptible_pnca`, `SiteReading::graded`; since `ANALYSIS_VERSION` 99 the verdict folds the
+read's site readings, which say which sites it resolved, with its calls, which are its differences). A read that covers every graded
 site and is wild type at it is susceptible even where it stopped short of a site whose strongest
 allele is "Uncertain significance" or "Not assoc w R": reading that site could not have changed the
 answer, so withholding the verdict for it says less than it seems to.

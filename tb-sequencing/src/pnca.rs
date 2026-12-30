@@ -4,26 +4,21 @@
 //! [`rrs`](super::rrs), pncA resistance mutations are scattered across the whole gene (plus a
 //! promoter region) with no small fixed set of diagnostic positions, so this module dynamically
 //! parses the WHO resistance catalogue (`tbprofiler/mutations.csv`) into per-position lookup
-//! maps at startup ([`CATALOGUE`]) and calls every site the catalogue mentions
-//! ([`PncaSnpCall`]) against the read's alignment. Every insertion or deletion inside the
-//! alignment is listed as well, so that a frameshifted gene never looks wildtype, and is looked
-//! up among the catalogue's indel rows by its HGVS name ([`CATALOGUE`]). The generic
-//! rows (`frameshift_variant`, gene ablations) are not applied. Changes at positions the
-//! catalogue doesn't list (a promoter base, or a codon's amino acid, including a premature stop)
-//! are listed too, as untested; synonymous ones are not. See [`is_susceptible_pnca`] for how
-//! those calls are combined into one verdict.
+//! maps at startup ([`CATALOGUE`]) and calls the read through the engine the eleven catalogue
+//! genes share ([`catalogue_cds::call_read`]): a [`PncaSnpCall`] is a difference from the
+//! reference, at a listed site, at an unlisted one (as untested; synonymous changes are left
+//! out) or as an indel, looked up among the catalogue's indel rows by its HGVS name and else
+//! graded by its loss-of-function class. What the read showed at every listed site, the wild
+//! type and the unread included, is a [`catalogue_cds::SiteReading`]; pncA is the one gene that
+//! gives a susceptible verdict, and [`is_susceptible_pnca`] folds both into it.
 
-use super::catalogue_cds::{self, AaSnpMap, Catalogue, CdsEvidence, CdsGene, GeneSpec, NtSnpMap};
-use super::catalogue_cds::read_applied;
-use super::codon::{codon_at_ref_pos, translate_codon, translate_read_codon};
+use super::catalogue_cds::{self, Catalogue, CdsEvidence, CdsGene, GeneSpec};
 use super::{
-    GappedAlignment, REF_AMPLICON_PNCA, REF_PNCA, RefEntry, RefPool, RefSource, SeqIdHit,
-    align_to_ref, base_at_ref_pos, mixed_resistance_warning_in, parse_multi_fasta, ref_pool,
-    reverse_complement,
+    REF_AMPLICON_PNCA, REF_PNCA, RefEntry, RefPool, RefSource, SeqIdHit, align_to_ref,
+    mixed_resistance_warning_in, parse_multi_fasta, ref_pool, reverse_complement,
 };
 use crate::localize::Lang;
 use serde::{Deserialize, Serialize};
-use std::collections::BTreeMap;
 use std::sync::LazyLock;
 
 pub(crate) use super::catalogue_cds::RESISTANT_RANK_BELOW;
@@ -51,16 +46,19 @@ pub(super) static SPEC: GeneSpec = GeneSpec {
 
 /// 0-based index into `REF_PNCA` of a signed HGVS coding-sequence position. There is no
 /// `c.0` — `c.-1` sits immediately before `c.1` (the `A` of the start codon).
+#[cfg(test)]
 fn nt_pos_to_ref_idx(c_pos: isize) -> Option<usize> {
     catalogue_cds::nt_pos_to_ref_idx(c_pos, SPEC.flank)
 }
 
 /// Inverse of [`nt_pos_to_ref_idx`]: the signed HGVS position of a 0-based `REF_PNCA` index.
-pub(super) fn ref_idx_to_nt_pos(ref_idx: usize) -> Option<isize> {
+#[cfg(test)]
+fn ref_idx_to_nt_pos(ref_idx: usize) -> Option<isize> {
     catalogue_cds::ref_idx_to_nt_pos(ref_idx, SPEC.flank)
 }
 
 /// 0-based index into `REF_PNCA` of the first base of a 1-based codon number.
+#[cfg(test)]
 fn codon_to_ref_idx(codon: usize) -> Option<usize> {
     catalogue_cds::codon_to_ref_idx(codon, SPEC.flank)
 }
@@ -69,7 +67,10 @@ fn codon_to_ref_idx(codon: usize) -> Option<usize> {
 /// ([`catalogue_cds::parse_catalogue`]). The code reads [`CATALOGUE`]; this is what the parser
 /// test calls.
 #[cfg(test)]
-fn parse_pnca_resistance_snps(csv: &str, h37rv: &[u8]) -> (NtSnpMap, AaSnpMap) {
+fn parse_pnca_resistance_snps(
+    csv: &str,
+    h37rv: &[u8],
+) -> (catalogue_cds::NtSnpMap, catalogue_cds::AaSnpMap) {
     let catalogue = catalogue_cds::parse_catalogue(csv, "pncA", h37rv, SPEC.flank);
     (catalogue.nt, catalogue.aa)
 }
@@ -116,29 +117,74 @@ static CATALOGUE: LazyLock<Catalogue> = LazyLock::new(|| {
 /// All pncA susceptibility evidence for one sample, ready for UI display.
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 pub struct PncaSusceptibilityCalls {
-    /// Every catalogued diagnostic site, with whatever allele (if any) was observed.
+    /// What the read shows: catalogued sites whose allele isn't wild type, changes at unlisted
+    /// positions, and indels ([`catalogue_cds::call_read`]).
     pub snp_calls: Vec<PncaSnpCall>,
     /// Verdict from [`is_susceptible_pnca`].
     pub is_susceptible: Option<bool>,
-    /// How many of the catalogue's substitution sites the read covers, of how many in all, as
-    /// the other ten catalogue genes record it. Derived from [`Self::catalogue_sites_read`]:
-    /// pncA's calls hold every site, covered or not, so the count has always been available —
-    /// the field puts it in the record, in the shape the rest of the engine uses.
+    /// How many of the catalogue's substitution sites the read resolved an allele at, of how
+    /// many there are, as the other ten catalogue genes record it
+    /// ([`catalogue_cds::sites_read_of`]). Lets the preview tell "every site read as wild type"
+    /// from "no site reached".
     #[serde(default)]
     pub sites_read: (usize, usize),
+    /// The catalogue sites the read resolved no allele at that carry no resistance grade, in
+    /// HGVS with `?` for the allele, in reference order: what a susceptible verdict
+    /// deliberately does not rest on ([`is_susceptible_pnca`]).
+    ///
+    /// Stored rather than derived, since a call is a difference and a site the read left
+    /// unresolved is therefore no call but a [`catalogue_cds::SiteReading`], and the readings
+    /// are not cached. The rule is the one [`is_susceptible_pnca`] excuses a site by, so the
+    /// two cannot drift: unresolved and carrying no resistance grade. The graded sites a read
+    /// stopped short of are the cut-site warning's business
+    /// ([`crate::catalogue_cds::cut_graded_sites`]); these are the rest, named so a reader can
+    /// see which of the 191 listed sites a verdict of "susceptible" left out. Every site of
+    /// pncA's reference lies inside the pncA-Ber product, so there is nothing to filter by
+    /// amplicon here: a site this read missed is one a longer read of the same product reaches.
+    #[serde(default)]
+    pub ungraded_sites_missed: Vec<String>,
 }
 
 /// pncA's calls, verdict and site coverage, as [`crate::batch::susceptibility_from_hits`] needs
-/// them; the counterpart of [`catalogue_cds::susceptibility_calls`] for the one gene whose
-/// calls predate that engine.
+/// them; the counterpart of [`catalogue_cds::susceptibility_calls`] for the one gene with a
+/// susceptible verdict, which needs the site readings as well as the calls.
 pub(crate) fn pnca_susceptibility_calls(hit: &SeqIdHit) -> PncaSusceptibilityCalls {
-    let mut calls = PncaSusceptibilityCalls {
+    if !is_pnca_ncbi_hit(hit) {
+        // Every gene's calls are computed from the same hit, so a 16S or hsp65 read reaches
+        // this too; the catalogue's positions mean nothing against another gene's reference,
+        // and neither does a GTDB amplicon's frame. No site was read, and nothing is claimed.
+        return PncaSusceptibilityCalls::default();
+    }
+    let ga = catalogue_cds::alignment_of(hit);
+    let readings = catalogue_cds::site_readings(CdsGene::PncA, &ga);
+    PncaSusceptibilityCalls {
         snp_calls: hit.pnca_snp_calls.clone(),
-        is_susceptible: is_susceptible_pnca(&hit.pnca_snp_calls),
-        sites_read: (0, 0),
-    };
-    calls.sites_read = calls.catalogue_sites_read();
-    calls
+        is_susceptible: is_susceptible_pnca(&readings, &hit.pnca_snp_calls),
+        sites_read: catalogue_cds::sites_read_of(&readings),
+        ungraded_sites_missed: ungraded_sites_missed(&readings),
+    }
+}
+
+/// Whether `hit` aligns the read to one of pncA's own NCBI references ([`PNCA_REFS`]), the only
+/// frame the catalogue's positions are numbered in.
+fn is_pnca_ncbi_hit(hit: &SeqIdHit) -> bool {
+    hit.source == RefSource::Ncbi
+        && PNCA_REFS
+            .iter()
+            .any(|e| e.origin.source() == RefSource::Ncbi && e.accession == hit.accession)
+}
+
+/// [`PncaSusceptibilityCalls::ungraded_sites_missed`], in reference order: the nucleotide sites
+/// and the codons are read in two passes, so the readings arrive in neither.
+fn ungraded_sites_missed(readings: &[catalogue_cds::SiteReading<'_>]) -> Vec<String> {
+    let mut missed: Vec<(usize, String)> = readings
+        .iter()
+        .filter(|r| !r.resolved() && !r.graded())
+        // A site whose position doesn't fit the reference sorts last; it is listed all the same.
+        .map(|r| (r.ref_pos.unwrap_or(usize::MAX), r.unread_label()))
+        .collect();
+    missed.sort_by_key(|(ref_pos, _)| *ref_pos);
+    missed.into_iter().map(|(_, label)| label).collect()
 }
 
 impl PncaSusceptibilityCalls {
@@ -157,40 +203,6 @@ impl PncaSusceptibilityCalls {
         )
     }
 
-    /// `(read, listed)`: how many of the catalogue's substitution sites the read covers, and
-    /// how many there are. Indels and changes at unlisted positions are not sites and are not
-    /// counted. Lets the preview tell "every site read as wild type" from "no site reached".
-    pub fn catalogue_sites_read(&self) -> (usize, usize) {
-        let sites = self.snp_calls.iter().filter_map(|call| match &call.kind {
-            _ if call.resistance_alts.is_empty() => None,
-            PncaCallKind::Nucleotide { query_base, .. } => Some(query_base.is_some()),
-            PncaCallKind::Codon { query_aa, .. } => Some(query_aa.is_some()),
-            PncaCallKind::Indel { .. } => None,
-        });
-        sites.fold((0, 0), |(read, listed), covered| {
-            (read + usize::from(covered), listed + 1)
-        })
-    }
-
-    /// The catalogue sites the read didn't reach that carry no resistance grade, in HGVS with
-    /// `?` for the allele, in reference order: what a susceptible verdict deliberately does not
-    /// rest on ([`is_susceptible_pnca`]).
-    ///
-    /// The test is the one [`is_susceptible_pnca`] excuses a site by, so the two cannot drift:
-    /// uncovered (`evidence()` is `None`) and carrying no resistance grade. The graded sites a
-    /// read stopped short of are the cut-site warning's business
-    /// ([`crate::catalogue_cds::cut_graded_sites`]); these are the rest, named so a reader can
-    /// see which of the 191 listed sites a verdict of "susceptible" left out. Every site of
-    /// pncA's reference lies inside the pncA-Ber product, so there is nothing to filter by
-    /// amplicon here: a site this read missed is one a longer read of the same product reaches.
-    pub fn ungraded_sites_missed(&self) -> Vec<String> {
-        self.snp_calls
-            .iter()
-            .filter(|call| uncovered_and_ungraded(call))
-            .map(PncaSnpCall::site_label)
-            .collect()
-    }
-
     /// [`Self::ungraded_sites_missed`] under the verdict that passed those sites over, empty
     /// under any other: the form every reader wants, and the one rule for which verdict that is.
     ///
@@ -201,44 +213,36 @@ impl PncaSusceptibilityCalls {
     /// from drifting apart (`tickets/mtbc-assays/15`).
     pub fn ungraded_sites_missed_under_verdict(&self) -> Vec<String> {
         match self.is_susceptible {
-            Some(true) => self.ungraded_sites_missed(),
+            Some(true) => self.ungraded_sites_missed.clone(),
             _ => Vec::new(),
         }
     }
 }
 
-/// A site [`is_susceptible_pnca`] may pass over: one the read never reached
-/// (`evidence()` is `None`) whose listed alleles are all graded too weakly to make a read
-/// resistant. The one definition of "the verdict doesn't rest on this site", shared with
-/// [`PncaSusceptibilityCalls::ungraded_sites_missed`], which names them.
-///
-/// A site the catalogue lists **no** allele for is not one of these: `resistance_alts` is
-/// recomputed from the catalogue when a record is deserialised, so an empty map means the site
-/// and the catalogue have lost touch, and such a site keeps blocking the verdict as before.
-/// (`call_read` never produces one; `call_unlisted`'s calls are covered by definition and so
-/// never reach this test.)
-fn uncovered_and_ungraded(call: &PncaSnpCall) -> bool {
-    call.evidence().is_none() && !call.resistance_alts.is_empty() && !call.has_resistance_grade()
-}
-
-/// Returns `Some(false)` when any covered site's allele matches a catalogued resistance-
+/// Returns `Some(false)` when any resolved site's allele matches a catalogued resistance-
 /// conferring alt at confidence rank `< 2` (e.g. "Assoc w R"), also through a mixed basecall.
-/// Returns `Some(true)` only when every **graded** site is covered *and* every observed allele
-/// is wildtype or graded "Not assoc w R" / "Not assoc w R - Interim" (rank 3 or 4: WHO calls
-/// those neutral). Returns `None` whenever a graded site went uncovered, any covered site was
-/// unresolved, an uncatalogued variant or an indel was found, uncertain resistance evidence was
-/// seen, or no diagnostic site was reached at all.
+/// Returns `Some(true)` only when every **graded** site was resolved *and* every allele the read
+/// resolved is wildtype or graded "Not assoc w R" / "Not assoc w R - Interim" (rank 3 or 4: WHO
+/// calls those neutral). Returns `None` whenever a graded site went unresolved, a site was
+/// covered but unresolvable, an uncatalogued variant or an indel was found, uncertain resistance
+/// evidence was seen, or no diagnostic site was reached at all.
+///
+/// It takes both halves of what the read shows, since the two say different things. `readings`
+/// are the catalogue's sites as this read resolved them ([`catalogue_cds::site_readings`]):
+/// a site left unresolved and a site read as wild type are each information, and neither is a
+/// call. `calls` are the differences ([`catalogue_cds::call_read`]), which carry the grades.
+/// A site the read resolved and differs at is in `calls` alone, so nothing counts twice.
 ///
 /// A graded site is one with a listed **allele** at rank below [`RESISTANT_RANK_BELOW`]
-/// ([`PncaSnpCall::has_resistance_grade`], the shared [`uncovered_and_ungraded`]), i.e. one
-/// whose substitution could have made the read resistant. Until `ANALYSIS_VERSION` 98 every
-/// listed site had to be covered, which withheld the verdict from reads two sites short of the
-/// catalogue's last two rows — codon 183 ("Uncertain significance") and `c.560` ("Not assoc w R
-/// - Interim"), neither of which can support a resistance call. The sites the read missed are
-/// named instead ([`PncaSusceptibilityCalls::ungraded_sites_missed`]); the graded ones it
-/// missed carry the cut-site warning ([`crate::catalogue_cds::cut_graded_sites`]). The
-/// catalogue is pinned (`tbprofiler/tbdb.toml`), so a WHO regrade of such a site arrives with a
-/// deliberate `just tbdb-pin`, not silently.
+/// ([`catalogue_cds::SiteReading::graded`]), i.e. one whose substitution could have made the
+/// read resistant. Until `ANALYSIS_VERSION` 98 every listed site had to be covered, which
+/// withheld the verdict from reads two sites short of the catalogue's last two rows — codon 183
+/// ("Uncertain significance") and `c.560` ("Not assoc w R - Interim"), neither of which can
+/// support a resistance call. The sites the read missed are named instead
+/// ([`PncaSusceptibilityCalls::ungraded_sites_missed`]); the graded ones it missed carry the
+/// cut-site warning ([`crate::catalogue_cds::cut_graded_sites`]). The catalogue is pinned
+/// (`tbprofiler/tbdb.toml`), so a WHO regrade of such a site arrives with a deliberate
+/// `just tbdb-pin`, not silently.
 ///
 /// **What the verdict then does not exclude.** The test is on alleles, while the catalogue also
 /// grades pncA's loss-of-function *classes* — `frameshift_variant`, `stop_gained` and
@@ -250,19 +254,32 @@ fn uncovered_and_ungraded(call: &PncaSnpCall) -> bool {
 /// instead. For this class of reads that stretch is the 15 bases `c.547..c.561`, the last five
 /// codons of 187, and a frameshift reaching back into the read would have been called.
 /// See `tickets/mtbc-assays/14` and `docs/RESISTANCE.md`.
-pub fn is_susceptible_pnca(snp_calls: &[PncaSnpCall]) -> Option<bool> {
+pub(crate) fn is_susceptible_pnca(
+    readings: &[catalogue_cds::SiteReading<'_>],
+    calls: &[PncaSnpCall],
+) -> Option<bool> {
     let mut saw_wildtype = false;
     let mut saw_problem = false;
     let mut min_resistant_rank: Option<u8> = None;
 
-    for call in snp_calls {
+    let reference = (SPEC.reference)();
+    for reading in readings {
+        if !reading.resolved() {
+            // Unresolved: only a graded site could have changed the verdict.
+            saw_problem |= reading.graded();
+        } else if reading.call(CdsGene::PncA, reference).is_none() {
+            // Resolved as wild type: the positive evidence a susceptible verdict rests on.
+            saw_wildtype = true;
+        }
+        // A site the read resolved and differs at is one of `calls`, judged below.
+    }
+
+    for call in calls {
         match call.evidence() {
-            // Uncovered: only a graded site could have changed the verdict.
-            None => saw_problem |= !uncovered_and_ungraded(call),
-            Some(CdsEvidence::Wildtype) => saw_wildtype = true,
-            Some(CdsEvidence::Uncatalogued) => saw_problem = true,
-            Some(CdsEvidence::Catalogued(3 | 4)) => saw_wildtype = true,
-            Some(CdsEvidence::Catalogued(rank)) => {
+            CdsEvidence::Wildtype => saw_wildtype = true,
+            CdsEvidence::Uncatalogued => saw_problem = true,
+            CdsEvidence::Catalogued(3 | 4) => saw_wildtype = true,
+            CdsEvidence::Catalogued(rank) => {
                 saw_problem = true;
                 min_resistant_rank = Some(min_resistant_rank.map_or(rank, |r| r.min(rank)));
             }
@@ -276,173 +293,6 @@ pub fn is_susceptible_pnca(snp_calls: &[PncaSnpCall]) -> Option<bool> {
     } else {
         None
     }
-}
-
-/// Maps each catalogued nucleotide SNP position to the base observed in the query sequence.
-fn call_pnca_nt_snps(map: &NtSnpMap, ga: &GappedAlignment) -> Vec<PncaSnpCall> {
-    map.iter()
-        .filter_map(|(&c_pos, (wt_base, alts))| {
-            let ref_pos = nt_pos_to_ref_idx(c_pos)?;
-            let query_base =
-                base_at_ref_pos(&ga.gapped_query, &ga.gapped_ref, ga.ref_start, ref_pos)
-                    .map(|b| b.to_ascii_uppercase());
-            let resistance_alts = catalogue_cds::nt_alts_to_strings(alts);
-            Some(PncaSnpCall {
-                gene: CdsGene::PncA,
-                ref_pos,
-                kind: PncaCallKind::Nucleotide {
-                    wt_base: *wt_base,
-                    query_base,
-                },
-                resistance_alts,
-            })
-        })
-        .collect()
-}
-
-/// Maps each catalogued codon to the amino acid translated from the query's aligned codon.
-fn call_pnca_aa_snps(map: &AaSnpMap, ga: &GappedAlignment) -> Vec<PncaSnpCall> {
-    map.iter()
-        .filter_map(|(&codon, (wt_aa, alts))| {
-            let ref_pos = codon_to_ref_idx(codon)?;
-            let bases = codon_at_ref_pos(&ga.gapped_query, &ga.gapped_ref, ga.ref_start, ref_pos);
-            let query_aa = bases.map(|b| translate_read_codon(&b));
-            Some(PncaSnpCall {
-                gene: CdsGene::PncA,
-                ref_pos,
-                kind: PncaCallKind::Codon {
-                    codon,
-                    wt_aa: wt_aa.clone(),
-                    query_aa,
-                    query_bases: bases.map(|b| String::from_utf8_lossy(&b).to_uppercase()),
-                },
-                resistance_alts: alts.clone(),
-            })
-        })
-        .collect()
-}
-
-/// Calls for the changes the read shows at positions the catalogue doesn't list: promoter bases
-/// and codons whose amino acid differs from `h37rv` (synonymous changes are left out). Without
-/// these, such a read would look wildtype at every listed site. Indels are called separately.
-fn call_pnca_unlisted(
-    h37rv: &[u8],
-    nt_map: &NtSnpMap,
-    aa_map: &AaSnpMap,
-    ga: &GappedAlignment,
-) -> Vec<PncaSnpCall> {
-    let flank = UPSTREAM_FLANK as usize;
-    let promoter = (0..flank.min(h37rv.len())).filter_map(|ref_pos| {
-        if nt_map.contains_key(&ref_idx_to_nt_pos(ref_pos)?) {
-            return None;
-        }
-        let wt_base = h37rv[ref_pos].to_ascii_uppercase();
-        let query_base = base_at_ref_pos(&ga.gapped_query, &ga.gapped_ref, ga.ref_start, ref_pos)
-            .map(|b| b.to_ascii_uppercase())
-            .filter(|&b| b != wt_base)?;
-        Some(PncaSnpCall {
-            gene: CdsGene::PncA,
-            ref_pos,
-            kind: PncaCallKind::Nucleotide {
-                wt_base,
-                query_base: Some(query_base),
-            },
-            resistance_alts: BTreeMap::new(),
-        })
-    });
-    let coding = h37rv
-        .get(flank..)
-        .unwrap_or_default()
-        .chunks_exact(3)
-        .enumerate()
-        .filter_map(|(i, wt_codon)| {
-            let codon = i + 1;
-            if aa_map.contains_key(&codon) {
-                return None;
-            }
-            let wt_aa = translate_codon(wt_codon)?;
-            let ref_pos = codon_to_ref_idx(codon)?;
-            let bases = codon_at_ref_pos(&ga.gapped_query, &ga.gapped_ref, ga.ref_start, ref_pos)?;
-            let query_aa = translate_read_codon(&bases);
-            (query_aa != wt_aa).then(|| PncaSnpCall {
-                gene: CdsGene::PncA,
-                ref_pos,
-                kind: PncaCallKind::Codon {
-                    codon,
-                    wt_aa: wt_aa.to_string(),
-                    query_aa: Some(query_aa),
-                    query_bases: Some(String::from_utf8_lossy(&bases).to_uppercase()),
-                },
-                resistance_alts: BTreeMap::new(),
-            })
-        });
-    promoter.chain(coding).collect()
-}
-
-/// Name of the catalogue row matching the indel of `bases` at `pos` in `reference`.
-fn match_pnca_indel(
-    reference: &[u8],
-    ga: &GappedAlignment,
-    pos: usize,
-    deletion: bool,
-    bases: &str,
-) -> Option<String> {
-    if !bases.bytes().all(|b| b"ACGT".contains(&b)) {
-        return None;
-    }
-    let listed = |name: Option<String>| name.filter(|n| CATALOGUE.indels.contains_key(n));
-    let flank = UPSTREAM_FLANK as usize;
-    if pos < flank || (!deletion && pos == flank) {
-        return listed(catalogue_cds::promoter_indel_name(
-            reference, pos, deletion, bases, flank,
-        ));
-    }
-    let mut mutant = reference.to_vec();
-    if deletion {
-        mutant.drain(pos..(pos + bases.len()).min(reference.len()));
-    } else {
-        mutant.splice(pos..pos, bases.bytes());
-    }
-    if !bases.len().is_multiple_of(3) {
-        return listed(catalogue_cds::frameshift_name(reference, &mutant, flank));
-    }
-    listed(catalogue_cds::in_frame_name(reference, &mutant, flank)).or_else(|| {
-        let whole = read_applied(reference, ga)?;
-        // Only if the read as a whole keeps the frame.
-        if whole.len().abs_diff(reference.len()) % 3 != 0 {
-            return None;
-        }
-        listed(catalogue_cds::in_frame_name(reference, &whole, flank))
-    })
-}
-
-/// One call per run of inserted or deleted bases inside the alignment, matched against the
-/// catalogue. Gaps at either end of the alignment are where the read starts or stops, not indels.
-/// `reference` is the sequence `ga` was aligned to.
-fn call_pnca_indels(reference: &[u8], ga: &GappedAlignment) -> Vec<PncaSnpCall> {
-    crate::gap_runs(
-        &ga.gapped_query,
-        &ga.gapped_ref,
-        ga.ref_start,
-        ga.query_start,
-    )
-    .into_iter()
-    .map(|run| {
-        let catalogue = match_pnca_indel(reference, ga, run.ref_pos, run.deletion, &run.bases);
-        let kind = PncaCallKind::Indel {
-            deletion: run.deletion,
-            bases: run.bases,
-            catalogue,
-            trace: catalogue_cds::GapTrace::Unchecked,
-        };
-        PncaSnpCall {
-            gene: CdsGene::PncA,
-            resistance_alts: catalogue_cds::catalogue_alts(CdsGene::PncA, run.ref_pos, &kind),
-            ref_pos: run.ref_pos,
-            kind,
-        }
-    })
-    .collect()
 }
 
 /// NCBI pncA references ([`REF_PNCA`], which carry the calls) plus the whole GTDB pncA-Ber
@@ -474,7 +324,6 @@ pub fn identify_sequence_pnca(query: &[u8]) -> Vec<SeqIdHit> {
     let cut = super::trim_start_end_range(read, super::PNCA_FWD_START, super::PNCA_FWD_END);
     let query = &read[cut.clone()];
     let rc = reverse_complement(query);
-    let (nt_map, aa_map) = (&CATALOGUE.nt, &CATALOGUE.aa);
 
     let mut hits: Vec<SeqIdHit> = PNCA_REFS
         .iter()
@@ -493,18 +342,11 @@ pub fn identify_sequence_pnca(query: &[u8]) -> Vec<SeqIdHit> {
                     (fwd, false)
                 };
 
-                let mut pnca_snp_calls = Vec::new();
-                if origin.source() == RefSource::Ncbi {
-                    pnca_snp_calls.extend(call_pnca_nt_snps(nt_map, &ga));
-                    pnca_snp_calls.extend(call_pnca_aa_snps(aa_map, &ga));
-                    pnca_snp_calls.extend(call_pnca_indels(refseq, &ga));
-                    pnca_snp_calls.extend(call_pnca_unlisted(&PNCA_H37RV, nt_map, aa_map, &ga));
-                    catalogue_cds::drop_alternative_start_nucleotides(
-                        &mut pnca_snp_calls,
-                        UPSTREAM_FLANK as usize,
-                    );
-                    pnca_snp_calls.sort_by_key(|c| c.ref_pos);
-                }
+                let pnca_snp_calls = if origin.source() == RefSource::Ncbi {
+                    catalogue_cds::call_read(CdsGene::PncA, refseq, &ga)
+                } else {
+                    Vec::new()
+                };
 
                 SeqIdHit {
                     accession: accession.clone(),
@@ -562,11 +404,14 @@ pub fn identify_sequence_pnca(query: &[u8]) -> Vec<SeqIdHit> {
 
 #[cfg(test)]
 mod tests {
+    use super::super::catalogue_cds::{SiteReading, SiteReadingKind};
     use super::super::rrs_mtb::is_mtbc;
     use super::super::tb_data::confidence_rank;
     use super::*;
+    use crate::codon::translate_codon;
     use crate::iupac_pair;
     use regex::Regex;
+    use std::collections::BTreeMap;
 
     #[test]
     fn test_nt_pos_to_ref_idx_and_site_label_roundtrip() {
@@ -576,35 +421,14 @@ mod tests {
         assert_eq!(nt_pos_to_ref_idx(-1), Some(UPSTREAM_FLANK as usize - 1));
         assert_eq!(nt_pos_to_ref_idx(103), Some(UPSTREAM_FLANK as usize + 102));
 
+        // A call always names the allele the read shows; a site it left unread is a
+        // `SiteReading` (`a_read_two_ungraded_sites_short_is_still_susceptible`).
         let nt_call = PncaSnpCall {
             gene: CdsGene::PncA,
             ref_pos: nt_pos_to_ref_idx(-11).unwrap(),
             kind: PncaCallKind::Nucleotide {
                 wt_base: b'A',
-                query_base: None,
-            },
-            resistance_alts: BTreeMap::new(),
-        };
-        assert_eq!(nt_call.site_label(), "c.-11A>?");
-
-        let nt_call = PncaSnpCall {
-            gene: CdsGene::PncA,
-            ref_pos: nt_pos_to_ref_idx(103).unwrap(),
-            kind: PncaCallKind::Nucleotide {
-                wt_base: b'C',
-                query_base: None,
-            },
-            resistance_alts: BTreeMap::new(),
-        };
-        assert_eq!(nt_call.site_label(), "c.103C>?");
-
-        // With a known alt base.
-        let nt_call = PncaSnpCall {
-            gene: CdsGene::PncA,
-            ref_pos: nt_pos_to_ref_idx(-11).unwrap(),
-            kind: PncaCallKind::Nucleotide {
-                wt_base: b'A',
-                query_base: Some(b'C'),
+                query_base: b'C',
             },
             resistance_alts: BTreeMap::new(),
         };
@@ -617,8 +441,8 @@ mod tests {
             kind: PncaCallKind::Codon {
                 codon: 102,
                 wt_aa: "Ala".to_string(),
-                query_aa: Some("Pro".to_string()),
-                query_bases: Some("CCG".to_string()),
+                query_aa: "Pro".to_string(),
+                query_bases: "CCG".to_string(),
             },
             resistance_alts: BTreeMap::new(),
         };
@@ -657,91 +481,92 @@ mod tests {
         assert!(alts.contains_key("Pro"));
     }
 
+    /// The listed alleles of a hand-built nucleotide site: `C`, graded `confidence`.
+    fn alts_graded(confidence: &str) -> BTreeMap<u8, (Vec<String>, String)> {
+        BTreeMap::from([(
+            b'C',
+            (vec!["pyrazinamide".to_string()], confidence.to_string()),
+        )])
+    }
+
+    /// A hand-built reading of a nucleotide site at reference index 0, wild type `A`, whose
+    /// listed alleles are `alts`; `query` is the base the read resolved there, if any.
+    fn nt_reading(
+        alts: &BTreeMap<u8, (Vec<String>, String)>,
+        query: Option<u8>,
+    ) -> SiteReading<'_> {
+        SiteReading {
+            ref_pos: Some(0),
+            reached: query.is_some(),
+            kind: SiteReadingKind::Nucleotide {
+                c_pos: -50,
+                wt_base: b'A',
+                alts,
+                query_base: query,
+            },
+        }
+    }
+
+    /// A hand-built difference at reference index 0, wild type `A`: the read shows
+    /// `query_base`, and the catalogue lists `alts` as `(allele, confidence)`.
+    fn nt_call(query_base: u8, alts: &[(&str, &str)]) -> PncaSnpCall {
+        PncaSnpCall {
+            gene: CdsGene::PncA,
+            ref_pos: 0,
+            kind: PncaCallKind::Nucleotide {
+                wt_base: b'A',
+                query_base,
+            },
+            resistance_alts: alts
+                .iter()
+                .map(|(allele, confidence)| {
+                    (
+                        (*allele).to_string(),
+                        (vec!["pyrazinamide".to_string()], (*confidence).to_string()),
+                    )
+                })
+                .collect(),
+        }
+    }
+
     #[test]
     fn test_is_susceptible_pnca() {
-        // No calls at all â†’ unknown (nothing was covered).
-        assert_eq!(is_susceptible_pnca(&[]), None);
+        let assoc = alts_graded("Assoc w R");
+        // Nothing read and nothing called -> unknown.
+        assert_eq!(is_susceptible_pnca(&[], &[]), None);
 
-        let resistance_alts = || {
-            BTreeMap::from([(
-                "C".to_string(),
-                (vec!["pyrazinamide".to_string()], "Assoc w R".to_string()),
-            )])
-        };
+        // A graded site the read did not resolve -> unknown, same as nothing at all.
+        assert_eq!(is_susceptible_pnca(&[nt_reading(&assoc, None)], &[]), None);
 
-        // A site that the read simply didn't cover â†’ unknown, same as no calls at all.
-        let uncovered_call = PncaSnpCall {
-            gene: CdsGene::PncA,
-            ref_pos: 0,
-            kind: PncaCallKind::Nucleotide {
-                wt_base: b'A',
-                query_base: None,
-            },
-            resistance_alts: resistance_alts(),
-        };
-        assert_eq!(is_susceptible_pnca(&[uncovered_call]), None);
+        // Wild type resolved -> susceptible. A fully wild-type pncA read is real evidence of
+        // susceptibility, not an absence of information, and it carries no call at all.
+        let wt = || nt_reading(&assoc, Some(b'A'));
+        assert_eq!(is_susceptible_pnca(&[wt()], &[]), Some(true));
 
-        // Wildtype observed â†’ susceptible. A fully wildtype pncA read is real evidence of
-        // susceptibility, not an absence of information.
-        let wt_call = PncaSnpCall {
-            gene: CdsGene::PncA,
-            ref_pos: 0,
-            kind: PncaCallKind::Nucleotide {
-                wt_base: b'A',
-                query_base: Some(b'A'),
-            },
-            resistance_alts: resistance_alts(),
-        };
+        // Strong resistance evidence -> resistant, even alongside wild type elsewhere (the
+        // strongest evidence wins). The differing site's reading adds nothing: its call does.
         assert_eq!(
-            is_susceptible_pnca(std::slice::from_ref(&wt_call)),
-            Some(true)
-        );
-
-        // Strong resistance evidence observed â†’ resistant, even alongside wildtype calls
-        // elsewhere (the strongest evidence wins).
-        let resistant_call = PncaSnpCall {
-            gene: CdsGene::PncA,
-            ref_pos: 0,
-            kind: PncaCallKind::Nucleotide {
-                wt_base: b'A',
-                query_base: Some(b'C'),
-            },
-            resistance_alts: resistance_alts(),
-        };
-        assert_eq!(
-            is_susceptible_pnca(&[wt_call.clone(), resistant_call]),
+            is_susceptible_pnca(
+                &[wt(), nt_reading(&assoc, Some(b'C'))],
+                &[nt_call(b'C', &[("C", "Assoc w R")])]
+            ),
             Some(false)
         );
 
-        // Weak/uncertain catalogue entry â†’ unknown (not enough to call susceptible or resistant).
-        let uncertain_call = PncaSnpCall {
-            gene: CdsGene::PncA,
-            ref_pos: 0,
-            kind: PncaCallKind::Nucleotide {
-                wt_base: b'A',
-                query_base: Some(b'G'),
-            },
-            resistance_alts: BTreeMap::from([(
-                "G".to_string(),
-                (
-                    vec!["pyrazinamide".to_string()],
-                    "Uncertain significance".to_string(),
-                ),
-            )]),
-        };
-        assert_eq!(is_susceptible_pnca(&[uncertain_call]), None);
+        // Weak/uncertain catalogue entry -> unknown (not enough to call either way).
+        assert_eq!(
+            is_susceptible_pnca(
+                &[wt()],
+                &[nt_call(b'G', &[("G", "Uncertain significance")])]
+            ),
+            None
+        );
 
-        // A non-wildtype allele with no catalogue entry at all â†’ uncatalogued, unknown.
-        let uncatalogued_call = PncaSnpCall {
-            gene: CdsGene::PncA,
-            ref_pos: 0,
-            kind: PncaCallKind::Nucleotide {
-                wt_base: b'A',
-                query_base: Some(b'T'),
-            },
-            resistance_alts: resistance_alts(),
-        };
-        assert_eq!(is_susceptible_pnca(&[uncatalogued_call]), None);
+        // A non-wildtype allele with no catalogue entry at all -> uncatalogued, unknown.
+        assert_eq!(
+            is_susceptible_pnca(&[wt()], &[nt_call(b'T', &[("C", "Assoc w R")])]),
+            None
+        );
     }
 
     #[test]
@@ -760,7 +585,8 @@ mod tests {
         assert_eq!(hit.accession, "NC_000962.3:c2289291-2288681");
         assert!(hit.identity > 99.0);
         assert!(!hit.is_reverse);
-        assert!(!hit.pnca_snp_calls.is_empty());
+        // A wild-type read differs nowhere, so it carries no call.
+        assert!(hit.pnca_snp_calls.is_empty(), "{:?}", hit.pnca_snp_calls);
 
         let gtdb = &hits[3];
         assert_eq!(gtdb.source, RefSource::Gtdb);
@@ -783,15 +609,21 @@ mod tests {
         read
     }
 
-    /// The verdict and non-empty calls of `read`'s best hit.
+    /// The verdict and non-empty calls of `read`'s best hit, as its record holds them.
     fn call_read(read: &[u8]) -> (Option<bool>, Vec<(String, String)>) {
-        let calls = identify_sequence_pnca(read).swap_remove(0).pnca_snp_calls;
+        let calls = record_calls(read);
         let tagged = calls
+            .snp_calls
             .iter()
             .filter(|c| !c.call_tag().is_empty())
             .map(|c| (c.site_label(), c.call_tag()))
             .collect();
-        (is_susceptible_pnca(&calls), tagged)
+        (calls.is_susceptible, tagged)
+    }
+
+    /// The pncA part of the record of `read`'s best hit ([`pnca_susceptibility_calls`]).
+    fn record_calls(read: &[u8]) -> PncaSusceptibilityCalls {
+        pnca_susceptibility_calls(&identify_sequence_pnca(read).swap_remove(0))
     }
 
     /// 0-based reference index of `c.` position `c_pos`.
@@ -867,47 +699,28 @@ mod tests {
         // A site the read never reached can only have changed the verdict if one of its alleles
         // is graded strongly enough to make a read resistant. An uncovered site whose strongest
         // allele is "Uncertain significance" could not have, so it must not cost the verdict.
-        let site = |confidence: &str| PncaSnpCall {
-            gene: CdsGene::PncA,
-            ref_pos: 0,
-            kind: PncaCallKind::Nucleotide {
-                wt_base: b'A',
-                query_base: None,
-            },
-            resistance_alts: BTreeMap::from([(
-                "C".to_string(),
-                (vec!["pyrazinamide".to_string()], confidence.to_string()),
-            )]),
-        };
-        let wt = PncaSnpCall {
-            gene: CdsGene::PncA,
-            ref_pos: 1,
-            kind: PncaCallKind::Nucleotide {
-                wt_base: b'A',
-                query_base: Some(b'A'),
-            },
-            resistance_alts: BTreeMap::from([(
-                "C".to_string(),
-                (vec!["pyrazinamide".to_string()], "Assoc w R".to_string()),
-            )]),
-        };
+        let assoc = alts_graded("Assoc w R");
+        let wt = || nt_reading(&assoc, Some(b'A'));
         for ungraded in ["Uncertain significance", "Not assoc w R - Interim"] {
+            let alts = alts_graded(ungraded);
             assert_eq!(
-                is_susceptible_pnca(&[wt.clone(), site(ungraded)]),
+                is_susceptible_pnca(&[wt(), nt_reading(&alts, None)], &[]),
                 Some(true),
                 "{ungraded}"
             );
         }
         for graded in ["Assoc w R", "Assoc w R - Interim"] {
+            let alts = alts_graded(graded);
             assert_eq!(
-                is_susceptible_pnca(&[wt.clone(), site(graded)]),
+                is_susceptible_pnca(&[wt(), nt_reading(&alts, None)], &[]),
                 None,
                 "{graded}"
             );
         }
-        // An uncovered ungraded site is no evidence of its own: without a covered wild-type
-        // site there is still nothing to call.
-        assert_eq!(is_susceptible_pnca(&[site("Uncertain significance")]), None);
+        // An unresolved ungraded site is no evidence of its own: without a wild-type site
+        // there is still nothing to call.
+        let alts = alts_graded("Uncertain significance");
+        assert_eq!(is_susceptible_pnca(&[nt_reading(&alts, None)], &[]), None);
     }
 
     #[test]
@@ -918,37 +731,25 @@ mod tests {
         // reads; before `ANALYSIS_VERSION` 98 all of them went without a verdict
         // (`tickets/mtbc-assays/14`).
         let read = edited(|_| {});
-        let calls = identify_sequence_pnca(&read[..596])
-            .swap_remove(0)
-            .pnca_snp_calls;
-        let sites = PncaSusceptibilityCalls {
-            snp_calls: calls.clone(),
-            ..Default::default()
-        };
+        let calls = record_calls(&read[..596]);
         assert_eq!(
-            sites.catalogue_sites_read(),
+            calls.sites_read,
             (189, 191),
             "the class is two listed sites short"
         );
         assert!(
-            calls.iter().all(|c| c.call_tag().is_empty()),
-            "a wild-type read carries no findings"
+            calls.snp_calls.is_empty(),
+            "a wild-type read carries no calls: {:?}",
+            calls.snp_calls
         );
-        assert_eq!(is_susceptible_pnca(&calls), Some(true));
+        assert_eq!(calls.is_susceptible, Some(true));
         // And the sites it missed are named, since the verdict does not rest on them.
-        assert_eq!(sites.ungraded_sites_missed(), ["p.Val183?", "c.560G>?"]);
+        assert_eq!(calls.ungraded_sites_missed, ["p.Val183?", "c.560G>?"]);
     }
 
     #[test]
-    fn catalogue_sites_read_counts_covered_sites() {
-        let sites_read = |read: &[u8]| {
-            PncaSusceptibilityCalls {
-                snp_calls: identify_sequence_pnca(read).swap_remove(0).pnca_snp_calls,
-                is_susceptible: None,
-                ..Default::default()
-            }
-            .catalogue_sites_read()
-        };
+    fn sites_read_counts_resolved_sites() {
+        let sites_read = |read: &[u8]| record_calls(read).sites_read;
         let full = edited(|_| {});
         let (read, listed) = sites_read(&full);
         assert!(listed > 0);
@@ -1061,7 +862,7 @@ mod tests {
         let calls = identify_sequence_pnca(&read).swap_remove(0).pnca_snp_calls;
         let json = serde_json::to_string(&calls).unwrap();
         let back: Vec<PncaSnpCall> = serde_json::from_str(&json).unwrap();
-        assert_eq!(is_susceptible_pnca(&back), Some(false));
+        assert_eq!(is_susceptible_pnca(&[], &back), Some(false));
         for (a, b) in calls.iter().zip(&back) {
             assert_eq!(a.call_tag(), b.call_tag());
         }
@@ -1246,7 +1047,8 @@ mod tests {
 
     #[test]
     fn serde_round_trip_restores_catalogue_alts() {
-        let (_, _, refseq) = parse_multi_fasta(REF_PNCA).into_iter().next().unwrap();
+        // A call is a difference, so the read needs one: Ala102Pro (GCC -> CCC), a listed site.
+        let refseq = edited(|r| r[codon_to_ref_idx(102).unwrap()] = b'C');
         let calls = identify_sequence_pnca(&refseq)
             .swap_remove(0)
             .pnca_snp_calls;
@@ -1270,7 +1072,10 @@ mod tests {
             );
             assert_eq!(a.call_tag(), b.call_tag());
         }
-        assert_eq!(is_susceptible_pnca(&calls), is_susceptible_pnca(&back));
+        assert_eq!(
+            is_susceptible_pnca(&[], &calls),
+            is_susceptible_pnca(&[], &back)
+        );
     }
 
     #[test]
