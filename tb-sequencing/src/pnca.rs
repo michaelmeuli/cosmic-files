@@ -158,8 +158,8 @@ pub(crate) fn pnca_susceptibility_calls(hit: &SeqIdHit) -> PncaSusceptibilityCal
     let ga = catalogue_cds::alignment_of(hit);
     let readings = catalogue_cds::site_readings(CdsGene::PncA, &ga);
     PncaSusceptibilityCalls {
-        snp_calls: hit.pnca_snp_calls.clone(),
-        is_susceptible: is_susceptible_pnca(&readings, &hit.pnca_snp_calls),
+        snp_calls: hit.cds_calls_of(CdsGene::PncA).to_vec(),
+        is_susceptible: is_susceptible_pnca(&readings, hit.cds_calls_of(CdsGene::PncA)),
         sites_read: catalogue_cds::sites_read_of(&readings),
         ungraded_sites_missed: ungraded_sites_missed(&readings),
     }
@@ -342,7 +342,7 @@ pub fn identify_sequence_pnca(query: &[u8]) -> Vec<SeqIdHit> {
                     (fwd, false)
                 };
 
-                let pnca_snp_calls = if origin.source() == RefSource::Ncbi {
+                let cds_calls = if origin.source() == RefSource::Ncbi {
                     catalogue_cds::call_read(CdsGene::PncA, refseq, &ga)
                 } else {
                     Vec::new()
@@ -360,17 +360,7 @@ pub fn identify_sequence_pnca(query: &[u8]) -> Vec<SeqIdHit> {
                     rrs_mtb_snp_calls: vec![],
                     rrl_mtb_snp_calls: vec![],
                     erm41_snp_calls: vec![],
-                    pnca_snp_calls,
-                    inha_snp_calls: vec![],
-                    katg_snp_calls: vec![],
-                    rv0678_snp_calls: vec![],
-                    atpe_snp_calls: vec![],
-                    etha_snp_calls: Vec::new(),
-                    ddn_snp_calls: Vec::new(),
-                    embb_snp_calls: Vec::new(),
-                    gyra_snp_calls: Vec::new(),
-                    rpsl_snp_calls: Vec::new(),
-                    tlya_snp_calls: Vec::new(),
+                    cds_calls,
                     rpob_snp_calls: vec![],
                     aligned_query: ga.gapped_query,
                     aligned_ref: ga.gapped_ref,
@@ -586,14 +576,14 @@ mod tests {
         assert!(hit.identity > 99.0);
         assert!(!hit.is_reverse);
         // A wild-type read differs nowhere, so it carries no call.
-        assert!(hit.pnca_snp_calls.is_empty(), "{:?}", hit.pnca_snp_calls);
+        assert!(hit.cds_calls.is_empty(), "{:?}", hit.cds_calls);
 
         let gtdb = &hits[3];
         assert_eq!(gtdb.source, RefSource::Gtdb);
         assert_eq!(gtdb.accession, "GCF_000195955.2");
         assert_eq!(gtdb.description, "Mycobacterium tuberculosis");
         assert!(gtdb.identity > 99.0);
-        assert!(gtdb.pnca_snp_calls.is_empty());
+        assert!(gtdb.cds_calls.is_empty());
     }
 
     /// H37Rv reference (50 bp promoter flank + CDS) and the verdict and non-empty calls of its
@@ -859,7 +849,7 @@ mod tests {
     fn matched_indel_survives_serde() {
         let (_, _, mut read) = parse_multi_fasta(REF_PNCA).into_iter().next().unwrap();
         read.remove(at(151));
-        let calls = identify_sequence_pnca(&read).swap_remove(0).pnca_snp_calls;
+        let calls = identify_sequence_pnca(&read).swap_remove(0).cds_calls;
         let json = serde_json::to_string(&calls).unwrap();
         let back: Vec<PncaSnpCall> = serde_json::from_str(&json).unwrap();
         assert_eq!(is_susceptible_pnca(&[], &back), Some(false));
@@ -1027,7 +1017,7 @@ mod tests {
     #[test]
     fn other_complex_references_have_no_indels() {
         for (_, name, read) in parse_multi_fasta(REF_PNCA) {
-            let calls = identify_sequence_pnca(&read).swap_remove(0).pnca_snp_calls;
+            let calls = identify_sequence_pnca(&read).swap_remove(0).cds_calls;
             assert!(
                 !calls
                     .iter()
@@ -1049,9 +1039,7 @@ mod tests {
     fn serde_round_trip_restores_catalogue_alts() {
         // A call is a difference, so the read needs one: Ala102Pro (GCC -> CCC), a listed site.
         let refseq = edited(|r| r[codon_to_ref_idx(102).unwrap()] = b'C');
-        let calls = identify_sequence_pnca(&refseq)
-            .swap_remove(0)
-            .pnca_snp_calls;
+        let calls = identify_sequence_pnca(&refseq).swap_remove(0).cds_calls;
         assert!(calls.iter().any(|c| !c.resistance_alts.is_empty()));
 
         let json = serde_json::to_string(&calls).unwrap();
@@ -1125,7 +1113,7 @@ mod tests {
             let (label, tag) = &tagged[0];
             assert!(label.contains(&alt) && label.contains('/'), "{label}");
             let calls = PncaSusceptibilityCalls {
-                snp_calls: identify_sequence_pnca(&read)[0].pnca_snp_calls.clone(),
+                snp_calls: identify_sequence_pnca(&read)[0].cds_calls.clone(),
                 is_susceptible: verdict,
                 ..Default::default()
             };
@@ -1287,7 +1275,7 @@ mod tests {
             assert!(
                 hits.iter()
                     .filter(|h| h.source == RefSource::Gtdb)
-                    .all(|h| h.pnca_snp_calls.is_empty())
+                    .all(|h| h.cds_calls.is_empty())
             );
         }
     }

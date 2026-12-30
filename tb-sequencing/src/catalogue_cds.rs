@@ -1729,7 +1729,7 @@ pub(super) fn statement_in(
 /// Aligns `query` to every reference of `pool` (forward and reverse complement, the better hit
 /// kept) and returns one hit per reference, NCBI hits first, each group sorted by identity.
 ///
-/// Only the NCBI hit carries calls, which `store` writes into its [`SeqIdHit`] field: the calls
+/// Only the NCBI hit carries calls, in [`SeqIdHit::cds_calls`]: the calls
 /// need the coordinates of the flank + CDS reference, which only that feed has. The GTDB
 /// amplicons are there for the contamination check ([`crate::batch::not_mtbc`]) — these reads
 /// name no species ([`crate::batch::identifying_assay`]).
@@ -1737,7 +1737,6 @@ pub(super) fn identify_sequence(
     gene: CdsGene,
     pool: &super::RefPool,
     query: &[u8],
-    store: fn(&mut SeqIdHit, Vec<CdsSnpCall>),
 ) -> Vec<SeqIdHit> {
     let rc = super::reverse_complement(query);
     let mut hits: Vec<SeqIdHit> = pool
@@ -1767,17 +1766,7 @@ pub(super) fn identify_sequence(
                 rrs_mtb_snp_calls: vec![],
                 rrl_mtb_snp_calls: vec![],
                 erm41_snp_calls: vec![],
-                pnca_snp_calls: vec![],
-                inha_snp_calls: vec![],
-                katg_snp_calls: vec![],
-                rv0678_snp_calls: vec![],
-                atpe_snp_calls: vec![],
-                etha_snp_calls: Vec::new(),
-                ddn_snp_calls: Vec::new(),
-                embb_snp_calls: Vec::new(),
-                gyra_snp_calls: Vec::new(),
-                rpsl_snp_calls: Vec::new(),
-                tlya_snp_calls: Vec::new(),
+                cds_calls: Vec::new(),
                 rpob_snp_calls: vec![],
                 aligned_query: ga.gapped_query,
                 aligned_ref: ga.gapped_ref,
@@ -1789,7 +1778,7 @@ pub(super) fn identify_sequence(
                 rrl_position_2058_2059_opt: None,
                 rrl_hidden_peak_opt: None,
             };
-            store(&mut hit, calls);
+            hit.cds_calls = calls;
             hit
         })
         .collect();
@@ -1809,9 +1798,9 @@ pub(super) fn identify_sequence(
 pub(super) fn susceptibility_calls(
     gene: CdsGene,
     hit: &SeqIdHit,
-    calls: &[CdsSnpCall],
     species_validated: bool,
 ) -> CdsSusceptibilityCalls {
+    let calls = hit.cds_calls_of(gene);
     let ga = alignment_of(hit);
     CdsSusceptibilityCalls {
         snp_calls: calls.to_vec(),

@@ -33,7 +33,7 @@ vocabularies, and says **not checked** in plain words where that is the answer. 
 |---|---|
 | Mutation catalogue | WHO catalogue of mutations in the *M. tuberculosis* complex, 2nd edition (2023), plus tbdb's own literature rows |
 | tbdb commit | `0a909094` (2025-08-05), vendored as `tbprofiler/mutations.csv` |
-| `ANALYSIS_VERSION` | 99 |
+| `ANALYSIS_VERSION` | 100 |
 | `REF_FINGERPRINT` | `27fab064b97b7e1c` |
 | `references.lock` | `00923c92d26bada7f941e584e0b56d314c25a45eeda53062e7198849cf29f2e3` (SHA-256 of the file this build computes) |
 | ntm-db commit | `d8fe5884` (branch `species-4`) — **curated** |

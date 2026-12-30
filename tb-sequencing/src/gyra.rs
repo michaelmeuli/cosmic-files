@@ -82,9 +82,7 @@ static GYRA_REFS: LazyLock<RefPool> = LazyLock::new(|| {
 
 /// Every hit of a gyrA read, best first ([`catalogue_cds::identify_sequence`]).
 pub fn identify_sequence_gyra(query: &[u8]) -> Vec<SeqIdHit> {
-    catalogue_cds::identify_sequence(CdsGene::GyrA, &GYRA_REFS, query, |hit, calls| {
-        hit.gyra_snp_calls = calls;
-    })
+    catalogue_cds::identify_sequence(CdsGene::GyrA, &GYRA_REFS, query)
 }
 
 /// The calls, verdict and site coverage of one read, read from its best hit.
@@ -92,7 +90,7 @@ pub fn gyra_susceptibility_calls(
     hit: &SeqIdHit,
     species_validated: bool,
 ) -> CdsSusceptibilityCalls {
-    catalogue_cds::susceptibility_calls(CdsGene::GyrA, hit, &hit.gyra_snp_calls, species_validated)
+    catalogue_cds::susceptibility_calls(CdsGene::GyrA, hit, species_validated)
 }
 
 /// Returns `Some(false)` if the read carries a catalogued resistance mutation, `None`
@@ -144,12 +142,12 @@ mod tests {
     fn call_read(read: &[u8]) -> (Option<bool>, Vec<(String, String)>) {
         let hit = identify_sequence_gyra(read).swap_remove(0);
         let tagged = hit
-            .gyra_snp_calls
+            .cds_calls
             .iter()
             .filter(|c| !c.call_tag().is_empty())
             .map(|c| (c.site_label(), c.call_tag()))
             .collect();
-        (is_susceptible_gyra(&hit.gyra_snp_calls), tagged)
+        (is_susceptible_gyra(&hit.cds_calls), tagged)
     }
 
     #[test]
@@ -294,6 +292,6 @@ mod tests {
             .collect();
         // Without this the assertion below would hold for an empty pool.
         assert!(!gtdb.is_empty(), "the GTDB amplicons are in the pool");
-        assert!(gtdb.iter().all(|h| h.gyra_snp_calls.is_empty()));
+        assert!(gtdb.iter().all(|h| h.cds_calls.is_empty()));
     }
 }

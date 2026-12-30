@@ -1646,17 +1646,17 @@ fn sites(
     };
     let mut sites = match gene {
         Ab1Gene::Erm41 => erm41_sites(model, hits),
-        Ab1Gene::PncA => cds_sites(&top.pnca_snp_calls, pnca_offset()),
-        Ab1Gene::InhA => cds_sites(&top.inha_snp_calls, 0),
-        Ab1Gene::KatG => cds_sites(&top.katg_snp_calls, 0),
-        Ab1Gene::Rv0678 => cds_sites(&top.rv0678_snp_calls, 0),
-        Ab1Gene::AtpE => cds_sites(&top.atpe_snp_calls, 0),
-        Ab1Gene::EthA => cds_sites(&top.etha_snp_calls, 0),
-        Ab1Gene::Ddn => cds_sites(&top.ddn_snp_calls, 0),
-        Ab1Gene::EmbB => cds_sites(&top.embb_snp_calls, 0),
-        Ab1Gene::GyrA => cds_sites(&top.gyra_snp_calls, 0),
-        Ab1Gene::RpsL => cds_sites(&top.rpsl_snp_calls, 0),
-        Ab1Gene::TlyA => cds_sites(&top.tlya_snp_calls, 0),
+        Ab1Gene::PncA => cds_sites(&top.cds_calls, pnca_offset()),
+        Ab1Gene::InhA
+        | Ab1Gene::KatG
+        | Ab1Gene::Rv0678
+        | Ab1Gene::AtpE
+        | Ab1Gene::EthA
+        | Ab1Gene::Ddn
+        | Ab1Gene::EmbB
+        | Ab1Gene::GyrA
+        | Ab1Gene::RpsL
+        | Ab1Gene::TlyA => cds_sites(&top.cds_calls, 0),
         Ab1Gene::RpoB(RpoBRegion::Ntm) | Ab1Gene::Hsp65 => Vec::new(),
         Ab1Gene::RpoB(_) => rpob_sites(hits),
         Ab1Gene::Rrl => rrl_sites(model, hits, reference, offset),

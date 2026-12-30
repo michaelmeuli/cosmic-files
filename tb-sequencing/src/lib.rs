@@ -122,9 +122,9 @@ use serde::{Deserialize, Serialize};
 use std::borrow::Cow;
 
 use ab1_filename::Ab1Gene;
-use catalogue_cds::{CdsSnpCall, CdsSusceptibilityCalls};
+use catalogue_cds::{CdsGene, CdsSnpCall, CdsSusceptibilityCalls};
 use erm41::{Erm41LofCall, Erm41Position28, Erm41SusceptibilityCalls};
-use pnca::{PncaSnpCall, PncaSusceptibilityCalls};
+use pnca::PncaSusceptibilityCalls;
 use rpob::{RpobSnpCall, RpobSusceptibilityCalls};
 use rrl::{RrlPosition2058_2059, RrlSnpCall, RrlSusceptibilityCalls};
 use rrl_mtb::{RrlMtbSnpCall, RrlMtbSusceptibilityCalls};
@@ -2436,39 +2436,13 @@ pub struct SeqIdHit {
     pub rrl_mtb_snp_calls: Vec<RrlMtbSnpCall>,
     /// Calls at each erm(41) loss-of-function variant position.
     pub erm41_snp_calls: Vec<Erm41LofCall>,
-    /// Calls at each pncA pyrazinamide-resistance nucleotide/codon position.
-    pub pnca_snp_calls: Vec<PncaSnpCall>,
-    /// inhA isoniazid/ethionamide calls (see [`inha`]), on the top hit of an inhA read only.
+    /// The WHO-catalogue calls of the coding gene this hit was aligned for (pncA, inhA, katG,
+    /// Rv0678, atpE, ethA, ddn, embB, gyrA, rpsL or tlyA), on the NCBI hits of that gene's
+    /// read only: the differences [`catalogue_cds::call_read`] finds. Every call carries its
+    /// gene, and all of one hit's calls are of the same gene, so read them through
+    /// [`SeqIdHit::cds_calls_of`], which gives nothing for any other gene.
     #[serde(default)]
-    pub inha_snp_calls: Vec<CdsSnpCall>,
-    /// Rv0678 bedaquiline/clofazimine calls (see [`rv0678`]), on the top hit of an Rv0678 read
-    /// only.
-    #[serde(default)]
-    pub rv0678_snp_calls: Vec<CdsSnpCall>,
-    /// atpE bedaquiline calls (see [`atpe`]), on the top hit of an atpE read only.
-    #[serde(default)]
-    pub atpe_snp_calls: Vec<CdsSnpCall>,
-    /// ethA ethionamide calls (see [`etha`]), on the top hit of an ethA read only.
-    #[serde(default)]
-    pub etha_snp_calls: Vec<CdsSnpCall>,
-    /// ddn delamanid/pretomanid calls (see [`ddn`]), on the top hit of a ddn read only.
-    #[serde(default)]
-    pub ddn_snp_calls: Vec<CdsSnpCall>,
-    /// embB ethambutol calls (see [`embb`]), on the top hit of an embB read only.
-    #[serde(default)]
-    pub embb_snp_calls: Vec<CdsSnpCall>,
-    /// gyrA fluoroquinolone calls (see [`gyra`]), on the top hit of a gyrA read only.
-    #[serde(default)]
-    pub gyra_snp_calls: Vec<CdsSnpCall>,
-    /// rpsL streptomycin calls (see [`rpsl`]), on the top hit of an rpsL read only.
-    #[serde(default)]
-    pub rpsl_snp_calls: Vec<CdsSnpCall>,
-    /// tlyA capreomycin calls (see [`tlya`]), on the top hit of a tlyA read only.
-    #[serde(default)]
-    pub tlya_snp_calls: Vec<CdsSnpCall>,
-    /// katG isoniazid calls (see [`katg`]), on the top hit of a katG read only.
-    #[serde(default)]
-    pub katg_snp_calls: Vec<CdsSnpCall>,
+    pub cds_calls: Vec<CdsSnpCall>,
     /// rpoB rifampicin-resistance calls (RRDR codons 426–452, V170, I491, RRDR indels) against
     /// the H37Rv rpoB CDS; set only on the top hit of an Mtb-region rpoB read.
     #[serde(default)]
@@ -2505,21 +2479,21 @@ pub struct SeqIdHit {
 }
 
 impl SeqIdHit {
-    /// Every WHO-catalogue coding-gene call this hit carries. Only the gene of the read is ever
-    /// filled, so this walks one non-empty vector and ten empty ones.
-    pub(crate) fn cds_calls_mut(&mut self) -> impl Iterator<Item = &mut CdsSnpCall> {
-        self.pnca_snp_calls
-            .iter_mut()
-            .chain(&mut self.inha_snp_calls)
-            .chain(&mut self.katg_snp_calls)
-            .chain(&mut self.rv0678_snp_calls)
-            .chain(&mut self.atpe_snp_calls)
-            .chain(&mut self.etha_snp_calls)
-            .chain(&mut self.ddn_snp_calls)
-            .chain(&mut self.embb_snp_calls)
-            .chain(&mut self.gyra_snp_calls)
-            .chain(&mut self.rpsl_snp_calls)
-            .chain(&mut self.tlya_snp_calls)
+    /// The WHO-catalogue calls this hit carries for `gene`: all of [`Self::cds_calls`] when they
+    /// are that gene's, nothing otherwise. Every gene's result is computed from the same top
+    /// hit ([`batch::susceptibility_from_hits`]), so a katG read's calls must not reach inhA.
+    #[must_use]
+    pub(crate) fn cds_calls_of(&self, gene: CdsGene) -> &[CdsSnpCall] {
+        debug_assert!(
+            self.cds_calls
+                .iter()
+                .all(|c| c.gene == self.cds_calls[0].gene),
+            "one hit's catalogue calls are all of one gene"
+        );
+        match self.cds_calls.first() {
+            Some(call) if call.gene == gene => &self.cds_calls,
+            _ => &[],
+        }
     }
 
     /// Reference bases covered by the alignment (reference gaps left out).
@@ -3366,17 +3340,7 @@ mod tests {
             rrs_mtb_snp_calls: vec![],
             rrl_mtb_snp_calls: vec![],
             erm41_snp_calls: vec![],
-            pnca_snp_calls: vec![],
-            inha_snp_calls: vec![],
-            katg_snp_calls: vec![],
-            rv0678_snp_calls: vec![],
-            atpe_snp_calls: vec![],
-            etha_snp_calls: vec![],
-            ddn_snp_calls: vec![],
-            embb_snp_calls: vec![],
-            gyra_snp_calls: vec![],
-            rpsl_snp_calls: vec![],
-            tlya_snp_calls: vec![],
+            cds_calls: Vec::new(),
             rpob_snp_calls: vec![],
             aligned_query: aref.to_vec(),
             aligned_ref: aref.to_vec(),
@@ -3429,17 +3393,7 @@ mod tests {
             rrs_mtb_snp_calls: vec![],
             rrl_mtb_snp_calls: vec![],
             erm41_snp_calls: vec![],
-            pnca_snp_calls: vec![],
-            inha_snp_calls: vec![],
-            katg_snp_calls: vec![],
-            rv0678_snp_calls: vec![],
-            atpe_snp_calls: vec![],
-            etha_snp_calls: vec![],
-            ddn_snp_calls: vec![],
-            embb_snp_calls: vec![],
-            gyra_snp_calls: vec![],
-            rpsl_snp_calls: vec![],
-            tlya_snp_calls: vec![],
+            cds_calls: Vec::new(),
             rpob_snp_calls: vec![],
             aligned_query: vec![],
             aligned_ref: vec![],

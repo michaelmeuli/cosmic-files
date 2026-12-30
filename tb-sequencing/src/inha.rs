@@ -77,9 +77,7 @@ static INHA_REFS: LazyLock<RefPool> = LazyLock::new(|| {
 
 /// Every hit of an inhA read, best first ([`catalogue_cds::identify_sequence`]).
 pub fn identify_sequence_inha(query: &[u8]) -> Vec<SeqIdHit> {
-    catalogue_cds::identify_sequence(CdsGene::InhA, &INHA_REFS, query, |hit, calls| {
-        hit.inha_snp_calls = calls;
-    })
+    catalogue_cds::identify_sequence(CdsGene::InhA, &INHA_REFS, query)
 }
 
 /// The calls, verdict and site coverage of one read, read from its best hit.
@@ -87,7 +85,7 @@ pub fn inha_susceptibility_calls(
     hit: &SeqIdHit,
     species_validated: bool,
 ) -> CdsSusceptibilityCalls {
-    catalogue_cds::susceptibility_calls(CdsGene::InhA, hit, &hit.inha_snp_calls, species_validated)
+    catalogue_cds::susceptibility_calls(CdsGene::InhA, hit, species_validated)
 }
 
 /// Returns `Some(false)` if the read carries a catalogued resistance mutation, `None`
@@ -122,12 +120,12 @@ mod tests {
     fn call_read(read: &[u8]) -> (Option<bool>, Vec<(String, String)>) {
         let hit = identify_sequence_inha(read).swap_remove(0);
         let tagged = hit
-            .inha_snp_calls
+            .cds_calls
             .iter()
             .filter(|c| !c.call_tag().is_empty())
             .map(|c| (c.site_label(), c.call_tag()))
             .collect();
-        (is_susceptible_inha(&hit.inha_snp_calls), tagged)
+        (is_susceptible_inha(&hit.cds_calls), tagged)
     }
 
     /// 0-based reference index of `c.` position `c_pos`.
@@ -245,7 +243,7 @@ mod tests {
             .filter(|h| h.source == crate::RefSource::Gtdb)
             .collect();
         assert!(!gtdb.is_empty());
-        assert!(gtdb.iter().all(|h| h.inha_snp_calls.is_empty()));
+        assert!(gtdb.iter().all(|h| h.cds_calls.is_empty()));
         // The NCBI reference is first and carries them.
         assert_eq!(hits[0].source, crate::RefSource::Ncbi);
     }

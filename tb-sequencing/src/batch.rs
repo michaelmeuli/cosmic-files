@@ -622,10 +622,12 @@ impl std::fmt::Display for PoorRead {
 ///     the sites read as wild type or not reached, so a record of 98 would read as one with no
 ///     site covered. The verdict, `sites_read` and the ungraded sites missed are folded from the
 ///     site readings ([`crate::catalogue_cds::site_readings`]) and the last is stored.
+/// 100: a hit holds one list of catalogue calls ([`crate::SeqIdHit::cds_calls`]) instead of one
+///     field per gene; a cached hit of 99 would decode with none.
 ///
 /// Changes to the embedded reference data (FASTAs, ntm-db `variants.csv`, the WHO catalogue)
 /// don't need a bump: [`REF_FINGERPRINT`] covers them. Bump for changes to the calls' code.
-pub(crate) const ANALYSIS_VERSION: u32 = 99;
+pub(crate) const ANALYSIS_VERSION: u32 = 100;
 
 /// Hash of the reference data the analysis embeds, computed by `build.rs`
 /// (`reference_fingerprint`). Part of the disk-cache key next to [`ANALYSIS_VERSION`], so a
@@ -2029,7 +2031,7 @@ fn check_gap_traces(
 ) {
     let read_len = kept.len();
     for hit in hits {
-        if hit.cds_calls_mut().next().is_none() {
+        if hit.cds_calls.is_empty() {
             continue;
         }
         // A read base's index among the basecalls, from its index in the aligned query. The
@@ -2053,7 +2055,7 @@ fn check_gap_traces(
         .into_iter()
         .filter(|run| run.bases.len() == 1)
         .collect();
-        for call in hit.cds_calls_mut() {
+        for call in &mut hit.cds_calls {
             let Some((ref_pos, deletion)) = call.single_gap() else {
                 continue;
             };
@@ -2118,20 +2120,10 @@ pub(crate) fn hits_for_read(gene: Ab1Gene, read: &[u8]) -> Vec<SeqIdHit> {
         Ab1Gene::RpsL => identify_sequence_rpsl(read),
         Ab1Gene::TlyA => identify_sequence_tlya(read),
     };
-    // pncA calls (~190 catalogue sites per hit) are only ever read from the top hit — here and
-    // in the preview's `ab1_susceptibility` — so drop them from the rest.
+    // Catalogue calls are only ever read from the top hit — here and in the preview's
+    // `ab1_susceptibility` — so drop them from the rest.
     for hit in hits.iter_mut().skip(1) {
-        hit.pnca_snp_calls = Vec::new();
-        hit.inha_snp_calls = Vec::new();
-        hit.katg_snp_calls = Vec::new();
-        hit.rv0678_snp_calls = Vec::new();
-        hit.atpe_snp_calls = Vec::new();
-        hit.etha_snp_calls = Vec::new();
-        hit.ddn_snp_calls = Vec::new();
-        hit.embb_snp_calls = Vec::new();
-        hit.gyra_snp_calls = Vec::new();
-        hit.rpsl_snp_calls = Vec::new();
-        hit.tlya_snp_calls = Vec::new();
+        hit.cds_calls = Vec::new();
     }
     hits
 }
@@ -3358,17 +3350,7 @@ mod tests {
             rrs_mtb_snp_calls: Vec::new(),
             rrl_mtb_snp_calls: Vec::new(),
             erm41_snp_calls: Vec::new(),
-            pnca_snp_calls: Vec::new(),
-            inha_snp_calls: Vec::new(),
-            katg_snp_calls: Vec::new(),
-            rv0678_snp_calls: Vec::new(),
-            atpe_snp_calls: Vec::new(),
-            etha_snp_calls: Vec::new(),
-            ddn_snp_calls: Vec::new(),
-            embb_snp_calls: Vec::new(),
-            gyra_snp_calls: Vec::new(),
-            rpsl_snp_calls: Vec::new(),
-            tlya_snp_calls: Vec::new(),
+            cds_calls: Vec::new(),
             rpob_snp_calls: Vec::new(),
             aligned_query: Vec::new(),
             // Long enough to count for species calls (`MIN_SPECIES_SPAN`).
@@ -4626,17 +4608,7 @@ mod tests {
                 rrs_mtb_snp_calls: Vec::new(),
                 rrl_mtb_snp_calls: Vec::new(),
                 erm41_snp_calls: Vec::new(),
-                pnca_snp_calls: Vec::new(),
-                inha_snp_calls: Vec::new(),
-                katg_snp_calls: Vec::new(),
-                rv0678_snp_calls: Vec::new(),
-                atpe_snp_calls: Vec::new(),
-                etha_snp_calls: Vec::new(),
-                ddn_snp_calls: Vec::new(),
-                embb_snp_calls: Vec::new(),
-                gyra_snp_calls: Vec::new(),
-                rpsl_snp_calls: Vec::new(),
-                tlya_snp_calls: Vec::new(),
+                cds_calls: Vec::new(),
                 rpob_snp_calls: Vec::new(),
                 aligned_query: b"ACGT".to_vec(),
                 aligned_ref: b"ACGT".to_vec(),
@@ -5341,7 +5313,7 @@ mod tests {
         let (_, _, _, poor, _, hits) = align_ab1(&path).expect("the file parses");
         assert!(poor.is_none(), "the synthetic read is not a poor read");
         let hit = hits.into_iter().next().expect("a hit");
-        let calls = hit.etha_snp_calls.clone();
+        let calls = hit.cds_calls.clone();
         (crate::etha::is_susceptible_etha(&calls), calls)
     }
 
@@ -5402,13 +5374,13 @@ mod tests {
         let hit = hits.into_iter().next().expect("a hit");
         assert!(hit.is_reverse, "the read is aligned reverse-complemented");
         let tag = hit
-            .etha_snp_calls
+            .cds_calls
             .iter()
             .find(|c| c.single_gap().is_some())
             .expect("the deletion is called")
             .call_tag_in(Lang::english());
         assert!(tag.contains("not supported by the trace"), "tag: {tag}");
-        assert_eq!(crate::etha::is_susceptible_etha(&hit.etha_snp_calls), None);
+        assert_eq!(crate::etha::is_susceptible_etha(&hit.cds_calls), None);
     }
 
     /// Poor calls around the gap say nothing about the template either way.
@@ -5523,7 +5495,7 @@ mod tests {
             let hit = hits.into_iter().next().expect("a hit");
             assert!(hit.is_reverse, "the read is aligned reverse-complemented");
             let tag = hit
-                .pnca_snp_calls
+                .cds_calls
                 .iter()
                 .find(|c| c.single_gap().is_some())
                 .expect("the deletion is called")

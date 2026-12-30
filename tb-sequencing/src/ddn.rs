@@ -73,14 +73,12 @@ static DDN_REFS: LazyLock<RefPool> = LazyLock::new(|| {
 
 /// Every hit of a ddn read, best first ([`catalogue_cds::identify_sequence`]).
 pub fn identify_sequence_ddn(query: &[u8]) -> Vec<SeqIdHit> {
-    catalogue_cds::identify_sequence(CdsGene::Ddn, &DDN_REFS, query, |hit, calls| {
-        hit.ddn_snp_calls = calls;
-    })
+    catalogue_cds::identify_sequence(CdsGene::Ddn, &DDN_REFS, query)
 }
 
 /// The calls, verdict and site coverage of one read, read from its best hit.
 pub fn ddn_susceptibility_calls(hit: &SeqIdHit, species_validated: bool) -> CdsSusceptibilityCalls {
-    catalogue_cds::susceptibility_calls(CdsGene::Ddn, hit, &hit.ddn_snp_calls, species_validated)
+    catalogue_cds::susceptibility_calls(CdsGene::Ddn, hit, species_validated)
 }
 
 /// Returns `Some(false)` if the read carries a catalogued resistance mutation or a loss of
@@ -125,12 +123,12 @@ mod tests {
     fn call_read(read: &[u8]) -> (Option<bool>, Vec<(String, String)>) {
         let hit = identify_sequence_ddn(read).swap_remove(0);
         let tagged = hit
-            .ddn_snp_calls
+            .cds_calls
             .iter()
             .filter(|c| !c.call_tag().is_empty())
             .map(|c| (c.site_label(), c.call_tag()))
             .collect();
-        (is_susceptible_ddn(&hit.ddn_snp_calls), tagged)
+        (is_susceptible_ddn(&hit.cds_calls), tagged)
     }
 
     #[test]
@@ -243,7 +241,7 @@ mod tests {
         assert!(
             hits.iter()
                 .filter(|h| h.source == crate::RefSource::Gtdb)
-                .all(|h| h.ddn_snp_calls.is_empty())
+                .all(|h| h.cds_calls.is_empty())
         );
     }
 }
