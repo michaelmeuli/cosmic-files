@@ -16,7 +16,7 @@
 //! ([`crate::batch::not_mtbc`]).
 
 use super::catalogue_cds::{
-    self, Catalogue, CdsGene, CdsSnpCall, CdsSusceptibilityCalls, GeneSpec,
+    self, Catalogue, CdsGene, CdsSnpCall, CdsSusceptibilityCalls, GeneSpec, Verdict,
 };
 use super::{
     MIN_CDS_AMPLICON_REF_LEN, REF_AMPLICON_KATG, REF_KATG_H37RV, RefPool, SeqIdHit,
@@ -49,6 +49,7 @@ pub(super) static SPEC: GeneSpec = GeneSpec {
     cds_len: CDS_LEN,
     reference: || &KATG_H37RV,
     catalogue: || &CATALOGUE,
+    verdict: Verdict::FindingsOnly,
 };
 
 /// The gene's rows of the WHO catalogue, parsed on first use.

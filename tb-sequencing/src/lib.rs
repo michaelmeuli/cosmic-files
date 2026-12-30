@@ -124,7 +124,6 @@ use std::borrow::Cow;
 use ab1_filename::Ab1Gene;
 use catalogue_cds::{CdsGene, CdsSnpCall, CdsSusceptibilityCalls};
 use erm41::{Erm41LofCall, Erm41Position28, Erm41SusceptibilityCalls};
-use pnca::PncaSusceptibilityCalls;
 use rpob::{RpobSnpCall, RpobSusceptibilityCalls};
 use rrl::{RrlPosition2058_2059, RrlSnpCall, RrlSusceptibilityCalls};
 use rrl_mtb::{RrlMtbSnpCall, RrlMtbSusceptibilityCalls};
@@ -706,7 +705,7 @@ pub struct SusceptibilityCalls {
     pub rrs_mtb: RrsMtbSusceptibilityCalls,
     #[serde(default)]
     pub rrl_mtb: RrlMtbSusceptibilityCalls,
-    pub pnca: PncaSusceptibilityCalls,
+    pub pnca: CdsSusceptibilityCalls,
     /// inhA isoniazid/ethionamide calls ([`inha`]).
     #[serde(default)]
     pub inha: CdsSusceptibilityCalls,
@@ -2436,6 +2435,16 @@ pub struct SeqIdHit {
     pub rrl_mtb_snp_calls: Vec<RrlMtbSnpCall>,
     /// Calls at each erm(41) loss-of-function variant position.
     pub erm41_snp_calls: Vec<Erm41LofCall>,
+    /// The WHO-catalogue coding gene this hit was aligned for, on the hits of its own NCBI
+    /// references only ([`catalogue_cds::identify_sequence`]): the one feed whose coordinates
+    /// the catalogue is numbered in. `None` on a GTDB amplicon hit, which is there for the
+    /// contamination check, and on every hit of a gene the engine doesn't call.
+    ///
+    /// Every gene's result is computed from the same top hit
+    /// ([`batch::susceptibility_from_hits`]), so this is what keeps a katG read's hit from
+    /// yielding an inhA verdict: a wild-type read carries no calls to tell its gene by.
+    #[serde(default)]
+    pub cds_gene: Option<CdsGene>,
     /// The WHO-catalogue calls of the coding gene this hit was aligned for (pncA, inhA, katG,
     /// Rv0678, atpE, ethA, ddn, embB, gyrA, rpsL or tlyA), on the NCBI hits of that gene's
     /// read only: the differences [`catalogue_cds::call_read`] finds. Every call carries its
@@ -2479,20 +2488,14 @@ pub struct SeqIdHit {
 }
 
 impl SeqIdHit {
-    /// The WHO-catalogue calls this hit carries for `gene`: all of [`Self::cds_calls`] when they
-    /// are that gene's, nothing otherwise. Every gene's result is computed from the same top
-    /// hit ([`batch::susceptibility_from_hits`]), so a katG read's calls must not reach inhA.
+    /// The WHO-catalogue calls this hit carries for `gene`: all of [`Self::cds_calls`] when the
+    /// hit was aligned for that gene, nothing otherwise.
     #[must_use]
     pub(crate) fn cds_calls_of(&self, gene: CdsGene) -> &[CdsSnpCall] {
-        debug_assert!(
-            self.cds_calls
-                .iter()
-                .all(|c| c.gene == self.cds_calls[0].gene),
-            "one hit's catalogue calls are all of one gene"
-        );
-        match self.cds_calls.first() {
-            Some(call) if call.gene == gene => &self.cds_calls,
-            _ => &[],
+        if self.cds_gene == Some(gene) {
+            &self.cds_calls
+        } else {
+            &[]
         }
     }
 
@@ -3340,6 +3343,7 @@ mod tests {
             rrs_mtb_snp_calls: vec![],
             rrl_mtb_snp_calls: vec![],
             erm41_snp_calls: vec![],
+            cds_gene: None,
             cds_calls: Vec::new(),
             rpob_snp_calls: vec![],
             aligned_query: aref.to_vec(),
@@ -3393,6 +3397,7 @@ mod tests {
             rrs_mtb_snp_calls: vec![],
             rrl_mtb_snp_calls: vec![],
             erm41_snp_calls: vec![],
+            cds_gene: None,
             cds_calls: Vec::new(),
             rpob_snp_calls: vec![],
             aligned_query: vec![],

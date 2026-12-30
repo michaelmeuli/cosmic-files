@@ -282,6 +282,7 @@
   identity_pct = 99.8
   pnca_snp_calls = p.Ala102Pro: (pyrazinamide, Assoc w R)
   pnca_susceptible = resistant
+  pnca_species_validated = true
   species_gtdb = not used for identification
   identity_gtdb_pct = 99.8
   differences = 1

@@ -46,7 +46,7 @@ use super::{
     katg::{identify_sequence_katg, katg_susceptibility_calls},
     mixed_trace::{MixedTrace, mixed_trace},
     parse_ab1_quality, parse_ab1_sequence,
-    pnca::identify_sequence_pnca,
+    pnca::{identify_sequence_pnca, pnca_susceptibility_calls},
     retain_cacheable,
     rpob::{RpobSusceptibilityCalls, identify_sequence_rpob, is_susceptible_rpob},
     rpsl::{identify_sequence_rpsl, rpsl_susceptibility_calls},
@@ -615,19 +615,23 @@ impl std::fmt::Display for PoorRead {
 ///     matches rather than falling back to the complex. The calls are unchanged — they come
 ///     from the NCBI hits — but the stored hits are not.
 /// 98: a pncA read is judged on the catalogue's graded sites instead of all 191 listed ones
-///     ([`crate::pnca::is_susceptible_pnca`]), so a read short of only sites whose alleles can
+///     ([`crate::catalogue_cds::graded_sites_verdict`]), so a read short of only sites whose alleles can
 ///     never make it resistant keeps its susceptible verdict; the sites it missed are named
-///     (`PncaSusceptibilityCalls::ungraded_sites_missed`).
+///     (`CdsSusceptibilityCalls::ungraded_sites_missed`).
 /// 99: a pncA call is a difference, as every other catalogue gene's: the calls no longer hold
 ///     the sites read as wild type or not reached, so a record of 98 would read as one with no
 ///     site covered. The verdict, `sites_read` and the ungraded sites missed are folded from the
 ///     site readings ([`crate::catalogue_cds::site_readings`]) and the last is stored.
+/// 101: a gene's verdict rule is a property of the gene ([`crate::catalogue_cds::Verdict`]) and
+///     the record's pncA field is the shared [`crate::catalogue_cds::CdsSusceptibilityCalls`],
+///     which adds `species_validated` for pncA; a hit records the gene it was aligned for, so a
+///     hit of another gene no longer yields a verdict or a site count at all.
 /// 100: a hit holds one list of catalogue calls ([`crate::SeqIdHit::cds_calls`]) instead of one
 ///     field per gene; a cached hit of 99 would decode with none.
 ///
 /// Changes to the embedded reference data (FASTAs, ntm-db `variants.csv`, the WHO catalogue)
 /// don't need a bump: [`REF_FINGERPRINT`] covers them. Bump for changes to the calls' code.
-pub(crate) const ANALYSIS_VERSION: u32 = 100;
+pub(crate) const ANALYSIS_VERSION: u32 = 101;
 
 /// Hash of the reference data the analysis embeds, computed by `build.rs`
 /// (`reference_fingerprint`). Part of the disk-cache key next to [`ANALYSIS_VERSION`], so a
@@ -760,7 +764,7 @@ impl SampleSusceptibilityRecord {
 
     /// The listed catalogue sites a **susceptible** verdict passed over: the ones the read never
     /// reached whose alleles no grade could have made it resistant by
-    /// ([`crate::pnca::PncaSusceptibilityCalls::ungraded_sites_missed`]). Empty for every other
+    /// ([`crate::catalogue_cds::CdsSusceptibilityCalls::ungraded_sites_missed`]). Empty for every other
     /// read.
     ///
     /// The sibling of [`Self::cut_sites`]: both answer "which catalogue sites did this read not
@@ -771,14 +775,14 @@ impl SampleSusceptibilityRecord {
     /// neither is one that reached every site it is judged on.
     ///
     /// pncA is the only gene that can fill it, and unlike [`cut_catalogue_sites`] this needs no
-    /// `gene` to be sure of that: [`crate::pnca::pnca_susceptibility_calls`] reads the sites only
+    /// `gene` to be sure of that: [`crate::catalogue_cds::susceptibility_calls`] reads the sites only
     /// on a hit against one of pncA's own references, so a read of any other target (16S,
     /// rpoB, erm(41) or one of the ten other catalogue genes) has no pncA site to pass over in
     /// the first place. (That the ten
     /// others are resistant-or-undetermined, and so have no susceptible verdict either, is a
     /// second reason, not the one this rests on.)
     ///
-    /// Stored in the record (`PncaSusceptibilityCalls::ungraded_sites_missed`, since
+    /// Stored in the record (`CdsSusceptibilityCalls::ungraded_sites_missed`, since
     /// `ANALYSIS_VERSION` 99), folded from the site readings when the record is made, since
     /// the calls hold differences only (`tickets/mtbc-assays/15`). The grades it rests on come
     /// from the catalogue, which is part of [`REF_FINGERPRINT`], so a `just tbdb-pin` drops the cache rather than leaving
@@ -1394,7 +1398,7 @@ pub fn susceptibility_from_hits(hits: &[SeqIdHit]) -> (Option<bool>, Susceptibil
             is_susceptible: is_susceptible_rrl_mtb(&hit.rrl_mtb_snp_calls),
             species_validated: !hit.rrl_mtb_snp_calls.is_empty() && top_is_mtbc,
         },
-        pnca: crate::pnca::pnca_susceptibility_calls(hit),
+        pnca: pnca_susceptibility_calls(hit, top_is_mtbc),
         inha: inha_susceptibility_calls(hit, top_is_mtbc),
         katg: katg_susceptibility_calls(hit, top_is_mtbc),
         rv0678: rv0678_susceptibility_calls(hit, top_is_mtbc),
@@ -2493,7 +2497,7 @@ pub fn within_report_age(created: Option<SystemTime>, max_age_days: u32, now: Sy
 }
 
 /// The columns of [`write_ab1_csv`], one per cell of [`ab1_csv_row`].
-pub(crate) const AB1_CSV_HEADER: [&str; 69] = [
+pub(crate) const AB1_CSV_HEADER: [&str; 70] = [
     "file_name",
     "sample_id",
     "gene",
@@ -2513,6 +2517,7 @@ pub(crate) const AB1_CSV_HEADER: [&str; 69] = [
     "rrs3end_susceptible",
     "pnca_snp_calls",
     "pnca_susceptible",
+    "pnca_species_validated",
     "file_created",
     "rpob_snp_calls",
     "rpob_susceptible",
@@ -2566,7 +2571,7 @@ pub(crate) const AB1_CSV_HEADER: [&str; 69] = [
 ];
 
 /// One record's row of [`write_ab1_csv`], under [`AB1_CSV_HEADER`].
-pub(crate) fn ab1_csv_row(rec: &SampleSusceptibilityRecord) -> [String; 69] {
+pub(crate) fn ab1_csv_row(rec: &SampleSusceptibilityRecord) -> [String; 70] {
     let file_created = rec
         .file_created
         .map(system_time_to_iso8601)
@@ -2626,8 +2631,7 @@ pub(crate) fn ab1_csv_row(rec: &SampleSusceptibilityRecord) -> [String; 69] {
             .map(|s| (s.ref_pos, s.report_tag())),
     );
 
-    let pnca_sus = fmt_susceptible(rec.susceptibility_calls.pnca.is_susceptible);
-    let pnca_snps = pnca_snp_calls_str(&rec.susceptibility_calls.pnca.snp_calls);
+    let (pnca_snps, pnca_sus, pnca_validated) = cds_csv_cells(&rec.susceptibility_calls.pnca);
 
     let rpob = &rec.susceptibility_calls.rpob;
     let rpob_sus = fmt_susceptible(rpob.is_susceptible);
@@ -2723,6 +2727,7 @@ pub(crate) fn ab1_csv_row(rec: &SampleSusceptibilityRecord) -> [String; 69] {
         rrs3end_sus.as_str(),
         pnca_snps.as_str(),
         pnca_sus.as_str(),
+        pnca_validated,
         file_created.as_str(),
         rpob_snps.as_str(),
         rpob_sus.as_str(),
@@ -3350,6 +3355,7 @@ mod tests {
             rrs_mtb_snp_calls: Vec::new(),
             rrl_mtb_snp_calls: Vec::new(),
             erm41_snp_calls: Vec::new(),
+            cds_gene: None,
             cds_calls: Vec::new(),
             rpob_snp_calls: Vec::new(),
             aligned_query: Vec::new(),
@@ -4608,6 +4614,7 @@ mod tests {
                 rrs_mtb_snp_calls: Vec::new(),
                 rrl_mtb_snp_calls: Vec::new(),
                 erm41_snp_calls: Vec::new(),
+                cds_gene: None,
                 cds_calls: Vec::new(),
                 rpob_snp_calls: Vec::new(),
                 aligned_query: b"ACGT".to_vec(),
@@ -5501,7 +5508,7 @@ mod tests {
                 .expect("the deletion is called")
                 .call_tag_in(Lang::english());
             (
-                crate::pnca::pnca_susceptibility_calls(&hit).is_susceptible,
+                crate::pnca::pnca_susceptibility_calls(&hit, true).is_susceptible,
                 tag,
             )
         };

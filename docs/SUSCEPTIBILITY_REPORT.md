@@ -151,7 +151,7 @@ One row per file. Column order is stable: later additions were appended at the e
 | `rrl_position_2058_2059`, `rrl_snp_calls`, `rrl_susceptible` | rrl (NTM) |
 | `rrs_snp_calls`, `rrs_susceptible` | 16S 5′ part |
 | `rrs3end_position_1248`, `rrs3end_snp_calls`, `rrs3end_susceptible` | 16S 3′ end |
-| `pnca_snp_calls`, `pnca_susceptible` | pncA |
+| `pnca_snp_calls`, `pnca_susceptible`, `pnca_species_validated` | pncA |
 | `file_created` | creation time of the file |
 | `rpob_snp_calls`, `rpob_susceptible`, `rpob_species_validated` | rifampicin calls, verdict, species check |
 | `species_gtdb`, `identity_gtdb_pct` | GTDB species call and identity |

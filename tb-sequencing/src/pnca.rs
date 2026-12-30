@@ -10,15 +10,14 @@
 //! out) or as an indel, looked up among the catalogue's indel rows by its HGVS name and else
 //! graded by its loss-of-function class. What the read showed at every listed site, the wild
 //! type and the unread included, is a [`catalogue_cds::SiteReading`]; pncA is the one gene that
-//! gives a susceptible verdict, and [`is_susceptible_pnca`] folds both into it.
+//! gives a susceptible verdict ([`catalogue_cds::Verdict::GradedSitesWildType`], named in its
+//! [`SPEC`]), and [`catalogue_cds::graded_sites_verdict`] folds both into it.
 
-use super::catalogue_cds::{self, Catalogue, CdsEvidence, CdsGene, GeneSpec};
+use super::catalogue_cds::{self, Catalogue, CdsGene, CdsSusceptibilityCalls, GeneSpec, Verdict};
 use super::{
     REF_AMPLICON_PNCA, REF_PNCA, RefEntry, RefPool, RefSource, SeqIdHit, align_to_ref,
-    mixed_resistance_warning_in, parse_multi_fasta, ref_pool, reverse_complement,
+    parse_multi_fasta, ref_pool, reverse_complement,
 };
-use crate::localize::Lang;
-use serde::{Deserialize, Serialize};
 use std::sync::LazyLock;
 
 pub(crate) use super::catalogue_cds::RESISTANT_RANK_BELOW;
@@ -42,6 +41,7 @@ pub(super) static SPEC: GeneSpec = GeneSpec {
     cds_len: CDS_LEN,
     reference: || &PNCA_H37RV,
     catalogue: || &CATALOGUE,
+    verdict: Verdict::GradedSitesWildType,
 };
 
 /// 0-based index into `REF_PNCA` of a signed HGVS coding-sequence position. There is no
@@ -114,187 +114,6 @@ static CATALOGUE: LazyLock<Catalogue> = LazyLock::new(|| {
         SPEC.flank,
     )
 });
-/// All pncA susceptibility evidence for one sample, ready for UI display.
-#[derive(Debug, Clone, Default, Serialize, Deserialize)]
-pub struct PncaSusceptibilityCalls {
-    /// What the read shows: catalogued sites whose allele isn't wild type, changes at unlisted
-    /// positions, and indels ([`catalogue_cds::call_read`]).
-    pub snp_calls: Vec<PncaSnpCall>,
-    /// Verdict from [`is_susceptible_pnca`].
-    pub is_susceptible: Option<bool>,
-    /// How many of the catalogue's substitution sites the read resolved an allele at, of how
-    /// many there are, as the other ten catalogue genes record it
-    /// ([`catalogue_cds::sites_read_of`]). Lets the preview tell "every site read as wild type"
-    /// from "no site reached".
-    #[serde(default)]
-    pub sites_read: (usize, usize),
-    /// The catalogue sites the read resolved no allele at that carry no resistance grade, in
-    /// HGVS with `?` for the allele, in reference order: what a susceptible verdict
-    /// deliberately does not rest on ([`is_susceptible_pnca`]).
-    ///
-    /// Stored rather than derived, since a call is a difference and a site the read left
-    /// unresolved is therefore no call but a [`catalogue_cds::SiteReading`], and the readings
-    /// are not cached. The rule is the one [`is_susceptible_pnca`] excuses a site by, so the
-    /// two cannot drift: unresolved and carrying no resistance grade. The graded sites a read
-    /// stopped short of are the cut-site warning's business
-    /// ([`crate::catalogue_cds::cut_graded_sites`]); these are the rest, named so a reader can
-    /// see which of the 191 listed sites a verdict of "susceptible" left out. Every site of
-    /// pncA's reference lies inside the pncA-Ber product, so there is nothing to filter by
-    /// amplicon here: a site this read missed is one a longer read of the same product reaches.
-    #[serde(default)]
-    pub ungraded_sites_missed: Vec<String>,
-}
-
-/// pncA's calls, verdict and site coverage, as [`crate::batch::susceptibility_from_hits`] needs
-/// them; the counterpart of [`catalogue_cds::susceptibility_calls`] for the one gene with a
-/// susceptible verdict, which needs the site readings as well as the calls.
-pub(crate) fn pnca_susceptibility_calls(hit: &SeqIdHit) -> PncaSusceptibilityCalls {
-    if !is_pnca_ncbi_hit(hit) {
-        // Every gene's calls are computed from the same hit, so a 16S or hsp65 read reaches
-        // this too; the catalogue's positions mean nothing against another gene's reference,
-        // and neither does a GTDB amplicon's frame. No site was read, and nothing is claimed.
-        return PncaSusceptibilityCalls::default();
-    }
-    let ga = catalogue_cds::alignment_of(hit);
-    let readings = catalogue_cds::site_readings(CdsGene::PncA, &ga);
-    PncaSusceptibilityCalls {
-        snp_calls: hit.cds_calls_of(CdsGene::PncA).to_vec(),
-        is_susceptible: is_susceptible_pnca(&readings, hit.cds_calls_of(CdsGene::PncA)),
-        sites_read: catalogue_cds::sites_read_of(&readings),
-        ungraded_sites_missed: ungraded_sites_missed(&readings),
-    }
-}
-
-/// Whether `hit` aligns the read to one of pncA's own NCBI references ([`PNCA_REFS`]), the only
-/// frame the catalogue's positions are numbered in.
-fn is_pnca_ncbi_hit(hit: &SeqIdHit) -> bool {
-    hit.source == RefSource::Ncbi
-        && PNCA_REFS
-            .iter()
-            .any(|e| e.origin.source() == RefSource::Ncbi && e.accession == hit.accession)
-}
-
-/// [`PncaSusceptibilityCalls::ungraded_sites_missed`], in reference order: the nucleotide sites
-/// and the codons are read in two passes, so the readings arrive in neither.
-fn ungraded_sites_missed(readings: &[catalogue_cds::SiteReading<'_>]) -> Vec<String> {
-    let mut missed: Vec<(usize, String)> = readings
-        .iter()
-        .filter(|r| !r.resolved() && !r.graded())
-        // A site whose position doesn't fit the reference sorts last; it is listed all the same.
-        .map(|r| (r.ref_pos.unwrap_or(usize::MAX), r.unread_label()))
-        .collect();
-    missed.sort_by_key(|(ref_pos, _)| *ref_pos);
-    missed.into_iter().map(|(_, label)| label).collect()
-}
-
-impl PncaSusceptibilityCalls {
-    /// Warns when the resistant verdict rests only on mixed calls.
-    pub fn warning(&self) -> Option<String> {
-        self.warning_in(Lang::english())
-    }
-
-    /// [`Self::warning`] in `lang`.
-    pub fn warning_in(&self, lang: Lang) -> Option<String> {
-        mixed_resistance_warning_in(
-            self.snp_calls
-                .iter()
-                .filter_map(|c| c.resistance_evidence(lang)),
-            lang,
-        )
-    }
-
-    /// [`Self::ungraded_sites_missed`] under the verdict that passed those sites over, empty
-    /// under any other: the form every reader wants, and the one rule for which verdict that is.
-    ///
-    /// Only a susceptible verdict passed a site over. A gene with no verdict has the cut-site
-    /// warning instead, and naming its ungraded sites too would be noise — a read covering
-    /// little of the gene misses dozens of them. A resistant one stands on its finding. Keeping
-    /// the test here rather than at each surface is what stops the pane, the CSV and the PDF
-    /// from drifting apart (`tickets/mtbc-assays/15`).
-    pub fn ungraded_sites_missed_under_verdict(&self) -> Vec<String> {
-        match self.is_susceptible {
-            Some(true) => self.ungraded_sites_missed.clone(),
-            _ => Vec::new(),
-        }
-    }
-}
-
-/// Returns `Some(false)` when any resolved site's allele matches a catalogued resistance-
-/// conferring alt at confidence rank `< 2` (e.g. "Assoc w R"), also through a mixed basecall.
-/// Returns `Some(true)` only when every **graded** site was resolved *and* every allele the read
-/// resolved is wildtype or graded "Not assoc w R" / "Not assoc w R - Interim" (rank 3 or 4: WHO
-/// calls those neutral). Returns `None` whenever a graded site went unresolved, a site was
-/// covered but unresolvable, an uncatalogued variant or an indel was found, uncertain resistance
-/// evidence was seen, or no diagnostic site was reached at all.
-///
-/// It takes both halves of what the read shows, since the two say different things. `readings`
-/// are the catalogue's sites as this read resolved them ([`catalogue_cds::site_readings`]):
-/// a site left unresolved and a site read as wild type are each information, and neither is a
-/// call. `calls` are the differences ([`catalogue_cds::call_read`]), which carry the grades.
-/// A site the read resolved and differs at is in `calls` alone, so nothing counts twice.
-///
-/// A graded site is one with a listed **allele** at rank below [`RESISTANT_RANK_BELOW`]
-/// ([`catalogue_cds::SiteReading::graded`]), i.e. one whose substitution could have made the
-/// read resistant. Until `ANALYSIS_VERSION` 98 every listed site had to be covered, which
-/// withheld the verdict from reads two sites short of the catalogue's last two rows — codon 183
-/// ("Uncertain significance") and `c.560` ("Not assoc w R - Interim"), neither of which can
-/// support a resistance call. The sites the read missed are named instead
-/// ([`PncaSusceptibilityCalls::ungraded_sites_missed`]); the graded ones it missed carry the
-/// cut-site warning ([`crate::catalogue_cds::cut_graded_sites`]). The catalogue is pinned
-/// (`tbprofiler/tbdb.toml`), so a WHO regrade of such a site arrives with a deliberate
-/// `just tbdb-pin`, not silently.
-///
-/// **What the verdict then does not exclude.** The test is on alleles, while the catalogue also
-/// grades pncA's loss-of-function *classes* — `frameshift_variant`, `stop_gained` and
-/// `start_lost` — at "Assoc w R" wherever they fall ([`crate::catalogue_cds::Catalogue::lof`]).
-/// A frameshift or premature stop confined to the stretch the read never reached is therefore
-/// outside a susceptible verdict, as it is outside the cut-site warning, which can only name
-/// substitution sites. Consulting the classes here would grade every position of the CDS and
-/// leave nothing to relax; naming the sites is what points a reader at the unread stretch
-/// instead. For this class of reads that stretch is the 15 bases `c.547..c.561`, the last five
-/// codons of 187, and a frameshift reaching back into the read would have been called.
-/// See `tickets/mtbc-assays/14` and `docs/RESISTANCE.md`.
-pub(crate) fn is_susceptible_pnca(
-    readings: &[catalogue_cds::SiteReading<'_>],
-    calls: &[PncaSnpCall],
-) -> Option<bool> {
-    let mut saw_wildtype = false;
-    let mut saw_problem = false;
-    let mut min_resistant_rank: Option<u8> = None;
-
-    let reference = (SPEC.reference)();
-    for reading in readings {
-        if !reading.resolved() {
-            // Unresolved: only a graded site could have changed the verdict.
-            saw_problem |= reading.graded();
-        } else if reading.call(CdsGene::PncA, reference).is_none() {
-            // Resolved as wild type: the positive evidence a susceptible verdict rests on.
-            saw_wildtype = true;
-        }
-        // A site the read resolved and differs at is one of `calls`, judged below.
-    }
-
-    for call in calls {
-        match call.evidence() {
-            CdsEvidence::Wildtype => saw_wildtype = true,
-            CdsEvidence::Uncatalogued => saw_problem = true,
-            CdsEvidence::Catalogued(3 | 4) => saw_wildtype = true,
-            CdsEvidence::Catalogued(rank) => {
-                saw_problem = true;
-                min_resistant_rank = Some(min_resistant_rank.map_or(rank, |r| r.min(rank)));
-            }
-        }
-    }
-
-    if min_resistant_rank.is_some_and(|rank| rank < RESISTANT_RANK_BELOW) {
-        Some(false)
-    } else if saw_wildtype && !saw_problem {
-        Some(true)
-    } else {
-        None
-    }
-}
-
 /// NCBI pncA references ([`REF_PNCA`], which carry the calls) plus the whole GTDB pncA-Ber
 /// amplicon file, for the contamination check ([`crate::batch::not_mtbc`]), as the other
 /// catalogue genes keep theirs. The off-target products of other genera are what that check
@@ -305,6 +124,20 @@ static PNCA_REFS: LazyLock<RefPool> = LazyLock::new(|| {
         seq.len() >= super::MIN_PNCA_REF_LEN
     })
 });
+
+/// pncA's calls, verdict and site coverage, read from its best hit
+/// ([`catalogue_cds::susceptibility_calls`]).
+///
+/// The verdict is the one pncA's [`GeneSpec`] names,
+/// [`catalogue_cds::Verdict::GradedSitesWildType`]: susceptible when every graded catalogue site
+/// was read as wild type. pncA is the only gene that answers by it, because pyrazinamide
+/// resistance rests essentially only on pncA (`tickets/mtbc-assays/16`).
+pub fn pnca_susceptibility_calls(
+    hit: &SeqIdHit,
+    species_validated: bool,
+) -> CdsSusceptibilityCalls {
+    catalogue_cds::susceptibility_calls(CdsGene::PncA, hit, species_validated)
+}
 
 /// The NCBI part of the database is `REF_PNCA`: the pncA CDS plus a 50bp upstream promoter flank
 /// for each *M. tuberculosis* complex member with a distinct sequence (H37Rv `Rv2043c`, bovis
@@ -342,7 +175,9 @@ pub fn identify_sequence_pnca(query: &[u8]) -> Vec<SeqIdHit> {
                     (fwd, false)
                 };
 
-                let cds_calls = if origin.source() == RefSource::Ncbi {
+                // Only the NCBI references are in the catalogue's coordinate frame.
+                let own = origin.source() == RefSource::Ncbi;
+                let cds_calls = if own {
                     catalogue_cds::call_read(CdsGene::PncA, refseq, &ga)
                 } else {
                     Vec::new()
@@ -360,6 +195,7 @@ pub fn identify_sequence_pnca(query: &[u8]) -> Vec<SeqIdHit> {
                     rrs_mtb_snp_calls: vec![],
                     rrl_mtb_snp_calls: vec![],
                     erm41_snp_calls: vec![],
+                    cds_gene: own.then_some(CdsGene::PncA),
                     cds_calls,
                     rpob_snp_calls: vec![],
                     aligned_query: ga.gapped_query,
@@ -520,23 +356,23 @@ mod tests {
     }
 
     #[test]
-    fn test_is_susceptible_pnca() {
+    fn test_graded_sites_verdict() {
         let assoc = alts_graded("Assoc w R");
         // Nothing read and nothing called -> unknown.
-        assert_eq!(is_susceptible_pnca(&[], &[]), None);
+        assert_eq!(verdict(&[], &[]), None);
 
         // A graded site the read did not resolve -> unknown, same as nothing at all.
-        assert_eq!(is_susceptible_pnca(&[nt_reading(&assoc, None)], &[]), None);
+        assert_eq!(verdict(&[nt_reading(&assoc, None)], &[]), None);
 
         // Wild type resolved -> susceptible. A fully wild-type pncA read is real evidence of
         // susceptibility, not an absence of information, and it carries no call at all.
         let wt = || nt_reading(&assoc, Some(b'A'));
-        assert_eq!(is_susceptible_pnca(&[wt()], &[]), Some(true));
+        assert_eq!(verdict(&[wt()], &[]), Some(true));
 
         // Strong resistance evidence -> resistant, even alongside wild type elsewhere (the
         // strongest evidence wins). The differing site's reading adds nothing: its call does.
         assert_eq!(
-            is_susceptible_pnca(
+            verdict(
                 &[wt(), nt_reading(&assoc, Some(b'C'))],
                 &[nt_call(b'C', &[("C", "Assoc w R")])]
             ),
@@ -545,7 +381,7 @@ mod tests {
 
         // Weak/uncertain catalogue entry -> unknown (not enough to call either way).
         assert_eq!(
-            is_susceptible_pnca(
+            verdict(
                 &[wt()],
                 &[nt_call(b'G', &[("G", "Uncertain significance")])]
             ),
@@ -554,7 +390,7 @@ mod tests {
 
         // A non-wildtype allele with no catalogue entry at all -> uncatalogued, unknown.
         assert_eq!(
-            is_susceptible_pnca(&[wt()], &[nt_call(b'T', &[("C", "Assoc w R")])]),
+            verdict(&[wt()], &[nt_call(b'T', &[("C", "Assoc w R")])]),
             None
         );
     }
@@ -611,9 +447,15 @@ mod tests {
         (calls.is_susceptible, tagged)
     }
 
+    /// pncA's verdict rule, the engine's [`catalogue_cds::Verdict::GradedSitesWildType`]:
+    /// susceptible when every graded catalogue site was read as wild type.
+    fn verdict(readings: &[catalogue_cds::SiteReading<'_>], calls: &[PncaSnpCall]) -> Option<bool> {
+        catalogue_cds::graded_sites_verdict(CdsGene::PncA, readings, calls)
+    }
+
     /// The pncA part of the record of `read`'s best hit ([`pnca_susceptibility_calls`]).
-    fn record_calls(read: &[u8]) -> PncaSusceptibilityCalls {
-        pnca_susceptibility_calls(&identify_sequence_pnca(read).swap_remove(0))
+    fn record_calls(read: &[u8]) -> CdsSusceptibilityCalls {
+        pnca_susceptibility_calls(&identify_sequence_pnca(read).swap_remove(0), true)
     }
 
     /// 0-based reference index of `c.` position `c_pos`.
@@ -694,7 +536,7 @@ mod tests {
         for ungraded in ["Uncertain significance", "Not assoc w R - Interim"] {
             let alts = alts_graded(ungraded);
             assert_eq!(
-                is_susceptible_pnca(&[wt(), nt_reading(&alts, None)], &[]),
+                verdict(&[wt(), nt_reading(&alts, None)], &[]),
                 Some(true),
                 "{ungraded}"
             );
@@ -702,7 +544,7 @@ mod tests {
         for graded in ["Assoc w R", "Assoc w R - Interim"] {
             let alts = alts_graded(graded);
             assert_eq!(
-                is_susceptible_pnca(&[wt(), nt_reading(&alts, None)], &[]),
+                verdict(&[wt(), nt_reading(&alts, None)], &[]),
                 None,
                 "{graded}"
             );
@@ -710,7 +552,7 @@ mod tests {
         // An unresolved ungraded site is no evidence of its own: without a wild-type site
         // there is still nothing to call.
         let alts = alts_graded("Uncertain significance");
-        assert_eq!(is_susceptible_pnca(&[nt_reading(&alts, None)], &[]), None);
+        assert_eq!(verdict(&[nt_reading(&alts, None)], &[]), None);
     }
 
     #[test]
@@ -852,7 +694,7 @@ mod tests {
         let calls = identify_sequence_pnca(&read).swap_remove(0).cds_calls;
         let json = serde_json::to_string(&calls).unwrap();
         let back: Vec<PncaSnpCall> = serde_json::from_str(&json).unwrap();
-        assert_eq!(is_susceptible_pnca(&[], &back), Some(false));
+        assert_eq!(verdict(&[], &back), Some(false));
         for (a, b) in calls.iter().zip(&back) {
             assert_eq!(a.call_tag(), b.call_tag());
         }
@@ -1060,10 +902,7 @@ mod tests {
             );
             assert_eq!(a.call_tag(), b.call_tag());
         }
-        assert_eq!(
-            is_susceptible_pnca(&[], &calls),
-            is_susceptible_pnca(&[], &back)
-        );
+        assert_eq!(verdict(&[], &calls), verdict(&[], &back));
     }
 
     #[test]
@@ -1112,7 +951,7 @@ mod tests {
             assert_eq!(tagged.len(), 1, "{tagged:?}");
             let (label, tag) = &tagged[0];
             assert!(label.contains(&alt) && label.contains('/'), "{label}");
-            let calls = PncaSusceptibilityCalls {
+            let calls = CdsSusceptibilityCalls {
                 snp_calls: identify_sequence_pnca(&read)[0].cds_calls.clone(),
                 is_susceptible: verdict,
                 ..Default::default()

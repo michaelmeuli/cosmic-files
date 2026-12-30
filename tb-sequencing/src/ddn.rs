@@ -17,7 +17,7 @@
 //! susceptible strain. Its hits are a contamination check only ([`crate::batch::not_mtbc`]).
 
 use super::catalogue_cds::{
-    self, Catalogue, CdsGene, CdsSnpCall, CdsSusceptibilityCalls, GeneSpec,
+    self, Catalogue, CdsGene, CdsSnpCall, CdsSusceptibilityCalls, GeneSpec, Verdict,
 };
 use super::{
     MIN_CDS_AMPLICON_REF_LEN, REF_AMPLICON_DDN, REF_DDN_H37RV, RefPool, SeqIdHit, parse_fasta_seq,
@@ -51,6 +51,7 @@ pub(super) static SPEC: GeneSpec = GeneSpec {
     cds_len: CDS_LEN,
     reference: || &DDN_H37RV,
     catalogue: || &CATALOGUE,
+    verdict: Verdict::FindingsOnly,
 };
 
 /// The gene's rows of the WHO catalogue, parsed on first use.

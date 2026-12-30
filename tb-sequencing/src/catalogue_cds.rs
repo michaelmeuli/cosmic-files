@@ -74,6 +74,23 @@ impl CdsGene {
 }
 
 /// What one gene's calls are made against: its coordinate frame, catalogue and reference.
+/// The rule a gene's susceptibility verdict answers by: which of the two questions "susceptible"
+/// means for it. A property of the gene, because the answer is clinical, not technical — it turns
+/// on whether the drug's resistance rests on this gene alone (`tickets/mtbc-assays/16`).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum Verdict {
+    /// Susceptible when every site the catalogue grades was resolved and read as wild type
+    /// ([`graded_sites_verdict`]). Only pncA: its product reads the whole gene and pyrazinamide
+    /// resistance rests essentially nowhere else, so "every graded pncA site is wild type" and
+    /// "predicted pyrazinamide susceptible" are the same statement.
+    GradedSitesWildType,
+    /// Resistant or no verdict, never susceptible ([`is_susceptible`]): the read covers less than
+    /// the drug's resistance rests on, so a wild-type read supports no prediction. Either the
+    /// product reads only part of the gene (katG's core amplicon reads 230 of 740 codons) or the
+    /// drug's resistance also arises in genes this assay doesn't read (capreomycin in *rrs*).
+    FindingsOnly,
+}
+
 pub(super) struct GeneSpec {
     /// The gene's name in the `Gene` column of `tbprofiler/mutations.csv`.
     pub catalogue_gene: &'static str,
@@ -87,6 +104,8 @@ pub(super) struct GeneSpec {
     pub reference: fn() -> &'static [u8],
     /// The gene's parsed catalogue.
     pub catalogue: fn() -> &'static Catalogue,
+    /// The rule its verdict answers by.
+    pub verdict: Verdict,
 }
 
 /// Maps a signed HGVS coding-sequence position (negative = promoter, e.g. `c.-11`) to
@@ -1233,7 +1252,7 @@ pub(super) enum CdsEvidence {
 /// One site the catalogue lists for a gene, with what one read showed there.
 ///
 /// This is the engine's one walk over a gene's catalogue sites. The calls ([`call_read`]), the
-/// coverage count ([`sites_covered`]) and the sites a read's end fell short of
+/// coverage count ([`sites_read_of`]) and the sites a read's end fell short of
 /// ([`cut_graded_sites`]) are each a fold over it, so the arithmetic that turns a catalogue
 /// position into a reference index and reads the query there lives in one place rather than in
 /// each of them.
@@ -1244,14 +1263,14 @@ pub(super) enum CdsEvidence {
 pub(super) struct SiteReading<'a> {
     /// 0-based index of the site in the gene's reference: the base itself, or the first base of
     /// the codon. `None` when the catalogue's position doesn't resolve against the reference at
-    /// all — such a row is still listed, which is why [`sites_covered`] counts it.
+    /// all — such a row is still listed, which is why [`sites_read_of`] counts it.
     pub(super) ref_pos: Option<usize>,
     /// Whether the read's aligned span reaches the site's last base, gaps included.
     ///
     /// Not the same as having resolved an allele (`query_base` / `query_bases` being `Some`): a
     /// read can span a site and resolve nothing there, where the alignment puts a deletion on
     /// it, and a deletion is something the read showed rather than something its end fell short
-    /// of. [`cut_graded_sites`] wants this one; [`sites_covered`] and [`call_read`] want the
+    /// of. [`cut_graded_sites`] wants this one; [`sites_read_of`] and [`call_read`] want the
     /// allele. `false` when [`Self::ref_pos`] is `None`.
     pub(super) reached: bool,
     /// The site, its wild type, the alleles the catalogue lists for it, and what the read
@@ -1460,7 +1479,7 @@ pub(super) fn site_readings(gene: CdsGene, ga: &GappedAlignment) -> Vec<SiteRead
 /// keeps the disk cache small, since katG lists about a thousand sites. The sites themselves,
 /// wild-type and unreached ones included, are [`site_readings`]; this is the fold over them that
 /// keeps the differences, and pncA's susceptible verdict folds them again
-/// ([`crate::pnca::is_susceptible_pnca`]).
+/// ([`graded_sites_verdict`]).
 pub(super) fn call_read(gene: CdsGene, refseq: &[u8], ga: &GappedAlignment) -> Vec<CdsSnpCall> {
     let spec = gene.spec();
     let catalogue = (spec.catalogue)();
@@ -1638,14 +1657,9 @@ fn call_indels(gene: CdsGene, reference: &[u8], ga: &GappedAlignment) -> Vec<Cds
     .collect()
 }
 
-/// How many of the gene's catalogued substitution sites the read covers, and how many the
-/// catalogue lists in all. Lets a pane tell "nothing found in what was read" from "the read
-/// reached no site at all". Indel rows are not sites and are not counted.
-pub(super) fn sites_covered(gene: CdsGene, ga: &GappedAlignment) -> (usize, usize) {
-    sites_read_of(&site_readings(gene, ga))
-}
-
-/// [`sites_covered`] over readings a caller already has, so the count has one spelling.
+/// How many of the gene's catalogued substitution sites the read resolved an allele at, and how
+/// many the catalogue lists in all. Lets a pane tell "nothing found in what was read" from "the
+/// read reached no site at all". Indel rows are not sites and are not counted.
 pub(super) fn sites_read_of(readings: &[SiteReading<'_>]) -> (usize, usize) {
     // Every listed site counts, including one whose position doesn't fit the reference: it is
     // listed, and the read can never resolve it.
@@ -1679,8 +1693,100 @@ pub(super) fn resistance_drugs(calls: &[CdsSnpCall]) -> Vec<String> {
     drugs
 }
 
-/// Returns `Some(false)` if `calls` holds a resistance-conferring mutation, `None` otherwise: a
-/// read of a partly sequenced gene never gets a susceptible verdict.
+/// Returns `Some(false)` when any resolved site's allele matches a catalogued resistance-
+/// conferring alt at confidence rank `< 2` (e.g. "Assoc w R"), also through a mixed basecall.
+/// Returns `Some(true)` only when every **graded** site was resolved *and* every allele the read
+/// resolved is wildtype or graded "Not assoc w R" / "Not assoc w R - Interim" (rank 3 or 4: WHO
+/// calls those neutral). Returns `None` whenever a graded site went unresolved, a site was
+/// covered but unresolvable, an uncatalogued variant or an indel was found, uncertain resistance
+/// evidence was seen, or no diagnostic site was reached at all.
+///
+/// It takes both halves of what the read shows, since the two say different things. `readings`
+/// are the catalogue's sites as this read resolved them ([`site_readings`]):
+/// a site left unresolved and a site read as wild type are each information, and neither is a
+/// call. `calls` are the differences ([`call_read`]), which carry the grades.
+/// A site the read resolved and differs at is in `calls` alone, so nothing counts twice.
+///
+/// A graded site is one with a listed **allele** at rank below [`RESISTANT_RANK_BELOW`]
+/// ([`SiteReading::graded`]), i.e. one whose substitution could have made the
+/// read resistant. Until `ANALYSIS_VERSION` 98 every listed site had to be covered, which
+/// withheld the verdict from reads two sites short of the catalogue's last two rows — codon 183
+/// ("Uncertain significance") and `c.560` ("Not assoc w R - Interim"), neither of which can
+/// support a resistance call. The sites the read missed are named instead
+/// ([`CdsSusceptibilityCalls::ungraded_sites_missed`]); the graded ones it missed carry the
+/// cut-site warning ([`cut_graded_sites`]). The catalogue is pinned
+/// (`tbprofiler/tbdb.toml`), so a WHO regrade of such a site arrives with a deliberate
+/// `just tbdb-pin`, not silently.
+///
+/// **What the verdict then does not exclude.** The test is on alleles, while the catalogue also
+/// grades pncA's loss-of-function *classes* — `frameshift_variant`, `stop_gained` and
+/// `start_lost` — at "Assoc w R" wherever they fall ([`Catalogue::lof`]).
+/// A frameshift or premature stop confined to the stretch the read never reached is therefore
+/// outside a susceptible verdict, as it is outside the cut-site warning, which can only name
+/// substitution sites. Consulting the classes here would grade every position of the CDS and
+/// leave nothing to relax; naming the sites is what points a reader at the unread stretch
+/// instead. For this class of reads that stretch is the 15 bases `c.547..c.561`, the last five
+/// codons of 187, and a frameshift reaching back into the read would have been called.
+/// See `tickets/mtbc-assays/14` and `docs/RESISTANCE.md`.
+///
+/// The rule of [`Verdict::GradedSitesWildType`]: pncA's today, and the one every gene would
+/// answer by if the verdict became a statement about the gene instead of a prediction about the
+/// drug (`tickets/mtbc-assays/16`).
+pub(super) fn graded_sites_verdict(
+    gene: CdsGene,
+    readings: &[SiteReading<'_>],
+    calls: &[CdsSnpCall],
+) -> Option<bool> {
+    let mut saw_wildtype = false;
+    let mut saw_problem = false;
+    let mut min_resistant_rank: Option<u8> = None;
+
+    let reference = (gene.spec().reference)();
+    for reading in readings {
+        if !reading.resolved() {
+            // Unresolved: only a graded site could have changed the verdict.
+            saw_problem |= reading.graded();
+        } else if reading.call(gene, reference).is_none() {
+            // Resolved as wild type: the positive evidence a susceptible verdict rests on.
+            saw_wildtype = true;
+        }
+        // A site the read resolved and differs at is one of `calls`, judged below.
+    }
+
+    for call in calls {
+        match call.evidence() {
+            CdsEvidence::Wildtype => saw_wildtype = true,
+            CdsEvidence::Uncatalogued => saw_problem = true,
+            CdsEvidence::Catalogued(3 | 4) => saw_wildtype = true,
+            CdsEvidence::Catalogued(rank) => {
+                saw_problem = true;
+                min_resistant_rank = Some(min_resistant_rank.map_or(rank, |r| r.min(rank)));
+            }
+        }
+    }
+
+    if min_resistant_rank.is_some_and(|rank| rank < RESISTANT_RANK_BELOW) {
+        Some(false)
+    } else if saw_wildtype && !saw_problem {
+        Some(true)
+    } else {
+        None
+    }
+}
+
+/// [`CdsSusceptibilityCalls::ungraded_sites_missed`], in reference order: the nucleotide sites
+/// and the codons are read in two passes, so the readings arrive in neither.
+pub(super) fn ungraded_sites_missed(readings: &[SiteReading<'_>]) -> Vec<String> {
+    let mut missed: Vec<(usize, String)> = readings
+        .iter()
+        .filter(|r| !r.resolved() && !r.graded())
+        // A site whose position doesn't fit the reference sorts last; it is listed all the same.
+        .map(|r| (r.ref_pos.unwrap_or(usize::MAX), r.unread_label()))
+        .collect();
+    missed.sort_by_key(|(ref_pos, _)| *ref_pos);
+    missed.into_iter().map(|(_, label)| label).collect()
+}
+
 pub(super) fn is_susceptible(calls: &[CdsSnpCall]) -> Option<bool> {
     calls.iter().any(CdsSnpCall::is_resistant).then_some(false)
 }
@@ -1749,7 +1855,10 @@ pub(super) fn identify_sequence(
             } else {
                 (fwd, false)
             };
-            let calls = if entry.origin.source() == super::RefSource::Ncbi {
+            // The NCBI feed is the only one in the catalogue's frame, so only its hits are
+            // this gene's to call sites on.
+            let own = entry.origin.source() == super::RefSource::Ncbi;
+            let calls = if own {
                 call_read(gene, &entry.sequence, &ga)
             } else {
                 Vec::new()
@@ -1766,6 +1875,7 @@ pub(super) fn identify_sequence(
                 rrs_mtb_snp_calls: vec![],
                 rrl_mtb_snp_calls: vec![],
                 erm41_snp_calls: vec![],
+                cds_gene: None,
                 cds_calls: Vec::new(),
                 rpob_snp_calls: vec![],
                 aligned_query: ga.gapped_query,
@@ -1778,6 +1888,7 @@ pub(super) fn identify_sequence(
                 rrl_position_2058_2059_opt: None,
                 rrl_hidden_peak_opt: None,
             };
+            hit.cds_gene = own.then_some(gene);
             hit.cds_calls = calls;
             hit
         })
@@ -1792,21 +1903,39 @@ pub(super) fn identify_sequence(
     hits
 }
 
-/// The calls, verdict and site coverage of one read's hits, as
-/// [`crate::batch::susceptibility_from_hits`] needs them: everything is read from the first
-/// hit, the NCBI one.
+/// The calls, verdict and site coverage of one read, read from its best hit, as
+/// [`crate::batch::susceptibility_from_hits`] needs them.
+///
+/// Every gene's result is computed from the same hit, so a hit aligned for another gene — or for
+/// none, a GTDB amplicon — yields the default: the catalogue's positions mean nothing against
+/// another gene's reference, and a verdict read off one would be invented. The verdict follows
+/// the gene's own rule ([`GeneSpec::verdict`]).
 pub(super) fn susceptibility_calls(
     gene: CdsGene,
     hit: &SeqIdHit,
     species_validated: bool,
 ) -> CdsSusceptibilityCalls {
+    if hit.cds_gene != Some(gene) {
+        return CdsSusceptibilityCalls::default();
+    }
     let calls = hit.cds_calls_of(gene);
     let ga = alignment_of(hit);
+    let readings = site_readings(gene, &ga);
+    let rule = gene.spec().verdict;
     CdsSusceptibilityCalls {
         snp_calls: calls.to_vec(),
-        is_susceptible: is_susceptible(calls),
+        is_susceptible: match rule {
+            Verdict::GradedSitesWildType => graded_sites_verdict(gene, &readings, calls),
+            Verdict::FindingsOnly => is_susceptible(calls),
+        },
         species_validated: species_validated && hit.source == super::RefSource::Ncbi,
-        sites_read: sites_covered(gene, &ga),
+        sites_read: sites_read_of(&readings),
+        // Only a susceptible verdict passes a site over, so only a gene that can give one has
+        // sites to name; for the rest the list would be noise no reader ever sees.
+        ungraded_sites_missed: match rule {
+            Verdict::GradedSitesWildType => ungraded_sites_missed(&readings),
+            Verdict::FindingsOnly => Vec::new(),
+        },
     }
 }
 
@@ -1835,9 +1964,22 @@ pub struct CdsSusceptibilityCalls {
     /// applies to. `false` when there are no calls.
     pub species_validated: bool,
     /// How many of the catalogue's substitution sites the read covers, of how many in all
-    /// ([`sites_covered`]).
+    /// ([`sites_read_of`]).
     #[serde(default)]
     pub sites_read: (usize, usize),
+    /// The catalogue sites the read resolved no allele at that carry no resistance grade, in
+    /// HGVS with `?` for the allele, in reference order: what a susceptible verdict deliberately
+    /// does not rest on ([`graded_sites_verdict`]). Only a gene whose verdict can be susceptible
+    /// fills it, so today only pncA.
+    ///
+    /// Stored rather than derived, since a call is a difference and a site the read left
+    /// unresolved is therefore no call but a [`SiteReading`], and the readings are not cached.
+    /// The rule is the one [`graded_sites_verdict`] excuses a site by, so the two cannot drift:
+    /// unresolved and carrying no resistance grade. The graded sites a read stopped short of are
+    /// the cut-site warning's business ([`cut_graded_sites`]); these are the rest, named so a
+    /// reader can see which listed sites a verdict of "susceptible" left out.
+    #[serde(default)]
+    pub ungraded_sites_missed: Vec<String>,
 }
 
 impl CdsSusceptibilityCalls {
@@ -1854,6 +1996,22 @@ impl CdsSusceptibilityCalls {
                 .filter_map(|c| c.resistance_evidence(lang)),
             lang,
         )
+    }
+
+    /// [`Self::ungraded_sites_missed`] under the verdict that passed those sites over, empty
+    /// under any other: the form every reader wants, and the one rule for which verdict that is.
+    ///
+    /// Only a susceptible verdict passed a site over. A gene with no verdict has the cut-site
+    /// warning instead, and naming its ungraded sites too would be noise — a read covering
+    /// little of the gene misses dozens of them. A resistant one stands on its finding. Keeping
+    /// the test here rather than at each surface is what stops the pane, the CSV and the PDF
+    /// from drifting apart (`tickets/mtbc-assays/15`).
+    #[must_use]
+    pub fn ungraded_sites_missed_under_verdict(&self) -> Vec<String> {
+        match self.is_susceptible {
+            Some(true) => self.ungraded_sites_missed.clone(),
+            _ => Vec::new(),
+        }
     }
 
     /// The calls with something to say, as the reports word them.

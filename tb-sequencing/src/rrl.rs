@@ -739,6 +739,7 @@ pub fn identify_sequence_rrl_ntm(query: &[u8]) -> Vec<SeqIdHit> {
                     rrs_mtb_snp_calls: vec![],
                     rrl_mtb_snp_calls: vec![],
                     erm41_snp_calls: vec![],
+                    cds_gene: None,
                     cds_calls: Vec::new(),
                     rpob_snp_calls: vec![],
                     aligned_query: ga.gapped_query,

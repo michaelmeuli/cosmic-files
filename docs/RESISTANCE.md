@@ -210,11 +210,19 @@ specific indel rows. The generic `frameshift_variant` and ablation rows are not 
 
 Of the catalogue's 191 pncA substitution sites, only the **graded** ones — those with an allele at
 confidence rank < 2 — can produce a resistant verdict, so only those are required for a susceptible
-one (`is_susceptible_pnca`, `SiteReading::graded`; since `ANALYSIS_VERSION` 99 the verdict folds the
+one (`catalogue_cds::graded_sites_verdict`, `SiteReading::graded`; since `ANALYSIS_VERSION` 99 the verdict folds the
 read's site readings, which say which sites it resolved, with its calls, which are its differences). A read that covers every graded
 site and is wild type at it is susceptible even where it stopped short of a site whose strongest
 allele is "Uncertain significance" or "Not assoc w R": reading that site could not have changed the
 answer, so withholding the verdict for it says less than it seems to.
+
+Which of the two rules a gene answers by is a property of the gene (`catalogue_cds::Verdict`, named
+in each gene's `GeneSpec`), because the choice is clinical: pncA answers
+`GradedSitesWildType` because pyrazinamide resistance rests essentially only on pncA, so "every
+graded pncA site is wild type" and "predicted pyrazinamide susceptible" are the same statement. The
+other ten answer `FindingsOnly` — resistant or nothing — because their read covers less than their
+drug's resistance rests on. Whether that should change, and what the reports would then have to say
+instead, is `tickets/mtbc-assays/16`.
 
 This is what the verdict already means in the report — *no resistance-associated allele was found* —
 and the two scopes have to agree for a read to say anything at all. The cut-site warning
@@ -229,7 +237,7 @@ no usable pncA read of that set is silent: of 237, 146 are susceptible, 47 resis
 cut-site warning and 16 a finding (`just pnca-verdict-count`, `tickets/mtbc-assays/14`).
 
 The listed sites a read missed are **named**, not passed over
-(`PncaSusceptibilityCalls::ungraded_sites_missed`, under a susceptible verdict only — the one
+(`CdsSusceptibilityCalls::ungraded_sites_missed`, under a susceptible verdict only — the one
 verdict that passed them over): in the pncA pane under the site count, in the CSV's
 `ungraded_cut_sites` column and as a note after the calls in the report PDF
 (`SampleSusceptibilityRecord::ungraded_cut_sites`, [SUSCEPTIBILITY_REPORT.md](SUSCEPTIBILITY_REPORT.md#5-what-the-csv-shows)).

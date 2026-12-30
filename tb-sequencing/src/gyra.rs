@@ -27,7 +27,7 @@
 //! primers rather than the gene name alone.
 
 use super::catalogue_cds::{
-    self, Catalogue, CdsGene, CdsSnpCall, CdsSusceptibilityCalls, GeneSpec,
+    self, Catalogue, CdsGene, CdsSnpCall, CdsSusceptibilityCalls, GeneSpec, Verdict,
 };
 use super::{
     MIN_CDS_AMPLICON_REF_LEN, REF_AMPLICON_GYRA, REF_GYRA_H37RV, RefPool, SeqIdHit,
@@ -60,6 +60,7 @@ pub(super) static SPEC: GeneSpec = GeneSpec {
     cds_len: CDS_LEN,
     reference: || &GYRA_H37RV,
     catalogue: || &CATALOGUE,
+    verdict: Verdict::FindingsOnly,
 };
 
 /// The gene's rows of the WHO catalogue, parsed on first use.

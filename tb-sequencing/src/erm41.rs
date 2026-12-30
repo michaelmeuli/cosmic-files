@@ -673,6 +673,7 @@ pub fn identify_sequence_erm41(query: &[u8]) -> Vec<SeqIdHit> {
             rrs_mtb_snp_calls: vec![],
             rrl_mtb_snp_calls: vec![],
             erm41_snp_calls: erm41_snp_calls.clone(),
+            cds_gene: None,
             cds_calls: Vec::new(),
             rpob_snp_calls: vec![],
             aligned_query: ga.gapped_query,
