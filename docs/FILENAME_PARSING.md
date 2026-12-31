@@ -208,7 +208,7 @@ Two points about the order:
   the heading.
 - A bare `INH` is not the inhA or katG gene: it is the drug tag of a resistance-testing culture
   (`2023900052 INH LC14_Mbak14`, `ab1_filename::mtbc_dst_drug`, see
-  [REPORTS.md](REPORTS.md#7-sample-summary)). Only a token starting with `inha` or `katg` gives one of
+  [REPORTS.md](REPORTS.md#6-sample-summary)). Only a token starting with `inha` or `katg` gives one of
   the two genes, so such a read keeps the gene its primer names.
 - A bare `23S` matches nothing. In the routine archive it occurs only on non-mycobacterial
   reads (for example *H. pylori*).
@@ -367,7 +367,6 @@ sort, so files without a lab number are ordered by their stem.
 | Output | Function | Selection | Uses |
 |---|---|---|---|
 | Susceptibility CSV | `write_ab1_csv` | known gene, identity threshold, report age | `file_name`, `sample_id`, `gene` columns |
-| Rare mutations CSV | `write_rare_mutations_csv` | as above, plus a flagged mutation | same |
 | PDF report | `build_report_pdf` | same filter as the susceptibility CSV | Filename, Gene columns |
 | New-files PDF | `build_new_files_report_pdf` | new files of the newest order; known gene and identity threshold or poor read | same |
 | *M. kansasii* complex alignment PDF | `build_kansasii_alignment_pdf` | records with GTDB hits in the complex | `sample_id` labels the read |

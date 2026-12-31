@@ -397,9 +397,6 @@ pub struct RrsSusceptibilityCalls {
     pub snp_calls: Vec<RrsSnpCall>,
     /// Verdict from [`is_susceptible_rrs`].
     pub is_susceptible: Option<bool>,
-    /// Verdict from [`is_susceptible_rrs_by_snp_calls_rare`] — identical to `is_susceptible` for
-    /// rrs (see that function's docs for why).
-    pub is_susceptible_rare: Option<bool>,
 }
 
 impl RrsSusceptibilityCalls {
@@ -437,13 +434,6 @@ pub fn is_susceptible_rrs(snp_calls: &[RrsSnpCall]) -> Option<bool> {
         .iter()
         .any(|c| c.resistance_alt().is_some())
         .then_some(false)
-}
-
-/// Returns `Some(false)` if any observed SNP base is a resistance-conferring alt, or `None`
-/// otherwise. Parallel to `is_susceptible_rrl_by_snp_calls_rare`: rrs has no position-based
-/// anchor call, so all SNP resistance here is inherently not explained by a position mutation.
-pub fn is_susceptible_rrs_by_snp_calls_rare(snp_calls: &[RrsSnpCall]) -> Option<bool> {
-    is_susceptible_rrs(snp_calls)
 }
 
 /// Maps each known resistance SNP position to the query base aligned to it in `ga`

@@ -12,11 +12,10 @@ For where they go, see [CONFIGURATION.md](CONFIGURATION.md).
 | Output | Written | Content |
 |---|---|---|
 | [`ab1_susceptibility_report.csv` and `.pdf`](SUSCEPTIBILITY_REPORT.md) | after every scan | all reportable records, one row per file |
-| `rare_mutations.csv` | after every scan; deleted when empty | records with a rare or Mtb resistance mutation |
-| [`ab1_sample_summary.csv` and `.pdf`](#7-sample-summary) | after every scan | one identification per sample, with flags |
+| [`ab1_sample_summary.csv` and `.pdf`](#6-sample-summary) | after every scan | one identification per sample, with flags |
 | `ab1_new_files_report.pdf` | after a scan with new Microsynth files | only those of the newest order |
 | `kansasii_complex_alignment.pdf` | same, if a new hsp65 file is in the *M. kansasii* complex | alignment of the new hsp65 reads to the complex |
-| [alignment PDFs](#4-alignment-pdfs) | after every scan of the AB1 scan directory, for reads within the max age that have none yet, if a folder is set; on request by right-click | one alignment and one comparison PDF per read |
+| [alignment PDFs](#3-alignment-pdfs) | after every scan of the AB1 scan directory, for reads within the max age that have none yet, if a folder is set; on request by right-click | one alignment and one comparison PDF per read |
 | email | only after scans with new Microsynth files, if configured | `ab1_new_files_report.pdf` and `kansasii_complex_alignment.pdf` plus the main PDFs and sample summaries of both directories; not the alignment PDFs |
 | ntfy push | same, if configured | the new-files report as one text message |
 
@@ -25,27 +24,11 @@ The main report's columns and the PDF's are listed in
 reader has to interpret: the warnings, `cut_sites` (graded sites a read stopped short of) and
 `ungraded_cut_sites` (listed sites a susceptible pncA verdict passed over).
 
-The second scan directory writes the main report and the rare-mutation list with a `_2` suffix
-(`ab1_susceptibility_report_2.csv`, `ab1_susceptibility_report_2.pdf`, `rare_mutations_2.csv`).
+The second scan directory writes the main report with a `_2` suffix
+(`ab1_susceptibility_report_2.csv`, `ab1_susceptibility_report_2.pdf`).
 Its PDF is sent along with the first one's. It has no new-files report.
 
-## 2. `rare_mutations.csv`
-
-Lists the records that need a second look:
-
-- a resistance SNP outside the position call (`is_susceptible_rare == Some(false)`) for rrl, rrs
-  or the 16S 3′ end. For rrl, that means 2058/2059 is wild type but a catalogue SNP is resistant;
-- a resistant Mtb rrs or Mtb rrl call.
-
-It lists only records with a known gene, at least 96 % identity (so never a poor read) and an age
-within `report_max_age_days`. It has the leading columns of the main CSV plus `rrl_susceptible_rare` and
-`rrs_susceptible_rare`, followed by `file_created`, `species_gtdb`, `identity_gtdb_pct`,
-`rrs3end_snp_calls`, `rrs3end_susceptible_rare` and the Mtb rrs and rrl columns. When no
-record qualifies, an existing file is deleted, so it never shows an earlier scan's mutations.
-It ends with `warning`, as in the main CSV, followed by `rrs_mtb_species_validated` (appended
-last so the other column positions stay stable). A warning alone does not list a record here.
-
-## 3. New Microsynth files
+## 2. New Microsynth files
 
 When a scan included files that the Microsynth sync had just downloaded, `App::report_new_files`
 ([app.rs](../src/app.rs)) builds up to two more PDFs and saves them next to the main PDF.
@@ -68,10 +51,10 @@ later; they are still in the main report.
 
 With **Open new-files report after Microsynth download** (`open_new_files_report`) on,
 `ab1_new_files_report.pdf` is also opened in the default PDF viewer. Both are sent with the main
-reports (section 5). Each new file is considered once, by the
+reports (section 4). Each new file is considered once, by the
 first scan after it was written that returned records.
 
-## 4. Alignment PDFs
+## 3. Alignment PDFs
 
 Two PDFs per AB1 read, in the layout of the alignments the lab exported by hand
 ([alignment_pdf/](../tb-sequencing/src/alignment_pdf/mod.rs)):
@@ -196,13 +179,13 @@ exports of the same read at once each get their own pair. The automatic export n
 numbered copy. Poor reads, reads without a hit of at least
 96 % and files whose name names no gene are skipped. The PDFs are not attached to the email.
 
-## 5. ntfy push and email
+## 4. ntfy push and email
 
 Only when there are new Microsynth files: once the scans following them have finished, the app
 sends a report. A scan without new files, including the one at launch, sends nothing
 ([report_outbox.rs](../tb-sequencing/src/report_outbox.rs)). Email
 ([email_notify.rs](../src/sequencing/email_notify.rs), feature `russh`) carries the two PDFs of
-section 3 together with `ab1_susceptibility_report.pdf`, `ab1_sample_summary.pdf` and their `_2` counterparts (if
+section 2 together with `ab1_susceptibility_report.pdf`, `ab1_sample_summary.pdf` and their `_2` counterparts (if
 the second directory is configured) in one message. ntfy
 ([ntfy_notify.rs](../src/sequencing/ntfy_notify.rs)) gets one plain-text message with the rows of
 the new-files report, readable on a phone; no PDFs. Details:
@@ -210,12 +193,12 @@ the new-files report, readable on a phone; no PDFs. Details:
 can read the report, so the app logs a warning. Set the full URL of a private server to avoid
 that.
 
-## 6. Why the reports are rewritten every time
+## 5. Why the reports are rewritten every time
 
 They must reflect the current folder: files age out of the window, are deleted, or are
 re-analysed after an `ANALYSIS_VERSION` change. Rewriting is cheap compared with alignment.
 
-## 7. Sample summary
+## 6. Sample summary
 
 `ab1_sample_summary.csv` and `ab1_sample_summary.pdf` (`_2` for the second scan directory)
 combine all reads of a sample ID into one identification
@@ -303,5 +286,5 @@ photochromogenicity, 16S 3′ end + photochromogenicity, or GenoType MTBC.
 `reads_without_call` (poor reads and reads without a species call), `files`. The PDF shows the
 same in one row per sample, flagged rows in red. The PDF is in the app language (English or German,
 `summary-*` texts in `i18n/`); the CSV stays English, like the main CSV. Both are rewritten after every scan; the PDF goes
-along in the email after new Microsynth files (section 5), right after the main PDF of its
+along in the email after new Microsynth files (section 4), right after the main PDF of its
 directory.

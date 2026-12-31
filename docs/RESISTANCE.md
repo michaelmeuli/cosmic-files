@@ -96,8 +96,7 @@ tbdb of the cluster's TB-Profiler 6.6.6, pinned in `tbprofiler/tbdb.toml`
   alignment decides: wild-type bases at the catalogue's *E. coli* 2058 and 2059 sites give
   **susceptible**.
 - A wild-type 2058/2059 together with a resistance SNP at another catalogue site (not 2058/2059)
-  is a **rare** mutation (`is_susceptible_rare == Some(false)`) and goes to
-  `rare_mutations.csv`.
+  makes the read **resistant** just the same: the SNP overrides the anchor call.
 
 ### rrl (Mtb): linezolid
 
@@ -560,7 +559,7 @@ on (`MIXED_TRACE_MIN_SITES`) the record carries a `MixedTrace`:
 
 - a `MIXED TRACE` warning, first among the warnings (PDF `(!)`, CSV `warning`, new-files texts);
 - the count in the CSV column `mixed_trace_sites`;
-- a flag in the sample summary (section 7 of [REPORTS.md](REPORTS.md#7-sample-summary));
+- a flag in the sample summary (section 6 of [REPORTS.md](REPORTS.md#6-sample-summary));
 - a warning under the heading of the preview pane, computed from the file when the pane reads it.
 
 It is a warning only: species, calls and verdicts stand, and the sample summary keeps the call.

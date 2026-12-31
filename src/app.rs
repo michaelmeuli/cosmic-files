@@ -7712,16 +7712,6 @@ impl Application for App {
                         out_path.display()
                     );
                 }
-                let rare_path = out_path.with_file_name("rare_mutations.csv");
-                if let Err(e) = crate::sequencing::batch::write_rare_mutations_csv(
-                    &records,
-                    &rare_path,
-                    self.config.tb_config.report_max_age_days,
-                ) {
-                    log::warn!("Rare mutations CSV write failed: {e}");
-                } else {
-                    log::info!("Rare mutations CSV → {}", rare_path.display());
-                }
 
                 let pdf_bytes = crate::sequencing::build_report_pdf(
                     &records,
@@ -7884,16 +7874,6 @@ impl Application for App {
                         records.len(),
                         out_path.display()
                     );
-                }
-                let rare_path = out_path.with_file_name("rare_mutations_2.csv");
-                if let Err(e) = crate::sequencing::batch::write_rare_mutations_csv(
-                    &records,
-                    &rare_path,
-                    self.config.tb_config.report_max_age_days_2,
-                ) {
-                    log::warn!("Rare mutations CSV write failed: {e}");
-                } else {
-                    log::info!("Rare mutations CSV → {}", rare_path.display());
                 }
 
                 let pdf_bytes = crate::sequencing::build_report_pdf(

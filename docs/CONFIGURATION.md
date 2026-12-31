@@ -19,7 +19,7 @@ samples, TB Lab genes, Show as samples) are described in
 | AB1 cache dir | `ab1_cache_path` | empty | Folder or file (`.sqlite`, `.sqlite3`, `.db`, `.json`) of the scan cache. Empty = user cache folder. |
 | AB1 CSV output directory | `ab1_out_dir_csv` | empty | Where the CSV reports go. Empty = the scan directory. |
 | AB1 PDF report output directory | `ab1_out_dir_pdf` | empty | Where the PDF reports go. Empty = next to the CSV. |
-| Resistance alignment PDF directory | `ab1_out_dir_align_resistance` | empty | Where the [alignment PDFs](REPORTS.md#4-alignment-pdfs) of resistance reads go: filled after each scan of the AB1 scan directory with the reads of the last `report_max_age_days` that have none yet; right-click exports from either directory. Empty = no automatic export. |
+| Resistance alignment PDF directory | `ab1_out_dir_align_resistance` | empty | Where the [alignment PDFs](REPORTS.md#3-alignment-pdfs) of resistance reads go: filled after each scan of the AB1 scan directory with the reads of the last `report_max_age_days` that have none yet; right-click exports from either directory. Empty = no automatic export. |
 | Identification alignment PDF directory | `ab1_out_dir_align_id` | empty | The same for identification reads (hsp65, NTM rpoB, 16S, 16S 3′ end). |
 | … 2 | `ab1_scan_path_2`, `report_max_age_days_2`, `ab1_cache_path_2`, `ab1_out_dir_csv_2`, `ab1_out_dir_pdf_2` | as above | A second scan directory, without Microsynth sync. Its report is sent with the first one's. |
 | IUPAC-aware alignment | `iupac_alignment` | off | Mixed basecalls and the references' ambiguity codes count by how far their bases agree, in the alignment and the identity ([SEQUENCING_INTERNALS.md](SEQUENCING_INTERNALS.md#iupac-aware-alignment-optional)). Off: every ambiguity code is a mismatch. Toggling rescans both directories; each file is re-analysed once in the new mode. |
@@ -46,7 +46,7 @@ A new scan path is first scanned at the next launch or Microsynth delivery, not 
 |---|---|---|
 | Microsynth username (SFTP download) | `microsynth_username` | Webshop login for `shop.microsynth.com`. |
 | Microsynth password | OS keyring, service `cosmic-files-microsynth` | Typed in the settings, saved with Enter. Not stored in the config. |
-| Open new-files report after Microsynth download | `open_new_files_report` | Off by default. When on, `ab1_new_files_report.pdf` is opened in the default PDF viewer each time it is written ([REPORTS.md](REPORTS.md#3-new-microsynth-files)). |
+| Open new-files report after Microsynth download | `open_new_files_report` | Off by default. When on, `ab1_new_files_report.pdf` is opened in the default PDF viewer each time it is written ([REPORTS.md](REPORTS.md#2-new-microsynth-files)). |
 
 Sync is on when both are set. It then runs at launch (before the scan) and as a poll every
 15 minutes. See [SCAN_SCHEDULING.md](SCAN_SCHEDULING.md#sync-syncmicrosynth--pollmicrosynth).

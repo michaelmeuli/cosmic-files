@@ -1,6 +1,6 @@
 # Stop writing the rare-mutation list
 
-Status: ready-for-agent
+Status: done
 Priority: normal
 
 ## Problem
@@ -22,19 +22,22 @@ main report's leading columns whenever those change.
 
 ## Done when
 
-- [ ] No `rare_mutations*.csv` is written, and `write_rare_mutations_csv` with its header and filter
+- [x] No `rare_mutations*.csv` is written, and `write_rare_mutations_csv` with its header and filter
       is gone, including both call sites and their log lines.
-- [ ] `is_susceptible_rare` is gone from the rrl, rrs and 16S 3'-end calls, with the three
+- [x] `is_susceptible_rare` is gone from the rrl, rrs and 16S 3'-end calls, with the three
       `*_by_snp_calls_rare*` functions and their tests.
-- [ ] The preview pane's rrl wording is unchanged: a resistance SNP away from 2058/2059 still reads
+- [x] The preview pane's rrl wording is unchanged: a resistance SNP away from 2058/2059 still reads
       as such.
-- [ ] `docs/REPORTS.md` (§2 and the output table), `docs/SUSCEPTIBILITY_REPORT.md`,
+- [x] `docs/REPORTS.md` (§2 and the output table), `docs/SUSCEPTIBILITY_REPORT.md`,
       `docs/SCAN_SCHEDULING.md` (the diagram and the output table), `docs/NOTIFICATIONS.md` and
       `docs/README.md` no longer describe the list.
-- [ ] `ANALYSIS_VERSION` is bumped, the record having lost three fields, and `docs/EVIDENCE.md` is
+- [x] `ANALYSIS_VERSION` is bumped, the record having lost three fields, and `docs/EVIDENCE.md` is
       regenerated.
 
 ## Comments
 
 2026-12-30: Opened from the verdict-scope grilling of `mtbc-assays/16`. Existing
 `rare_mutations*.csv` files in the output folders are removed by hand; no deletion code is kept.
+
+2026-12-31: Done. `ANALYSIS_VERSION` is 102. `docs/REPORTS.md` lost its §2, so its later sections
+are renumbered (sample summary is now §6) and the links to them were followed through the docs.

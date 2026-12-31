@@ -9,7 +9,7 @@
 //! so re-scanning an unchanged directory is cheap.
 //! [`analyse_ab1_for_preview`] runs the same per-file pipeline on demand for files outside the
 //! scan directories, with its own disk cache (`ab1_preview_cache.sqlite`).
-//! [`write_ab1_csv`] and [`write_rare_mutations_csv`] export the results.
+//! [`write_ab1_csv`] exports the results.
 
 use crate::catalogue_cds::GapTrace;
 use crate::fl_in;
@@ -52,19 +52,16 @@ use super::{
     rpsl::{identify_sequence_rpsl, rpsl_susceptibility_calls},
     rrl::{
         RrlSusceptibilityCalls, identify_sequence_rrl_ntm, is_susceptible_rrl,
-        is_susceptible_rrl_by_snp_calls_rare, secondary_peak_2058_2059,
+        secondary_peak_2058_2059,
     },
     rrl_mtb::{RrlMtbSusceptibilityCalls, identify_sequence_rrl_mtb, is_susceptible_rrl_mtb},
-    rrs::{
-        RrsPosition403, RrsSusceptibilityCalls, identify_sequence_16s, is_susceptible_rrs,
-        is_susceptible_rrs_by_snp_calls_rare,
-    },
+    rrs::{RrsPosition403, RrsSusceptibilityCalls, identify_sequence_16s, is_susceptible_rrs},
     rrs_mtb::{
         RrsMtbSusceptibilityCalls, identify_sequence_rrs_mtb, is_mtbc, is_susceptible_rrs_mtb,
     },
     rrs3end::{
         Rrs3EndPosition1248, RrsSusceptibilityCalls3End, identify_sequence_16s3end,
-        is_susceptible_rrs_3end, is_susceptible_rrs_by_snp_calls_rare_3end,
+        is_susceptible_rrs_3end,
     },
     rv0678::{identify_sequence_rv0678, rv0678_susceptibility_calls},
     species_group,
@@ -622,16 +619,18 @@ impl std::fmt::Display for PoorRead {
 ///     the sites read as wild type or not reached, so a record of 98 would read as one with no
 ///     site covered. The verdict, `sites_read` and the ungraded sites missed are folded from the
 ///     site readings ([`crate::catalogue_cds::site_readings`]) and the last is stored.
+/// 100: a hit holds one list of catalogue calls ([`crate::SeqIdHit::cds_calls`]) instead of one
+///     field per gene; a cached hit of 99 would decode with none.
 /// 101: a gene's verdict rule is a property of the gene ([`crate::catalogue_cds::Verdict`]) and
 ///     the record's pncA field is the shared [`crate::catalogue_cds::CdsSusceptibilityCalls`],
 ///     which adds `species_validated` for pncA; a hit records the gene it was aligned for, so a
 ///     hit of another gene no longer yields a verdict or a site count at all.
-/// 100: a hit holds one list of catalogue calls ([`crate::SeqIdHit::cds_calls`]) instead of one
-///     field per gene; a cached hit of 99 would decode with none.
+/// 102: the rare-mutation list is gone, and with it the `is_susceptible_rare` verdict of the
+///     rrl, rrs and 16S 3'-end calls; a record of 101 decodes with the stored field dropped.
 ///
 /// Changes to the embedded reference data (FASTAs, ntm-db `variants.csv`, the WHO catalogue)
 /// don't need a bump: [`REF_FINGERPRINT`] covers them. Bump for changes to the calls' code.
-pub(crate) const ANALYSIS_VERSION: u32 = 101;
+pub(crate) const ANALYSIS_VERSION: u32 = 102;
 
 /// Hash of the reference data the analysis embeds, computed by `build.rs`
 /// (`reference_fingerprint`). Part of the disk-cache key next to [`ANALYSIS_VERSION`], so a
@@ -1369,24 +1368,16 @@ pub fn susceptibility_from_hits(hits: &[SeqIdHit]) -> (Option<bool>, Susceptibil
             position_2058_2059: hit.rrl_position_2058_2059_opt,
             snp_calls: rrl_hit.rrl_snp_calls.clone(),
             is_susceptible: is_susceptible_rrl(rrl_pos, &rrl_hit.rrl_snp_calls),
-            is_susceptible_rare: is_susceptible_rrl_by_snp_calls_rare(
-                rrl_pos,
-                &rrl_hit.rrl_snp_calls,
-            ),
             hidden_peak: hit.rrl_hidden_peak_opt,
         },
         rrs: RrsSusceptibilityCalls {
             snp_calls: rrs_hit.rrs_snp_calls.clone(),
             is_susceptible: is_susceptible_rrs(&rrs_hit.rrs_snp_calls),
-            is_susceptible_rare: is_susceptible_rrs_by_snp_calls_rare(&rrs_hit.rrs_snp_calls),
         },
         rrs3end: RrsSusceptibilityCalls3End {
             position_1248: hit.rrs3end_position_1248_opt,
             snp_calls: rrs3end_hit.rrs_snp_calls_3end.clone(),
             is_susceptible: is_susceptible_rrs_3end(&rrs3end_hit.rrs_snp_calls_3end),
-            is_susceptible_rare: is_susceptible_rrs_by_snp_calls_rare_3end(
-                &rrs3end_hit.rrs_snp_calls_3end,
-            ),
         },
         rrs_mtb: RrsMtbSusceptibilityCalls {
             snp_calls: hit.rrs_mtb_snp_calls.clone(),
@@ -2813,202 +2804,6 @@ pub fn write_ab1_csv(
         }
 
         wtr.write_record(ab1_csv_row(rec))?;
-    }
-
-    let bytes = wtr.into_inner().map_err(|e| e.into_error())?;
-    write_file_atomic(out_path, &bytes)?;
-    Ok(())
-}
-
-/// Write records that flag a rare resistance mutation (`is_susceptible_rare == Some(false)` for
-/// rrl, rrs or rrs3end, or a resistant Mtb rrs or rrl call) to `out_path`. Same leading columns as `write_ab1_csv` plus
-/// `rrl_susceptible_rare` and `rrs_susceptible_rare`, then `file_created, species_gtdb,
-/// identity_gtdb_pct, rrs3end_snp_calls, rrs3end_susceptible_rare, rrs_mtb_snp_calls,
-/// rrs_mtb_susceptible, rrl_mtb_snp_calls, rrl_mtb_susceptible, rrl_mtb_species_validated,
-/// warning, rrs_mtb_species_validated`
-/// (later additions appended so existing column positions stay stable).
-///
-/// Filters like [`write_ab1_csv`]: known gene, best identity ≥ [`MIN_SEQ_ID_IDENTITY`], and
-/// `file_created` (when known) within `report_max_age_days`. When no record qualifies, an
-/// existing file at `out_path` is removed, so it never shows an earlier scan's mutations.
-pub fn write_rare_mutations_csv(
-    records: &[SampleSusceptibilityRecord],
-    out_path: &std::path::Path,
-    report_max_age_days: u32,
-) -> Result<(), Box<dyn std::error::Error>> {
-    let now = SystemTime::now();
-    let rare: Vec<&SampleSusceptibilityRecord> = records
-        .iter()
-        .filter(|rec| {
-            let calls = &rec.susceptibility_calls;
-            rec.gene.is_some()
-                && rec
-                    .best_identity()
-                    .is_some_and(|i| i >= MIN_SEQ_ID_IDENTITY)
-                && within_report_age(rec.file_created, report_max_age_days, now)
-                && (calls.rrl.is_susceptible_rare == Some(false)
-                    || calls.rrs.is_susceptible_rare == Some(false)
-                    || calls.rrs3end.is_susceptible_rare == Some(false)
-                    || calls.rrs_mtb.is_susceptible == Some(false)
-                    || calls.rrl_mtb.is_susceptible == Some(false))
-        })
-        .collect();
-
-    if rare.is_empty() {
-        return Ok(remove_file_if_exists(out_path)?);
-    }
-
-    let mut wtr = csv::Writer::from_writer(Vec::new());
-
-    wtr.write_record([
-        "file_name",
-        "sample_id",
-        "gene",
-        "overall_susceptible",
-        "species",
-        "identity_pct",
-        "erm41_position_28",
-        "erm41_lof_snp_calls",
-        "erm41_susceptible",
-        "rrl_position_2058_2059",
-        "rrl_snp_calls",
-        "rrl_susceptible",
-        "rrl_susceptible_rare",
-        "rrs_snp_calls",
-        "rrs_susceptible",
-        "rrs_susceptible_rare",
-        "file_created",
-        "species_gtdb",
-        "identity_gtdb_pct",
-        "rrs3end_snp_calls",
-        "rrs3end_susceptible_rare",
-        "rrs_mtb_snp_calls",
-        "rrs_mtb_susceptible",
-        "rrl_mtb_snp_calls",
-        "rrl_mtb_susceptible",
-        "rrl_mtb_species_validated",
-        "warning",
-        "rrs_mtb_species_validated",
-    ])?;
-
-    for rec in &rare {
-        let rrl_rare = rec.susceptibility_calls.rrl.is_susceptible_rare;
-        let rrs_rare = rec.susceptibility_calls.rrs.is_susceptible_rare;
-
-        let file_created = rec
-            .file_created
-            .map(system_time_to_iso8601)
-            .unwrap_or_default();
-
-        let erm41_pos = rec
-            .susceptibility_calls
-            .erm41
-            .position_28
-            .map(|p| p.to_string())
-            .unwrap_or_default();
-        let erm41_sus = fmt_susceptible(rec.susceptibility_calls.erm41.is_susceptible);
-        let erm41_lof = snp_calls_str(
-            rec.susceptibility_calls
-                .erm41
-                .lof_snp_calls
-                .iter()
-                .map(|s| (s.ref_pos, s.report_tag())),
-        );
-
-        let rrl_pos = rec
-            .susceptibility_calls
-            .rrl
-            .position_2058_2059
-            .map(|p| p.to_string())
-            .unwrap_or_default();
-        let rrl_sus = fmt_susceptible(rec.susceptibility_calls.rrl.is_susceptible);
-        let rrl_sus_rare = fmt_susceptible(rrl_rare);
-        let rrl_snps = snp_calls_str(
-            rec.susceptibility_calls
-                .rrl
-                .snp_calls
-                .iter()
-                .map(|s| (s.ref_pos, s.report_tag())),
-        );
-
-        let rrs_sus = fmt_susceptible(rec.susceptibility_calls.rrs.is_susceptible);
-        let rrs_sus_rare = fmt_susceptible(rrs_rare);
-        let rrs_snps = snp_calls_str(
-            rec.susceptibility_calls
-                .rrs
-                .snp_calls
-                .iter()
-                .map(|s| (s.ref_pos, s.report_tag())),
-        );
-
-        let rrs3end_sus_rare =
-            fmt_susceptible(rec.susceptibility_calls.rrs3end.is_susceptible_rare);
-        let rrs3end_snps = snp_calls_str(
-            rec.susceptibility_calls
-                .rrs3end
-                .snp_calls
-                .iter()
-                .map(|s| (s.ref_pos, s.report_tag())),
-        );
-
-        let rrs_mtb = &rec.susceptibility_calls.rrs_mtb;
-        let rrs_mtb_sus = fmt_susceptible(rrs_mtb.is_susceptible);
-        let rrs_mtb_snps = snp_calls_str(
-            rrs_mtb
-                .snp_calls
-                .iter()
-                .map(|s| (s.ref_pos, s.report_tag())),
-        );
-
-        let rrl_mtb = &rec.susceptibility_calls.rrl_mtb;
-        let rrl_mtb_sus = fmt_susceptible(rrl_mtb.is_susceptible);
-        let rrl_mtb_snps = snp_calls_str(
-            rrl_mtb
-                .snp_calls
-                .iter()
-                .map(|s| (s.ref_pos, s.report_tag())),
-        );
-        let rrl_mtb_validated =
-            fmt_species_validated(!rrl_mtb.snp_calls.is_empty(), rrl_mtb.species_validated);
-        let rrs_mtb_validated =
-            fmt_species_validated(!rrs_mtb.snp_calls.is_empty(), rrs_mtb.species_validated);
-
-        let overall = fmt_susceptible(rec.is_susceptible);
-
-        wtr.write_record([
-            rec.file_name.as_str(),
-            rec.sample_id.as_str(),
-            rec.gene.as_deref().unwrap_or(""),
-            overall.as_str(),
-            rec.species.as_deref().unwrap_or(""),
-            &rec.identity
-                .map(|i| format!("{:.1}", i))
-                .unwrap_or_default(),
-            erm41_pos.as_str(),
-            erm41_lof.as_str(),
-            erm41_sus.as_str(),
-            rrl_pos.as_str(),
-            rrl_snps.as_str(),
-            rrl_sus.as_str(),
-            rrl_sus_rare.as_str(),
-            rrs_snps.as_str(),
-            rrs_sus.as_str(),
-            rrs_sus_rare.as_str(),
-            file_created.as_str(),
-            rec.species_gtdb.as_deref().unwrap_or(""),
-            &rec.identity_gtdb
-                .map(|i| format!("{:.1}", i))
-                .unwrap_or_default(),
-            rrs3end_snps.as_str(),
-            rrs3end_sus_rare.as_str(),
-            rrs_mtb_snps.as_str(),
-            rrs_mtb_sus.as_str(),
-            rrl_mtb_snps.as_str(),
-            rrl_mtb_sus.as_str(),
-            rrl_mtb_validated,
-            rec.susceptibility_calls.warnings().join(" ").as_str(),
-            rrs_mtb_validated,
-        ])?;
     }
 
     let bytes = wtr.into_inner().map_err(|e| e.into_error())?;
@@ -5078,10 +4873,6 @@ mod tests {
         let csv = std::fs::read_to_string(&out).unwrap();
         assert!(csv.contains("2024900053_rrl.ab1"), "{csv}");
         assert!(csv.contains("POOR READ: "), "{csv}");
-
-        let rare = dir.path().join("rare.csv");
-        write_rare_mutations_csv(std::slice::from_ref(&rec), &rare, 0).unwrap();
-        assert!(!rare.exists());
     }
 
     #[test]
@@ -5106,7 +4897,6 @@ mod tests {
         }];
         let (verdict, calls) = susceptibility_from_hits(&[h]);
         assert_eq!(calls.rrs3end.is_susceptible, Some(false));
-        assert_eq!(calls.rrs3end.is_susceptible_rare, Some(false));
         assert_eq!(verdict, Some(false));
     }
 
@@ -5137,40 +4927,9 @@ mod tests {
     }
 
     #[test]
-    fn rare_mutations_csv_removed_when_nothing_qualifies() {
+    fn resistant_mtb_rrs_read_is_in_the_susceptibility_csv() {
         let dir = tempfile::tempdir().unwrap();
-        let out = dir.path().join("rare_mutations.csv");
-        let mut rec = cached_record(&dir.path().join("2024900053_rrl.ab1"));
-        rec.identity = Some(99.0);
-        rec.susceptibility_calls.rrl.is_susceptible_rare = Some(false);
-
-        write_rare_mutations_csv(std::slice::from_ref(&rec), &out, 30).unwrap();
-        assert!(
-            std::fs::read_to_string(&out)
-                .unwrap()
-                .contains("2024900053")
-        );
-
-        // 0 days is no age limit.
-        rec.file_created = Some(SystemTime::now() - Duration::from_secs(40 * 86_400));
-        write_rare_mutations_csv(std::slice::from_ref(&rec), &out, 0).unwrap();
-        assert!(
-            std::fs::read_to_string(&out)
-                .unwrap()
-                .contains("2024900053")
-        );
-
-        // Outside the age window: the earlier file must not linger.
-        write_rare_mutations_csv(&[rec], &out, 30).unwrap();
-        assert!(!out.exists());
-        // Nothing to remove is fine too.
-        write_rare_mutations_csv(&[], &out, 30).unwrap();
-    }
-
-    #[test]
-    fn resistant_mtb_rrs_read_is_in_the_rare_mutations_csv() {
-        let dir = tempfile::tempdir().unwrap();
-        let out = dir.path().join("rare_mutations.csv");
+        let out = dir.path().join("report.csv");
         let mut h = hit("Mycobacterium tuberculosis", 99.0);
         h.rrs_mtb_snp_calls = vec![super::super::rrs_mtb::RrsMtbSnpCall {
             ref_pos: 1400,
@@ -5189,17 +4948,9 @@ mod tests {
         rec.identity = Some(99.0);
         rec.susceptibility_calls = calls;
 
-        write_rare_mutations_csv(&[rec], &out, 0).unwrap();
+        write_ab1_csv(&[rec], &out, 0).unwrap();
         let csv = std::fs::read_to_string(&out).unwrap();
         assert!(csv.contains("A1401G (amikacin"), "{csv}");
-        let mut lines = csv.lines();
-        let header = lines.next().unwrap();
-        assert!(
-            header.ends_with(",warning,rrs_mtb_species_validated"),
-            "{header}"
-        );
-        let row = lines.next().unwrap();
-        assert!(row.ends_with(",true") || row.ends_with(",false"), "{row}");
     }
 
     #[test]

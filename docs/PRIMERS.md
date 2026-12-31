@@ -20,7 +20,7 @@ The handbook separates two kinds of Sanger assay, and the app treats them differ
 **Identification** (handbook 32.43500 *Sequenzierung und Identifizierung*, plus the 16S of 32.43304):
 16S Mbak14 (32.43304, algorithms 32.43103 and 32.43110), 16S 3' end (32.43506), hsp65 (32.43505), NTM
 rpoB (32.43504), and the 16S-23S ITS of the *M. fortuitum* group (32.43606). These reads name the
-species: the app calls one per read and combines them per sample ([REPORTS.md](REPORTS.md) §7).
+species: the app calls one per read and combines them per sample ([REPORTS.md](REPORTS.md) §6).
 
 **Resistance testing** (32.43600 *Spezielle Untersuchungen*):
 

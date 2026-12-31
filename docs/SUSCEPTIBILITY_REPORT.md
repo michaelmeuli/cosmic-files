@@ -7,7 +7,7 @@ change it.
 
 - How to read each "Calls" entry, gene by gene: [AB1_REPORT_CALLS.md](AB1_REPORT_CALLS.md).
 - Why a verdict comes out as it does: [RESISTANCE.md](RESISTANCE.md).
-- The other outputs (rare mutations, new-files report, email, ntfy): [REPORTS.md](REPORTS.md).
+- The other outputs (new-files report, email, ntfy): [REPORTS.md](REPORTS.md).
 
 ## 1. The files
 

@@ -162,7 +162,7 @@ Window sizes are listed in
 
 | Entry | Shown for | Does |
 |---|---|---|
-| **Export alignment PDF** | `.ab1` files | Writes the two [alignment PDFs](REPORTS.md#4-alignment-pdfs) per read. |
+| **Export alignment PDF** | `.ab1` files | Writes the two [alignment PDFs](REPORTS.md#3-alignment-pdfs) per read. |
 | **BLAST at NCBI** | only local `.ab1` files selected | Opens NCBI web BLAST (blastn, `core_nt`) in the browser, pre-filled with a multi-FASTA of the selected reads, each trimmed to Q20 (the full basecalls if no part reaches Q20). A short query goes in the URL; a long one through an auto-submitting page in the temp folder. The app itself sends nothing; the browser uploads the reads to NCBI. |
 
 The BLAST code is in [blast.rs](../tb-sequencing/src/blast.rs).
@@ -199,7 +199,7 @@ Reads older than the report age are not in the scan cache, so the first look at 
 sample aligns them (and keeps them in the preview cache). The pane then shows:
 
 - the **identification** of the sample, from the same algorithm and in the same words as the
-  sample summary ([REPORTS.md](REPORTS.md#7-sample-summary)): status and identification with
+  sample summary ([REPORTS.md](REPORTS.md#6-sample-summary)): status and identification with
   its level, the culture and direct-detection units, flags, next steps and notes. A status
   other than "identified", or any flag, is shown in red;
 - **one entry per read**, by gene and file name: the file name (red for a poor read or a

@@ -109,7 +109,7 @@ pub type RrsSnpCall3End = RrsSnpCall;
 /// All rrs 3'-end susceptibility evidence for one sample, ready for UI display.
 ///
 /// Note: `position_1248` is a species-discrimination call, not a susceptibility signal — it has
-/// no bearing on `is_susceptible`/`is_susceptible_rare`, which come purely from `snp_calls`.
+/// no bearing on `is_susceptible`, which comes purely from `snp_calls`.
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 pub struct RrsSusceptibilityCalls3End {
     /// Position 1248 call, or `None` if the anchors weren't found in the read.
@@ -118,9 +118,6 @@ pub struct RrsSusceptibilityCalls3End {
     pub snp_calls: Vec<RrsSnpCall3End>,
     /// Verdict from [`is_susceptible_rrs_3end`].
     pub is_susceptible: Option<bool>,
-    /// Verdict from [`is_susceptible_rrs_by_snp_calls_rare_3end`] — identical to `is_susceptible`
-    /// (see that function's docs for why).
-    pub is_susceptible_rare: Option<bool>,
 }
 
 impl RrsSusceptibilityCalls3End {
@@ -139,13 +136,6 @@ impl RrsSusceptibilityCalls3End {
 /// basecall including one), or `None` otherwise; see [`is_susceptible_rrs`].
 pub fn is_susceptible_rrs_3end(snp_calls: &[RrsSnpCall3End]) -> Option<bool> {
     is_susceptible_rrs(snp_calls)
-}
-
-/// Same as [`is_susceptible_rrs_3end`]: the 3' end has no position-based resistance call
-/// (1248 is a species marker), so all SNP resistance here is "rare" in the
-/// `rare_mutations.csv` sense.
-pub fn is_susceptible_rrs_by_snp_calls_rare_3end(snp_calls: &[RrsSnpCall3End]) -> Option<bool> {
-    is_susceptible_rrs_3end(snp_calls)
 }
 
 /// Locates the chromatogram window to display around rrs position 1248: 10 bases on each side

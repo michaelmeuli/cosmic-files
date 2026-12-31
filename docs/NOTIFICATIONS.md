@@ -48,7 +48,7 @@ carries these PDFs:
 | File | Sent when |
 |---|---|
 | `ab1_susceptibility_report.pdf` | The first directory was scanned |
-| `ab1_sample_summary.pdf` | The first directory was scanned (one identification per sample, [REPORTS.md](REPORTS.md#7-sample-summary)) |
+| `ab1_sample_summary.pdf` | The first directory was scanned (one identification per sample, [REPORTS.md](REPORTS.md#6-sample-summary)) |
 | `ab1_susceptibility_report_2.pdf` | The second directory is configured and was scanned |
 | `ab1_sample_summary_2.pdf` | Same, for the second directory |
 | `ab1_new_files_report.pdf` | Always |
@@ -57,9 +57,8 @@ carries these PDFs:
 The ntfy push carries no PDFs, only the rows of `ab1_new_files_report.pdf` as text (section 4.2).
 
 The file names are fixed, even if a configured PDF output has another name. A scan with no
-reportable records still sends its susceptibility PDF, with an empty table. The report of a failed scan is left
-out. The rare-mutation list is never sent. A new-files report from an earlier round, still on
-disk, is not sent again.
+reportable records still sends its susceptibility PDF, with an empty table. The report of a failed
+scan is left out. A new-files report from an earlier round, still on disk, is not sent again.
 
 ## 3. New Microsynth files
 
@@ -100,11 +99,11 @@ rows in the PDF, which lists only files with a known gene that either reach 96 %
 flagged as a poor read. For files from the root of the Microsynth download area, the body names
 no order.
 
-The per-read [alignment PDFs](REPORTS.md#4-alignment-pdfs) of the same files are saved to their
+The per-read [alignment PDFs](REPORTS.md#3-alignment-pdfs) of the same files are saved to their
 configured folders after the scan, with those of every other read of the window that has none
 yet. They are not attached to the email, and a failure to save them does not hold it back.
 
-For how to read the PDFs, see [REPORTS.md](REPORTS.md#3-new-microsynth-files) and
+For how to read the PDFs, see [REPORTS.md](REPORTS.md#2-new-microsynth-files) and
 [AB1_REPORT_CALLS.md](AB1_REPORT_CALLS.md).
 
 Both new-files PDFs are saved next to the susceptibility report PDF **before** sending, also when
@@ -266,7 +265,7 @@ The Windows release `.exe` has no console: redirect its output to a file as desc
 | No email | Did the sync download new files (`microsynth: sync done (… .ab1 written …)`)? Are host, sender and recipient set? Is the password saved? |
 | Email lacks some new files | They belong to an older order, are older than the report age limit, have no recognised gene, or are below 96 % identity without being a poor read |
 | No `kansasii_complex_alignment.pdf` | No new hsp65 read in the *M. kansasii* complex |
-| No per-read alignment PDFs | The folder settings are empty, or the reads are poor, below 96 % or have no gene ([REPORTS.md](REPORTS.md#4-alignment-pdfs)) |
+| No per-read alignment PDFs | The folder settings are empty, or the reads are poor, below 96 % or have no gene ([REPORTS.md](REPORTS.md#3-alignment-pdfs)) |
 | No push | Is the topic set and spelled as subscribed? Is a scan directory set? |
 | Push shows only `attachment.txt` | Expected for a body over 4096 bytes (section 4.2); tap it to read |
 | Push lacks the PDFs | Expected: they go by email only |

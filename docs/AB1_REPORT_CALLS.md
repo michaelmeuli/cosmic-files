@@ -205,8 +205,8 @@ Example: `Mutation 2058/2059, A2279R (mixed A/G; macrolides, E.coli: A2058G)` â†
 3. Otherwise, if the alignment shows wild type at both 2058 and 2059: `S`.
 4. Otherwise: empty.
 
-A resistance allele at 2057, 2069 or 2082 with wild-type 2058/2059 gives `R` and is also listed in
-`rare_mutations*.csv`, where `rrl_position_2058_2059` reads `A2058/A2059 wildtype`.
+A resistance allele at 2057, 2069 or 2082 with wild-type 2058/2059 gives `R`, while
+`rrl_position_2058_2059` still reads `A2058/A2059 wildtype`.
 
 **Species columns**: the complex of the tied top hits (for example `M. avium complex (MAC)` or
 `M. chelonae/abscessus complex`, without a subspecies), `Mycobacterium sp.` if the tie spans several complexes, and the

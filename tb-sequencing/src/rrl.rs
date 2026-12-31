@@ -260,31 +260,6 @@ fn wildtype_2058_2059_by_snp_calls(snp_calls: &[RrlSnpCall]) -> Option<bool> {
     ECOLI_2058_2059.into_iter().all(wildtype_at).then_some(true)
 }
 
-/// Returns `Some(false)` only when positions 2058/2059 are wildtype (by the anchor call, or by
-/// the alignment when the anchors give no call) **and** a resistance-conferring SNP is observed
-/// at another catalogue site; otherwise returns `None`. This captures rare mutations where
-/// resistance is not due to 2058/2059.
-pub fn is_susceptible_rrl_by_snp_calls_rare(
-    pos_opt: Option<&RrlPosition2058_2059>,
-    snp_calls: &[RrlSnpCall],
-) -> Option<bool> {
-    let wildtype = pos_opt
-        .and_then(|p| p.is_susceptible())
-        .or_else(|| wildtype_2058_2059_by_snp_calls(snp_calls));
-    if wildtype != Some(true) {
-        return None;
-    }
-    snp_calls
-        .iter()
-        .any(|c| {
-            c.resistance_alt().is_some()
-                && !c
-                    .ecoli_position()
-                    .is_some_and(|p| ECOLI_2058_2059.contains(&p))
-        })
-        .then_some(false)
-}
-
 /// All rrl susceptibility evidence for one sample, ready for UI display.
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 pub struct RrlSusceptibilityCalls {
@@ -295,9 +270,6 @@ pub struct RrlSusceptibilityCalls {
     /// Combined verdict from [`is_susceptible_rrl`]: position 2058/2059 overridden by any
     /// observed resistance SNP.
     pub is_susceptible: Option<bool>,
-    /// Verdict from [`is_susceptible_rrl_by_snp_calls_rare`]: catches resistance mutations
-    /// outside 2058/2059 even when that position itself is wildtype.
-    pub is_susceptible_rare: Option<bool>,
     /// A second trace peak at 2058/2059 that the basecall doesn't show
     /// ([`secondary_peak_2058_2059`]).
     #[serde(default)]
@@ -960,25 +932,19 @@ mod tests {
     }
 
     #[test]
-    fn rare_excludes_2058_2059() {
+    fn a_resistance_snp_overrides_a_wildtype_anchor() {
         let wt = RrlPosition2058_2059::SusceptibleWildtype;
         let at_2059 = [
             snp(2269, "A2058", Some(b'A')),
             snp(2270, "A2059", Some(b'G')),
         ];
-        assert_eq!(
-            is_susceptible_rrl_by_snp_calls_rare(Some(&wt), &at_2059),
-            None
-        );
         assert_eq!(is_susceptible_rrl(Some(&wt), &at_2059), Some(false));
+        // A catalogue SNP away from 2058/2059 makes the read resistant just the same.
         let at_2082 = [
             snp(2270, "A2059", Some(b'A')),
             snp(2292, "A2082", Some(b'G')),
         ];
-        assert_eq!(
-            is_susceptible_rrl_by_snp_calls_rare(Some(&wt), &at_2082),
-            Some(false)
-        );
+        assert_eq!(is_susceptible_rrl(Some(&wt), &at_2082), Some(false));
     }
 
     #[test]

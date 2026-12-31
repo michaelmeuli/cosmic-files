@@ -60,7 +60,7 @@ flowchart TD
     D -- "wrote files" --> S2["ScanAb1Directory2"]
     SC -- yes --> Q["ab1_scan.queued = true"]
     SC -- no --> R["ScanAb1Directory<br/>pending_new_ab1 → scanning_new_ab1<br/>batch::scan_ab1_directory()"]
-    R --> DONE["Ab1ScanComplete<br/>write CSV, rare_mutations.csv, PDF<br/>new-files report"]
+    R --> DONE["Ab1ScanComplete<br/>write CSV, PDF<br/>new-files report"]
     DONE --> FL["flush_reports<br/>ntfy + email once nothing is scanning"]
     S2 --> FL
     DONE --> Q2{queued?}
@@ -121,7 +121,7 @@ keeps its cache stamp and isn't aligned again.
 - **Which files count as new.** At its start, the scan moves the `pending_new_ab1` files under
   the current `ab1_scan_path` into `scanning_new_ab1` (files a sync wrote to a previous path are
   dropped). Of those, only the files of the newest order appear in that scan's new-files report
-  (see [`REPORTS.md`](REPORTS.md#3-new-microsynth-files)). Files that arrive during the scan stay
+  (see [`REPORTS.md`](REPORTS.md#2-new-microsynth-files)). Files that arrive during the scan stay
   in `pending_new_ab1` for the queued scan. A file is considered once, by the first scan that
   started after it was written and returned records.
 - **Restarts.** The sync also records each file it writes in
@@ -190,7 +190,6 @@ Every `Ab1ScanComplete` for `ab1_scan_path` does the following, whether or not a
 | Output | Content | Where |
 |---|---|---|
 | `ab1_susceptibility_report.csv` | Records ≥ 96 % identity, and poor reads, within `report_max_age_days` | `ab1_out_dir_csv`, else the scan dir |
-| `rare_mutations.csv` | Rare SNP and Mtb rrs/rrl resistant records. Deleted when none qualifies. | Next to the CSV |
 | `ab1_susceptibility_report.pdf` | Same records as the CSV | `ab1_out_dir_pdf`, else next to the CSV |
 
 When the scan had new Microsynth files (`scanning_new_ab1` non-empty and matching records), it
