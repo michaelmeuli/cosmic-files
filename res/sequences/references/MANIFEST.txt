@@ -1,6 +1,6 @@
 tool:    tb-refs 0.1.0
-commit:  6fe547ce7c71be6ff1a5a9063661601cd097dfe1 (clean)
-date:    2026-12-21T18:55:55Z
+commit:  b19e32db31573431815462f4315f2b2f28b94b37 (modified)
+date:    2026-12-30T10:24:43Z
 command: tb-refs export
 inputs:
   tb-refs/data/primers.tsv

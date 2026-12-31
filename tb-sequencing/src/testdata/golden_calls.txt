@@ -57,6 +57,17 @@
   differences_gtdb = 1
   aligned_bp_gtdb = 499
 
+[16S, M. farcinogenes NCTC 10955 (lab-comparison/05)]
+  gene = 16S
+  species = M. fortuitum complex
+  identity_pct = 100.0
+  species_gtdb = Mycobacterium houstonense
+  identity_gtdb_pct = 99.9
+  differences = 0
+  aligned_bp = 1483
+  differences_gtdb = 1
+  aligned_bp_gtdb = 1012
+
 [16S Mbak283f/264r, M. avium]
   gene = 16S
   species = Mycobacterium avium

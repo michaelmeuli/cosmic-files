@@ -27,6 +27,13 @@ pub const GORDONAE_COMPLEX: &str = "Mycobacterium gordonae complex";
 /// `vaningen-2009-vulneris` in cosmic-files `docs/PAPERS.md`).
 pub const OVERRIDDEN_SPECIES: [&str; 1] = ["Mycobacterium vulneris"];
 
+/// Species in no NCBI group that a curated `override` row adds to one. NCBI does not place
+/// *M. farcinogenes* (taxid 1802) in subgenus *Mycolicibacterium*, so the golden run has no row
+/// for it, but it falls in one subclade with *M. senegalense*, *M. houstonense* and
+/// *M. fortuitum* (Hamid 2014, paper `hamid-2014-farcy` in cosmic-files `docs/PAPERS.md`), and a
+/// 16S tie between it and those two named no complex (ticket lab-comparison/05).
+pub const ADDED_SPECIES: [&str; 1] = ["Mycobacterium farcinogenes"];
+
 /// Rows of `species_groups.tsv` that differ from the golden run, in either file: the added
 /// members of a group and the moved species. The first three columns (group, label, species) are
 /// the same in the step's own output and in the bundle's shorter form, so this reads both.
@@ -39,4 +46,5 @@ pub fn divergent_species_row(line: &str) -> bool {
     group == GORDONAE_COMPLEX
         || MTBC_VARIANTS.contains(&species)
         || OVERRIDDEN_SPECIES.contains(&species)
+        || ADDED_SPECIES.contains(&species)
 }

@@ -289,6 +289,19 @@ fn cases() -> Vec<(&'static str, Ab1Gene, Vec<u8>)> {
                 500,
             ),
         ),
+        // lab-comparison/05: a 16S read of the M. fortuitum group whose top hits tie between
+        // M. farcinogenes, M. senegalense and M. houstonense. M. farcinogenes is in no NCBI group,
+        // so until its curated override row it counted as a taxon of its own and the tie gave
+        // "Mycobacterium sp.". Cut from the type strain's record, as the other 16S cases are.
+        (
+            "16S, M. farcinogenes NCTC 10955 (lab-comparison/05)",
+            Ab1Gene::Rrs16S,
+            reference(
+                super::REF_MYCO_RRS,
+                "NR_042923",
+                "Mycobacterium farcinogenes",
+            ),
+        ),
         (
             "16S Mbak283f/264r, M. avium",
             Ab1Gene::Rrs16S,

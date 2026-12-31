@@ -1,6 +1,6 @@
 # M. farcinogenes joins the M. fortuitum complex
 
-Status: ready-for-agent
+Status: done
 Priority: high
 
 ## Problem
@@ -26,16 +26,24 @@ depend on the rpoB question.
 
 ## Done when
 
-- [ ] `tb-refs/data/species_groups.tsv` has a row putting *M. farcinogenes* in the *M. fortuitum*
+- [x] `tb-refs/data/species_groups.tsv` has a row putting *M. farcinogenes* in the *M. fortuitum*
       complex, its note containing "override" and giving the reason with a source.
-- [ ] The bundle is re-exported with `just refs export` (after `--dry-run`), not edited by hand.
-- [ ] The read is called "M. fortuitum complex".
-- [ ] `just lab-id-test` before and after says what else moved, at least the three *M. farcinogenes*
+- [x] The bundle is re-exported with `just refs export` (after `--dry-run`), not edited by hand.
+- [x] The read is called "M. fortuitum complex".
+- [x] `just lab-id-test` before and after says what else moved, at least the three *M. farcinogenes*
       rpoB samples of `LAB_COMPARISON.md` §7.2 (private folder), and the moves are recorded in the
       private notes.
-- [ ] A `golden_calls.txt` case pins the call. `ANALYSIS_VERSION` stays (a reference-data change,
+- [x] A `golden_calls.txt` case pins the call. `ANALYSIS_VERSION` stays (a reference-data change,
       covered by `REF_FINGERPRINT`), unless a rule had to change too.
 
 ## Comments
 
 2026-12-30: Opened at the user's request, from the hit list of version 96.
+2026-12-31: Done. The curated row cites Hamid 2014 (paper `hamid-2014-farcy`); the species-groups
+step was rerun from the saved NCBI answers (`--from-raw`), so the only bundle change is that row.
+The read is now called "M. fortuitum complex". `just lab-id-test` moved five samples (concordant
+1591 → 1592, mismatches 16 → 15): two culture and two direct-detection 16S reads went from
+"Mycobacterium sp." to the complex (one of the culture samples from `app_less_specific` to `match`),
+and this ticket's sample from `mismatch` to `app_more_specific`. The *M. farcinogenes*
+samples of §7.2 keep their call, now through the shared taxon (see the private notes).
+No rule changed, so `ANALYSIS_VERSION` stays.

@@ -5,7 +5,9 @@ mod common;
 
 use std::path::{Path, PathBuf};
 
-use common::{GORDONAE_COMPLEX, MTBC_VARIANTS, OVERRIDDEN_SPECIES, divergent_species_row};
+use common::{
+    ADDED_SPECIES, GORDONAE_COMPLEX, MTBC_VARIANTS, OVERRIDDEN_SPECIES, divergent_species_row,
+};
 use tb_refs::species_groups::{MYCOBACTERIACEAE_TAXID, RawDir, build, load_curated};
 
 fn golden() -> PathBuf {
@@ -72,7 +74,8 @@ fn from_raw_matches_golden() {
         )],
         "rows of the golden run this crate does not write"
     );
-    // Ours adds the MTBC variants, the curated gordonae complex, and M. vulneris under the MAC.
+    // Ours adds the MTBC variants, the curated gordonae complex, M. vulneris under the MAC, and
+    // M. farcinogenes under the subgenus.
     let added: Vec<(&str, &str)> = added.iter().map(|l| triple(l)).collect();
     for species in MTBC_VARIANTS {
         assert!(
@@ -89,7 +92,18 @@ fn from_raw_matches_golden() {
         added.contains(&("Mycobacterium avium complex (MAC)", OVERRIDDEN_SPECIES[0])),
         "M. vulneris is overridden into the MAC"
     );
-    assert_eq!(added.len(), MTBC_VARIANTS.len() + 5 + 1, "{added:?}");
+    assert!(
+        added.contains(&(
+            "Mycobacterium (subgen. Mycolicibacterium)",
+            ADDED_SPECIES[0]
+        )),
+        "M. farcinogenes is curated into the M. fortuitum complex"
+    );
+    assert_eq!(
+        added.len(),
+        MTBC_VARIANTS.len() + 5 + OVERRIDDEN_SPECIES.len() + ADDED_SPECIES.len(),
+        "{added:?}"
+    );
 
     groups_match_golden(&result.groups_tsv());
 }
