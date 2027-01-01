@@ -1,6 +1,6 @@
 # Remove lab numbers from the git history
 
-Status: in-progress
+Status: done
 Priority: high
 Blocked by: 02
 
@@ -42,3 +42,8 @@ machines) have to be replaced.
 2027-01-01: The build attached to each of the 24 releases of the rewritten tags holds no real
 number (they were only in tests and docs). Still open on GitHub: pull requests 1 and 2, whose
 pages show the old commits and diffs.
+
+2027-01-01: Closed with two items open, by the maintainer's decision: GitHub support has not been
+asked yet (pull requests 1 and 2, cached views, garbage collection across the fork network, since
+the old commits are still served by id through this repository and `pop-os/cosmic-files`), and
+other clones of the old history have not been checked.
