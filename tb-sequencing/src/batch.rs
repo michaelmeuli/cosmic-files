@@ -1588,10 +1588,9 @@ fn mycobacterial_call(ties: &[&SeqIdHit]) -> Option<String> {
 
 /// Share of the longest aligned reference span that a hit needs to count for the species of
 /// a read ([`covering_hits`]). Low enough that full-length references of the right species
-/// stay in although end trimming and indels shorten their alignments by a fixed number of
-/// bases (a 15-column trimming step, 16S variable regions differing by 10–15 bp), which is a
-/// large share of a short read (rrs Mtb, ~170 bp); high enough to drop off-target fragments
-/// and partial records covering a fraction of the read.
+/// stay in although indels shorten their alignments by a fixed number of bases (16S variable
+/// regions differing by 10–15 bp), which is a large share of a short read (rrs Mtb, ~170 bp);
+/// high enough to drop off-target fragments and partial records covering a fraction of the read.
 pub(crate) const MIN_SPECIES_SPAN_SHARE: f32 = 0.80;
 
 /// The hit that sets the span [`covering_hits`] measures against: the one with the longest

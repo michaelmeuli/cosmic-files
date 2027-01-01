@@ -24,6 +24,14 @@ Not claims, left as they stand:
 - anything `docs_check.rs` already pins (marked constants, counts and complete lists). Its checks
   pass or `cargo test` would fail; read the prose around them.
 
+Where to look first: the history on `ANALYSIS_VERSION` in `tb-sequencing/src/batch.rs` names every
+change that moved the calls, with the version it came in, for example the end trimming removed in
+95. It shows which claims are likely stale; each is still checked against the code itself.
+
+A rule stated for every gene, or for a list of them, is checked gene by gene. An overview sentence
+that holds for most genes and not for all is wrong: name the exceptions, or narrow the sentence to
+the genes it holds for.
+
 Read linked documents for context, but check only the one in hand. A wrong claim seen in another
 document goes as a dated comment on that document's audit ticket.
 
@@ -33,6 +41,7 @@ document goes as a dated comment on that document's audit ticket.
 |---|---|
 | The prose is wrong, the code is right | Rewrite the sentence to match the code |
 | The prose describes something the code no longer does | Delete it |
+| The code is inconsistent but changes no output (a dead branch, a guard another one already makes) | Do not fix it. Open a `low` ticket in `tickets/misc/` and go on; the document describes the output |
 | The code looks wrong | Do **not** fix it. Open a ticket on the epic that owns the code (`tickets/misc/` if none; `high` if it is a wrong call), describe in the document what the code does today, and link the ticket |
 | The document looks like two documents, or overlaps another | Do not split or merge. Add one line under the map's "Not yet specified" and go on |
 | A Rust doc comment makes the same wrong claim | Fix it too, in the same commit |

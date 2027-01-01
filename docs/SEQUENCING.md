@@ -1,6 +1,6 @@
 # The sequencing module: overview
 
-_Read against the code: not yet._
+_Read against the code: 2027-01-01, at commit b4427663._
 
 This fork of cosmic-files analyses the lab's Sanger reads (`.ab1` files). For each read it
 names the closest species and, for some genes, predicts drug resistance. Results appear on the
@@ -29,13 +29,16 @@ flowchart LR
 1. **The file name selects the analysis.** `parse_ab1_filename` reads the lab number and the
    gene from the name. A name without a known gene or primer keyword gets no analysis. See
    [FILENAME_PARSING.md](FILENAME_PARSING.md).
-2. **Low-quality ends are trimmed** (Phred 20, 15-base window).
+2. **Low-quality ends are trimmed** to Phred 20 by Mott's trailing sum: each end moves inward to
+   where the next 20 bases are, on balance, at least Phred 20 and the first 5 all are.
 3. **The read is aligned** to every reference of its gene, on both strands, with a semiglobal
-   alignment. Poor alignment ends are trimmed. See
-   [SEQUENCING_INTERNALS.md](SEQUENCING_INTERNALS.md#4-alignment-core).
+   alignment. The alignment's ends are not trimmed, so identity covers every column the read
+   reaches. See [SEQUENCING_INTERNALS.md](SEQUENCING_INTERNALS.md#4-alignment-core).
 4. **Hits are ranked** per reference source (NCBI and GTDB), and the top 10 of each are kept (more where a call needs them).
-5. **Each source gives its own species call.** For 16S, rrs Mtb, rrl and rrl Mtb, tied species are named by their complex.
-   See [REFERENCES.md](REFERENCES.md).
+5. **Each source gives its own species call.** For 16S and the NTM rrl, species tied within half a
+   mismatch are named by their complex. Reads of the *M. tuberculosis* complex resistance assays
+   (the Mtb rpoB regions, rrs Mtb, rrl Mtb and the WHO-catalogue genes) name no species: their hits
+   only check that the read looks like the complex. See [REFERENCES.md](REFERENCES.md).
 6. **Resistance calls** read diagnostic positions out of the alignment. The first gene with a
    verdict gives the combined verdict. See [RESISTANCE.md](RESISTANCE.md).
 
@@ -43,16 +46,16 @@ flowchart LR
 
 | Gene (file name) | Species ID | Resistance call |
 |---|---|---|
-| 16S rRNA, 5′ part (Mbak) | yes, named by complex | aminoglycosides (rrs catalogue SNPs, where covered) |
+| 16S rRNA, 5′ part (Mbak) | yes; tied species by their complex, the genus alone from 96 to 99 % | aminoglycosides (rrs catalogue SNPs, where covered) |
 | 16S rRNA, 3′ end (Bact-1098s / 1525a) | only *M. marinum* / *M. ulcerans*, else "not diagnostic" | aminoglycosides (rrs catalogue SNPs) |
-| rrs, *M. tuberculosis* complex (#289 / #261) | hits only | aminoglycosides / capreomycin (WHO catalogue) |
-| 23S rRNA, NTM (MCLR) | yes | macrolides (2058/2059 and catalogue SNPs) |
-| 23S rRNA, *M. tuberculosis* complex (SP1 / SP2) | hits only | linezolid (WHO catalogue and protocol) |
+| rrs, *M. tuberculosis* complex (#289 / #261) | hits only | aminoglycosides / capreomycin (WHO catalogue); resistant or undetermined |
+| 23S rRNA, NTM (MCLR) | yes; tied species by their complex | macrolides (2058/2059 and catalogue SNPs) |
+| 23S rRNA, *M. tuberculosis* complex (SP1 / SP2) | hits only | linezolid (WHO catalogue and protocol); resistant or undetermined |
 | hsp65 | yes | none |
 | rpoB, NTM region | yes | none |
-| rpoB, Mtb regions (RRDR, 5′, Xpert) | yes | rifampicin (WHO catalogue) |
+| rpoB, Mtb regions (RRDR, 5′, Xpert) | hits only | rifampicin (WHO catalogue) |
 | erm(41) | *M. abscessus* subspecies | inducible macrolide resistance |
-| pncA | best hit only | pyrazinamide (WHO catalogue) |
+| pncA | hits only | pyrazinamide (WHO catalogue) |
 | inhA and the fabG1 promoter (inhAprom, inhA) | hits only | isoniazid and ethionamide (WHO catalogue); resistant or undetermined |
 | katG (katG_core) | hits only | isoniazid (WHO catalogue); resistant or undetermined |
 | Rv0678 / mmpR5 (Rv0678-F4/-R1) | hits only | bedaquiline and clofazimine (WHO catalogue); resistant or undetermined |
@@ -70,12 +73,15 @@ flowchart LR
   while the program is built; the GTDB amplicons are committed files.
 - **Two reference sources, never merged.** NCBI and GTDB each give a species call. They can
   disagree, and both are shown. Resistance calls need the NCBI full-length references.
-- **One identity threshold, 96 %** (`MIN_SEQ_ID_IDENTITY`). Reports and preview calls include a
-  read only if its best hit reaches it (reports also list poor reads, without results), and the caches store only hits that reach it. The record's
-  species and calls are computed before that filter.
+- **One identity threshold, 96 %** (`MIN_SEQ_ID_IDENTITY`). Reports list a read only if its
+  best hit reaches it (they also list poor reads, without results, and reads that don't look like
+  the *M. tuberculosis* complex their assay is for), and the preview calls a read only if some
+  hit reaches it. The caches store only hits that reach it, plus the weaker hits the calls rest
+  on. The record's species and calls are computed before that filter.
 - **Identity** is matches ÷ aligned reference span × 100, so deletions in the read lower it.
 - **Alignment is slow, so results are cached.** A background scan aligns new and changed files
-  and stores them in SQLite. The file list and preview only read caches. See [CACHE.md](CACHE.md).
+  and stores them in SQLite. The file list only reads caches; the preview aligns a file no cache
+  holds, and keeps the result in a cache of its own. See [CACHE.md](CACHE.md).
 - **The scan and the preview share the same functions.** A pane's verdict and the report's
   verdict come from `susceptibility_from_hits`, so they agree.
 
@@ -95,7 +101,8 @@ Details: [SCAN_SCHEDULING.md](SCAN_SCHEDULING.md).
   and their labels. See [NCBI.md](NCBI.md) on type material.
 - A **wild-type** result on a partly covered region gives no verdict, not "susceptible".
 - Calls on position anchors need an exact match of both flanks. A single basecall error in a
-  flank gives no call.
+  flank gives no call at that position. For 23S 2058/2059 the catalogue calls, read through the
+  alignment, then decide.
 - The file name decides the analysis. A misnamed file gets the wrong references or none.
 - Findings of the 2026-11 review are listed in [PREVIEW_REVIEW.md](PREVIEW_REVIEW.md). Its
   fixes have not yet been checked with real reads.

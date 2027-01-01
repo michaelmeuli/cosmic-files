@@ -107,6 +107,11 @@ Standing preference for this effort: a claim nobody can check is worse than no c
   constants pages on read-trimming, logging on misc); `CLAUDE.md` does not, being about every area.
   A page is re-read from its head-line commit by diff, and `just doc-stale`
   ([46](issues/46-doc-stale.md)) reports which pages need it.
+- Pilot (2027-01-01): `SEQUENCING.md` read against the code, 9 of 73 claims corrected. The
+  procedure gained three things: a rule stated for several genes is checked gene by gene (six of
+  the nine were overview sentences true of most genes only); the `ANALYSIS_VERSION` history is
+  where to look first; and code that is inconsistent without changing output is a `low` misc
+  ticket. See [15](issues/15-audit-sequencing.md).
 
 ## Not yet specified
 
