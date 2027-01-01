@@ -575,8 +575,6 @@ mod tests {
             calls.snp_calls
         );
         assert_eq!(calls.is_susceptible, Some(true));
-        // And the sites it missed are named, since the verdict does not rest on them.
-        assert_eq!(calls.ungraded_sites_missed, ["p.Val183?", "c.560G>?"]);
     }
 
     #[test]

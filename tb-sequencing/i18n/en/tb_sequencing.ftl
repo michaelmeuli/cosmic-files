@@ -149,7 +149,6 @@ call-not-mtbc-warning = NOT THE M. TUBERCULOSIS COMPLEX: best match {$best} ({$i
 call-mixed-trace-warning = MIXED TRACE: second peak at {$sites} of {$examined} positions - mixed culture, contamination or noisy read? Check the chromatogram.
 call-cut-sites-warning = READ STOPPED SHORT: the read ends in front of {$sites} graded catalogue site(s) of its product, so a resistance mutation there would not have been seen - repeat the read to cover them.
 call-cut-sites-note = Graded catalogue sites behind the read's end, inside its product and therefore not judged: {$sites}.
-call-ungraded-cut-sites-note = Not reached, no resistance-associated allele listed there: {$sites}.
 call-no-species-match = no match >= {$minimum}%
 call-no-species-span = no alignment >= {$minimum} bp
 call-no-species-assay = not used for identification

@@ -551,7 +551,6 @@ seq-gyra-source = (gyrA, WHO mutation catalogue):
 seq-rpsl-source = (rpsL, WHO mutation catalogue):
 seq-tlya-source = (tlyA, WHO mutation catalogue):
 seq-catalogue-sites-read = Catalogue sites read: {$read} of {$listed}
-seq-catalogue-sites-ungraded-missed = Not reached; no resistance-associated allele is listed there: {$sites}
 seq-no-catalogued-sites = No catalogued sites covered.
 seq-all-wild-type = All sites read are wild type; no other change found.
 seq-pza-susceptible = Predicted pyrazinamide susceptible.

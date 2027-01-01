@@ -235,13 +235,12 @@ called region (`c.-50..c.561`), in front of codon 183 (`p.Val183Leu`, "Uncertain
 no usable pncA read of that set is silent: of 237, 146 are susceptible, 47 resistant, 28 carry the
 cut-site warning and 16 a finding (`just pnca-verdict-count`, `tickets/mtbc-assays/14`).
 
-The listed sites a read missed are **named**, not passed over
-(`CdsSusceptibilityCalls::ungraded_sites_missed`, under a susceptible verdict only — the one
-verdict that passed them over): in the pncA pane under the site count, in the CSV's
-`ungraded_cut_sites` column and as a note after the calls in the report PDF
-(`SampleSusceptibilityRecord::ungraded_cut_sites`, [SUSCEPTIBILITY_REPORT.md](SUSCEPTIBILITY_REPORT.md#5-what-the-csv-shows)).
-It is deliberately no warning: the verdict was given, so there is nothing to repeat, only
-something to see. The catalogue is pinned
+The ungraded sites a read missed are **not reported**: none of them could change susceptible into
+resistant, and the sites a read *could* have been judged on are already the cut-site warning's. From
+`ANALYSIS_VERSION` 98 to 102 they were listed under a susceptible verdict in the pane, and from 99
+in the CSV and the report PDF too; that list was dropped as a column readers learned to skip
+(`tickets/mtbc-assays/18`). The pncA pane still shows how many listed sites were read. The
+catalogue is pinned
 (`tbprofiler/tbdb.toml`), so a WHO regrade that turns one of those sites into a graded one arrives
 with a deliberate `just tbdb-pin` and re-analysis, not silently.
 
@@ -595,8 +594,7 @@ more weakly could not have produced a verdict either; a codon counts only with a
 bases inside the product. The condition needs no allele from the cut region: the catalogue says
 which positions are graded whatever the read holds there. pncA's verdict asks the same question
 of the same sites ([§2](#which-sites-a-susceptible-pnca-verdict-rests-on)), so no read of it falls
-between the two scopes and says nothing at all; the ungraded sites it missed are named next to its
-site count instead.
+between the two scopes and says nothing at all.
 
 The gene is read off the **file name**, not the calls: `susceptibility_from_hits` computes every
 gene's calls from the same hit, so only the read's own gene has an alignment in the frame its

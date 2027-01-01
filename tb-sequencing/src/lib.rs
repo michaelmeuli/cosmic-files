@@ -2785,7 +2785,7 @@ fn build_report_pdf_inner(filtered: &[&batch::SampleSusceptibilityRecord], title
         let (susceptible, calls) = pdf_verdict_and_calls(
             rec.is_susceptible,
             &warnings,
-            pdf_calls_with_notes(rec, Lang::app()),
+            rec.susceptibility_calls.calls_text(Lang::app()),
         );
         let species = rec
             .species
@@ -2873,27 +2873,6 @@ fn pdf_alignment_text(
         "{identity:.1} % ({}/{})",
         counts.differences, counts.aligned_bp
     ))
-}
-
-/// The "Calls" text of a PDF row: the record's calls, followed by the notes that belong beside
-/// them rather than in a warning.
-///
-/// Today that is one note: the listed catalogue sites a susceptible pncA verdict passed over
-/// ([`batch::SampleSusceptibilityRecord::ungraded_cut_sites_note_in`], `tickets/mtbc-assays/15`).
-/// It is deliberately **not** a warning — the verdict was given, so there is nothing to repeat —
-/// and it is not in [`SusceptibilityCalls::calls_text`], which knows only the calls and would
-/// then carry it into the CSV's `pnca_snp_calls` cell, where the sites are not calls and the
-/// column has its own (`ungraded_cut_sites`). [`read_result_text`] keeps the bare calls, for
-/// both the things it feeds: the ntfy push is a phone message about new files, where a site a
-/// verdict did not rest on is not news, and the sample pane words each read in one line, beside
-/// a pncA pane that already names the sites in full.
-fn pdf_calls_with_notes(rec: &batch::SampleSusceptibilityRecord, lang: Lang) -> String {
-    let calls = rec.susceptibility_calls.calls_text(lang);
-    match rec.ungraded_cut_sites_note_in(lang) {
-        Some(note) if calls.is_empty() => note,
-        Some(note) => format!("{calls} {note}"),
-        None => calls,
-    }
 }
 
 /// The "Susceptible" and "Calls" texts of a row. With warnings the verdict is marked `(!)` and

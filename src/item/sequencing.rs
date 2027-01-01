@@ -2082,19 +2082,6 @@ impl Item {
                     listed = sites_listed.to_string()
                 )
             )));
-            // The sites the verdict deliberately doesn't rest on: a read short of only these
-            // keeps its susceptible verdict (`tickets/mtbc-assays/14`), so say which they are.
-            // The CSV and the report PDF show the same ones, from the same rule.
-            let ungraded_missed = pnca.ungraded_sites_missed_under_verdict();
-            if !ungraded_missed.is_empty() {
-                details = details.push(widget::text::body(format!(
-                    "    {}",
-                    fl!(
-                        "seq-catalogue-sites-ungraded-missed",
-                        sites = ungraded_missed.join(", ")
-                    )
-                )));
-            }
             if sites_read == 0 && called.is_empty() {
                 details = details.push(widget::text::body(format!(
                     "    {}",

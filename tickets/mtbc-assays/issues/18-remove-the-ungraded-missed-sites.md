@@ -1,6 +1,6 @@
 # Drop the ungraded sites a susceptible verdict passed over
 
-Status: ready-for-agent
+Status: done
 Priority: normal
 
 ## Problem
@@ -18,20 +18,26 @@ reader learns to skip, in three places that have to agree.
 
 ## Done when
 
-- [ ] `CdsSusceptibilityCalls::ungraded_sites_missed`, its builder and
+- [x] `CdsSusceptibilityCalls::ungraded_sites_missed`, its builder and
       `ungraded_sites_missed_under_verdict` are gone, as are
       `SampleSusceptibilityRecord::ungraded_cut_sites` and its note.
-- [ ] The CSV column `ungraded_cut_sites`, the PDF note (and `pdf_calls_with_notes`, which exists
+- [x] The CSV column `ungraded_cut_sites`, the PDF note (and `pdf_calls_with_notes`, which exists
       only for it) and the pncA pane's list are gone; the pane keeps "Catalogue sites read: n of m".
-- [ ] The `READ STOPPED SHORT` warning, `cut_sites` and `cut_graded_sites` are untouched.
-- [ ] The Fluent entries `call-ungraded-cut-sites-note` and `seq-catalogue-sites-ungraded-missed`
+- [x] The `READ STOPPED SHORT` warning, `cut_sites` and `cut_graded_sites` are untouched.
+- [x] The Fluent entries `call-ungraded-cut-sites-note` and `seq-catalogue-sites-ungraded-missed`
       are removed in every language.
-- [ ] `CLAUDE.md`, `docs/RESISTANCE.md`, `docs/REPORTS.md` and `docs/SUSCEPTIBILITY_REPORT.md` no
+- [x] `CLAUDE.md`, `docs/RESISTANCE.md`, `docs/REPORTS.md` and `docs/SUSCEPTIBILITY_REPORT.md` no
       longer describe them, and `docs/EVIDENCE.md` is regenerated.
-- [ ] `ANALYSIS_VERSION` is bumped, the record having lost a field.
-- [ ] `mtbc-assays/15` carries a dated comment saying its deliverable was removed and why.
+- [x] `ANALYSIS_VERSION` is bumped, the record having lost a field.
+- [x] `mtbc-assays/15` carries a dated comment saying its deliverable was removed and why.
 
 ## Comments
 
 2026-12-30: Opened from the verdict-scope grilling of `mtbc-assays/16`: the sites are not needed for
 susceptible versus resistant.
+
+2027-01-01: Done. `ANALYSIS_VERSION` 103; the CSV has 69 columns. The test that pinned the reported
+sites (`a_susceptible_pnca_read_reports_the_sites_its_verdict_passed_over`) is gone with them; the
+verdict it also checked, susceptible for a read two ungraded sites short, stays pinned by
+`a_read_two_ungraded_sites_short_is_still_susceptible` and `a_pnca_read_without_a_verdict_says_why`.
+`just pnca-verdict-count` prints a silent read's site count where it printed the sites.

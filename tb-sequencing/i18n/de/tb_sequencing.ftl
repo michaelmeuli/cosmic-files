@@ -149,7 +149,6 @@ call-not-mtbc-warning = NICHT DER M. TUBERCULOSIS-KOMPLEX: bester Treffer {$best
 call-mixed-trace-warning = GEMISCHTE KURVE: zweiter Peak an {$sites} von {$examined} Positionen - Mischkultur, Kontamination oder verrauschter Read? Chromatogramm prüfen.
 call-cut-sites-warning = READ ZU KURZ: der Read endet vor {$sites} bewerteten Katalogpositionen seines Amplikons, eine Resistenzmutation dort wäre nicht gesehen worden - Read wiederholen, um sie abzudecken.
 call-cut-sites-note = Bewertete Katalogpositionen hinter dem Readende, innerhalb des Amplikons und daher nicht beurteilt: {$sites}.
-call-ungraded-cut-sites-note = Nicht erreicht, dort kein resistenzassoziiertes Allel gelistet: {$sites}.
 call-no-species-match = kein Treffer >= {$minimum} %
 call-no-species-span = kein Alignment >= {$minimum} bp
 call-no-species-assay = nicht zur Identifikation verwendet

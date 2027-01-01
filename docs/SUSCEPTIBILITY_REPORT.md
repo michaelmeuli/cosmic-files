@@ -77,15 +77,9 @@ row repeats on every page.
 | Species (NCBI) | species call from the NCBI references; below it identity, differences and aligned length, e.g. `99.8 % (1/641)` |
 | Species (GTDB) | the same from the GTDB amplicons |
 | Susceptible | `S`, `R`, or empty (**no verdict**, which is not "susceptible") |
-| Calls | what was found at the diagnostic positions; wild-type catalogue calls are left out, and a note may follow them (below) |
+| Calls | what was found at the diagnostic positions; wild-type catalogue calls are left out |
 
 - Long text wraps within its cell; nothing is cut off.
-- After the calls of a pncA read called **susceptible**, a note names the listed catalogue sites
-  the verdict passed over — ones the read never reached whose alleles no grade could have made it
-  resistant ([which sites a susceptible pncA verdict rests on](RESISTANCE.md#which-sites-a-susceptible-pnca-verdict-rests-on)),
-  the CSV's `ungraded_cut_sites`. It is not a warning and the row is not marked `(!)`: the verdict
-  was given, so there is nothing to repeat, only something to see. A read that reached every site
-  it is judged on gets no note.
 - A row with a warning is marked `(!)` under "Susceptible" and starts "Calls" with the warning
   text, both red bold. Warnings: poor read, a
   [mixed read](RESISTANCE.md#4-mixed-read-warnings), or a
@@ -172,7 +166,6 @@ One row per file. Column order is stable: later additions were appended at the e
 | `gyra_snp_calls`, `gyra_susceptible`, `gyra_species_validated` | gyrA (levofloxacin, moxifloxacin) |
 | `rpsl_snp_calls`, `rpsl_susceptible`, `rpsl_species_validated` | rpsL (streptomycin) |
 | `tlya_snp_calls`, `tlya_susceptible`, `tlya_species_validated` | tlyA (capreomycin) |
-| `ungraded_cut_sites` | the listed catalogue sites a **susceptible** verdict passed over: ones the read never reached whose alleles no grade could have made it resistant ([which sites a susceptible pncA verdict rests on](RESISTANCE.md#which-sites-a-susceptible-pnca-verdict-rests-on)), else empty. pncA is the only gene that can fill it |
 
 The `*_snp_calls` cells leave out catalogue sites read as wild type (pncA, inhA, katG, Rv0678, atpE,
 ethA, ddn, embB, gyrA, rpsL, tlyA and rpoB list only changes). The three position columns are filled whenever there is a position call, wild type

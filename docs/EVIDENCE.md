@@ -33,7 +33,7 @@ vocabularies, and says **not checked** in plain words where that is the answer. 
 |---|---|
 | Mutation catalogue | WHO catalogue of mutations in the *M. tuberculosis* complex, 2nd edition (2023), plus tbdb's own literature rows |
 | tbdb commit | `0a909094` (2025-08-05), vendored as `tbprofiler/mutations.csv` |
-| `ANALYSIS_VERSION` | 102 |
+| `ANALYSIS_VERSION` | 103 |
 | `REF_FINGERPRINT` | `356cf8a5343c6b1c` |
 | `references.lock` | `cb2993b36741a2e1704fb8a497c7a6801923985bfbcee78bc2ae4260c9c39c1e` (SHA-256 of the file this build computes) |
 | ntm-db commit | `d8fe5884` (branch `species-4`) — **curated** |
@@ -290,7 +290,7 @@ The same rows and the same tests as amikacin; `interim_drugs_are_marked` asserts
 
 **Graded for pyrazinamide** 3 nucleotide positions, 108 codons, 103 named indels and 3 loss-of-function classes.
 
-**Ran on** constructed read · constructed trace · synthetic AB1 · hand-built result. **Report text** `call-cds-resistant`, `call-cds-no-resistance`, `call-cut-sites-note`, `call-ungraded-cut-sites-note`.
+**Ran on** constructed read · constructed trace · synthetic AB1 · hand-built result. **Report text** `call-cds-resistant`, `call-cds-no-resistance`, `call-cut-sites-note`.
 
 The widest-covered claim in the analysis, and the one the shared catalogue engine was built from: 31 tests in `pnca.rs`, of which 14 are calls. `test_parse_pnca_resistance_snps` and `catalogue_rows_that_do_not_fit_h37rv_are_skipped` check the frame, `listed_indels_are_resistant`, `a_lost_start_codon_is_resistant` and `mixed_basecall_at_a_resistance_codon_is_resistant` (both strands) the calls, and `test_graded_sites_verdict` the combination from hand-built readings and calls. pncA is the only gene whose single-base gaps are checked against a chromatogram shape: `indel_trace.rs` judges peak spacing on 15 traces built in memory, and `batch.rs` writes synthetic AB1 files with peak positions and runs the gap-trace check end to end in both orientations. It is also the only gene of the shared catalogue engine that can be called **susceptible**, which `wildtype_read_is_susceptible` and `an_uncovered_site_withholds_the_verdict_only_when_it_is_graded` bound.
 

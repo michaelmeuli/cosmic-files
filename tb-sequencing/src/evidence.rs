@@ -471,7 +471,6 @@ fn claims(gene: Ab1Gene) -> &'static [Curated] {
                 "call-cds-resistant",
                 "call-cds-no-resistance",
                 "call-cut-sites-note",
-                "call-ungraded-cut-sites-note",
             ],
             note: "The widest-covered claim in the analysis, and the one the shared catalogue \
                    engine was built from: 31 tests in `pnca.rs`, of which 14 are calls. \
