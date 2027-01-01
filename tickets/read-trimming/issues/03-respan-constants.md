@@ -1,4 +1,4 @@
-# Re-derive MIN_SPECIES_SPAN_SHARE, whose reason was deleted
+# Re-derive MIN_SPECIES_SPAN_SHARE, whose reason covers only short reads
 
 Status: ready-for-human
 Priority: normal
@@ -6,17 +6,22 @@ Blocked by: 02
 
 ## Problem
 
-`MIN_SPECIES_SPAN_SHARE` is 0.80, and its doc comment justifies that number by the trimming step
-ticket 02 removes: "full-length references of the right species stay in although end trimming and
-indels shorten their alignments by a fixed number of bases (a 15-column trimming step), which is a
-large share of a short read (rrs Mtb, ~170 bp)". Once the boundary is read-only, every hit of one
-read is trimmed identically, so spans differ only by genuine alignment extent and indels. The slack
-that absorbed a trimming step is still there with nothing to absorb: on a 474-column 16S read, 20 %
-is 95 bases of unexplained shortfall that `covering_hits` still admits.
+`MIN_SPECIES_SPAN_SHARE` is 0.80. It was once justified partly by the end-trimming step ticket 02
+removed ("a 15-column trimming step"); that clause has since been dropped from the doc comment and
+from `docs/SHORT_REFERENCES.md` §5, and what remains is the indel argument: full-length references
+of the right species shorten their alignments by a fixed number of bases (16S variable regions
+differing by 10–15 bp), which is a large share of a short read (rrs Mtb, ~170 bp). With the
+boundary now read-only, every hit of one read ends where the read does, so spans differ only by
+genuine alignment extent and indels.
 
-Leaving 0.80 standing under a justification that has been deleted is how the next ticket gets
-misdirected the way lab-comparison/02 was, whose own title said "reference" for two revisions while
-the record was full length.
+That reason holds for short reads only, while the same share applies to every gene of
+`needs_covering_hits`, including 16S, rpoB and hsp65 reads three times as long. On a 474-column 16S
+read, 20 % is 95 bases of shortfall that `covering_hits` still admits, far more than 10–15 bp of
+indels explain. The wording was repaired; the number was not re-derived.
+
+Leaving 0.80 standing under a justification that covers only part of its use is how the next
+ticket gets misdirected the way lab-comparison/02 was, whose own title said "reference" for two
+revisions while the record was full length.
 
 ## Done when
 
@@ -26,8 +31,9 @@ the record was full length.
       doc comment states the reason that now holds. If the genes need different shares, it becomes
       per-gene.
 - [ ] `just lab-id-test` before and after says what moved.
-- [ ] `docs/SHORT_REFERENCES.md` records the new derivation; its sections 5 and 7 argue the present
-      value from truncated references and the old trimming step.
+- [ ] `docs/SHORT_REFERENCES.md` §5 ("80 %, not more") records the new derivation, replacing the
+      short-read indel argument it gives now; §7 (`prefer_long_reference`) follows if rpoB/hsp65
+      get a share of their own.
 
 ## Comments
 
