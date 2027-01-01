@@ -1,6 +1,6 @@
 # Maintenance checklists
 
-<!-- read against the code: 2026-12-29 -->
+_Read against the code: not yet._
 
 Steps for the changes that come up most often. Each list names what is easy to forget.
 

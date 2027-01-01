@@ -1,6 +1,6 @@
 # AB1 file name parsing
 
-<!-- read against the code: 2026-12-29 -->
+_Read against the code: not yet._
 
 An AB1 file's name decides which sample the read belongs to and which analysis it gets. Both
 come from one function, `parse_ab1_filename` in

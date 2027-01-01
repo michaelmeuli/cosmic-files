@@ -1,6 +1,6 @@
 # Sequencing constants
 
-<!-- read against the code: 2026-12-29 -->
+_Read against the code: not yet._
 
 The thresholds, sequences, names and other fixed values used by `tb-sequencing/src/`, and what
 changes when you edit them.

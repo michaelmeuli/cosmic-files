@@ -1,6 +1,6 @@
 # Sequencing cache architecture
 
-<!-- read against the code: 2026-12-29 -->
+_Read against the code: not yet._
 
 How analysed AB1 files are cached so that alignment never runs on the UI thread and unchanged
 files are not aligned twice. For when caches are written and read, see

@@ -1,6 +1,6 @@
 # NCBI databases, type material and the references of this program
 
-<!-- read against the code: 2026-12-29 -->
+_Read against the code: not yet._
 
 This page explains what the NCBI reference sequences of cosmic-files are, where they come from and
 how far they can be trusted. For the module as a whole see [SEQUENCING.md](SEQUENCING.md); for

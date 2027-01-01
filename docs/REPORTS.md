@@ -1,6 +1,6 @@
 # Reports and notifications
 
-<!-- read against the code: 2026-12-29 -->
+_Read against the code: not yet._
 
 What the module writes after a scan. The main report, `ab1_susceptibility_report*`, has its own
 page: [SUSCEPTIBILITY_REPORT.md](SUSCEPTIBILITY_REPORT.md). This page covers the other outputs.

@@ -1,6 +1,6 @@
 # Remote servers (SSH) and TB-Profiler
 
-<!-- read against the code: 2026-12-29 -->
+_Read against the code: not yet._
 
 The file manager can browse a server over SFTP, download from it, delete files on it, and submit
 TB-Profiler jobs to a Slurm cluster. The code is in [`src/russh/`](../src/russh/). It needs the

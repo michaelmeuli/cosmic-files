@@ -1,6 +1,6 @@
 # Testing the sequencing module
 
-<!-- read against the code: 2026-12-29 -->
+_Read against the code: not yet._
 
 How [`tb-sequencing/src/`](../tb-sequencing/src/) is tested: the automated Rust tests, the opt-in tests
 against real servers, and the manual check of the preview panes with synthetic reads.
@@ -79,7 +79,7 @@ files.
 | [item/sequencing.rs](../src/item/sequencing.rs) | File reading, which files get a gene preview, 16S sibling lookup, verdict texts |
 | [golden_calls.rs](../tb-sequencing/src/golden_calls.rs) | Golden snapshot: the calls for a fixed set of reads, against `testdata/golden_calls.txt` |
 | [evidence.rs](../tb-sequencing/src/evidence.rs) | The curated notes of [EVIDENCE.md](EVIDENCE.md) and the generator that writes it: every graded drug has a row, every reference path is the one the code aligns to, every Fluent key exists, and the committed document matches |
-| [docs_check.rs](../tb-sequencing/src/docs_check.rs) | The documentation's checkable claims: the constant values of [SEQUENCING_CONSTANTS.md](SEQUENCING_CONSTANTS.md), the marked counts over the WHO catalogue, the lists marked complete, and the dated line each audited page carries ([README.md](README.md#how-these-pages-are-checked)) |
+| [docs_check.rs](../tb-sequencing/src/docs_check.rs) | The documentation's checkable claims: the constant values of [SEQUENCING_CONSTANTS.md](SEQUENCING_CONSTANTS.md), the marked counts over the WHO catalogue, the lists marked complete, and the head line under each page's title ([README.md](README.md#how-these-pages-are-checked)) |
 
 These files have no tests of their own: `bed.rs` and `serde_helpers.rs`. Count the current tests
 with `cargo test -p tb-sequencing -- --list` (plus `cargo test -p cosmic-files -- sequencing --list`

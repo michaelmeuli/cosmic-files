@@ -1,6 +1,6 @@
 # The AB1 susceptibility report: content, timing and adjustment
 
-<!-- read against the code: 2026-12-29 -->
+_Read against the code: not yet._
 
 What `ab1_susceptibility_report*` shows, when it is written, and which settings and constants
 change it.

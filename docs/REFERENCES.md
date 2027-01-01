@@ -1,6 +1,6 @@
 # Reference sequences: NCBI and GTDB
 
-<!-- read against the code: 2026-12-29 -->
+_Read against the code: not yet._
 
 Which sequences a read is compared with, where they come from, how to update them and how a
 species name is made from the hits.
@@ -179,9 +179,10 @@ It replaced the Python pipeline cosmic-seq and reproduces its last run byte for 
 outputs in `tb-refs/tests/golden/`). It:
 
 1. takes one representative genome per GTDB species of the family Mycobacteriaceae (release
-   r232; 1,800 genomes, 850 of them *Mycobacterium*), plus the genomes of `extra_genomes.tsv`
-   (the *M. abscessus* subsp. *bolletii* and *massiliense* type strains), and downloads them
-   from NCBI Datasets;
+   r232; <!-- count: tsv-rows tb-refs/data/mycobacteriaceae_representatives.tsv -->1,800
+   genomes, 850 of them *Mycobacterium*), plus the genomes of `extra_genomes.tsv` (the
+   *M. abscessus* subsp. *bolletii* and *massiliense* type strains), and downloads them from NCBI
+   Datasets;
 2. runs the lab's primer pairs on each genome in silico (up to 3 mismatches per primer, IUPAC
    codes honoured, both strands, product ≤ 3,000 bp, primers included) and keeps, per genome and
    pair, the products with the fewest mismatches. For the 16S pairs marked `fallback=homology`,

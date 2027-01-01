@@ -1,6 +1,6 @@
 # Configuration and files
 
-<!-- read against the code: 2026-12-29 -->
+_Read against the code: not yet._
 
 The settings that control the sequencing module, and the files it reads and writes. The settings
 are `TBConfig` in [config.rs](../src/config.rs) and appear in the app's settings page under

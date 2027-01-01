@@ -36,9 +36,12 @@
 //!   `#[ignore]`d test of the app and this crate. An unmarked list is never checked, so the
 //!   deliberately partial ten-gene lists (every catalogue gene but pncA, which is documented on
 //!   its own) stay legal without padding honest prose.
-//! - **The dated line** ([`dated_line`]) — every audited document carries
-//!   `<!-- read against the code: YYYY-MM-DD -->` in its head. The check verifies only that the
-//!   line is there and parses. It must **never** check that the date is recent: a check that
+//! - **The head line** ([`dated_line`], [`historical_line`]) — every audited document carries,
+//!   directly under its title, `_Read against the code: not yet._` or
+//!   `_Read against the code: YYYY-MM-DD, at commit abc1234._`, and every historical record
+//!   `_Historical record of <what>, <date>; not kept in step with the code._`, which is all a
+//!   historical record is held to. The check verifies only that the line is there and parses.
+//!   It must **never** check that the date is recent: a check that
 //!   fails because nobody has read a document in three months is a check that gets silenced, and
 //!   silencing it costs the three classes that do work.
 //!
@@ -87,10 +90,6 @@ const AUDITED: &[Document] = &[
     ),
     ("docs/PAPERS.md", include_str!("../../docs/PAPERS.md")),
     ("docs/PREVIEWS.md", include_str!("../../docs/PREVIEWS.md")),
-    (
-        "docs/PREVIEW_REVIEW.md",
-        include_str!("../../docs/PREVIEW_REVIEW.md"),
-    ),
     ("docs/PRIMERS.md", include_str!("../../docs/PRIMERS.md")),
     ("docs/README.md", include_str!("../../docs/README.md")),
     (
@@ -136,6 +135,16 @@ const AUDITED: &[Document] = &[
         "docs/TBPROFILER.md",
         include_str!("../../docs/TBPROFILER.md"),
     ),
+];
+
+/// Historical records: a plan carried out, a review done, kept as written and never brought in
+/// step with the code. They are held only to the [`historical_line`] in their head, which says so;
+/// a marker in one would be a claim nobody keeps, so they carry none.
+const HISTORICAL: &[Document] = &[
+    (
+        "docs/PREVIEW_REVIEW.md",
+        include_str!("../../docs/PREVIEW_REVIEW.md"),
+    ),
     (
         "docs/TB_REFS_PLAN.md",
         include_str!("../../docs/TB_REFS_PLAN.md"),
@@ -143,7 +152,7 @@ const AUDITED: &[Document] = &[
 ];
 
 /// Generated documents: written by a recipe from the code, with no hand-written fact to check.
-/// Their generator is their check, so they carry neither the markers nor the dated line.
+/// Their generator is their check, so they carry neither the markers nor a head line.
 const GENERATED: &[&str] = &["docs/EVIDENCE.md"];
 
 /// What the audited set covers, and what it deliberately leaves out.
@@ -169,9 +178,6 @@ const CONSTANTS_DOC: &str = "docs/SEQUENCING_CONSTANTS.md";
 
 /// The WHO catalogue the [`counts`] pass counts over.
 const MUTATIONS_CSV: &str = include_str!("../../tbprofiler/mutations.csv");
-
-/// How many lines at the head of a document the [`dated_line`] may sit in.
-const DATED_LINE_WITHIN: usize = 10;
 
 /// How far [`defined_numbers`] reads past a constant's `=`. Long enough for the longest array the
 /// document gives values for, short enough that a definition whose `;` is far away — a `LazyLock`
@@ -346,9 +352,9 @@ impl Report {
             let _ = writeln!(out, "  {}:{}: {}", p.file, p.line, p.what);
         }
         out.push_str(
-            "\nCorrect the document (or the code), then record the pass in the document's \
-             `read against the code` line. docs/README.md, \"How these pages are checked\", \
-             explains the markers.",
+            "\nCorrect the document (or the code); an audit records its pass in the document's \
+             `_Read against the code: …._` line (docs/agents/doc-audit.md). docs/README.md, \
+             \"How these pages are checked\", explains the markers.",
         );
         Some(out)
     }
@@ -874,10 +880,10 @@ fn catalogue_rows() -> Vec<CatalogueRow<'static>> {
 /// a count over anything outside it — NCBI's records, RefSeq's coding sequences — cannot be
 /// pinned without the network and carries no marker.
 ///
-/// The first eight are keyed on a catalogue gene, the last two on a repository-relative path.
+/// The first eight are keyed on a catalogue gene, the last on a repository-relative path.
 /// [`every_count_kind_earns_its_place`](tests::every_count_kind_earns_its_place) holds this list
 /// against the markers, so a kind no document uses is removed rather than left unexercised.
-const COUNT_KINDS: [&str; 10] = [
+const COUNT_KINDS: [&str; 9] = [
     "rows",
     "variants",
     "graded",
@@ -887,32 +893,26 @@ const COUNT_KINDS: [&str; 10] = [
     "graded-missense",
     "confidence",
     "tsv-rows",
-    "lines",
 ];
 
-/// A count over a file of the repository: `tsv-rows` the data rows of a table (its header left
-/// out), `lines` the non-blank lines of anything else.
+/// The `tsv-rows` count of a committed table: its data rows, the header and blank lines left out.
 ///
 /// The path is repository-relative and may not climb out of it, so a marker cannot be pointed at
 /// the machine's own files.
-fn file_count(kind: &str, path: &str) -> Option<usize> {
+fn tsv_rows(path: &str) -> Option<usize> {
     if path.split(['/', '\\']).any(|part| part == "..") {
         return None;
     }
     let text = std::fs::read_to_string(workspace_root().join(path)).ok()?;
     let lines = text.lines().filter(|l| !l.trim().is_empty()).count();
-    match kind {
-        "tsv-rows" => Some(lines.saturating_sub(1)),
-        "lines" => Some(lines),
-        _ => None,
-    }
+    Some(lines.saturating_sub(1))
 }
 
 /// The number a marker's key asks for: `<kind> <key> [label]`, where the key is a catalogue gene
-/// or, for the file kinds, a repository-relative path.
+/// or, for `tsv-rows`, a repository-relative path.
 fn marked_count(kind: &str, key: &str, label: &str) -> Option<usize> {
-    if matches!(kind, "tsv-rows" | "lines") {
-        file_count(kind, key)
+    if kind == "tsv-rows" {
+        tsv_rows(key)
     } else {
         catalogue_count(kind, key, label)
     }
@@ -1198,52 +1198,121 @@ fn completeness(file: &str, text: &str, report: &mut Report) {
     }
 }
 
-// --- class 5's replacement: the dated line ---------------------------------------------------
+// --- class 5's replacement: the head line ------------------------------------------------------
 
-/// Checks that the document's head carries one `read against the code` line that parses.
-///
-/// It never checks that the date is recent, and must not be made to:
-/// [`docs-audit/04`](../../../tickets/docs-audit/issues/04-audit-procedure.md)'s procedure writes
-/// the line, and a check that goes red because nobody has read a page lately is a check that gets
-/// turned off, taking the three working classes with it.
-fn dated_line(file: &str, text: &str, report: &mut Report) {
-    let head: Vec<&str> = text.lines().take(DATED_LINE_WITHIN).collect();
-    let fenced = fenced_lines(text);
-    let mut found = None;
-    for (idx, line) in head.iter().enumerate() {
-        // A fenced example of the line is not the line, here as in the other passes.
-        if fenced[idx] {
-            continue;
-        }
-        if let Some(value) = markers(line, "read against the code:").first() {
-            found = Some((idx + 1, (*value).to_owned()));
-            break;
-        }
+/// The line under a document's title: the first non-blank line after a first line that is a `# `
+/// heading, with its 1-based number. `None` if the document opens with anything else.
+fn head_line(text: &str) -> Option<(usize, &str)> {
+    let mut lines = text.lines().enumerate();
+    let (_, title) = lines.find(|(_, l)| !l.trim().is_empty())?;
+    if !title.starts_with("# ") {
+        return None;
     }
-    let Some((no, value)) = found else {
-        report.push(
-            file,
-            1,
-            format!(
-                "no `<!-- read against the code: YYYY-MM-DD -->` line in the first \
-                 {DATED_LINE_WITHIN} lines"
-            ),
-        );
-        return;
-    };
+    lines
+        .find(|(_, l)| !l.trim().is_empty())
+        .map(|(idx, l)| (idx + 1, l.trim()))
+}
+
+/// Whether `value` is a `YYYY-MM-DD` date. The year and the day are not weighed against each
+/// other, and the date is never compared with today.
+fn is_date(value: &str) -> bool {
     let parts: Vec<&str> = value.split('-').collect();
-    let ok = parts.len() == 3
+    parts.len() == 3
         && parts[0].len() == 4
         && parts[1].len() == 2
         && parts[2].len() == 2
         && parts.iter().all(|p| p.bytes().all(|b| b.is_ascii_digit()))
         && (1..=12).contains(&parts[1].parse::<u32>().unwrap_or(0))
-        && (1..=31).contains(&parts[2].parse::<u32>().unwrap_or(0));
+        && (1..=31).contains(&parts[2].parse::<u32>().unwrap_or(0))
+}
+
+/// Whether the body of a dated line parses: `not yet`, or `YYYY-MM-DD, at commit <hash>` with a
+/// short hash of 7 to 12 lower-case hex digits, as `git rev-parse --short` writes it.
+fn is_dated_body(body: &str) -> bool {
+    if body == "not yet" {
+        return true;
+    }
+    let Some((date, commit)) = body.split_once(", at commit ") else {
+        return false;
+    };
+    is_date(date)
+        && (7..=12).contains(&commit.len())
+        && commit
+            .bytes()
+            .all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b))
+}
+
+/// Checks that an audited document's title is followed by its dated line, in one of the two forms
+/// of [`docs/agents/doc-audit.md`](../../../docs/agents/doc-audit.md) §4:
+///
+/// - `_Read against the code: not yet._`
+/// - `_Read against the code: 2027-01-03, at commit abc1234._`
+///
+/// It never checks that the date is recent, and must not be made to: the audit procedure
+/// (`docs/agents/doc-audit.md`) writes the line, and a check that goes red because nobody has
+/// read a page lately is a check that gets turned off, taking the three working classes with it.
+fn dated_line(file: &str, text: &str, report: &mut Report) {
+    let Some((no, line)) = head_line(text) else {
+        report.push(
+            file,
+            1,
+            "the document does not open with a `# ` title followed by \
+             `_Read against the code: …._`",
+        );
+        return;
+    };
+    let body = line
+        .strip_prefix("_Read against the code: ")
+        .and_then(|rest| rest.strip_suffix("._"));
+    if !body.is_some_and(is_dated_body) {
+        report.push(
+            file,
+            no,
+            format!(
+                "the line under the title is not `_Read against the code: not yet._` or \
+                 `_Read against the code: YYYY-MM-DD, at commit abc1234._`: {line}"
+            ),
+        );
+    }
+}
+
+/// Checks that a historical record's title is followed by
+/// `_Historical record of <what>, <YYYY-MM-DD>; not kept in step with the code._`, the one thing
+/// such a document is held to, and that it carries no `count` or `complete` marker: no pass runs
+/// over it, so a marker there would claim a check nobody makes.
+fn historical_line(file: &str, text: &str, report: &mut Report) {
+    const FORM: &str =
+        "`_Historical record of <what>, <YYYY-MM-DD>; not kept in step with the code._`";
+    let fenced = fenced_lines(text);
+    for (idx, line) in text.lines().enumerate() {
+        if !fenced[idx]
+            && (!markers(line, "count:").is_empty() || !markers(line, "complete:").is_empty())
+        {
+            report.push(
+                file,
+                idx + 1,
+                "a historical record is not checked against the code, so it carries no marker",
+            );
+        }
+    }
+    let Some((no, line)) = head_line(text) else {
+        report.push(
+            file,
+            1,
+            format!("the document does not open with a `# ` title followed by {FORM}"),
+        );
+        return;
+    };
+    let ok = line
+        .strip_prefix("_Historical record of ")
+        .and_then(|rest| rest.strip_suffix("; not kept in step with the code._"))
+        .and_then(|body| body.rsplit_once(", "))
+        .is_some_and(|(what, date)| !what.trim().is_empty() && is_date(date));
     if !ok {
         report.push(
             file,
             no,
-            format!("`read against the code: {value}` is not a YYYY-MM-DD date"),
+            format!("the line under the title is not {FORM}: {line}"),
         );
     }
 }
@@ -1262,6 +1331,9 @@ fn check() -> (Option<String>, BTreeSet<String>) {
         if *file == CONSTANTS_DOC {
             constants(text, &mut report);
         }
+    }
+    for (file, text) in HISTORICAL {
+        historical_line(file, text, &mut report);
     }
     (report.into_message(), used)
 }
@@ -1305,8 +1377,8 @@ mod tests {
         );
     }
 
-    /// A page under `docs/` is audited or generated, never neither: otherwise a new document
-    /// would quietly escape all four classes and the dated line.
+    /// A page under `docs/` is exactly one of audited, historical or generated: otherwise a new
+    /// document would quietly escape all four classes and the head line.
     #[test]
     fn every_markdown_document_is_classified() {
         let root = workspace_root();
@@ -1320,17 +1392,20 @@ mod tests {
                 "docs/{}",
                 path.file_name().expect("a file name").to_string_lossy()
             );
-            let known =
-                AUDITED.iter().any(|(f, _)| *f == name) || GENERATED.contains(&name.as_str());
-            if !known {
+            let kinds = usize::from(AUDITED.iter().any(|(f, _)| *f == name))
+                + usize::from(HISTORICAL.iter().any(|(f, _)| *f == name))
+                + usize::from(GENERATED.contains(&name.as_str()));
+            if kinds != 1 {
                 unclassified.push(name);
             }
         }
         assert!(
             unclassified.is_empty(),
-            "these documents are neither audited nor generated; add each to AUDITED (and give it \
-             a `read against the code` line) or to GENERATED. The audited scope is \
-             {AUDITED_SCOPE}; see AUDITED_SCOPE for what sits outside it and why:\n  {}",
+            "these documents are not exactly one of audited, historical or generated; add each \
+             to AUDITED (with `_Read against the code: not yet._` under its title), HISTORICAL \
+             (with `_Historical record of <what>, <date>; not kept in step with the code._`) or \
+             GENERATED, and to one only. The audited scope is {AUDITED_SCOPE}; see AUDITED_SCOPE \
+             for what sits outside it and why:\n  {}",
             unclassified.join("\n  ")
         );
     }
@@ -1545,6 +1620,76 @@ Anything.
                 report.problems.is_empty(),
                 "{file} has no usable dated line"
             );
+        }
+        for (file, text) in HISTORICAL {
+            let mut report = Report::default();
+            historical_line(file, text, &mut report);
+            assert!(
+                report.problems.is_empty(),
+                "{file} has no usable historical-record line"
+            );
+        }
+    }
+
+    /// How many problems one head-line pass reports for a document.
+    fn problems(pass: fn(&str, &str, &mut Report), text: &str) -> usize {
+        let mut report = Report::default();
+        pass("doc.md", text, &mut report);
+        report.problems.len()
+    }
+
+    /// The two forms of `docs/agents/doc-audit.md` §4 parse, directly under the title; the old
+    /// HTML comment, a malformed date or commit, and a line further down do not.
+    #[test]
+    fn the_dated_line_reads_in_two_forms_and_no_other() {
+        for good in [
+            "# T\n\n_Read against the code: not yet._\n\nBody.\n",
+            "# T\n\n_Read against the code: 2027-01-03, at commit abc1234._\n",
+            "# T\n\n_Read against the code: 2027-01-03, at commit 0123456789ab._\n",
+        ] {
+            assert_eq!(problems(dated_line, good), 0, "refused: {good:?}");
+        }
+        for bad in [
+            "# T\n\n<!-- read against the code: 2026-12-29 -->\n",
+            "# T\n\n_Read against the code: 2027-13-03, at commit abc1234._\n",
+            "# T\n\n_Read against the code: 2027-01-03._\n",
+            "# T\n\n_Read against the code: 2027-01-03, at commit abc12._\n",
+            "# T\n\n_Read against the code: 2027-01-03, at commit 0123456789abc._\n",
+            "# T\n\n_Read against the code: 2027-01-03, at commit abcdefg._\n",
+            "# T\n\n_Read against the code: not yet_\n",
+            "# T\n\nA paragraph first.\n\n_Read against the code: not yet._\n",
+            "No title\n\n_Read against the code: not yet._\n",
+            "# T\n\n_Historical record of a plan, 2026-12-14; not kept in step with the code._\n",
+        ] {
+            assert_eq!(problems(dated_line, bad), 1, "accepted: {bad:?}");
+        }
+    }
+
+    /// A historical record names what it records and when, and carries no marker, since no pass
+    /// would hold one to the code.
+    #[test]
+    fn a_historical_record_names_what_and_when() {
+        const GOOD: &str =
+            "# T\n\n_Historical record of the plan, 2026-12-14; not kept in step with the code._\n";
+        assert_eq!(problems(historical_line, GOOD), 0);
+        assert_eq!(
+            problems(
+                historical_line,
+                &format!("{GOOD}\n```\n<!-- count: rows pncA -->1\n```\n")
+            ),
+            0,
+            "a fenced marker is an example, not a marker"
+        );
+        for bad in [
+            "# T\n\n_Read against the code: not yet._\n".to_owned(),
+            "# T\n\n_Historical record of the plan; not kept in step with the code._\n".to_owned(),
+            "# T\n\n_Historical record of , 2026-12-14; not kept in step with the code._\n"
+                .to_owned(),
+            "# T\n\n_Historical record of the plan, 2026-12-14._\n".to_owned(),
+            format!("{GOOD}\nThe <!-- count: rows pncA -->5 rows.\n"),
+            format!("{GOOD}\n- pncA, katG <!-- complete: CdsGene -->\n"),
+        ] {
+            assert_eq!(problems(historical_line, &bad), 1, "accepted: {bad:?}");
         }
     }
 

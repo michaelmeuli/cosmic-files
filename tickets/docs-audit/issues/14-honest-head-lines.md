@@ -1,6 +1,6 @@
 # Every document's head line says what is true of it
 
-Status: ready-for-agent
+Status: done
 Priority: normal
 Type: task
 
@@ -16,18 +16,28 @@ code like the rest.
 
 ## Done when
 
-- [ ] The head line is visible, one line under the title, in one of two forms, and `dated_line`
+- [x] The head line is visible, one line under the title, in one of two forms, and `dated_line`
       parses both (and no longer the HTML comment):
       `_Read against the code: not yet._` and
       `_Read against the code: YYYY-MM-DD, at commit abc1234._` (a short hash, 7 to 12 hex digits)
-- [ ] Every audited document, `CLAUDE.md` included, carries `_Read against the code: not yet._`;
+- [x] Every audited document, `CLAUDE.md` included, carries `_Read against the code: not yet._`;
       no `read against the code` comment is left
-- [ ] `TB_REFS_PLAN.md` and `PREVIEW_REVIEW.md` move from `AUDITED` into a `HISTORICAL` list, held
+- [x] `TB_REFS_PLAN.md` and `PREVIEW_REVIEW.md` move from `AUDITED` into a `HISTORICAL` list, held
       only to `_Historical record of <what>, <date>; not kept in step with the code._` in their head;
       `every_markdown_document_is_classified` accepts the three kinds
-- [ ] `docs/README.md` "How these pages are checked" shows the new forms, names the three kinds and
+- [x] `docs/README.md` "How these pages are checked" shows the new forms, names the three kinds and
       points to [docs/agents/doc-audit.md](../../../docs/agents/doc-audit.md)
-- [ ] `TESTING.md`'s inherited half carries a section note saying it describes upstream cosmic-files
+- [x] `TESTING.md`'s inherited half carries a section note saying it describes upstream cosmic-files
       and is not checked for this fork
-- [ ] The checker still never checks that a date is recent
-- [ ] `just test` passes
+- [x] The checker still never checks that a date is recent
+- [x] `just test` passes
+
+## Comments
+
+2027-01-01: Done. `dated_line` reads only the line directly under the `# ` title, and
+`historical_line` checks the historical form and refuses any `count` or `complete` marker in a
+historical record, since no pass holds one to the code. `TB_REFS_PLAN.md` lost its two count
+markers for that reason (invisible comments only; its visible text is as written). It was the only
+page using the `tsv-rows` and `lines` kinds: the 1,800-genome count now carries its `tsv-rows`
+marker in `REFERENCES.md`, and `lines`, which no audited page states, was removed from
+`COUNT_KINDS`.

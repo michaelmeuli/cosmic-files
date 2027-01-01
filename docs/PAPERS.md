@@ -1,6 +1,6 @@
 # Papers
 
-<!-- read against the code: 2026-12-29 -->
+_Read against the code: not yet._
 
 The published work the analysis rests on: the sequencing targets, the numbering systems, the
 resistance mechanisms, the taxonomy behind the species labels, and the software and catalogues

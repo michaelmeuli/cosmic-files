@@ -1,6 +1,6 @@
 # Documentation
 
-<!-- read against the code: 2026-12-29 -->
+_Read against the code: not yet._
 
 This fork of the COSMIC file manager analyses the lab's mycobacterial Sanger reads (`.ab1`
 files). The code is in [`tb-sequencing/src/`](../tb-sequencing/src/), and the preview panes are in
@@ -111,28 +111,41 @@ files). The code is in [`tb-sequencing/src/`](../tb-sequencing/src/), and the pr
 
 ## How these pages are checked
 
-Every page here is either **audited** or **generated** (`GLOSSARY.md`, under *Documentation*).
-A generated page is written by a recipe and says so in its head; a hand-written one carries, in
-its head, one line saying when its prose was last read against the code:
+Every page here is one of three kinds (`GLOSSARY.md`, under *Documentation*):
 
-```markdown
-<!-- read against the code: 2026-12-29 -->
-```
+- **Generated**: written by a recipe, and says so in its head ([EVIDENCE.md](EVIDENCE.md)).
+- **Audited**: hand-written, its claims read against the code and corrected in place. The line
+  under its title says whether that has happened, and if so when and from which commit:
 
-`tb-sequencing/src/docs_check.rs` runs in `cargo test` and holds three kinds of claim to the code.
-It checks that the dated line is **there**, never that it is recent — the date is written by the
-person who did the reading, and a check that goes red because nobody has read a page lately is a
-check that gets turned off. What it does check:
+  ```markdown
+  _Read against the code: not yet._
+  _Read against the code: 2027-01-03, at commit abc1234._
+  ```
+
+  An audit follows [agents/doc-audit.md](agents/doc-audit.md), which also says how a page is
+  re-read from the commit in its line.
+- **Historical record**: a plan carried out or a review done, kept as written. The line under its
+  title says so, and it is held to nothing else:
+
+  ```markdown
+  _Historical record of <what>, <date>; not kept in step with the code._
+  ```
+
+`tb-sequencing/src/docs_check.rs` runs in `cargo test`. It checks that every page under `docs/` is
+exactly one of the three kinds and carries its head line, and that the line parses, never that the
+date is recent — the date is written by the person who did the reading, and a check that goes red
+because nobody has read a page lately is a check that gets turned off. In the audited pages it holds
+three kinds of claim to the code:
 
 | Claim | How it is written | What is checked |
 |---|---|---|
 | A constant's value | a row of [SEQUENCING_CONSTANTS.md](SEQUENCING_CONSTANTS.md) with a "Defined in" link | the value in that file, keyed on (file, name) — several modules define a `LINE_H` and an `UPSTREAM_FLANK` |
-| A count over the repository's own data | `<!-- count: <kind> <gene-or-path> [label] -->` directly before the number — rows and variants of a WHO-catalogue gene, or `tsv-rows` / `lines` of a committed file | the number, exactly. A number written as "about 48,300" carries no marker and is not checked: exact is checked exact, hedged is not checked at all. A count over anything outside the repository — NCBI's records, RefSeq's coding sequences — cannot be pinned and carries no marker |
+| A count over the repository's own data | `<!-- count: <kind> <gene-or-path> [label] -->` directly before the number — rows and variants of a WHO-catalogue gene, or `tsv-rows` of a committed table | the number, exactly. A number written as "about 48,300" carries no marker and is not checked: exact is checked exact, hedged is not checked at all. A count over anything outside the repository — NCBI's records, RefSeq's coding sequences — cannot be pinned and carries no marker |
 | A list that must stay complete | `<!-- complete: CdsGene -->` at the end of the line, or `<!-- complete: IgnoredTests section -->` for a family spread over a whole section | that every member is named. **An unmarked list is never checked**, so a deliberately partial list — the ten catalogue genes other than pncA — needs no padding |
 
 Prose, rationale and worked examples are not pinned and should not be: no test can judge whether a
 reason is still true, and a check that approximated it would pass on prose that had quietly stopped
-describing the code. That is what the dated line is for.
+describing the code. That is what the audit is for, and the head line records it.
 
 A number that merely counts a list printed beside it is **deleted** rather than corrected, and the
 list marked complete instead: the number is a second copy of the list, and the copy is the one that

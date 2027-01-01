@@ -1,6 +1,6 @@
 # Sequencing internals: how `tb-sequencing/src/` works
 
-<!-- read against the code: 2026-12-29 -->
+_Read against the code: not yet._
 
 A developer's map of the AB1 analysis, the workspace crate `tb-sequencing` (no GUI dependency; the app
 re-exports it as `crate::sequencing`, and keeps the Microsynth download, email and ntfy in

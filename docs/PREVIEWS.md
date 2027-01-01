@@ -1,6 +1,6 @@
 # Preview panes
 
-<!-- read against the code: 2026-12-29 -->
+_Read against the code: not yet._
 
 What the **Sequence analysis** page shows when you select an AB1 file or a TB-Profiler
 `*.results.json` report. Open it with **View → Show sequence analysis** (Ctrl+S). Whether it is open is

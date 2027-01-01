@@ -1,6 +1,6 @@
 # The sequencing module: overview
 
-<!-- read against the code: 2026-12-29 -->
+_Read against the code: not yet._
 
 This fork of cosmic-files analyses the lab's Sanger reads (`.ab1` files). For each read it
 names the closest species and, for some genes, predicts drug resistance. Results appear on the

@@ -1,6 +1,6 @@
 # Resistance calls and verdicts
 
-<!-- read against the code: 2026-12-29 -->
+_Read against the code: not yet._
 
 How each gene module turns an alignment into resistance calls, and how the calls become one
 verdict per read. The thresholds and sequences mentioned here are listed in

@@ -1,6 +1,6 @@
 # Logging
 
-<!-- read against the code: 2026-12-29 -->
+_Read against the code: not yet._
 
 How the app writes log messages, how to choose what you see, and how to keep a log in a file.
 

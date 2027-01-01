@@ -1,6 +1,6 @@
 # AB1 susceptibility report: the "Calls" and "Susceptible" columns
 
-<!-- read against the code: 2026-12-29 -->
+_Read against the code: not yet._
 
 How to read `ab1_susceptibility_report*.pdf`, written by the AB1 module of cosmic-files.
 

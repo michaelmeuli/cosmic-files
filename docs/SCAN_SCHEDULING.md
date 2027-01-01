@@ -1,6 +1,6 @@
 # Scan scheduling: when files are synced, cached, aligned and reported
 
-<!-- read against the code: 2026-12-29 -->
+_Read against the code: not yet._
 
 This page explains **when** the app downloads, aligns, caches and reports AB1 files, and **in
 what order**. For what the cache stores and how its two layers fit together, see

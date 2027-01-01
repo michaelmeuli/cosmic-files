@@ -4,6 +4,10 @@ This document provides a regression testing checklist for COSMIC Files. The chec
 
 ## Checklist
 
+_This checklist describes upstream cosmic-files, the file manager this fork inherits, and is not
+checked for this fork: it is not read against the code, and `docs_check.rs` does not read it. Only
+the items about `.ab1` files, the Sequence analysis page and Ctrl+S are this fork's own._
+
 ### Basic navigation
 
 - [ ] Middle-click opens directory in a new tab (not focused).

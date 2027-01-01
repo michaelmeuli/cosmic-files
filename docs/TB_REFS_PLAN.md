@@ -1,6 +1,6 @@
 # Plan: make cosmic-files independent of cosmic-seq (crate `tb-refs`)
 
-<!-- read against the code: 2026-12-29 -->
+_Historical record of the plan that replaced cosmic-seq with the tb-refs crate, 2026-12-14; not kept in step with the code._
 
 Status 2026-12-14: phase 0 is done (on the S3IT cluster); phases 1–6 are to be done on a local machine with a Rust
 toolchain. This file is for Claude working locally on that machine. Read it before starting, and record progress in the
@@ -32,8 +32,8 @@ Not in scope: cosmic-seq branch `full-length` (full genes, SNP pairs); handbook 
 `tb-refs/data/` holds the inputs, copied from cosmic-seq master `c5fed3c`. See its README. From now on they are
 the source of truth, and cosmic-seq is frozen:
 `primers.tsv`, `amplicons.tsv`, `species_groups.tsv` (curated input!), `extra_genomes.tsv`,
-`mycobacteriaceae_representatives.tsv` (GTDB r232, <!-- count: tsv-rows tb-refs/data/mycobacteriaceae_representatives.tsv -->1,800 rows),
-`unavailable_accessions.txt` (<!-- count: lines tb-refs/data/unavailable_accessions.txt -->11), `PRIMERS.md`.
+`mycobacteriaceae_representatives.tsv` (GTDB r232, 1,800 rows),
+`unavailable_accessions.txt` (11), `PRIMERS.md`.
 
 `tb-refs/tests/golden/` holds the outputs of the Python pipeline for exactly these inputs:
 
