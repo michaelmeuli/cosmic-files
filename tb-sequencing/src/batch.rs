@@ -632,10 +632,13 @@ impl std::fmt::Display for PoorRead {
 /// 104: an rpoB read whose top tied hits span more than one species of one complex is named
 ///     for the complex ([`group_rpob_call`]), as every other gene names such a tie, instead of
 ///     for the best hit: rpoB did not tell the tied species apart on that read.
+/// 105: the NTM 23S read (MCLR) names no species ([`identifying_assay`],
+///     `tickets/lab-comparison/06`): its species cell is [`NO_SPECIES_ASSAY`] and the sample
+///     summary takes no taxon from it. The macrolide calls are unchanged.
 ///
 /// Changes to the embedded reference data (FASTAs, ntm-db `variants.csv`, the WHO catalogue)
 /// don't need a bump: [`REF_FINGERPRINT`] covers them. Bump for changes to the calls' code.
-pub(crate) const ANALYSIS_VERSION: u32 = 104;
+pub(crate) const ANALYSIS_VERSION: u32 = 105;
 
 /// Hash of the reference data the analysis embeds, computed by `build.rs`
 /// (`reference_fingerprint`). Part of the disk-cache key next to [`ANALYSIS_VERSION`], so a
@@ -1001,8 +1004,14 @@ fn needs_covering_hits(gene: Option<Ab1Gene>) -> bool {
 /// 16S 3'-end assay (Bact-1098s/Bact-1525a, 32.43506) does identify: it is the handbook's own
 /// identification protocol and the only read that separates *M. marinum* from *M. ulcerans*
 /// (position 1248), which its calls are already restricted to ([`species_from_16s3end`]).
+///
+/// The NTM 23S read (MCLR 19F / MCLR 21R, [`Ab1Gene::Rrl`]) names no species either: its
+/// protocol (32.43605, also *Spezielle Untersuchungen*) is an extended resistance test on an
+/// isolate already identified, so its call would only compete with the identification. It gets
+/// no contamination check like [`not_mtbc`]: its pool is the NTM, so there is no one organism
+/// the read is expected to match, and its hits stay on show in the preview.
 pub fn identifying_assay(gene: Option<Ab1Gene>) -> bool {
-    !gene.is_some_and(Ab1Gene::is_mtbc_resistance_assay)
+    !gene.is_some_and(|gene| gene.is_mtbc_resistance_assay() || gene == Ab1Gene::Rrl)
 }
 
 /// The best match of a read of an *M. tuberculosis* complex resistance assay
@@ -1182,7 +1191,6 @@ pub(crate) fn species_call_spanning(
         // Without the sample's 16S read; `resolve_rrs3end_species` adds it after the scan.
         Some(Ab1Gene::Rrs3End) => species_from_16s3end(hits, &[]),
         Some(Ab1Gene::RpoB(_)) => species_from_rpob_hits(hits),
-        Some(_) if named_from_all_hits(gene) => species_from_16s_hits(hits),
         _ => m_avium_call(hits).or_else(|| {
             hits.first()
                 .map(|h| display_description(&h.description).into_owned())
@@ -1292,14 +1300,6 @@ fn m_intracellulare_call(hits: &[&SeqIdHit]) -> Option<String> {
         _ => species_group(DESC_M_INTRACELLULARE).unwrap_or(DESC_M_INTRACELLULARE),
     };
     Some(name.to_string())
-}
-
-/// `true` for the genes whose species call (the 16S rule over [`species_hits`]) needs all hits
-/// of the alignment, not only the top [`MAX_HITS_PER_SOURCE`] per source: more species than
-/// that can tie. Not the Mtb rrs read, whose short product ties across whole groups but which
-/// names no species at all ([`identifying_assay`]).
-fn named_from_all_hits(gene: Option<Ab1Gene>) -> bool {
-    matches!(gene, Some(Ab1Gene::Rrl | Ab1Gene::RrlMtb))
 }
 
 /// Hits behind the record's GTDB species call (`species_gtdb`, `identity_gtdb`). erm(41) has
@@ -2217,13 +2217,9 @@ pub(crate) fn record_from_hits(
     poor_read: Option<PoorRead>,
     mut all_hits: Vec<SeqIdHit>,
 ) -> SampleSusceptibilityRecord {
-    // Like these species calls, the check needs every hit, so both come before the cut below.
+    // The check needs every hit, so it comes before the cut below.
     let not_mtbc = not_mtbc(gene, &all_hits);
     let minimum = min_species_span_of(gene, &file_name);
-    let uncut_species = named_from_all_hits(gene).then(|| {
-        [RefSource::Ncbi, RefSource::Gtdb]
-            .map(|source| species_call_spanning(gene, minimum, &hits_from(&all_hits, source)))
-    });
     // Each identify_sequence_* function returns hits already sorted descending by identity;
     // keep only the top MAX_HITS_PER_SOURCE per reference source (plus the hits the calls
     // need, see `truncate_per_source`), since scanning directories with many AB1 files
@@ -2235,12 +2231,8 @@ pub(crate) fn record_from_hits(
     let cut_sites = cut_catalogue_sites(gene, &all_hits, &susceptibility_calls);
     let ncbi_hits = hits_from(&all_hits, RefSource::Ncbi);
     let gtdb_hits = gtdb_hits_for(gene, &all_hits);
-    let [species, species_gtdb] = uncut_species.unwrap_or_else(|| {
-        [
-            species_call_spanning(gene, minimum, &ncbi_hits),
-            species_call_spanning(gene, minimum, &gtdb_hits),
-        ]
-    });
+    let species = species_call_spanning(gene, minimum, &ncbi_hits);
+    let species_gtdb = species_call_spanning(gene, minimum, &gtdb_hits);
     let identity = species_identity(gene, minimum, &ncbi_hits);
     let identity_gtdb = species_identity(gene, minimum, &gtdb_hits);
 
@@ -3177,7 +3169,6 @@ mod tests {
             Ab1Gene::RpoB(RpoBRegion::Ntm),
             Ab1Gene::Rrs16S,
             Ab1Gene::Hsp65,
-            Ab1Gene::Rrl,
         ] {
             let minimum = min_species_span(Some(gene));
             let short = spanned("Mycobacterium gordonae", 100.0, minimum - 1);
@@ -3226,7 +3217,6 @@ mod tests {
             Ab1Gene::Erm41,
             Ab1Gene::Rrs16S,
             Ab1Gene::Rrs3End,
-            Ab1Gene::Rrl,
         ] {
             let call = species_call(Some(gene), &[&partial, &full, &distant]);
             assert!(
@@ -3299,7 +3289,7 @@ mod tests {
             ..hit(description, identity)
         };
         {
-            let gene = Ab1Gene::Rrl;
+            let gene = Ab1Gene::Rrs16S;
             let call =
                 |hits: &[SeqIdHit]| species_call(Some(gene), &hits.iter().collect::<Vec<_>>());
             assert_eq!(
@@ -3327,27 +3317,28 @@ mod tests {
                 Some("Mycobacterium malmoense/szulgai")
             );
         }
-        // Short alignments, as of the Mtb rrl product (whose reads name no species, but the
-        // rule is the gene's): a partial reference must not outscore the full-length ones.
-        let call =
-            |hits: &[SeqIdHit]| species_call(Some(Ab1Gene::Rrl), &hits.iter().collect::<Vec<_>>());
+        // A partial reference, long enough for the span minimum, must not outscore the
+        // full-length ones.
+        let call = |hits: &[SeqIdHit]| {
+            species_call(Some(Ab1Gene::Rrs16S), &hits.iter().collect::<Vec<_>>())
+        };
         assert_eq!(
             call(&[
-                spanned("Mycobacterium tuberculosis", 100.0, 170),
+                spanned("Mycobacterium tuberculosis", 100.0, 680),
                 // NCBI's spelling of taxid 78331, as the group table carries it.
-                spanned("Mycobacterium canetti", 100.0, 165),
+                spanned("Mycobacterium canetti", 100.0, 660),
                 // Truncated references don't join the tie.
-                spanned("Mycobacterium intracellulare", 100.0, 90),
-                spanned("Mycobacterium kansasii", 99.0, 170),
+                spanned("Mycobacterium intracellulare", 100.0, 440),
+                spanned("Mycobacterium kansasii", 99.0, 680),
             ])
             .as_deref(),
             Some("M. tuberculosis complex")
         );
         assert_eq!(
             call(&[
-                spanned("Mycobacterium intracellulare", 98.3, 172),
-                spanned("Mycobacterium paraffinicum", 98.3, 172),
-                spanned("Mycobacterium europaeum", 98.3, 172),
+                spanned("Mycobacterium intracellulare", 98.3, 688),
+                spanned("Mycobacterium paraffinicum", 98.3, 688),
+                spanned("Mycobacterium europaeum", 98.3, 688),
             ])
             .as_deref(),
             Some("Mycobacterium sp.")
@@ -3357,10 +3348,10 @@ mod tests {
         // read; a long alignment below the identity threshold doesn't set it either.
         assert_eq!(
             call(&[
-                spanned("Mycobacterium kansasii", 100.0, 100),
-                spanned("Mycobacterium avium", 99.8, 170),
-                spanned("Mycobacterium intracellulare", 99.8, 170),
-                spanned("Mycobacterium szulgai", 90.0, 200),
+                spanned("Mycobacterium kansasii", 100.0, 400),
+                spanned("Mycobacterium avium", 99.8, 680),
+                spanned("Mycobacterium intracellulare", 99.8, 680),
+                spanned("Mycobacterium szulgai", 90.0, 800),
             ])
             .as_deref(),
             Some("M. avium complex (MAC)")
@@ -3463,9 +3454,6 @@ mod tests {
         assert!(!identifying_assay(Some(Ab1Gene::RrsMtb)));
     }
 
-    /// Every resistance assay of the *M. tuberculosis* complex (handbook 32.43600) is run once the
-    /// complex is known by other means, so none of them identifies; the identification assays
-    /// and the NTM resistance assays do.
     #[test]
     fn culture_16s_reads_need_the_longer_alignment() {
         let gene = Some(Ab1Gene::Rrs16S);
@@ -3497,8 +3485,11 @@ mod tests {
         }
     }
 
+    /// Every resistance assay of the *M. tuberculosis* complex (handbook 32.43600) is run once the
+    /// complex is known by other means, and the NTM 23S assay (32.43605) on an isolate already
+    /// identified, so none of them identifies; the identification assays and erm(41) do.
     #[test]
-    fn mtbc_resistance_assays_name_no_species() {
+    fn resistance_assays_name_no_species() {
         use crate::ab1_filename::RpoBRegion;
         let perfect = hit("Mycobacterium tuberculosis", 100.0);
         let resistance = [
@@ -3525,14 +3516,29 @@ mod tests {
             Ab1Gene::Rrs3End,
             Ab1Gene::Hsp65,
             Ab1Gene::Erm41,
-            Ab1Gene::Rrl,
         ];
-        // Both lists together are every gene, so a new one has to be classified here.
+        // NTM resistance assays run on an isolate already identified (32.43605): the 23S read
+        // names no species either, though it isn't an MTBC assay (no `not_mtbc` check).
+        let ntm_resistance = [Ab1Gene::Rrl];
+        // The lists together are every gene, so a new one has to be classified here.
         for gene in Ab1Gene::ALL {
             assert!(
-                resistance.contains(&gene) || identifying.contains(&gene),
-                "{gene:?} is in neither list"
+                resistance.contains(&gene)
+                    || identifying.contains(&gene)
+                    || ntm_resistance.contains(&gene),
+                "{gene:?} is in no list"
             );
+        }
+        for gene in ntm_resistance {
+            assert!(!gene.is_mtbc_resistance_assay(), "{gene:?}");
+            assert!(!identifying_assay(Some(gene)), "{gene:?}");
+            let ntm = hit("Mycobacterium intracellulare", 100.0);
+            assert_eq!(
+                species_call(Some(gene), &[&ntm]).as_deref(),
+                Some(NO_SPECIES_ASSAY),
+                "{gene:?}"
+            );
+            assert_eq!(not_mtbc(Some(gene), &[ntm]), None, "{gene:?}");
         }
         for gene in resistance {
             assert!(gene.is_mtbc_resistance_assay(), "{gene:?}");
@@ -3851,12 +3857,6 @@ mod tests {
             call(&[ncbi("Mycobacterium marseillense", Some(T403)), second]).as_deref(),
             Some("Mycobacterium marseillense")
         );
-        // Other genes name the species, without the subspecies.
-        let hits = [ncbi("Mycobacterium chimaera", Some(T403))];
-        assert_eq!(
-            species_call(Some(Ab1Gene::Rrl), &hits.iter().collect::<Vec<_>>()).as_deref(),
-            Some(DESC_M_INTRACELLULARE)
-        );
     }
 
     #[test]
@@ -3894,8 +3894,8 @@ mod tests {
         );
         // Other genes keep naming the species.
         assert_eq!(
-            call(Ab1Gene::Rrl, &nebraskense),
-            call(Ab1Gene::Rrl, &[("Mycobacterium nebraskense", 99.5)])
+            call(Ab1Gene::Hsp65, &nebraskense),
+            call(Ab1Gene::Hsp65, &[("Mycobacterium nebraskense", 99.5)])
         );
     }
 
@@ -3919,7 +3919,8 @@ mod tests {
     #[test]
     fn mac_label_only_for_ties_of_different_species() {
         let mac = Some("M. avium complex (MAC)");
-        for gene in [Ab1Gene::Rrs16S, Ab1Gene::Rrl] {
+        {
+            let gene = Ab1Gene::Rrs16S;
             let call = |hits: &[(&str, f32)]| {
                 let hits: Vec<SeqIdHit> = hits.iter().map(|&(d, i)| hit(d, i)).collect();
                 species_call(Some(gene), &hits.iter().collect::<Vec<_>>())

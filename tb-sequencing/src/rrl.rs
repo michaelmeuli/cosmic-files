@@ -1,5 +1,6 @@
-//! 23S rRNA (rrl) of non-tuberculous mycobacteria (MCLR primers): species identification
-//! ([`identify_sequence_rrl_ntm`]) and macrolide resistance calls. The catalogue SNPs exist for
+//! 23S rRNA (rrl) of non-tuberculous mycobacteria (MCLR primers): alignment to the NTM 23S
+//! references ([`identify_sequence_rrl_ntm`]; the read names no species,
+//! [`crate::batch::identifying_assay`]) and macrolide resistance calls. The catalogue SNPs exist for
 //! *M. abscessus*, *M. avium* and *M. intracellulare*; *M. tuberculosis* complex reads are in
 //! [`rrl_mtb`](super::rrl_mtb).
 //!

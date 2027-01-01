@@ -143,11 +143,11 @@
 [rrl MCLR19F/21R, M. abscessus, wild type]
   gene = rrl
   overall_susceptible = susceptible
-  species = M. chelonae/abscessus complex
+  species = not used for identification
   identity_pct = 100.0
   rrl_position_2058_2059 = A2058/A2059 wildtype
   rrl_susceptible = susceptible
-  species_gtdb = M. chelonae/abscessus complex
+  species_gtdb = not used for identification
   identity_gtdb_pct = 100.0
   differences = 0
   aligned_bp = 836
@@ -157,12 +157,12 @@
 [rrl MCLR19F/21R, M. abscessus, A2058G]
   gene = rrl
   overall_susceptible = resistant
-  species = M. chelonae/abscessus complex
+  species = not used for identification
   identity_pct = 99.9
   rrl_position_2058_2059 = Mutation 2058/2059
   rrl_snp_calls = A2270G (macrolides, E.coli: A2058G)
   rrl_susceptible = resistant
-  species_gtdb = M. chelonae/abscessus complex
+  species_gtdb = not used for identification
   identity_gtdb_pct = 99.9
   differences = 1
   aligned_bp = 836

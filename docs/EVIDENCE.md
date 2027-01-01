@@ -33,7 +33,7 @@ vocabularies, and says **not checked** in plain words where that is the answer. 
 |---|---|
 | Mutation catalogue | WHO catalogue of mutations in the *M. tuberculosis* complex, 2nd edition (2023), plus tbdb's own literature rows |
 | tbdb commit | `0a909094` (2025-08-05), vendored as `tbprofiler/mutations.csv` |
-| `ANALYSIS_VERSION` | 104 |
+| `ANALYSIS_VERSION` | 105 |
 | `REF_FINGERPRINT` | `4dbddb591b6e30e1` |
 | `references.lock` | `1f2644b951ebcc779d69310036d87ef685a273035db5703ea9cb30cae28f50c0` (SHA-256 of the file this build computes) |
 | ntm-db commit | `d8fe5884` (branch `species-4`) — **curated** |
@@ -178,7 +178,7 @@ the whole claim ([RESISTANCE.md §2](RESISTANCE.md#2-per-gene) lists each assay'
 | [rrs Mtb](#rrs-mtb--amikacin) | amikacin | frame · call | both | 96% · no-species · mixed |
 | [rrs Mtb](#rrs-mtb--capreomycin) | capreomycin | frame · call | both | 96% · no-species · mixed |
 | [rrs Mtb](#rrs-mtb--kanamycin) | kanamycin | frame · call | both | 96% · no-species · mixed |
-| [rrl](#rrl--macrolides) | macrolides | frame · call | both | 96% · mixed |
+| [rrl](#rrl--macrolides) | macrolides | frame · call | both | 96% · no-species · mixed |
 | [rrl Mtb](#rrl-mtb--linezolid) | linezolid | frame · call | both | 96% · no-species · mixed |
 | [pncA](#pnca--pyrazinamide) | pyrazinamide | frame · call | both | trace · 96% · no-species · mixed · cut-sites |
 | [inhA](#inha--isoniazid) | isoniazid | frame · call | forward only | trace · 96% · no-species · mixed · cut-sites |
@@ -468,4 +468,6 @@ They are run on material already known to be the complex, from the LightCycler p
 antigen test or GenoType MTBC, none of which this app sees. Their reference hits are a
 contamination check only: when no complex hit reaches 96 %, the read carries a
 `NOT THE M. TUBERCULOSIS COMPLEX` warning and the calls still stand. If the organism was
-misidentified upstream, nothing in this analysis will say so.
+misidentified upstream, nothing in this analysis will say so. The NTM 23S assay (MCLR) names no
+species either: it is an extended resistance test on an isolate already identified. Its hits are
+shown but checked against nothing, since its pool holds the NTM and no one organism is expected.

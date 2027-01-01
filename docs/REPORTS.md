@@ -227,7 +227,9 @@ sources check each other. Reads of the *M. tuberculosis* complex resistance assa
 regions, rrs Mtb, rrl Mtb, pncA, inhA, katG, Rv0678, atpE, ethA, ddn, embB, gyrA, rpsL, tlyA) contribute no taxon: the complex is identified outside <!-- complete: CdsGene -->
 sequencing ([PRIMERS.md](PRIMERS.md#identification-or-resistance-testing)). A sample of only
 such reads has no identification. Where such a read's hits are not the complex, it is flagged
-as a possible contamination ("MTBC resistance assay, but best match …").
+as a possible contamination ("MTBC resistance assay, but best match …"). The NTM 23S read (MCLR,
+32.43605) contributes no taxon either, its assay running on an isolate already identified; it is
+not checked for contamination.
 
 **How calls are combined.** Each read's species call is a set of candidate taxa: a group label stands for every species of the group, a tie for each tied species. Reads
 are combined by intersecting these sets:

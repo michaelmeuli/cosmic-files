@@ -35,10 +35,11 @@ flowchart LR
    alignment. The alignment's ends are not trimmed, so identity covers every column the read
    reaches. See [SEQUENCING_INTERNALS.md](SEQUENCING_INTERNALS.md#4-alignment-core).
 4. **Hits are ranked** per reference source (NCBI and GTDB), and the top 10 of each are kept (more where a call needs them).
-5. **Each source gives its own species call.** For 16S and the NTM rrl, species tied within half a
-   mismatch are named by their complex. Reads of the *M. tuberculosis* complex resistance assays
-   (the Mtb rpoB regions, rrs Mtb, rrl Mtb and the WHO-catalogue genes) name no species: their hits
-   only check that the read looks like the complex. See [REFERENCES.md](REFERENCES.md).
+5. **Each source gives its own species call.** For 16S, species tied within half a mismatch are
+   named by their complex. Reads of the *M. tuberculosis* complex resistance assays (the Mtb rpoB
+   regions, rrs Mtb, rrl Mtb and the WHO-catalogue genes) name no species: their hits only check
+   that the read looks like the complex. The NTM 23S (MCLR) read names none either, its assay
+   running on an isolate already identified. See [REFERENCES.md](REFERENCES.md).
 6. **Resistance calls** read diagnostic positions out of the alignment. The first gene with a
    verdict gives the combined verdict. See [RESISTANCE.md](RESISTANCE.md).
 
@@ -49,7 +50,7 @@ flowchart LR
 | 16S rRNA, 5′ part (Mbak) | yes; tied species by their complex, the genus alone from 96 to 99 % | aminoglycosides (rrs catalogue SNPs, where covered) |
 | 16S rRNA, 3′ end (Bact-1098s / 1525a) | only *M. marinum* / *M. ulcerans*, else "not diagnostic" | aminoglycosides (rrs catalogue SNPs) |
 | rrs, *M. tuberculosis* complex (#289 / #261) | hits only | aminoglycosides / capreomycin (WHO catalogue); resistant or undetermined |
-| 23S rRNA, NTM (MCLR) | yes; tied species by their complex | macrolides (2058/2059 and catalogue SNPs) |
+| 23S rRNA, NTM (MCLR) | hits only | macrolides (2058/2059 and catalogue SNPs) |
 | 23S rRNA, *M. tuberculosis* complex (SP1 / SP2) | hits only | linezolid (WHO catalogue and protocol); resistant or undetermined |
 | hsp65 | yes | none |
 | rpoB, NTM region | yes | none |
@@ -71,7 +72,9 @@ flowchart LR
 reads "not used for identification"). These assays are run once the *M. tuberculosis* complex is
 known from outside sequencing. Their hits only check for contamination: when no complex hit of at
 least 96 % is among the best tied hits, the read carries a warning naming what it matched instead.
-The resistance calls stand either way.
+The resistance calls stand either way. The NTM 23S (MCLR) read is the exception: it runs on an
+isolate already identified, and its hits are checked against nothing, since its pool holds the NTM
+and no one organism is expected.
 
 ## 3. Key ideas
 

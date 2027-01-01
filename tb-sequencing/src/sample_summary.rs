@@ -1514,6 +1514,44 @@ mod tests {
         assert!(s.identification.is_none());
     }
 
+    /// The NTM 23S read (MCLR, 32.43605) is a resistance test on an isolate already identified:
+    /// a read whose hits are another species than the 16S names takes no part in the
+    /// identification (`tickets/lab-comparison/06`). Named, it would make the sample discordant.
+    #[test]
+    fn ntm_23s_read_that_disagrees_with_16s_is_not_discordant() {
+        let amplicon = crate::parse_multi_fasta(crate::REF_AMPLICON_RRL)
+            .into_iter()
+            .find(|(acc, desc, _)| {
+                acc.starts_with("GCF_000069185") && desc == "Mycobacterium abscessus"
+            })
+            .map(|(_, _, seq)| seq.to_ascii_uppercase())
+            .expect("the MCLR amplicon of M. abscessus");
+        let file_name = "2026900099 rrl_MCLR 19F.ab1";
+        let (sample_id, gene) = parse_ab1_filename(file_name);
+        assert_eq!(gene, Some(Ab1Gene::Rrl));
+        let rrl = crate::batch::record_from_hits(
+            sample_id,
+            gene,
+            file_name.to_string(),
+            PathBuf::from(file_name),
+            None,
+            None,
+            crate::batch::hits_for_read(Ab1Gene::Rrl, &amplicon),
+        );
+        assert_eq!(rrl.species.as_deref(), Some(NO_SPECIES_ASSAY));
+        assert_eq!(rrl.species_gtdb.as_deref(), Some(NO_SPECIES_ASSAY));
+        assert!(!rrl.seq_id_hits.is_empty(), "its hits are still kept");
+        let mac = rec("2026900099 LC1_Mbak14.ab1", "M. avium complex (MAC)");
+
+        let s = one(&[mac.clone(), rrl]);
+        assert_eq!(s.status, SampleStatus::Identified, "{s:?}");
+        assert_eq!(s.identification.as_deref(), Some("M. avium complex (MAC)"));
+
+        // What it gave while the read still named its species.
+        let named = rec(file_name, "Mycobacterium abscessus");
+        assert_eq!(one(&[mac, named]).status, SampleStatus::Discordant);
+    }
+
     #[test]
     fn rpob_that_contradicts_16s_is_discordant() {
         let s = one(&[

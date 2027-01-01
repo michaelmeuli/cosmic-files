@@ -124,7 +124,8 @@ enum Limit {
     Trace,
     /// No call is made from a hit below [`MIN_SEQ_ID_IDENTITY`](crate::MIN_SEQ_ID_IDENTITY).
     Identity,
-    /// The assay names no species; the organism has to be known from outside sequencing.
+    /// The assay names no species; the organism has to be known from another read or from
+    /// outside sequencing.
     NoSpecies,
     /// The whole-read mixed-trace check warns but never withholds a call.
     Mixed,
@@ -826,15 +827,15 @@ fn cds_gene(gene: Ab1Gene) -> Option<CdsGene> {
 }
 
 /// The limit keys the code itself tells: a catalogue gene's calls always run through the
-/// single-base gap check and the cut-site report, and an *M. tuberculosis* complex resistance
-/// assay never names a species.
+/// single-base gap check and the cut-site report, and an assay that doesn't identify
+/// ([`identifying_assay`](crate::batch::identifying_assay)) never names a species.
 fn generated_limits(gene: Ab1Gene) -> Vec<Limit> {
     let mut limits = Vec::new();
     if cds_gene(gene).is_some() {
         limits.push(Limit::Trace);
         limits.push(Limit::CutSites);
     }
-    if gene.is_mtbc_resistance_assay() {
+    if !crate::batch::identifying_assay(Some(gene)) {
         limits.push(Limit::NoSpecies);
     }
     limits
@@ -1379,7 +1380,9 @@ They are run on material already known to be the complex, from the LightCycler p
 antigen test or GenoType MTBC, none of which this app sees. Their reference hits are a
 contamination check only: when no complex hit reaches 96 %, the read carries a
 `NOT THE M. TUBERCULOSIS COMPLEX` warning and the calls still stand. If the organism was
-misidentified upstream, nothing in this analysis will say so.
+misidentified upstream, nothing in this analysis will say so. The NTM 23S assay (MCLR) names no
+species either: it is an extended resistance test on an isolate already identified. Its hits are
+shown but checked against nothing, since its pool holds the NTM and no one organism is expected.
 ";
 
 #[cfg(test)]

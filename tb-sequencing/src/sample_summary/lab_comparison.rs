@@ -54,9 +54,10 @@ enum Outcome {
     /// No taxon shared.
     Mismatch,
     AppDiscordant,
-    /// The sample has only reads of *M. tuberculosis* complex resistance assays
-    /// ([`Ab1Gene::is_mtbc_resistance_assay`]), which identify nothing: the lab knew the complex
-    /// from the MTB probe, MPT64 or GenoType MTBC, which the app doesn't see.
+    /// The sample has only reads of resistance assays, which identify nothing
+    /// ([`crate::batch::identifying_assay`]): the lab knew the *M. tuberculosis* complex
+    /// from the MTB probe, MPT64 or GenoType MTBC, or the NTM from its identification reads,
+    /// which the app doesn't see.
     ResistanceOnly,
     AppNoCall,
     /// No `KEIM` of the sample could be read as a taxon.
@@ -334,7 +335,7 @@ fn lab_identification_matches_keim() {
                 if summary.files.iter().all(|file| {
                     crate::ab1_filename::parse_ab1_filename(file)
                         .1
-                        .is_some_and(Ab1Gene::is_mtbc_resistance_assay)
+                        .is_some_and(|gene| !crate::batch::identifying_assay(Some(gene)))
                 }) =>
             {
                 Outcome::ResistanceOnly

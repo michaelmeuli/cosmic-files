@@ -124,8 +124,6 @@ drops out and the read is named from the full-length one, with 99.0 %.
   cannot push out the real matches. Of equally long hits the best ranked sets it.
 - **Cache trimming keeps the yardstick hit** (`truncate_per_source`), so a record reloaded
   from the cache gives the same call.
-- For rrl, which is named by complex from tied hits, the call is made from all hits, not only
-  the top 10 (`named_from_all_hits`; rrl Mtb, also listed there, names no species).
 
 **Not for hsp65 and rpoB** (`needs_covering_hits`). There many species have only partial NCBI
 records: 406 of the 498 NCBI hsp65 references are under 450 bp, mostly the ~401 bp Telenti

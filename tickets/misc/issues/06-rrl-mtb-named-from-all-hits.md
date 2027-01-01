@@ -1,6 +1,6 @@
 # rrl Mtb reads no longer ask for the species call they never make
 
-Status: ready-for-agent
+Status: done
 Priority: low
 
 ## Problem
@@ -17,5 +17,12 @@ No call changes: the result is `NO_SPECIES_ASSAY` either way. Found by the audit
 
 ## Done when
 
-- [ ] `named_from_all_hits` is `Rrl` alone, and its doc comment leaves out both Mtb rRNA reads
-- [ ] `golden_calls` and the rrl Mtb tests pass unchanged
+- [x] ~~`named_from_all_hits` is `Rrl` alone, and its doc comment leaves out both Mtb rRNA reads~~ (removed altogether, see the comment)
+- [x] `golden_calls` and the rrl Mtb tests pass unchanged
+
+## Comments
+
+2027-01-01: Overtaken by [lab-comparison/06](../../lab-comparison/issues/06-mclr-23s-names-no-species.md):
+the NTM 23S read names no species either, so `named_from_all_hits` had no member left and was
+removed with its arm in `species_call_spanning`. The rrl Mtb output is unchanged (`golden_calls`
+moved only the two NTM 23S species cells).

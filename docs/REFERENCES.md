@@ -329,7 +329,9 @@ if no hit of the complex ≥ 96 % is among the best tied hits, the read is warne
 TUBERCULOSIS COMPLEX" (`batch::not_mtbc`, `NotMtbc`). The 16S 3′-end read
 (Bact-1098s / Bact-1525a, 32.43506) does identify: it is the handbook's own identification
 protocol and the only read that separates *M. marinum* from *M. ulcerans* (position 1248),
-which its calls are restricted to anyway (the table below).
+which its calls are restricted to anyway (the table below). The NTM 23S read (MCLR 19F / 21R,
+32.43605) names no species either: it is an extended resistance test on an isolate already
+identified. It has no contamination check, its pool being the NTM with no one organism expected.
 
 For every other target, and each source on its own, only hits whose alignment covers at least 100 reference
 bases count (`MIN_SPECIES_SPAN`, `species_hits`): identity is matches / reference span, so a short
@@ -348,7 +350,7 @@ such a hit the call reads `no alignment >= 100 bp` (`>= 400 bp` for 16S; `no_spe
 any other family is shown by genus alone**, e.g. "Corynebacterium sp.", for every gene, in the
 reports and the preview's species and identity lines (`display_description`). Only the preview's
 alignment links and the alignment view they open show the reference's own species name. Where tied
-hits are named together (16S, rrl), the other genera follow the mycobacterial
+hits are named together (16S), the other genera follow the mycobacterial
 name, joined by "/": "M. kansasii complex/Nocardia sp.", "Corynebacterium sp./Nocardia sp.". The
 other genes name the best hit only.
 
@@ -357,7 +359,7 @@ other genes name the best hit only.
 | 16S (5′ part) | Below 99 % (`MIN_SPECIES_IDENTITY_16S`) the read names the genus only ("Mycobacterium sp."). Hits within half a mismatch of the best (`TIE_MISMATCHES`) are tied. Tied species with a group get the group name; a tie across groups reads "Mycobacterium sp.". Ties without a group are joined by epithet. Needs an alignment of 400 bases. |
 | 16S 3′ end | *M. marinum* or *M. ulcerans* from position 1248, if supported ([details](RESISTANCE.md#rrs-and-the-16s-3-end-aminoglycosides)); otherwise "not diagnostic (top: M. …)". |
 | rpoB Mtb regions, rrs Mtb, rrl Mtb, pncA | None: "not used for identification" (`NO_SPECIES_ASSAY`); the hits feed the contamination check. |
-| rrl | The 16S rule over all hits (not only the top 10). The preview pane lists the single hits. |
+| rrl (NTM, MCLR) | None: "not used for identification" (`NO_SPECIES_ASSAY`). The preview pane lists the single hits and the sample's 16S call. |
 | rpoB | Description of the best hit; no grouping, no tie joining. *M. abscessus* subspecies are named like erm(41) (`DESC_*`). |
 | all others | Description of the best hit. |
 
@@ -365,10 +367,10 @@ When two hits have equal identity, every gene except erm(41) and pncA ranks the 
 alignment first (`sort_hits_by_identity`), so a full gene beats a short amplicon. All the
 safeguards against short references are collected in [SHORT_REFERENCES.md](SHORT_REFERENCES.md).
 
-### Species groups (16S and rrl)
+### Species groups (16S)
 
-16S does not separate the members of a complex, so tied 16S hits are named by their group, as are rrl hits in the reports, from
-`references/tables/species_groups.tsv`. (The MTBC resistance reads are named by no rule: they
+16S does not separate the members of a complex, so tied 16S hits are named by their group, from
+`references/tables/species_groups.tsv`. (The MTBC resistance reads and the NTM 23S read are named by no rule: they
 name no species, see the start of this section.) Examples of labels:
 
 | Group | Label | Defined by |

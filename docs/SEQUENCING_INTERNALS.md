@@ -36,7 +36,7 @@ opens the browser).
 | [`disk_cache.rs`](../tb-sequencing/src/disk_cache.rs) | SQLite cache of analysed files (`DiskCache`): upserts, buffered writes, pruning. |
 | [`serde_helpers.rs`](../tb-sequencing/src/serde_helpers.rs) | Serde adapters for the cached records (`BTreeMap<u8, _>`, `Option<SystemTime>`, alignment bytes as strings). |
 | [`erm41.rs`](../tb-sequencing/src/erm41.rs) | erm(41), *M. abscessus* complex: subspecies ID, position 28 and loss-of-function SNPs. |
-| [`rrl.rs`](../tb-sequencing/src/rrl.rs) | 23S rRNA, NTM: species ID, macrolide calls at 2058/2059 and catalogue SNPs. |
+| [`rrl.rs`](../tb-sequencing/src/rrl.rs) | 23S rRNA, NTM: hits (no species call), macrolide calls at 2058/2059 and catalogue SNPs. |
 | [`rrl_mtb.rs`](../tb-sequencing/src/rrl_mtb.rs) | 23S rRNA, *M. tuberculosis* complex (SP1/SP2): linezolid calls on H37Rv rrl. |
 | [`rrs.rs`](../tb-sequencing/src/rrs.rs) | 16S rRNA, 5′ part: species ID and aminoglycoside SNPs. |
 | [`rrs3end.rs`](../tb-sequencing/src/rrs3end.rs) | 16S rRNA, 3′ end: position 1248 (*M. marinum* / *M. ulcerans*) and the same SNPs as `rrs.rs`. |
@@ -147,7 +147,7 @@ flowchart TD
 - A damaged `.ab1` is skipped: `abif_entries` checks every count, size and offset it reads.
 - If no quality window passes, the untrimmed read is used.
 - Species and calls are computed from the cut hit list before the identity filter; only the
-  stored hits are limited to ≥ 96 %. rrs Mtb, rrl and rrl Mtb species come from all hits.
+  stored hits are limited to ≥ 96 %.
 
 ---
 

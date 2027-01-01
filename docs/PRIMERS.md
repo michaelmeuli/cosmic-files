@@ -48,8 +48,11 @@ the complex reaches 96 % among the best tied hits, the read gets the warning "NO
 COMPLEX" (`batch::NotMtbc`), shown in the preview, the PDF and CSV reports, and as a flag in the sample
 summary. The resistance calls themselves stand.
 
-The NTM resistance assays still identify: erm(41) names the *M. abscessus* subspecies, and the MCLR 23S
-read names the species within its pool.
+Of the NTM resistance assays, erm(41) still identifies: it names the *M. abscessus* subspecies. The
+MCLR 23S read (32.43605, also *Spezielle Untersuchungen*) does not: the assay is an extended
+resistance test on an isolate already identified, so its read reads "not used for identification"
+like the complex's assays and the sample summary takes no taxon from it. It has no contamination
+check, since its pool holds the NTM and no one organism is expected; its hits are still shown.
 
 ## Primers used by this app
 
