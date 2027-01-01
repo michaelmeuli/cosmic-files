@@ -67,6 +67,12 @@ flowchart LR
 | rpsL (S13/S16) | hits only | streptomycin (WHO catalogue); resistant or undetermined |
 | tlyA (tlyAF3/tlyAR3, Mtb_tlyA pairs) | hits only | capreomycin (WHO catalogue); resistant or undetermined |
 
+"Hits only": the read is aligned and its hits are shown, but it names no species (the species
+reads "not used for identification"). These assays are run once the *M. tuberculosis* complex is
+known from outside sequencing. Their hits only check for contamination: when no complex hit of at
+least 96 % is among the best tied hits, the read carries a warning naming what it matched instead.
+The resistance calls stand either way.
+
 ## 3. Key ideas
 
 - **References are compiled into the binary.** Analysis needs no network. NCBI is contacted only
