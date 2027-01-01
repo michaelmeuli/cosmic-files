@@ -629,10 +629,13 @@ impl std::fmt::Display for PoorRead {
 ///     rrl, rrs and 16S 3'-end calls; a record of 101 decodes with the stored field dropped.
 /// 103: the ungraded sites a susceptible pncA verdict passed over are no longer stored or
 ///     reported (`tickets/mtbc-assays/18`); a record of 102 decodes with the field dropped.
+/// 104: an rpoB read whose top tied hits span more than one species of one complex is named
+///     for the complex ([`group_rpob_call`]), as every other gene names such a tie, instead of
+///     for the best hit: rpoB did not tell the tied species apart on that read.
 ///
 /// Changes to the embedded reference data (FASTAs, ntm-db `variants.csv`, the WHO catalogue)
 /// don't need a bump: [`REF_FINGERPRINT`] covers them. Bump for changes to the calls' code.
-pub(crate) const ANALYSIS_VERSION: u32 = 103;
+pub(crate) const ANALYSIS_VERSION: u32 = 104;
 
 /// Hash of the reference data the analysis embeds, computed by `build.rs`
 /// (`reference_fingerprint`). Part of the disk-cache key next to [`ANALYSIS_VERSION`], so a
@@ -1220,6 +1223,34 @@ fn mac_rpob_call(hits: &[&SeqIdHit]) -> Option<String> {
     })
 }
 
+/// rpoB call for top tied hits ([`tied_hits`]) that span more than one species
+/// ([`species_key`]) and all belong to one species group ([`species_group`]): the group's label,
+/// e.g. "M. fortuitum complex". Where the tied species share a complex, rpoB did not tell them
+/// apart on this read, and naming whichever sorted first would be a guess the laboratory does not
+/// make either: for the senegalense-farcinogenes lineage it reports the *M. fortuitum* group,
+/// since one record of each name matches equally well (ticket `lab-comparison/04`). This is the
+/// rule every other gene follows ([`mycobacterial_call`]); rpoB answers by it only within one
+/// group, since it does resolve species otherwise.
+///
+/// `None` for a tie of one species, which keeps the best hit's own name and subspecies, for a tie
+/// spanning several groups or an ungrouped species, and for hits of no group at all: each is left
+/// to [`species_from_rpob_hits`]. The *M. avium* complex is named by [`mac_rpob_call`] before
+/// this, since a tie of *M. avium* subspecies is named for the species there.
+fn group_rpob_call(hits: &[&SeqIdHit]) -> Option<String> {
+    let ties = tied_hits(hits);
+    let mut keys: Vec<Option<String>> = ties.iter().map(|hit| species_key(hit)).collect();
+    keys.sort();
+    keys.dedup();
+    if keys.len() < 2 {
+        return None;
+    }
+    let mut groups = ties.iter().map(|hit| species_group(&hit.description));
+    let first = groups.next().flatten()?;
+    groups
+        .all(|group| group == Some(first))
+        .then(|| first.to_string())
+}
+
 /// *M. intracellulare* (NCBI taxid 1767) call of a 16S read, by subspecies from position 403
 /// ([`RrsPosition403`]). `None` unless every top tied hit ([`tied_hits`]) is in taxid 1767
 /// ([`is_m_intracellulare`], any subspecies; like [`m_avium_call`], a tie with another species
@@ -1686,13 +1717,17 @@ fn resolve_rrs3end_species(records: &mut [SampleSusceptibilityRecord]) {
 }
 
 /// For rpoB hits, the best hit's description as the reference writes it: rpoB resolves species
-/// and subspecies, so ties are not joined and no complex label is used. *M. abscessus*
+/// and subspecies, so ties of one species are not joined. *M. abscessus*
 /// subspecies are named like erm(41) ([`super::abscessus_subspecies_desc`]), hits outside
 /// Mycobacteriaceae by genus alone ([`display_description`]). Ties within the *M. avium*
-/// complex are named by [`mac_rpob_call`].
+/// complex are named by [`mac_rpob_call`], ties within any other complex by
+/// [`group_rpob_call`].
 pub(crate) fn species_from_rpob_hits(hits: &[&SeqIdHit]) -> Option<String> {
     if let Some(mac) = mac_rpob_call(hits) {
         return Some(mac);
+    }
+    if let Some(group) = group_rpob_call(hits) {
+        return Some(group);
     }
     hits.first().map(|hit| {
         super::abscessus_subspecies_desc(&hit.description).map_or_else(
@@ -3984,10 +4019,38 @@ mod tests {
             let hits: Vec<SeqIdHit> = hits.iter().map(|&(d, i)| hit(d, i)).collect();
             species_from_rpob_hits(&hits.iter().collect::<Vec<_>>())
         };
+        // A tie spanning two species of one complex is named by the complex: rpoB cannot tell
+        // them apart here, and naming the better-sorted one would be a guess (`group_rpob_call`).
         assert_eq!(
             call(&[
                 ("Mycobacterium gastri", 100.0),
                 ("Mycobacterium kansasii", 100.0)
+            ]),
+            Some("M. kansasii complex".to_string())
+        );
+        // The senegalense-farcinogenes lineage of lab-comparison/04: the laboratory reports the
+        // M. fortuitum group for such a read, since its rpoB matches one record of each name.
+        assert_eq!(
+            call(&[
+                ("Mycolicibacterium senegalense", 99.85),
+                ("Mycobacterium farcinogenes", 99.85)
+            ]),
+            Some("M. fortuitum complex".to_string())
+        );
+        // A tie of one species keeps the best hit's own name, subspecies and all.
+        assert_eq!(
+            call(&[
+                ("Mycobacterium kansasii", 100.0),
+                ("Mycobacterium kansasii", 100.0)
+            ]),
+            Some("Mycobacterium kansasii".to_string())
+        );
+        // A tie that spans a complex and a species outside it stays on the best hit: only hits
+        // that share one group are ambiguous between themselves.
+        assert_eq!(
+            call(&[
+                ("Mycobacterium gastri", 100.0),
+                ("Mycobacterium terrae", 100.0)
             ]),
             Some("Mycobacterium gastri".to_string())
         );

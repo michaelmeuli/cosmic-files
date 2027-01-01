@@ -329,6 +329,22 @@ fn cases() -> Vec<(&'static str, Ab1Gene, Vec<u8>)> {
                 "Mycobacterium abscessus",
             ),
         ),
+        // lab-comparison/04: an rpoB read of the senegalense-farcinogenes lineage. The two records
+        // the laboratory's BLAST reports for such a read, KU240545.1 (M. senegalense) and
+        // KY947149.1 (M. farcinogenes), are identical over the 684 bases they share and 21-26
+        // differences from every other M. senegalense record, so they tie and the call is the
+        // group they share, "M. fortuitum complex", rather than either name. Cut from the first of
+        // them, so what it pins is that the two stay tied: with only one of the names in the pool
+        // the read was named by pool composition instead.
+        (
+            "rpoB 2573f/3337r, the senegalense-farcinogenes lineage (lab-comparison/04)",
+            Ab1Gene::RpoB(RpoBRegion::Ntm),
+            reference(
+                super::REF_MYCO_RPOB,
+                "KU240545",
+                "Mycolicibacterium senegalense",
+            ),
+        ),
         // Macrolide resistance.
         (
             "erm(41) reference of M. abscessus subsp. abscessus ATCC 19977 (T28)",

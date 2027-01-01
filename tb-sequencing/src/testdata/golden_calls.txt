@@ -102,6 +102,17 @@
   differences_gtdb = 0
   aligned_bp_gtdb = 752
 
+[rpoB 2573f/3337r, the senegalense-farcinogenes lineage (lab-comparison/04)]
+  gene = rpoB
+  species = M. fortuitum complex
+  identity_pct = 100.0
+  species_gtdb = Mycobacterium fortuitum
+  identity_gtdb_pct = 98.1
+  differences = 0
+  aligned_bp = 685
+  differences_gtdb = 13
+  aligned_bp_gtdb = 685
+
 [erm(41) reference of M. abscessus subsp. abscessus ATCC 19977 (T28)]
   gene = erm(41)
   overall_susceptible = resistant

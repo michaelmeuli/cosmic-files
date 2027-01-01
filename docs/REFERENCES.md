@@ -394,7 +394,13 @@ Rules:
 - rpoB (`batch::mac_rpob_call`): if all tied hits are in the *M. avium* complex (NCBI taxid
   120793), a single hit is named as written (e.g. "Mycobacterium avium subsp. hominissuis"),
   several hits that are all *M. avium* give "Mycobacterium avium", and any other tie
-  "M. avium complex (MAC)". Ties reaching outside the complex keep the best-hit name.
+  "M. avium complex (MAC)".
+- rpoB, any other complex (`batch::group_rpob_call`): a tie spanning more than one species of one
+  group gives the group label, as for every other gene — rpoB did not tell those species apart on
+  this read, and the laboratory reports the group too (ticket `lab-comparison/04`: one NCBI rpoB
+  record of *M. senegalense* and one of *M. farcinogenes* match such a read equally well). A tie
+  of one species keeps the best hit's own name, subspecies included, and a tie reaching outside
+  the group keeps the best-hit name.
 - If any tied mycobacterial hit has a group, tied mycobacterial species without one are left out.
 - The table's *Corynebacterium* and *Nocardia* rows are not used: those hits are named "Genus sp.".
 - A tie across groups names none of them: "Mycobacterium sp.".

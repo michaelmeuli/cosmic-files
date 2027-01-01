@@ -206,6 +206,26 @@ output    = "rpob/rpob_h37rv.fasta"
 accession = "AY262742.1"           # M. farcinogenes strain 3753 — rpoB complete cds (3916 bp)
 fasta     = "myco_rpob.fasta"
 
+# --- rpoB: the senegalense-farcinogenes lineage (ticket lab-comparison/04) ---
+# The two records the laboratory's own BLAST reports for such a read ("M. senegalense 1/685,
+# M. farcinogenes 1/684, no differentiation possible, report as the M. fortuitum group"), one of
+# each name. They are identical over the 684 bases they share, while NCBI's other M. senegalense
+# rpoB records, the type strain ATCC 35796 among them, are 21-26 differences away - more than
+# M. fortuitum and M. houstonense are apart. Without them the pool held this lineage under the
+# farcinogenes name only (AY262742.1 above), so a read of it was named M. farcinogenes by pool
+# composition rather than by its sequence. With both, the read ties between the two names and is
+# called the M. fortuitum complex, as the laboratory reports it: rpoB cannot separate them here,
+# so the call must not pick one. Neither record is type material, and which name is right for the
+# lineage is open.
+
+[[append]]
+accession = "KU240545.1"           # M. senegalense strain P 64 — rpoB partial cds (685 bp)
+fasta     = "myco_rpob.fasta"
+
+[[append]]
+accession = "KY947149.1"           # M. farcinogenes strain NTM 410 — rpoB partial cds (684 bp)
+fasta     = "myco_rpob.fasta"
+
 # --- rpoB: Tsukamurella type strains ---
 # Appended to myco_rpob.fasta (NCBI source). The `type_material` query in build.rs misses them:
 # their rpoB sits in genome records above its 4500 bp length cap. Full rpoB CDS each.
