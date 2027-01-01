@@ -60,7 +60,7 @@ one — the `keep` predicate runs over all three):
 `MIN_RPOB_REF_LEN` is **redundant with the build-time filter** and currently removes no
 reference at all: the bulk query already bounds the NCBI records at 400 bp, the 2573f/3337r
 amplicons are 678–791 bp, and the ntm-db and `sequences.toml` entries are full-length CDS. It
-was added for consistency with the 16S and 23S limits (55eb87a5), when `REF_MYCO_RPOB` was the
+was added for consistency with the 16S and 23S limits (8a948076), when `REF_MYCO_RPOB` was the
 pool's only feed. Keep it as a guard — against a changed fetch query, a short `[[append]]`
 record or an off-target amplicon fragment — but do not read it as *the* rpoB safeguard: the
 partial rpoB records the pool deliberately keeps (section 5) are all longer than 400 bp, and

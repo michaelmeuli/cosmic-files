@@ -28,7 +28,7 @@ This is a survey, not a decision. Produce the facts; the decisions hang off them
 
 ## Answer
 
-Surveyed 2026-12-27 against commit 07c47657. Test counts are exact, from
+Surveyed 2026-12-27 against commit bec72e93. Test counts are exact, from
 `cargo test -p <crate> --lib -- --list`; the classification into frame, call and plumbing comes from
 reading the test bodies. Every per-category count below was taken by enumerating the tests of that
 module, and each row's categories sum to the module's total.

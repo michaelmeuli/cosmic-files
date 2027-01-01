@@ -117,7 +117,7 @@ signer-off must see, and a cell cannot be written vaguely the way prose can.
 ### 6. Generated facts, curated prose
 
 Hand-authoring this table has already failed once: ticket 01's survey was **three genes stale within
-hours** — gyrA, rpsL and tlyA landed on 2026-12-27, the same day as its commit `07c47657` — and
+hours** — gyrA, rpsL and tlyA landed on 2026-12-27, the same day as its commit `bec72e93` — and
 `catalogue_cds.rs`'s own module doc still names five genes and "the other four" when there are
 eleven.
 

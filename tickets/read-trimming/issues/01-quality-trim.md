@@ -56,7 +56,7 @@ under-trimmed.
 same function, so what is sent to NCBI BLAST and shown as the read change with it; that is intended,
 one read has one usable extent.
 
-2026-12-27: Implemented in cfb15195. `cargo test -p tb-sequencing` 456 passing, `cargo clippy
+2026-12-27: Implemented in e37ecc30. `cargo test -p tb-sequencing` 456 passing, `cargo clippy
 -p tb-sequencing --all-features -W clippy::pedantic` with no new warnings, `cargo check
 -p cosmic-files` with no errors. The two measurement boxes are open: the "before" run of
 `just lab-id-test` is still going, and the "after" needs it first, since `ANALYSIS_VERSION` 94

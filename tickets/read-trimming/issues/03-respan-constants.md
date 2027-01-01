@@ -67,7 +67,7 @@ without anybody having chosen that:
 
 None of them is to be moved on that reasoning alone. The before/after run of ticket 02 measures the
 shift directly: it has every hit's identity on both sides for 10,305 reads, so what crossed each bar
-and in which direction is countable rather than arguable. Raised by code review of 50c3bf38.
+and in which direction is countable rather than arguable. Raised by code review of 69b77960.
 
 2026-12-29: Unblocked - ticket 02 is done and measured. The baseline this ticket needs now exists:
 `D:\cosmic-myc\baselines\read-trimming\` holds `cache.v94.sqlite` + `lab_comparison.v94.tsv`

@@ -66,7 +66,7 @@ row is still drawn only over the reference span it aligns to.
 ## Comments
 
 2026-12-27: Split out of the grilling of lab-comparison/02. Doing this in a commit of its own, after
-01, is deliberate: 2900019d bundled new references with the trimming change, which is why the
+01, is deliberate: eccf87bc bundled new references with the trimming change, which is why the
 regression had no isolated before/after and took three rounds to find. While 01 is in and 02 is not,
 the tree double-trims, which is stricter than either endpoint and so safe to sit on.
 
@@ -108,7 +108,7 @@ above it — and the rule that did it no longer exists to calibrate a synthetic 
 case does guard is the ranking among the NCBI 16S pool, and incidentally the position-403 subspecies
 logic, which has to resolve T403 for the call to read "subsp. chimaera" at all.
 
-2026-12-28: **Code review of 50c3bf38 found four things; three are fixed here and one is recorded in
+2026-12-28: **Code review of 69b77960 found four things; three are fixed here and one is recorded in
 ticket 03.**
 
 **The insertion peel was load-bearing for the PDFs after all, and dropping it shifted every

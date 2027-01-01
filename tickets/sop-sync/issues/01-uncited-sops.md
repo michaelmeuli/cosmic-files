@@ -29,7 +29,7 @@ map's Notes), never here.
 
 ## Answer
 
-Surveyed 2026-12-28 against commit 6b7269ed. Read with Word COM, read-only: the whole current
+Surveyed 2026-12-28 against commit 7695d69f. Read with Word COM, read-only: the whole current
 `Mykobakteriologie Arbeitshandbuch` tree was listed and 30 of its and the `Mol Arbeitshandbuch`'s
 non-primer SOPs read in full, flowchart shapes included (the algorithms are drawn in text boxes
 that `Content.Text` leaves out). `Archiv\` and `Ablage Patientendaten` were not opened. Excerpts

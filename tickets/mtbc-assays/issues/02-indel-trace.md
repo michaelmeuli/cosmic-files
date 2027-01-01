@@ -17,7 +17,7 @@ resistance in several genes. A basecalling error can therefore produce a false r
 
 ## Comments
 
-2026-12-26: ticket written from the work in progress. Committed the same day as 26e8f155, which raises
+2026-12-26: ticket written from the work in progress. Committed the same day as c31c7201, which raises
 `ANALYSIS_VERSION` to 87.
 
 2026-12-26: closed. `just test` passes: 398 tests in tb-sequencing and 98 in the app, run in two parts. The

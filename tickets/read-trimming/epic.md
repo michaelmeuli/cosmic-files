@@ -10,7 +10,7 @@ wins.
 
 ## Why
 
-`TrimRule::STRICT_16S` (commit 2900019d, `ANALYSIS_VERSION` 82) was meant to trim the read's noisy
+`TrimRule::STRICT_16S` (commit eccf87bc, `ANALYSIS_VERSION` 82) was meant to trim the read's noisy
 ends harder. Applied at the alignment layer it had no quality data to go on and could only infer a
 bad read end from reference disagreement, which turned it into a ranking lever: it flipped a correct
 16S species call into a wrong one against the laboratory's own identification

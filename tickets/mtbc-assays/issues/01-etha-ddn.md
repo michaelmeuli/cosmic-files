@@ -13,4 +13,4 @@ Reads of ethA (32.43607) and ddn (NZM 1) got no analysis.
 
 ## Comments
 
-2026-12-26: done in commit fe65f96c, before this tracker was filled.
+2026-12-26: done in commit 4da88ac4, before this tracker was filled.
