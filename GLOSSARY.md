@@ -141,6 +141,17 @@ _Avoid_: generated file, auto-generated doc, report.
 
 **Audited document**:
 A hand-written document whose claims are checked against the code and corrected in place, and which
-carries one dated line saying when its prose was last read. A document is generated or audited,
-never both.
+carries one line in its head saying when its prose was last read against the code, or that it has
+not been yet. A document is generated, audited or a historical record, never two of them.
 _Avoid_: manual doc, hand-written doc, prose doc.
+
+**Historical record**:
+A hand-written document about work that is finished — a plan carried out, a review done — kept as
+written and never brought in step with the code. It says so in its head.
+_Avoid_: archive, old doc, legacy doc.
+
+**Claim**:
+A statement in a document that a reader could prove false from the repository: its code, tests,
+data or generated output. A statement resting on a paper, an SOP or lab practice is not a claim in
+this sense, however factual it sounds.
+_Avoid_: assertion, fact, statement.

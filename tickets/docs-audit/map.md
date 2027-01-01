@@ -21,6 +21,10 @@ Every session: consult `grilling` and `domain-modeling`; the glossary's terms ar
 so use them rather than synonyms. `/wayfinder` conventions for this tracker are in
 [docs/agents/issue-tracker.md](../../docs/agents/issue-tracker.md) §Wayfinding operations.
 
+This map carries execution as well as decisions: the destination is the audit itself, so the
+audit tickets (`Type: task`) live here and are worked with `/implement`, not handed off through a
+spec.
+
 Standing preference for this effort: a claim nobody can check is worse than no claim. Prefer
 "not checked" written plainly over prose that implies more assurance than the tests give.
 
@@ -90,6 +94,20 @@ Standing preference for this effort: a claim nobody can check is worse than no c
   `evidence.rs` forces a note — that is [13](issues/13-every-assay-has-a-golden-case.md). See
   [08](issues/08-golden-cases-for-three-amplicons.md).
 
+- Audit procedure (2027-01-01): a **claim** is what the repository can prove false; the audit
+  corrects or deletes in place, never splits, and turns code that looks wrong into a ticket elsewhere
+  rather than fixing it. Each page's head line says `Read against the code: not yet` or a date and
+  commit — the 2026-12-29 stamps were put on unread pages and go — and two pages become
+  **historical records**. The procedure is [docs/agents/doc-audit.md](../../docs/agents/doc-audit.md);
+  the audits are one ticket per document, a pilot on `SEQUENCING.md` first, then by what a wrong
+  claim costs. See [04](issues/04-audit-procedure.md); the head lines are
+  [14](issues/14-honest-head-lines.md), the pilot [15](issues/15-audit-sequencing.md), the audits
+  [16](issues/16-audit-claude-md.md) to [45](issues/45-audit-release.md). Audits of areas still
+  changing wait on the tickets that change them (the resistance pages on mtbc-assays, the 16S and
+  constants pages on read-trimming, logging on misc); `CLAUDE.md` does not, being about every area.
+  A page is re-read from its head-line commit by diff, and `just doc-stale`
+  ([46](issues/46-doc-stale.md)) reports which pages need it.
+
 ## Not yet specified
 
 - Whether the 28 files in `docs/` are the right 28. Several overlap (`SEQUENCING.md`,
@@ -113,6 +131,7 @@ Standing preference for this effort: a claim nobody can check is worse than no c
   destination than this one. This map documents the gap honestly and stops there.
 - **Measuring code coverage.** No `cargo llvm-cov` or equivalent. Line coverage would not answer
   which calls are verified, and invites being gamed.
-- **The inherited file-manager documentation** — `CONFIGURATION.md`, `LOGGING.md`, `RELEASE.md`,
-  `MAINTENANCE.md` and the inherited half of `TESTING.md` describe upstream cosmic-files code. They
-  get a one-line note saying they are inherited and unaudited; their claims are not checked.
+- **The inherited half of `TESTING.md`**, which describes upstream cosmic-files code. It gets a
+  section note saying so; its claims are not checked. (`CONFIGURATION.md`, `LOGGING.md`,
+  `RELEASE.md` and `MAINTENANCE.md` were listed here too, but are the fork's own writing and are
+  audited: see [04](issues/04-audit-procedure.md) §5.)
