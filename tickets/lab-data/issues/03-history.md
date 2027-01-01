@@ -38,3 +38,7 @@ Uncommitted local work was carried over untouched (the tip's tree did not change
 Left: `refs/pull/1` and `refs/pull/2` (PRs 1 and 2) still hold the old commits, and only GitHub
 support can remove them, along with the cached views; other clones of the old history (other
 machines) have to be replaced.
+
+2027-01-01: The build attached to each of the 24 releases of the rewritten tags holds no real
+number (they were only in tests and docs). Still open on GitHub: pull requests 1 and 2, whose
+pages show the old commits and diffs.
