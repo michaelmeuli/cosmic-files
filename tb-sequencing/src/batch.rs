@@ -924,7 +924,30 @@ pub(crate) fn species_hits<'a>(gene: Option<Ab1Gene>, hits: &[&'a SeqIdHit]) -> 
     species_hits_spanning(gene, min_species_span(gene), hits)
 }
 
-/// [`species_hits`] with `minimum` reference bases in place of [`min_species_span`].
+/// [`species_hits`] with `minimum` reference bases in place of [`min_species_span`]: the one
+/// place that decides which of a source's hits may name the read's species. Callers that know
+/// the read's origin pass [`min_species_span_for`] (600 for a 16S culture read); the species
+/// call ([`species_call_spanning`]), the record's identity ([`species_identity_hit`]), the cache
+/// ([`crate::call_hits`]) and the lab comparison all go through here, so they agree.
+///
+/// `hits` are one source's hits of one read, sorted by identity (ties to the longer span,
+/// `sort_hits_by_identity`). Two steps, in this order:
+///
+/// 1. **Absolute span.** Hits aligning over fewer than `minimum` reference bases are dropped.
+///    A short alignment can reach 100 % identity on too little sequence to tell species apart.
+/// 2. **Relative span**, because identity is matches per *reference* span and a reference that
+///    stops inside the read is never penalised for the part it does not cover:
+///    - genes of [`needs_covering_hits`] (pools of full-length references or of the read's own
+///      amplicons) drop every hit spanning less than [`MIN_SPECIES_SPAN_SHARE`] of
+///      [`longest_close_hit`], the longest hit of at least [`MIN_SEQ_ID_IDENTITY`] among those
+///      step 1 kept ([`covering_hits`]);
+///    - rpoB and hsp65, whose pools keep partial records because many species have no other,
+///      drop nothing: [`prefer_long_reference`] moves a clearly longer reference within
+///      [`LONG_REFERENCE_MARGIN`] of the best identity to the front.
+///
+/// The result keeps the input order otherwise; an empty result means no hit spans `minimum`
+/// ([`no_species_span`]). What the species is then called (ties, groups, subspecies) is the
+/// caller's business.
 pub(crate) fn species_hits_spanning<'a>(
     gene: Option<Ab1Gene>,
     minimum: usize,
