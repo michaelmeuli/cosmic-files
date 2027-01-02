@@ -59,20 +59,25 @@ flowchart LR
 | pncA | hits only | pyrazinamide (WHO catalogue) |
 | inhA and the fabG1 promoter (inhAprom, inhA) | hits only | isoniazid and ethionamide (WHO catalogue); resistant or undetermined |
 | katG (katG_core) | hits only | isoniazid (WHO catalogue); resistant or undetermined |
-| Rv0678 / mmpR5 (Rv0678-F4/-R1) | hits only | bedaquiline and clofazimine (WHO catalogue); resistant or undetermined |
-| atpE (atpE Forward/Reverse) | hits only | bedaquiline (WHO catalogue); resistant or undetermined |
+| Rv0678 / mmpR5 (Rv0678-F4/-R1) | hits only | bedaquiline and clofazimine (WHO catalogue) |
+| atpE (atpE Forward/Reverse) | hits only | bedaquiline (WHO catalogue) |
 | ethA (ethAf1/r1, ethAf2/r2) | hits only | ethionamide (WHO catalogue); resistant or undetermined |
-| ddn / Rv3547 (Rv3547_F/_R) | hits only | delamanid and pretomanid (WHO catalogue); resistant or undetermined |
+| ddn / Rv3547 (Rv3547_F/_R) | hits only | delamanid and pretomanid (WHO catalogue) |
 | embB (embB-1f_mod2/-1r, embB-2f/-2r) | hits only | ethambutol (WHO catalogue); resistant or undetermined |
-| gyrA (gyrA 174-f1/72-r2) | hits only | levofloxacin and moxifloxacin (WHO catalogue); resistant or undetermined |
-| rpsL (S13/S16) | hits only | streptomycin (WHO catalogue); resistant or undetermined |
-| tlyA (tlyAF3/tlyAR3, Mtb_tlyA pairs) | hits only | capreomycin (WHO catalogue); resistant or undetermined |
+| gyrA (gyrA 174-f1/72-r2) | hits only | levofloxacin and moxifloxacin (WHO catalogue) |
+| rpsL (S13/S16) | hits only | streptomycin (WHO catalogue) |
+| tlyA (tlyAF3/tlyAR3, Mtb_tlyA pairs) | hits only | capreomycin (WHO catalogue) |
 
 "Hits only": the read is aligned and its hits are shown, but it names no species (the species
 reads "not used for identification"). These assays are run once the *M. tuberculosis* complex is
 known from outside sequencing. Their hits only check for contamination: when no complex hit of at
 least 96 % is among the best tied hits, the read carries a warning naming what it matched instead.
-The resistance calls stand either way. The NTM 23S (MCLR) read is the exception: it runs on an
+The resistance calls stand either way. "Resistant or undetermined" marks the assays a wild-type read
+gets no susceptible verdict from: the two rRNA ones by their own rule, and inhA, katG, ethA and embB
+because one PCR product of theirs never reaches all their graded catalogue sites
+([RESISTANCE.md](RESISTANCE.md#which-genes-can-answer-susceptible)). Every other catalogue gene can
+say that all its graded sites were read as wild type — a statement about the gene, not about the drug
+([ADR 0004](adr/0004-a-verdict-is-about-the-gene.md)). The NTM 23S (MCLR) read is the exception: it runs on an
 isolate already identified, and its hits are checked against nothing, since its pool holds the NTM
 and no one organism is expected.
 

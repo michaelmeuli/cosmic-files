@@ -9,11 +9,11 @@
 //! reference, at a listed site, at an unlisted one (as untested; synonymous changes are left
 //! out) or as an indel, looked up among the catalogue's indel rows by its HGVS name and else
 //! graded by its loss-of-function class. What the read showed at every listed site, the wild
-//! type and the unread included, is a [`catalogue_cds::SiteReading`]; pncA is the one gene that
-//! gives a susceptible verdict ([`catalogue_cds::Verdict::GradedSitesWildType`], named in its
-//! [`SPEC`]), and [`catalogue_cds::graded_sites_verdict`] folds both into it.
+//! type and the unread included, is a [`catalogue_cds::SiteReading`];
+//! [`catalogue_cds::graded_sites_verdict`], the one verdict rule of every catalogue gene, folds
+//! both into it.
 
-use super::catalogue_cds::{self, Catalogue, CdsGene, CdsSusceptibilityCalls, GeneSpec, Verdict};
+use super::catalogue_cds::{self, Catalogue, CdsGene, CdsSusceptibilityCalls, GeneSpec};
 use super::{
     REF_AMPLICON_PNCA, REF_PNCA, RefEntry, RefPool, RefSource, SeqIdHit, align_to_ref,
     parse_multi_fasta, ref_pool, reverse_complement,
@@ -41,7 +41,6 @@ pub(super) static SPEC: GeneSpec = GeneSpec {
     cds_len: CDS_LEN,
     reference: || &PNCA_H37RV,
     catalogue: || &CATALOGUE,
-    verdict: Verdict::GradedSitesWildType,
 };
 
 /// 0-based index into `REF_PNCA` of a signed HGVS coding-sequence position. There is no
@@ -128,15 +127,20 @@ static PNCA_REFS: LazyLock<RefPool> = LazyLock::new(|| {
 /// pncA's calls, verdict and site coverage, read from its best hit
 /// ([`catalogue_cds::susceptibility_calls`]).
 ///
-/// The verdict is the one pncA's [`GeneSpec`] names,
-/// [`catalogue_cds::Verdict::GradedSitesWildType`]: susceptible when every graded catalogue site
-/// was read as wild type. pncA is the only gene that answers by it, because pyrazinamide
-/// resistance rests essentially only on pncA (`tickets/mtbc-assays/16`).
+/// The verdict is every catalogue gene's, [`catalogue_cds::graded_sites_verdict`]: susceptible
+/// when every graded pncA site was read as wild type, a statement about the gene and not a
+/// prediction about pyrazinamide (ADR-0004).
 pub fn pnca_susceptibility_calls(
     hit: &SeqIdHit,
     species_validated: bool,
 ) -> CdsSusceptibilityCalls {
     catalogue_cds::susceptibility_calls(CdsGene::PncA, hit, species_validated)
+}
+
+/// What a susceptible pncA verdict asserts, in `lang`, for the pncA pane: every graded pncA site
+/// was read as wild type ([`catalogue_cds::wild_type_statement_in`]).
+pub fn pnca_wild_type_statement_in(lang: crate::localize::Lang) -> String {
+    catalogue_cds::wild_type_statement_in(CdsGene::PncA, lang)
 }
 
 /// The NCBI part of the database is `REF_PNCA`: the pncA CDS plus a 50bp upstream promoter flank
@@ -447,7 +451,7 @@ mod tests {
         (calls.is_susceptible, tagged)
     }
 
-    /// pncA's verdict rule, the engine's [`catalogue_cds::Verdict::GradedSitesWildType`]:
+    /// The engine's verdict rule, [`catalogue_cds::graded_sites_verdict`]:
     /// susceptible when every graded catalogue site was read as wild type.
     fn verdict(readings: &[catalogue_cds::SiteReading<'_>], calls: &[PncaSnpCall]) -> Option<bool> {
         catalogue_cds::graded_sites_verdict(CdsGene::PncA, readings, calls)

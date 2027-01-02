@@ -10,6 +10,15 @@ A verdict has three values: **susceptible** (`Some(true)`), **resistant** (`Some
 **none** (`None`, undetermined). "None" is not "susceptible": several genes never give a
 susceptible verdict.
 
+A verdict is a statement about **the gene the read covers**, not a prediction about the drug
+([ADR 0004](adr/0004-a-verdict-is-about-the-gene.md)). Susceptible means: every site the pinned WHO
+catalogue grades as able to confer resistance was read as wild type in that gene. It says nothing
+about the genes the assay did not read, which is why every surface that prints a susceptible verdict
+prints that sentence with it, naming the gene and the drugs its grades are for. All eleven catalogue
+genes answer by the one rule; which of them can in fact answer susceptible follows from the pinned
+catalogue and the PCR products, not from the code
+([below](#which-genes-can-answer-susceptible)).
+
 This page says how a verdict is reached. What it rests on — the catalogue version behind it, what
 has been checked for that gene and drug, what that check ran on, and where the honest answer is
 "not checked" — is [EVIDENCE.md](EVIDENCE.md), one row per assay and claim.
@@ -215,13 +224,10 @@ site and is wild type at it is susceptible even where it stopped short of a site
 allele is "Uncertain significance" or "Not assoc w R": reading that site could not have changed the
 answer, so withholding the verdict for it says less than it seems to.
 
-Which of the two rules a gene answers by is a property of the gene (`catalogue_cds::Verdict`, named
-in each gene's `GeneSpec`), because the choice is clinical: pncA answers
-`GradedSitesWildType` because pyrazinamide resistance rests essentially only on pncA, so "every
-graded pncA site is wild type" and "predicted pyrazinamide susceptible" are the same statement. The
-other ten answer `FindingsOnly` — resistant or nothing — because their read covers less than their
-drug's resistance rests on. Whether that should change, and what the reports would then have to say
-instead, is `tickets/mtbc-assays/16`.
+Since `ANALYSIS_VERSION` 107 this is the rule of **every** catalogue gene, pncA's
+`GeneSpec` property `Verdict` having been the last place where the split between a drug prediction
+and a gene statement lived (`tickets/mtbc-assays/19`, ADR-0004). What a susceptible pncA verdict
+says is therefore what one says for any of them: every graded pncA site was read as wild type.
 
 This is what the verdict already means in the report — *no resistance-associated allele was found* —
 and the two scopes have to agree for a read to say anything at all. The cut-site warning
@@ -233,7 +239,7 @@ exactly `sites_read = (189, 191)` — the pncA-Ber forward read ends at referenc
 called region (`c.-50..c.561`), in front of codon 183 (`p.Val183Leu`, "Uncertain significance") and
 `c.560` (`c.560G>A`, "Not assoc w R - Interim") — and 55 of them reported nothing. Since the change
 no usable pncA read of that set is silent: of 237, 146 are susceptible, 47 resistant, 28 carry the
-cut-site warning and 16 a finding (`just pnca-verdict-count`, `tickets/mtbc-assays/14`).
+cut-site warning and 16 a finding (`just catalogue-verdict-count`, `tickets/mtbc-assays/14`).
 
 The ungraded sites a read missed are **not reported**: none of them could change susceptible into
 resistant, and the sites a read *could* have been judged on are already the cut-site warning's. From
@@ -255,9 +261,32 @@ naming the unread sites is what points a reader at that stretch instead. For the
 above the stretch is the 15 bases `c.547..c.561` — the last five of 187 codons — and a frameshift
 reaching back into the read would have been called.
 
-The ten other catalogue genes have no susceptible verdict to withhold
-([below](#inha-katg-rv0678-atpe-etha-ddn-embb-gyra-rpsl-and-tlya-the-other-catalogue-genes)), so
-there is nothing to relax for them.
+The same relaxation applies to the ten other catalogue genes, which answer by the same rule
+([below](#inha-katg-rv0678-atpe-etha-ddn-embb-gyra-rpsl-and-tlya-the-other-catalogue-genes)).
+
+#### Which genes can answer susceptible
+
+The rule withholds on any unresolved graded site, so it limits itself: a gene whose graded sites no
+single PCR product holds can never be read wild type at all of them, however good the read. Which
+genes can therefore answer susceptible is a **measurement** over the pinned catalogue and the
+protocol's products, not a decision in the code, and the test
+`one_product_holds_every_graded_site_of_seven_genes` pins the present set so that a WHO regrade
+arrives as a failure naming the gene rather than as a changed report.
+
+| Can answer susceptible | Graded sites | Cannot | Why not |
+|---|---|---|---|
+| pncA | 111 | inhA | 1 of 6 graded sites outside every product |
+| Rv0678 | 23 | katG | 19 of 31 outside the product (codons 291–523 of 740) |
+| atpE | 4 | ethA | 73 split over the two products |
+| ddn | 4 | embB | 6 split over the two products |
+| gyrA | 5 | | |
+| rpsL | 2 | | |
+| tlyA | 12 | | |
+
+So six drugs gain a susceptible verdict from a single gene: bedaquiline (Rv0678, atpE), delamanid
+and pretomanid (ddn), the fluoroquinolones (gyrA), streptomycin (rpsL) and capreomycin (tlyA). None
+of those verdicts is a statement about the drug — streptomycin resistance also arises in *rrs*, in
+*gid* and through efflux — which is what the wording on each surface says.
 
 ### inhA, katG, Rv0678, atpE, ethA, ddn, embB, gyrA, rpsL and tlyA: the other catalogue genes
 
@@ -281,10 +310,11 @@ looked up the same way. Isoniazid is read in inhA and katG, ethionamide in ethA 
 bedaquiline in Rv0678 (with clofazimine) and atpE, delamanid and pretomanid in ddn, ethambutol in
 embB, levofloxacin and moxifloxacin in gyrA, streptomycin in rpsL, and capreomycin in tlyA.
 
-They differ from pncA in one point, because none of them reads all of its drug's resistance: inhA is
-sequenced with two non-overlapping primer pairs, katG only over codons 291–523, embB over
-codons 160–532 of 1,098 and gyrA over codons 1–262 of 838, while the products of Rv0678, atpE, rpsL,
-tlyA and ddn do cover their genes — but bedaquiline resistance also arises in *pepQ*, *mmpL5* and the
+None of them reads all of its drug's resistance, which is why no verdict of theirs is a statement
+about the drug: inhA is sequenced with two non-overlapping primer pairs, katG only over
+codons 291–523, embB over codons 160–532 of 1,098 and gyrA over codons 1–262 of 838, while the
+products of Rv0678, atpE, rpsL, tlyA and ddn do cover their genes — but bedaquiline resistance also
+arises in *pepQ*, *mmpL5* and the
 respective other gene, delamanid and pretomanid resistance in the rest of the F420 pathway
 (*fbiA*, *fbiB*, *fbiC*, *fgd1*), ethionamide resistance in the fabG1 promoter and inhA,
 ethambutol resistance in *embA*, *embC* and *ubiA*, fluoroquinolone resistance in *gyrB*, and
@@ -294,10 +324,14 @@ streptomycin resistance in *rrs*, in *gid* and through efflux, and capreomycin r
 - **Resistant** exactly as for pncA: a catalogued allele at rank < 2, a listed indel (a single-base
   indel only where the trace supports it), or a mixed basecall one of whose alleles is such an
   allele.
-- **Never susceptible.** A read that covers its sites and shows only wild-type bases gets **no**
-  verdict, only "no catalogued resistance mutation found" plus the number of catalogue sites read.
-  This is the rule of the other MTBC assays that read part of what their drug's resistance rests on
-  (rrs Mtb, rrl Mtb).
+- **Susceptible** exactly as for pncA, since `ANALYSIS_VERSION` 107: every graded site of the gene
+  read as wild type, which for Rv0678, atpE, ddn, gyrA, rpsL and tlyA one product can deliver and
+  for inhA, katG, ethA and embB it cannot
+  ([above](#which-genes-can-answer-susceptible)). Those four therefore still get **no** verdict from
+  a wild-type read, only "no catalogued resistance mutation found" plus the number of catalogue
+  sites read — not as a rule of their own, but because a single read of them always leaves a graded
+  site unresolved. rrs Mtb and rrl Mtb, which are not catalogue genes, keep their own
+  resistant-or-nothing rule.
 - Only changes are reported: wild-type sites produce no call at all, which also keeps the disk
   cache small. Unlisted changes are shown as untested, unresolved codons as "check read", as for
   pncA.
@@ -595,6 +629,14 @@ bases inside the product. The condition needs no allele from the cut region: the
 which positions are graded whatever the read holds there. pncA's verdict asks the same question
 of the same sites ([§2](#which-sites-a-susceptible-pnca-verdict-rests-on)), so no read of it falls
 between the two scopes and says nothing at all.
+
+That agreement is pncA's, and not yet every gene's. The warning names graded sites inside the read's
+**own** product, so a graded site that lies in the other product of a two-product gene, or outside
+every product of the gene, is neither judged nor named: such a read has no verdict, no warning and
+no finding. On the laboratory set at `ANALYSIS_VERSION` 107 that is 35 of 456 catalogue-gene reads —
+32 inhA, 2 embB, 1 ethA, 0 pncA — inhA's sixth graded site lying outside both its products, and
+ethA's and embB's being split over their two. Closing it is `tickets/mtbc-assays/22`; until then the
+lab-set measurement asserts silence only for pncA.
 
 The gene is read off the **file name**, not the calls: `susceptibility_from_hits` computes every
 gene's calls from the same hit, so only the read's own gene has an alignment in the frame its

@@ -107,14 +107,14 @@ What each gene can report:
 | pncA | best hit | `S`, `R`, empty |
 | inhA | `not used for identification` | `R`, empty |
 | katG | `not used for identification` | `R`, empty |
-| Rv0678 | `not used for identification` | `R`, empty |
-| atpE | `not used for identification` | `R`, empty |
+| Rv0678 | `not used for identification` | `S`, `R`, empty |
+| atpE | `not used for identification` | `S`, `R`, empty |
 | ethA | `not used for identification` | `R`, empty |
-| ddn | `not used for identification` | `R`, empty |
+| ddn | `not used for identification` | `S`, `R`, empty |
 | embB | `not used for identification` | `R`, empty |
-| gyrA | `not used for identification` | `R`, empty |
-| rpsL | `not used for identification` | `R`, empty |
-| tlyA | `not used for identification` | `R`, empty |
+| gyrA | `not used for identification` | `S`, `R`, empty |
+| rpsL | `not used for identification` | `S`, `R`, empty |
+| tlyA | `not used for identification` | `S`, `R`, empty |
 | rpoB, Mtb regions | best hit (*M. abscessus* by subspecies) | `S`, `R`, empty |
 | rpoB (NTM) | best hit (*M. abscessus* by subspecies) | always empty |
 | hsp65 | best hit | always empty |
@@ -128,9 +128,12 @@ The rrs Mtb columns (#289/#261, handbook 32.43613, amikacin/capreomycin) read `n
 212 bp product does not separate the *M. tuberculosis* complex from other groups, so the read is scored for
 resistance only. The inhA, katG, Rv0678, atpE, ethA, ddn, embB, gyrA, rpsL and tlyA columns (32.43609, 32.43610, 32.43620,
 32.43618, 32.43607, NZM 1, 32.43603, 32.43611, 32.43615, 32.43621) read
-the same, for the same reason, and like rrs Mtb and rrl Mtb they are never `S`: a wild-type read is no
-susceptible verdict, since none of these assays reads everything its drug's resistance rests on
-([RESISTANCE.md](RESISTANCE.md#inha-katg-rv0678-atpe-etha-ddn-embb-gyra-rpsl-and-tlya-the-other-catalogue-genes)).
+the same, for the same reason. Unlike rrs Mtb and rrl Mtb, those ten answer pncA's verdict rule: `S` means every graded
+catalogue site of that gene was read as wild type and is a statement about the gene, never a prediction about the drug
+([ADR 0004](adr/0004-a-verdict-is-about-the-gene.md)), so the "Calls" cell carries the note
+`all graded <gene> sites wild type` beside it. Six of them can reach that verdict — Rv0678, atpE, ddn, gyrA, rpsL and
+tlyA — while inhA, katG, ethA and embB are never `S`, one PCR product of theirs never reaching all their graded sites
+([RESISTANCE.md](RESISTANCE.md#which-genes-can-answer-susceptible)).
 
 ## 5. What the CSV shows
 
@@ -170,6 +173,13 @@ One row per file. Column order is stable: later additions were appended at the e
 The `*_snp_calls` cells leave out catalogue sites read as wild type (pncA, inhA, katG, Rv0678, atpE,
 ethA, ddn, embB, gyrA, rpsL, tlyA and rpoB list only changes). The three position columns are filled whenever there is a position call, wild type
 included. The preview pane shows every site.
+
+A `<gene>_susceptible` cell stays the bare word `susceptible`: the note the PDF and the pane carry
+([ADR 0004](adr/0004-a-verdict-is-about-the-gene.md)) is there because the PDF's column heading
+names no gene, while these column **names** do, and the row's `gene` cell names the read's own. The
+verdict's scope is therefore already in the CSV, and the cell stays a value a spreadsheet can
+filter on. `overall_susceptible` repeats the read's single verdict, so the gene it is about is the
+one its `gene` cell names.
 
 ## 6. Adjusting the report: settings
 
@@ -240,7 +250,8 @@ Complex names come from `species_groups.tsv`, whose curated input is `tb-refs/da
 | `PEAK_SEARCH_SCANS` | 3 | [rrl.rs](../tb-sequencing/src/rrl.rs) | Search width for that second peak. | yes |
 | `MIXED_TRACE_PEAK_RATIO`, `MIXED_TRACE_MIN_SITES`, `SKIP_START`, `SKIP_END` | 0.25, 5, 20, 50 | [mixed_trace.rs](../tb-sequencing/src/mixed_trace.rs) | Second-peak size, positions needed and read ends left out for the mixed-trace warning. | yes |
 
-The verdict rules themselves are code (`is_susceptible_*` in the gene modules), and the order in
+The verdict rules themselves are code (`is_susceptible_*` in the gene modules, and
+`catalogue_cds::graded_sites_verdict` for all eleven catalogue genes), and the order in
 which genes fill "Susceptible" is in `susceptibility_from_hits`
 ([batch.rs](../tb-sequencing/src/batch.rs)). Resistance alleles come from the embedded catalogues.
 Changing any of these needs a bump.

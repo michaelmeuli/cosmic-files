@@ -14,14 +14,14 @@
 //! premature stop is reported without a verdict. Like every *M. tuberculosis* complex resistance
 //! assay
 //! ([`Ab1Gene::is_mtbc_resistance_assay`](super::ab1_filename::Ab1Gene::is_mtbc_resistance_assay)),
-//! an embB read names no species and its verdict is resistant or undetermined only: the products
-//! read only part of the gene, and ethambutol resistance also arises in *embA*, *embC* and
-//! *ubiA*, so a wild-type embB read is no evidence of a susceptible strain. Its hits are a
-//! contamination check only ([`crate::batch::not_mtbc`]).
+//! an embB read names no species, and its verdict is a statement about embB alone
+//! (`docs/adr/0004-a-verdict-is-about-the-gene.md`) — never about ethambutol, which also arises
+//! in *embA*, *embC* and *ubiA*. In practice embB can never answer susceptible: the two products
+//! split the gene's graded sites between them, so one read always leaves a graded site unresolved
+//! and the one rule withholds. Its hits are a contamination check only
+//! ([`crate::batch::not_mtbc`]).
 
-use super::catalogue_cds::{
-    self, Catalogue, CdsGene, CdsSnpCall, CdsSusceptibilityCalls, GeneSpec, Verdict,
-};
+use super::catalogue_cds::{self, Catalogue, CdsGene, CdsSusceptibilityCalls, GeneSpec};
 use super::{
     MIN_CDS_AMPLICON_REF_LEN, REF_AMPLICON_EMBB, REF_EMBB_H37RV, RefPool, SeqIdHit,
     parse_fasta_seq, ref_pool,
@@ -52,7 +52,6 @@ pub(super) static SPEC: GeneSpec = GeneSpec {
     cds_len: CDS_LEN,
     reference: || &EMBB_H37RV,
     catalogue: || &CATALOGUE,
-    verdict: Verdict::FindingsOnly,
 };
 
 /// The gene's rows of the WHO catalogue, parsed on first use.
@@ -86,17 +85,11 @@ pub fn embb_susceptibility_calls(
     catalogue_cds::susceptibility_calls(CdsGene::EmbB, hit, species_validated)
 }
 
-/// Returns `Some(false)` if the read carries a catalogued resistance mutation, `None`
-/// otherwise: a wild-type embB read gets no susceptible verdict.
-pub fn is_susceptible_embb(calls: &[CdsSnpCall]) -> Option<bool> {
-    catalogue_cds::is_susceptible(calls)
-}
-
 /// The resistance statement for the embB preview pane, in `lang`.
 pub fn embb_statement_in(calls: &CdsSusceptibilityCalls, lang: Lang) -> String {
     catalogue_cds::statement_in(
-        &calls.snp_calls,
-        calls.sites_read,
+        CdsGene::EmbB,
+        calls,
         crate::fl_in!(lang, "call-embb-no-sites"),
         lang,
     )
@@ -133,7 +126,7 @@ mod tests {
             .filter(|c| !c.call_tag().is_empty())
             .map(|c| (c.site_label(), c.call_tag()))
             .collect();
-        (is_susceptible_embb(&hit.cds_calls), tagged)
+        (embb_susceptibility_calls(&hit, true).is_susceptible, tagged)
     }
 
     #[test]

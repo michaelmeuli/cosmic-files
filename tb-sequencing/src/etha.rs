@@ -12,17 +12,17 @@
 //! Calls are made by [`catalogue_cds`], which all the WHO-catalogue coding genes share. Like
 //! every *M. tuberculosis* complex resistance assay
 //! ([`Ab1Gene::is_mtbc_resistance_assay`](super::ab1_filename::Ab1Gene::is_mtbc_resistance_assay)),
-//! an ethA read names no species and its verdict is resistant or undetermined only: ethionamide
-//! resistance also arises in the fabG1 promoter and [`inha`](crate::inha) itself, which this
-//! assay doesn't read, so a wild-type ethA read is no evidence of a susceptible strain. Its hits
-//! are a contamination check only ([`crate::batch::not_mtbc`]).
+//! an ethA read names no species, and its verdict is a statement about ethA alone
+//! (`docs/adr/0004-a-verdict-is-about-the-gene.md`) — never about ethionamide, which also arises
+//! in the fabG1 promoter and [`inha`](crate::inha) itself. In practice ethA can never answer
+//! susceptible: neither product holds all the gene's graded sites, so one read always leaves a
+//! graded site unresolved and the one rule withholds. Its hits are a contamination check only
+//! ([`crate::batch::not_mtbc`]).
 //!
 //! The catalogue's deepest upstream rows (down to `c.-2501`) are ungraded literature rows for
 //! kilobase deletions; a deleted template yields no product at all, so no read can show them.
 
-use super::catalogue_cds::{
-    self, Catalogue, CdsGene, CdsSnpCall, CdsSusceptibilityCalls, GeneSpec, Verdict,
-};
+use super::catalogue_cds::{self, Catalogue, CdsGene, CdsSusceptibilityCalls, GeneSpec};
 use super::{
     MIN_CDS_AMPLICON_REF_LEN, REF_AMPLICON_ETHA, REF_ETHA_H37RV, RefPool, SeqIdHit,
     parse_fasta_seq, ref_pool,
@@ -55,7 +55,6 @@ pub(super) static SPEC: GeneSpec = GeneSpec {
     cds_len: CDS_LEN,
     reference: || &ETHA_H37RV,
     catalogue: || &CATALOGUE,
-    verdict: Verdict::FindingsOnly,
 };
 
 /// The gene's rows of the WHO catalogue, parsed on first use.
@@ -89,17 +88,11 @@ pub fn etha_susceptibility_calls(
     catalogue_cds::susceptibility_calls(CdsGene::EthA, hit, species_validated)
 }
 
-/// Returns `Some(false)` if the read carries a catalogued resistance mutation or a loss of
-/// function, `None` otherwise: a wild-type ethA read gets no susceptible verdict.
-pub fn is_susceptible_etha(calls: &[CdsSnpCall]) -> Option<bool> {
-    catalogue_cds::is_susceptible(calls)
-}
-
 /// The resistance statement for the ethA preview pane, in `lang`.
 pub fn etha_statement_in(calls: &CdsSusceptibilityCalls, lang: Lang) -> String {
     catalogue_cds::statement_in(
-        &calls.snp_calls,
-        calls.sites_read,
+        CdsGene::EthA,
+        calls,
         crate::fl_in!(lang, "call-etha-no-sites"),
         lang,
     )
@@ -136,7 +129,7 @@ mod tests {
             .filter(|c| !c.call_tag().is_empty())
             .map(|c| (c.site_label(), c.call_tag()))
             .collect();
-        (is_susceptible_etha(&hit.cds_calls), tagged)
+        (etha_susceptibility_calls(&hit, true).is_susceptible, tagged)
     }
 
     #[test]

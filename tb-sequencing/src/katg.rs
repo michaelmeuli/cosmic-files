@@ -10,14 +10,14 @@
 //! Calls are made by [`catalogue_cds`], which all the WHO-catalogue
 //! coding genes share. Like every *M. tuberculosis* complex resistance assay
 //! ([`Ab1Gene::is_mtbc_resistance_assay`](super::ab1_filename::Ab1Gene::is_mtbc_resistance_assay)),
-//! a katG read names no species and its verdict is resistant or undetermined only: a wild-type
-//! core read says nothing about the rest of the gene, about [`inha`](crate::inha), or about the
-//! other loci isoniazid resistance arises through. Its hits are a contamination check only
+//! a katG read names no species, and its verdict is a statement about katG alone
+//! (`docs/adr/0004-a-verdict-is-about-the-gene.md`) — never about isoniazid, which also arises
+//! through [`inha`](crate::inha) and other loci. In practice katG can never answer susceptible:
+//! 19 of the catalogue's 31 graded sites lie outside the core product, so every read leaves a
+//! graded site unresolved and the one rule withholds. Its hits are a contamination check only
 //! ([`crate::batch::not_mtbc`]).
 
-use super::catalogue_cds::{
-    self, Catalogue, CdsGene, CdsSnpCall, CdsSusceptibilityCalls, GeneSpec, Verdict,
-};
+use super::catalogue_cds::{self, Catalogue, CdsGene, CdsSusceptibilityCalls, GeneSpec};
 use super::{
     MIN_CDS_AMPLICON_REF_LEN, REF_AMPLICON_KATG, REF_KATG_H37RV, RefPool, SeqIdHit,
     parse_fasta_seq, ref_pool,
@@ -49,7 +49,6 @@ pub(super) static SPEC: GeneSpec = GeneSpec {
     cds_len: CDS_LEN,
     reference: || &KATG_H37RV,
     catalogue: || &CATALOGUE,
-    verdict: Verdict::FindingsOnly,
 };
 
 /// The gene's rows of the WHO catalogue, parsed on first use.
@@ -83,17 +82,11 @@ pub fn katg_susceptibility_calls(
     catalogue_cds::susceptibility_calls(CdsGene::KatG, hit, species_validated)
 }
 
-/// Returns `Some(false)` if the read carries a catalogued resistance mutation, `None`
-/// otherwise: a wild-type katG read gets no susceptible verdict.
-pub fn is_susceptible_katg(calls: &[CdsSnpCall]) -> Option<bool> {
-    catalogue_cds::is_susceptible(calls)
-}
-
 /// The resistance statement for the katG preview pane, in `lang`.
 pub fn katg_statement_in(calls: &CdsSusceptibilityCalls, lang: Lang) -> String {
     catalogue_cds::statement_in(
-        &calls.snp_calls,
-        calls.sites_read,
+        CdsGene::KatG,
+        calls,
         crate::fl_in!(lang, "call-katg-no-sites"),
         lang,
     )
@@ -124,7 +117,7 @@ mod tests {
             .filter(|c| !c.call_tag().is_empty())
             .map(|c| (c.site_label(), c.call_tag()))
             .collect();
-        (is_susceptible_katg(&hit.cds_calls), tagged)
+        (katg_susceptibility_calls(&hit, true).is_susceptible, tagged)
     }
 
     #[test]

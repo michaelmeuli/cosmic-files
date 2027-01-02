@@ -17,18 +17,17 @@
 //! premature stop is reported without a verdict. Like every *M. tuberculosis* complex resistance
 //! assay
 //! ([`Ab1Gene::is_mtbc_resistance_assay`](super::ab1_filename::Ab1Gene::is_mtbc_resistance_assay)),
-//! a gyrA read names no species and its verdict is resistant or undetermined only: the product
-//! reads less than a third of the gene, and fluoroquinolone resistance also arises in *gyrB*, so a
-//! wild-type gyrA read is no evidence of a susceptible strain. Its hits are a contamination check
-//! only ([`crate::batch::not_mtbc`]).
+//! a gyrA read names no species, and its verdict is a statement about gyrA alone
+//! (`docs/adr/0004-a-verdict-is-about-the-gene.md`): the product holds all 20 graded sites, so a
+//! wild-type read is susceptible for the gene, and for nothing else — it reads less than a third
+//! of gyrA, and fluoroquinolone resistance also arises in *gyrB*. Its hits are a contamination
+//! check only ([`crate::batch::not_mtbc`]).
 //!
 //! The laboratory also sequences gyrA of other organisms far more often than this assay — see
 //! [`ab1_filename`](super::ab1_filename) for why the file name rule demands one of the two
 //! primers rather than the gene name alone.
 
-use super::catalogue_cds::{
-    self, Catalogue, CdsGene, CdsSnpCall, CdsSusceptibilityCalls, GeneSpec, Verdict,
-};
+use super::catalogue_cds::{self, Catalogue, CdsGene, CdsSusceptibilityCalls, GeneSpec};
 use super::{
     MIN_CDS_AMPLICON_REF_LEN, REF_AMPLICON_GYRA, REF_GYRA_H37RV, RefPool, SeqIdHit,
     parse_fasta_seq, ref_pool,
@@ -60,7 +59,6 @@ pub(super) static SPEC: GeneSpec = GeneSpec {
     cds_len: CDS_LEN,
     reference: || &GYRA_H37RV,
     catalogue: || &CATALOGUE,
-    verdict: Verdict::FindingsOnly,
 };
 
 /// The gene's rows of the WHO catalogue, parsed on first use.
@@ -94,17 +92,11 @@ pub fn gyra_susceptibility_calls(
     catalogue_cds::susceptibility_calls(CdsGene::GyrA, hit, species_validated)
 }
 
-/// Returns `Some(false)` if the read carries a catalogued resistance mutation, `None`
-/// otherwise: a wild-type gyrA read gets no susceptible verdict.
-pub fn is_susceptible_gyra(calls: &[CdsSnpCall]) -> Option<bool> {
-    catalogue_cds::is_susceptible(calls)
-}
-
 /// The resistance statement for the gyrA preview pane, in `lang`.
 pub fn gyra_statement_in(calls: &CdsSusceptibilityCalls, lang: Lang) -> String {
     catalogue_cds::statement_in(
-        &calls.snp_calls,
-        calls.sites_read,
+        CdsGene::GyrA,
+        calls,
         crate::fl_in!(lang, "call-gyra-no-sites"),
         lang,
     )
@@ -148,7 +140,7 @@ mod tests {
             .filter(|c| !c.call_tag().is_empty())
             .map(|c| (c.site_label(), c.call_tag()))
             .collect();
-        (is_susceptible_gyra(&hit.cds_calls), tagged)
+        (gyra_susceptibility_calls(&hit, true).is_susceptible, tagged)
     }
 
     #[test]
@@ -234,9 +226,9 @@ mod tests {
     }
 
     #[test]
-    fn wild_type_product_read_gets_no_verdict() {
+    fn a_wild_type_product_read_is_susceptible_for_the_gene() {
         let (verdict, calls) = call_read(&product_read(|_, _| {}));
-        assert_eq!(verdict, None);
+        assert_eq!(verdict, Some(true));
         assert_eq!(calls, vec![]);
     }
 

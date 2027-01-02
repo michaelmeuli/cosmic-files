@@ -320,10 +320,13 @@ The CSV writes the same entries as `site: note`, separated by `;`.
 
 - `R`: a catalogued allele or indel graded "Assoc w R" or "Assoc w R - Interim", also within a mixed base. A
   single-base indel counts only where the chromatogram supports it.
-- `S`: **every** catalogue site covered and wild type or "Not assoc w R (- Interim)", with no unlisted indel and no
-  unlisted amino-acid or promoter change (synonymous changes are allowed). So `S` with an empty cell is normal.
-- empty: anything else (incomplete coverage, uncatalogued or uncertain change, unclear base). An empty cell with an
-  empty verdict can simply mean incomplete coverage.
+- `S`: **every graded** catalogue site read as wild type or "Not assoc w R (- Interim)", with no unlisted indel and no
+  unlisted amino-acid or promoter change (synonymous changes are allowed). It is a statement about pncA, not about
+  pyrazinamide ([ADR 0004](adr/0004-a-verdict-is-about-the-gene.md)), so the "Calls" cell carries the note
+  `all graded pncA sites wild type` beside it; the column heading names no gene.
+- empty: anything else (a graded site unread, an uncatalogued or uncertain change, an unclear base). An empty cell with
+  an empty verdict can simply mean the read stopped short of a graded site, which the `READ STOPPED SHORT` warning
+  then names.
 
 ### 2.8 rpoB, Mtb regions (rpoB RRDR, rpoB 5', rpoB Xpert): rifampicin
 
@@ -373,12 +376,17 @@ ddn delamanid and pretomanid, gyrA levofloxacin and moxifloxacin, rpsL streptomy
 
 - `R`: a catalogued allele or indel graded "Assoc w R" or "Assoc w R - Interim", also within a mixed base. A
   single-base indel counts only where the chromatogram supports it.
-- empty: anything else. **Never `S`**, even when every site the read covers is wild type: none of these assays reads
-  everything its drug's resistance rests on. inhA is sequenced with two non-overlapping primer pairs and katG only over
-  codons 291–523; the products of Rv0678, atpE and ddn do cover their genes, but bedaquiline resistance also arises
-  in *pepQ*, *mmpL5* and the respective other gene, delamanid and pretomanid resistance in the rest of the F420
-  pathway, and ethionamide resistance in the fabG1 promoter and inhA. The "Calls" cell is then empty and the pane says how many catalogue
-  sites were read.
+- `S` for **Rv0678, atpE, ddn, gyrA, rpsL and tlyA**: every graded catalogue site of the gene read as wild type, exactly
+  as for pncA. It is a statement about that gene and not about the drug — bedaquiline resistance also arises in *pepQ*,
+  *mmpL5* and the respective other gene, capreomycin resistance in *rrs* — so the "Calls" cell carries the note
+  `all graded <gene> sites wild type` beside the `S`
+  ([ADR 0004](adr/0004-a-verdict-is-about-the-gene.md)).
+- **never `S` for inhA, katG, ethA and embB**, whatever the read shows, because one PCR product of those four never
+  reaches all their graded sites: inhA is sequenced with two non-overlapping primer pairs and one of its six graded
+  sites lies outside both, katG is read only over codons 291–523 of 740, and ethA's and embB's graded sites are split
+  over their two products ([RESISTANCE.md](RESISTANCE.md#which-genes-can-answer-susceptible)). The verdict is then empty
+  and the pane says how many catalogue sites were read.
+- empty otherwise: a graded site unread, an uncatalogued or uncertain change, an unclear base.
 
 **Species columns**: `not used for identification`, as for rrs Mtb above.
 

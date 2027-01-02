@@ -30,13 +30,12 @@
 //! Calls are made by [`catalogue_cds`], which all the WHO-catalogue coding genes share. Like
 //! every *M. tuberculosis* complex resistance assay
 //! ([`Ab1Gene::is_mtbc_resistance_assay`](super::ab1_filename::Ab1Gene::is_mtbc_resistance_assay)),
-//! a tlyA read names no species and its verdict is resistant or undetermined only: capreomycin
-//! resistance also arises in *rrs*, so a wild-type tlyA read is no evidence of a susceptible
-//! strain. Its hits are a contamination check only ([`crate::batch::not_mtbc`]).
+//! a tlyA read names no species, and its verdict is a statement about tlyA alone
+//! (`docs/adr/0004-a-verdict-is-about-the-gene.md`): the routine product holds every graded site,
+//! so a wild-type read is susceptible for the gene, and for nothing else — capreomycin resistance
+//! also arises in *rrs*. Its hits are a contamination check only ([`crate::batch::not_mtbc`]).
 
-use super::catalogue_cds::{
-    self, Catalogue, CdsGene, CdsSnpCall, CdsSusceptibilityCalls, GeneSpec, Verdict,
-};
+use super::catalogue_cds::{self, Catalogue, CdsGene, CdsSusceptibilityCalls, GeneSpec};
 use super::{
     MIN_CDS_AMPLICON_REF_LEN, REF_AMPLICON_TLYA, REF_TLYA_H37RV, RefPool, SeqIdHit,
     parse_fasta_seq, ref_pool,
@@ -70,7 +69,6 @@ pub(super) static SPEC: GeneSpec = GeneSpec {
     cds_len: CDS_LEN,
     reference: || &TLYA_H37RV,
     catalogue: || &CATALOGUE,
-    verdict: Verdict::FindingsOnly,
 };
 
 /// The gene's rows of the WHO catalogue, parsed on first use.
@@ -104,17 +102,11 @@ pub fn tlya_susceptibility_calls(
     catalogue_cds::susceptibility_calls(CdsGene::TlyA, hit, species_validated)
 }
 
-/// Returns `Some(false)` if the read carries a catalogued resistance mutation, `None`
-/// otherwise: a wild-type tlyA read gets no susceptible verdict.
-pub fn is_susceptible_tlya(calls: &[CdsSnpCall]) -> Option<bool> {
-    catalogue_cds::is_susceptible(calls)
-}
-
 /// The resistance statement for the tlyA preview pane, in `lang`.
 pub fn tlya_statement_in(calls: &CdsSusceptibilityCalls, lang: Lang) -> String {
     catalogue_cds::statement_in(
-        &calls.snp_calls,
-        calls.sites_read,
+        CdsGene::TlyA,
+        calls,
         crate::fl_in!(lang, "call-tlya-no-sites"),
         lang,
     )
@@ -156,7 +148,7 @@ mod tests {
             .filter(|c| !c.call_tag().is_empty())
             .map(|c| (c.site_label(), c.call_tag()))
             .collect();
-        (is_susceptible_tlya(&hit.cds_calls), tagged)
+        (tlya_susceptibility_calls(&hit, true).is_susceptible, tagged)
     }
 
     #[test]
@@ -289,9 +281,9 @@ mod tests {
     }
 
     #[test]
-    fn wild_type_product_read_gets_no_verdict() {
+    fn a_wild_type_product_read_is_susceptible_for_the_gene() {
         let (verdict, calls) = call_read(&product_read(|_, _| {}));
-        assert_eq!(verdict, None);
+        assert_eq!(verdict, Some(true));
         assert_eq!(calls, vec![]);
     }
 

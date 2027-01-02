@@ -502,7 +502,14 @@ fn heading(gene: Ab1Gene, analysis: &ReadAnalysis, model: Option<&model::Model>)
         ),
     ];
     let verdict = match analysis.is_susceptible {
-        Some(true) => Some(tr!("alnpdf-susceptible")),
+        // A catalogue gene's susceptible verdict is a statement about that gene (ADR-0004), so it
+        // names the gene here instead of the bare word; the other assays keep theirs.
+        Some(true) => Some(
+            analysis
+                .calls
+                .cds_wild_type_note_in(Lang::app())
+                .unwrap_or_else(|| tr!("alnpdf-susceptible")),
+        ),
         Some(false) => Some(tr!("alnpdf-resistant")),
         None => None,
     };

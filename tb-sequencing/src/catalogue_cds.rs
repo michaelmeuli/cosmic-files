@@ -50,6 +50,26 @@ pub enum CdsGene {
 }
 
 impl CdsGene {
+    /// Every gene this module calls, for the folds and checks that have to cover all of them.
+    pub const ALL: [Self; 11] = [
+        Self::PncA,
+        Self::InhA,
+        Self::KatG,
+        Self::Rv0678,
+        Self::AtpE,
+        Self::EthA,
+        Self::Ddn,
+        Self::EmbB,
+        Self::GyrA,
+        Self::RpsL,
+        Self::TlyA,
+    ];
+
+    /// The gene's name as the WHO catalogue writes it, e.g. `"pncA"`.
+    pub fn name(self) -> &'static str {
+        self.spec().catalogue_gene
+    }
+
     /// The gene's coordinate frame, catalogue and reference.
     pub(super) fn spec(self) -> &'static GeneSpec {
         match self {
@@ -74,23 +94,11 @@ impl CdsGene {
 }
 
 /// What one gene's calls are made against: its coordinate frame, catalogue and reference.
-/// The rule a gene's susceptibility verdict answers by: which of the two questions "susceptible"
-/// means for it. A property of the gene, because the answer is clinical, not technical — it turns
-/// on whether the drug's resistance rests on this gene alone (`tickets/mtbc-assays/16`).
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(super) enum Verdict {
-    /// Susceptible when every site the catalogue grades was resolved and read as wild type
-    /// ([`graded_sites_verdict`]). Only pncA: its product reads the whole gene and pyrazinamide
-    /// resistance rests essentially nowhere else, so "every graded pncA site is wild type" and
-    /// "predicted pyrazinamide susceptible" are the same statement.
-    GradedSitesWildType,
-    /// Resistant or no verdict, never susceptible ([`is_susceptible`]): the read covers less than
-    /// the drug's resistance rests on, so a wild-type read supports no prediction. Either the
-    /// product reads only part of the gene (katG's core amplicon reads 230 of 740 codons) or the
-    /// drug's resistance also arises in genes this assay doesn't read (capreomycin in *rrs*).
-    FindingsOnly,
-}
-
+///
+/// Every gene's verdict answers by the one rule, [`graded_sites_verdict`]: it is a statement
+/// about the gene the read covers, not a prediction about the drug (ADR-0004), so no gene needs
+/// a rule of its own. Which genes can ever answer susceptible follows from the pinned catalogue
+/// and the PCR products, not from the code ([`amplicon_spans`]).
 pub(super) struct GeneSpec {
     /// The gene's name in the `Gene` column of `tbprofiler/mutations.csv`.
     pub catalogue_gene: &'static str,
@@ -104,8 +112,6 @@ pub(super) struct GeneSpec {
     pub reference: fn() -> &'static [u8],
     /// The gene's parsed catalogue.
     pub catalogue: fn() -> &'static Catalogue,
-    /// The rule its verdict answers by.
-    pub verdict: Verdict,
 }
 
 /// Maps a signed HGVS coding-sequence position (negative = promoter, e.g. `c.-11`) to
@@ -1701,6 +1707,12 @@ pub(super) fn resistance_drugs(calls: &[CdsSnpCall]) -> Vec<String> {
 /// covered but unresolvable, an uncatalogued variant or an indel was found, uncertain resistance
 /// evidence was seen, or no diagnostic site was reached at all.
 ///
+/// This is the one rule every catalogue gene answers by (`tickets/mtbc-assays/19`, ADR-0004): a
+/// statement about the gene the read covers, not a prediction about the drug. A gene whose graded
+/// sites no single PCR product holds can therefore never answer susceptible, since one read
+/// always leaves some of them unresolved. The examples below are pncA's, the gene the rule was
+/// written for and the one whose reads are most numerous, but nothing in it is pncA's alone.
+///
 /// It takes both halves of what the read shows, since the two say different things. `readings`
 /// are the catalogue's sites as this read resolved them ([`site_readings`]):
 /// a site left unresolved and a site read as wild type are each information, and neither is a
@@ -1710,7 +1722,7 @@ pub(super) fn resistance_drugs(calls: &[CdsSnpCall]) -> Vec<String> {
 /// A graded site is one with a listed **allele** at rank below [`RESISTANT_RANK_BELOW`]
 /// ([`SiteReading::graded`]), i.e. one whose substitution could have made the
 /// read resistant. Until `ANALYSIS_VERSION` 98 every listed site had to be covered, which
-/// withheld the verdict from reads two sites short of the catalogue's last two rows — codon 183
+/// withheld the verdict from pncA reads two sites short of that catalogue's last two rows — codon 183
 /// ("Uncertain significance") and `c.560` ("Not assoc w R - Interim"), neither of which can
 /// support a resistance call. Such ungraded sites a read missed are not reported, since none of
 /// them could change the verdict (`tickets/mtbc-assays/18`); the graded ones it missed carry the
@@ -1718,20 +1730,17 @@ pub(super) fn resistance_drugs(calls: &[CdsSnpCall]) -> Vec<String> {
 /// (`tbprofiler/tbdb.toml`), so a WHO regrade of such a site arrives with a deliberate
 /// `just tbdb-pin`, not silently.
 ///
-/// **What the verdict then does not exclude.** The test is on alleles, while the catalogue also
-/// grades pncA's loss-of-function *classes* — `frameshift_variant`, `stop_gained` and
-/// `start_lost` — at "Assoc w R" wherever they fall ([`Catalogue::lof`]).
-/// A frameshift or premature stop confined to the stretch the read never reached is therefore
-/// outside a susceptible verdict, as it is outside the cut-site warning, which can only name
-/// substitution sites. Consulting the classes here would grade every position of the CDS and
-/// leave nothing to relax. For this class of reads that stretch is the 15 bases
-/// `c.547..c.561`, the last five codons of 187, and a frameshift reaching back into the read
-/// would have been called.
+/// **What the verdict then does not exclude.** The test is on alleles, while for most of these
+/// genes the catalogue also grades the loss-of-function *classes* — `frameshift_variant`,
+/// `stop_gained` and `start_lost` — wherever they fall ([`Catalogue::lof`]; "Assoc w R" for pncA,
+/// katG, Rv0678, ethA and tlyA, interim for ddn, too weak to matter for rpsL, and absent for the
+/// essential embB and gyrA). A frameshift or premature stop confined to the stretch the read
+/// never reached is therefore outside a susceptible verdict, as it is outside the cut-site
+/// warning, which can only name substitution sites. Consulting the classes here would grade every
+/// position of the CDS and leave nothing to relax. For the pncA-Ber forward read that stretch is
+/// the 15 bases `c.547..c.561`, the last five codons of 187, and a frameshift reaching back into
+/// the read would have been called.
 /// See `tickets/mtbc-assays/14` and `docs/RESISTANCE.md`.
-///
-/// The rule of [`Verdict::GradedSitesWildType`]: pncA's today, and the one every gene would
-/// answer by if the verdict became a statement about the gene instead of a prediction about the
-/// drug (`tickets/mtbc-assays/16`).
 pub(super) fn graded_sites_verdict(
     gene: CdsGene,
     readings: &[SiteReading<'_>],
@@ -1774,20 +1783,22 @@ pub(super) fn graded_sites_verdict(
     }
 }
 
-pub(super) fn is_susceptible(calls: &[CdsSnpCall]) -> Option<bool> {
-    calls.iter().any(CdsSnpCall::is_resistant).then_some(false)
-}
-
-/// The resistance statement for a preview pane. Never "susceptible": a wild-type read only says
-/// that no catalogued resistance mutation was found in the stretch it read.
+/// The resistance statement for a preview pane. A susceptible verdict is worded as what it is, a
+/// statement about `gene` ([`wild_type_statement_in`]); a read without a verdict only says that
+/// no catalogued resistance mutation was found in the stretch it read.
 pub(super) fn statement_in(
-    calls: &[CdsSnpCall],
-    sites_read: (usize, usize),
+    gene: CdsGene,
+    result: &CdsSusceptibilityCalls,
     no_sites: String,
     lang: Lang,
 ) -> String {
+    let calls = result.snp_calls.as_slice();
+    let sites_read = result.sites_read;
     if sites_read.0 == 0 && calls.is_empty() {
         return no_sites;
+    }
+    if result.is_susceptible == Some(true) {
+        return wild_type_statement_in(gene, lang);
     }
     let findings = findings_in(calls, lang);
     if !findings.is_empty() {
@@ -1817,6 +1828,55 @@ pub(super) fn statement_in(
             others = others.join(", ")
         )
     }
+}
+
+/// What a susceptible verdict asserts, in `lang`: every site the pinned catalogue grades in
+/// `gene` was read as wild type. The drugs are named only as what those grades are for — the
+/// sentence says nothing about the genes the assay did not read (ADR-0004).
+pub(super) fn wild_type_statement_in(gene: CdsGene, lang: Lang) -> String {
+    fl_in!(
+        lang,
+        "call-cds-wild-type",
+        gene = gene.spec().catalogue_gene,
+        drugs = graded_drugs(gene).join(", ")
+    )
+}
+
+/// [`wild_type_statement_in`] as a report cell words it, short enough for the PDF's "Calls"
+/// column and the phone text.
+pub(super) fn wild_type_note_in(gene: CdsGene, lang: Lang) -> String {
+    fl_in!(
+        lang,
+        "call-cds-wild-type-note",
+        gene = gene.spec().catalogue_gene
+    )
+}
+
+/// The drugs the catalogue grades `gene`'s alleles, indels or loss-of-function classes for at a
+/// grade that makes a read resistant ([`RESISTANT_RANK_BELOW`]), alphabetically: what a
+/// susceptible verdict of the gene was looked for.
+pub(super) fn graded_drugs(gene: CdsGene) -> Vec<String> {
+    let catalogue = (gene.spec().catalogue)();
+    let rows = catalogue
+        .nt
+        .values()
+        .flat_map(|(_, alts)| alts.values())
+        .chain(catalogue.aa.values().flat_map(|(_, alts)| alts.values()))
+        .chain(catalogue.indels.values())
+        .chain(catalogue.lof.values());
+    let mut drugs: Vec<String> = Vec::new();
+    for (row_drugs, confidence) in rows {
+        if confidence_rank(confidence) >= RESISTANT_RANK_BELOW {
+            continue;
+        }
+        for drug in row_drugs {
+            if !drugs.contains(drug) {
+                drugs.push(drug.clone());
+            }
+        }
+    }
+    drugs.sort();
+    drugs
 }
 
 /// Aligns `query` to every reference of `pool` (forward and reverse complement, the better hit
@@ -1895,8 +1955,8 @@ pub(super) fn identify_sequence(
 ///
 /// Every gene's result is computed from the same hit, so a hit aligned for another gene — or for
 /// none, a GTDB amplicon — yields the default: the catalogue's positions mean nothing against
-/// another gene's reference, and a verdict read off one would be invented. The verdict follows
-/// the gene's own rule ([`GeneSpec::verdict`]).
+/// another gene's reference, and a verdict read off one would be invented. The verdict is
+/// [`graded_sites_verdict`], the one rule of every gene.
 pub(super) fn susceptibility_calls(
     gene: CdsGene,
     hit: &SeqIdHit,
@@ -1908,13 +1968,9 @@ pub(super) fn susceptibility_calls(
     let calls = hit.cds_calls_of(gene);
     let ga = alignment_of(hit);
     let readings = site_readings(gene, &ga);
-    let rule = gene.spec().verdict;
     CdsSusceptibilityCalls {
         snp_calls: calls.to_vec(),
-        is_susceptible: match rule {
-            Verdict::GradedSitesWildType => graded_sites_verdict(gene, &readings, calls),
-            Verdict::FindingsOnly => is_susceptible(calls),
-        },
+        is_susceptible: graded_sites_verdict(gene, &readings, calls),
         species_validated: species_validated && hit.source == super::RefSource::Ncbi,
         sites_read: sites_read_of(&readings),
     }
@@ -1939,7 +1995,7 @@ pub struct CdsSusceptibilityCalls {
     /// What the read shows: catalogued sites whose allele isn't wild type, changes at unlisted
     /// positions, and indels ([`call_read`]).
     pub snp_calls: Vec<CdsSnpCall>,
-    /// Verdict from [`is_susceptible`]: `Some(false)` or `None`, never `Some(true)`.
+    /// Verdict from [`graded_sites_verdict`]: a statement about this gene, never about the drug.
     pub is_susceptible: Option<bool>,
     /// Whether a top hit is of the *M. tuberculosis* complex, the only one the catalogue
     /// applies to. `false` when there are no calls.
@@ -2076,22 +2132,10 @@ fn locate_amplicons(gene: CdsGene) -> Vec<(usize, usize)> {
 
 /// [`locate_amplicons`] for every gene, located once.
 static AMPLICON_SPANS: LazyLock<BTreeMap<CdsGene, Vec<(usize, usize)>>> = LazyLock::new(|| {
-    [
-        CdsGene::PncA,
-        CdsGene::InhA,
-        CdsGene::KatG,
-        CdsGene::Rv0678,
-        CdsGene::AtpE,
-        CdsGene::EthA,
-        CdsGene::Ddn,
-        CdsGene::EmbB,
-        CdsGene::GyrA,
-        CdsGene::RpsL,
-        CdsGene::TlyA,
-    ]
-    .into_iter()
-    .map(|gene| (gene, locate_amplicons(gene)))
-    .collect()
+    CdsGene::ALL
+        .into_iter()
+        .map(|gene| (gene, locate_amplicons(gene)))
+        .collect()
 });
 
 /// Where the gene's PCR products sit in its reference ([`locate_amplicons`]).
@@ -2176,21 +2220,6 @@ pub(crate) fn cut_sites_note_in(sites: &[String], lang: Lang) -> Option<String> 
 mod tests {
     use super::*;
 
-    /// Every gene this module calls, for the checks that have to hold across all of them.
-    const GENES: [CdsGene; 11] = [
-        CdsGene::PncA,
-        CdsGene::InhA,
-        CdsGene::KatG,
-        CdsGene::Rv0678,
-        CdsGene::AtpE,
-        CdsGene::EthA,
-        CdsGene::Ddn,
-        CdsGene::EmbB,
-        CdsGene::GyrA,
-        CdsGene::RpsL,
-        CdsGene::TlyA,
-    ];
-
     /// `read` aligned to `gene`'s own reference, as the gene modules align it.
     fn align(gene: CdsGene, read: &[u8]) -> GappedAlignment {
         super::super::align_to_ref(read, (gene.spec().reference)())
@@ -2198,7 +2227,7 @@ mod tests {
 
     #[test]
     fn every_gene_s_amplicons_are_located_in_its_reference() {
-        for gene in GENES {
+        for gene in CdsGene::ALL {
             let spans = amplicon_spans(gene);
             assert!(
                 !spans.is_empty(),
@@ -2214,9 +2243,65 @@ mod tests {
         }
     }
 
+    /// `(reference position, bases)` of every graded substitution site of `gene`: the sites a
+    /// susceptible verdict needs read as wild type ([`SiteReading::graded`]), taken from the
+    /// catalogue itself rather than from a read.
+    fn graded_sites(gene: CdsGene) -> Vec<(usize, usize)> {
+        let spec = gene.spec();
+        let catalogue = (spec.catalogue)();
+        let nt = catalogue
+            .nt
+            .iter()
+            .filter(|(_, (_, alts))| any_alt_graded(alts))
+            .filter_map(|(&c_pos, _)| nt_pos_to_ref_idx(c_pos, spec.flank).map(|pos| (pos, 1)));
+        let aa = catalogue
+            .aa
+            .iter()
+            .filter(|(_, (_, alts))| any_alt_graded(alts))
+            .filter_map(|(&codon, _)| codon_to_ref_idx(codon, spec.flank).map(|pos| (pos, 3)));
+        nt.chain(aa).collect()
+    }
+
+    /// Whether one of `gene`'s PCR products holds every graded site, i.e. whether a single read
+    /// of this gene can resolve all of them.
+    fn one_product_holds_every_graded_site(gene: CdsGene) -> bool {
+        let sites = graded_sites(gene);
+        amplicon_spans(gene).iter().any(|&(from, to)| {
+            sites
+                .iter()
+                .all(|&(pos, span)| pos >= from && pos + span <= to)
+        })
+    }
+
+    /// Which genes can ever answer susceptible is a property of the **pinned catalogue** and the
+    /// protocol's products, not of the code: the one verdict rule withholds on any unresolved
+    /// graded site ([`graded_sites_verdict`]), so a gene whose graded sites no single product
+    /// holds can never be read wild type at all of them, however the read turns out.
+    ///
+    /// The lists below are therefore a measurement, and this test is what makes a change to them
+    /// arrive as a failure naming the gene rather than as a changed report: a WHO regrade comes
+    /// in through a deliberate `just tbdb-pin`, a new primer pair through a reference export.
+    #[test]
+    fn one_product_holds_every_graded_site_of_seven_genes() {
+        let (holds, split): (Vec<CdsGene>, Vec<CdsGene>) = CdsGene::ALL
+            .into_iter()
+            .partition(|&gene| one_product_holds_every_graded_site(gene));
+        let names = |genes: &[CdsGene]| genes.iter().map(|&g| g.name()).collect::<Vec<_>>();
+        assert_eq!(
+            names(&holds),
+            ["pncA", "Rv0678", "atpE", "ddn", "gyrA", "rpsL", "tlyA"],
+            "genes one product can answer susceptible for"
+        );
+        assert_eq!(
+            names(&split),
+            ["inhA", "katG", "ethA", "embB"],
+            "genes whose graded sites lie across more than one product, or outside every product"
+        );
+    }
+
     #[test]
     fn a_read_of_the_whole_amplicon_has_no_cut_sites() {
-        for gene in GENES {
+        for gene in CdsGene::ALL {
             let reference = (gene.spec().reference)();
             // The widest amplicon: the one a full-length read comes from.
             let &(start, end) = amplicon_spans(gene)
@@ -2238,7 +2323,7 @@ mod tests {
         // and beyond what the read covers. Not every gene has a graded site that far along its
         // widest product (inhA's are all in the fabG1 promoter and the first codons), so this
         // checks where the sites are, not that there are any.
-        for gene in GENES {
+        for gene in CdsGene::ALL {
             let reference = (gene.spec().reference)();
             let &(start, end) = amplicon_spans(gene)
                 .iter()
@@ -2288,7 +2373,7 @@ mod tests {
     #[test]
     #[ignore = "measurement for tickets/read-trimming/06"]
     fn report_cut_site_counts_by_read_length() {
-        for gene in GENES {
+        for gene in CdsGene::ALL {
             let reference = (gene.spec().reference)();
             let &(start, end) = amplicon_spans(gene)
                 .iter()

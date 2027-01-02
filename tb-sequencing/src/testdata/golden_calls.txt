@@ -418,6 +418,7 @@
 
 [Rv0678-F4/-R1, H37Rv c.-64..c.496, wild type]
   gene = Rv0678
+  overall_susceptible = susceptible
   species = not used for identification
   identity_pct = 100.0
   species_gtdb = not used for identification
@@ -426,6 +427,7 @@
   aligned_bp = 560
   differences_gtdb = 0
   aligned_bp_gtdb = 560
+  rv0678_susceptible = susceptible
 
 [Rv0678-F4/-R1, H37Rv c.-64..c.496, p.Leu117Arg]
   gene = Rv0678
@@ -444,6 +446,7 @@
 
 [atpE Forward/Reverse, H37Rv c.3..c.246, wild type]
   gene = atpE
+  overall_susceptible = susceptible
   species = not used for identification
   identity_pct = 100.0
   species_gtdb = not used for identification
@@ -452,6 +455,7 @@
   aligned_bp = 244
   differences_gtdb = 0
   aligned_bp_gtdb = 244
+  atpe_susceptible = susceptible
 
 [atpE Forward/Reverse, H37Rv c.3..c.246, p.Asp28Gly]
   gene = atpE
@@ -511,6 +515,7 @@
 
 [ddn Rv3547_F/_R, H37Rv c.-196..c.650, wild type]
   gene = ddn
+  overall_susceptible = susceptible
   species = not used for identification
   identity_pct = 100.0
   species_gtdb = not used for identification
@@ -519,6 +524,7 @@
   aligned_bp = 846
   differences_gtdb = 0
   aligned_bp_gtdb = 846
+  ddn_susceptible = susceptible
 
 [ddn Rv3547_F/_R, H37Rv c.-196..c.650, p.Leu49Pro]
   gene = ddn
@@ -589,6 +595,7 @@
 
 [gyrA 174-f1/72-r2, H37Rv c.-308..c.787, wild type]
   gene = gyrA
+  overall_susceptible = susceptible
   species = not used for identification
   identity_pct = 100.0
   species_gtdb = not used for identification
@@ -597,6 +604,7 @@
   aligned_bp = 1095
   differences_gtdb = 0
   aligned_bp_gtdb = 1095
+  gyra_susceptible = susceptible
 
 [gyrA 174-f1/72-r2, H37Rv c.-308..c.787, p.Asp94Gly]
   gene = gyrA
@@ -615,6 +623,7 @@
 
 [rpsL S13/S16, H37Rv c.-46..c.458, wild type]
   gene = rpsL
+  overall_susceptible = susceptible
   species = not used for identification
   identity_pct = 100.0
   species_gtdb = not used for identification
@@ -623,6 +632,7 @@
   aligned_bp = 504
   differences_gtdb = 0
   aligned_bp_gtdb = 504
+  rpsl_susceptible = susceptible
 
 [rpsL S13/S16, H37Rv c.-46..c.458, p.Lys43Arg]
   gene = rpsL
@@ -641,6 +651,7 @@
 
 [tlyA F3/R3, H37Rv c.-81..c.900, wild type]
   gene = tlyA
+  overall_susceptible = susceptible
   species = not used for identification
   identity_pct = 100.0
   species_gtdb = not used for identification
@@ -649,6 +660,7 @@
   aligned_bp = 981
   differences_gtdb = 0
   aligned_bp_gtdb = 981
+  tlya_susceptible = susceptible
 
 [tlyA F3/R3, H37Rv c.-81..c.900, p.Asn236Lys]
   gene = tlyA

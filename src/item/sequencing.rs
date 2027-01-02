@@ -1709,10 +1709,12 @@ impl Item {
         column.into()
     }
 
-    /// Preview of an inhA or katG read: the catalogued changes the read shows and a
-    /// resistance statement. Like every *M. tuberculosis* complex resistance assay these name
-    /// no species and never say "susceptible" — each read reaches part of the gene, and
-    /// isoniazid resistance arises through both genes and others besides.
+    /// Preview of a read of one WHO-catalogue coding gene other than pncA, which has its own
+    /// pane ([`Self::preview_pnca`]): the catalogued changes the read shows and a resistance
+    /// statement. Like every *M. tuberculosis* complex resistance assay these
+    /// name no species, and a susceptible verdict is worded as a statement about the gene, never
+    /// about the drug (`docs/adr/0004-a-verdict-is-about-the-gene.md`). inhA, katG, ethA and embB
+    /// never reach one: their graded catalogue sites lie across more than one PCR product.
     pub fn preview_cds_gene(&self, gene: Ab1Gene) -> Element<'_, Message> {
         let cosmic_theme::Spacing {
             space_xxxs,
@@ -2103,8 +2105,13 @@ impl Item {
             }
             details = push_mixed_warning(details, pnca.warning_in(Lang::app()));
             match pnca.is_susceptible {
+                // What the verdict asserts, in the wording every catalogue gene uses: every
+                // graded pncA site was read as wild type, which is a statement about pncA and not
+                // a prediction about pyrazinamide (ADR-0004).
                 Some(true) => {
-                    details = details.push(widget::text::heading(fl!("seq-pza-susceptible")))
+                    details = details.push(widget::text::heading(
+                        crate::sequencing::pnca::pnca_wild_type_statement_in(Lang::app()),
+                    ))
                 }
                 Some(false) => {
                     details = details.push(widget::text::heading(fl!("seq-pza-resistant")))

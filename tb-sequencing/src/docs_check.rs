@@ -186,25 +186,6 @@ const VALUE_SCAN_CHARS: usize = 2_000;
 
 // --- the catalogue genes, for the completeness marker -----------------------------------
 
-/// Every catalogue gene, spelled as the documents spell its [`CdsGene`] variant.
-///
-/// [`variant_name`] is the guard that keeps this list honest: its `match` is exhaustive, so a
-/// twelfth gene stops this module compiling, and the author is then standing in the one file that
-/// also holds the array.
-const CDS_GENES: [CdsGene; 11] = [
-    CdsGene::PncA,
-    CdsGene::InhA,
-    CdsGene::KatG,
-    CdsGene::Rv0678,
-    CdsGene::AtpE,
-    CdsGene::EthA,
-    CdsGene::Ddn,
-    CdsGene::EmbB,
-    CdsGene::GyrA,
-    CdsGene::RpsL,
-    CdsGene::TlyA,
-];
-
 /// The variant's own name. Matched as a whole word, case-insensitively, which covers all three
 /// spellings the documents use — the variant (`PncA`), the gene (`pncA`) and the module (`pnca`) —
 /// with no spelling table to keep.
@@ -236,7 +217,7 @@ fn variant_name(gene: CdsGene) -> &'static str {
 fn family_members(family: &str) -> Option<Vec<String>> {
     match family {
         "CdsGene" => Some(
-            CDS_GENES
+            CdsGene::ALL
                 .into_iter()
                 .map(|g| variant_name(g).to_owned())
                 .collect(),

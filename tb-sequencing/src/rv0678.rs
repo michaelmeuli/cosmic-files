@@ -11,18 +11,17 @@
 //! Calls are made by [`catalogue_cds`], which all the WHO-catalogue coding genes share. Like
 //! every *M. tuberculosis* complex resistance assay
 //! ([`Ab1Gene::is_mtbc_resistance_assay`](super::ab1_filename::Ab1Gene::is_mtbc_resistance_assay)),
-//! an Rv0678 read names no species and its verdict is resistant or undetermined only: although
-//! a read reaches nearly every catalogue site of this gene, bedaquiline resistance also arises
-//! through [`atpe`](crate::atpe), *pepQ* and *mmpL5*, so a wild-type read is no evidence of a
-//! susceptible strain. Its hits are a contamination check only ([`crate::batch::not_mtbc`]).
+//! an Rv0678 read names no species, and its verdict is a statement about Rv0678 alone
+//! (`docs/adr/0004-a-verdict-is-about-the-gene.md`): the product holds every graded site, so a
+//! wild-type read is susceptible for the gene, and for nothing else — bedaquiline resistance also
+//! arises through [`atpe`](crate::atpe), *pepQ* and *mmpL5*, which this assay does not read. Its
+//! hits are a contamination check only ([`crate::batch::not_mtbc`]).
 //!
 //! The catalogue carries the gene's WHO rows under `Rv0678` (461 rows) and nine literature rows
 //! under `mmpR5`; the latter are graded "Uncertain significance" or not at all, so they would
 //! add no resistance call and only the `Rv0678` rows are read.
 
-use super::catalogue_cds::{
-    self, Catalogue, CdsGene, CdsSnpCall, CdsSusceptibilityCalls, GeneSpec, Verdict,
-};
+use super::catalogue_cds::{self, Catalogue, CdsGene, CdsSusceptibilityCalls, GeneSpec};
 use super::{
     MIN_CDS_AMPLICON_REF_LEN, REF_AMPLICON_RV0678, REF_RV0678_H37RV, RefPool, SeqIdHit,
     parse_fasta_seq, ref_pool,
@@ -54,7 +53,6 @@ pub(super) static SPEC: GeneSpec = GeneSpec {
     cds_len: CDS_LEN,
     reference: || &RV0678_H37RV,
     catalogue: || &CATALOGUE,
-    verdict: Verdict::FindingsOnly,
 };
 
 /// The gene's rows of the WHO catalogue, parsed on first use.
@@ -88,17 +86,11 @@ pub fn rv0678_susceptibility_calls(
     catalogue_cds::susceptibility_calls(CdsGene::Rv0678, hit, species_validated)
 }
 
-/// Returns `Some(false)` if the read carries a catalogued resistance mutation, `None`
-/// otherwise: a wild-type Rv0678 read gets no susceptible verdict.
-pub fn is_susceptible_rv0678(calls: &[CdsSnpCall]) -> Option<bool> {
-    catalogue_cds::is_susceptible(calls)
-}
-
 /// The resistance statement for the Rv0678 preview pane, in `lang`.
 pub fn rv0678_statement_in(calls: &CdsSusceptibilityCalls, lang: Lang) -> String {
     catalogue_cds::statement_in(
-        &calls.snp_calls,
-        calls.sites_read,
+        CdsGene::Rv0678,
+        calls,
         crate::fl_in!(lang, "call-rv0678-no-sites"),
         lang,
     )
@@ -135,7 +127,10 @@ mod tests {
             .filter(|c| !c.call_tag().is_empty())
             .map(|c| (c.site_label(), c.call_tag()))
             .collect();
-        (is_susceptible_rv0678(&hit.cds_calls), tagged)
+        (
+            rv0678_susceptibility_calls(&hit, true).is_susceptible,
+            tagged,
+        )
     }
 
     #[test]
@@ -158,9 +153,9 @@ mod tests {
     }
 
     #[test]
-    fn wild_type_product_read_gets_no_verdict() {
+    fn a_wild_type_product_read_is_susceptible_for_the_gene() {
         let (verdict, calls) = call_read(&product_read(|_| {}));
-        assert_eq!(verdict, None);
+        assert_eq!(verdict, Some(true));
         assert_eq!(calls, vec![]);
     }
 
@@ -184,10 +179,12 @@ mod tests {
         let (read, listed) = calls.sites_read;
         // The amplicon spans all but the last two bases of the gene.
         assert!(read > listed * 9 / 10, "{read}/{listed}");
-        // Even so, there is no susceptible verdict: other loci carry bedaquiline resistance.
-        assert_eq!(calls.is_susceptible, None);
+        // Every graded site among them, so the gene is susceptible — which says nothing about
+        // bedaquiline, other loci carrying resistance to it. The statement names the gene.
+        assert_eq!(calls.is_susceptible, Some(true));
         let statement = rv0678_statement_in(&calls, Lang::english());
-        assert!(statement.contains(&read.to_string()), "{statement}");
+        assert!(statement.contains("Rv0678"), "{statement}");
+        assert!(statement.contains("wild type"), "{statement}");
     }
 
     #[test]
@@ -220,9 +217,10 @@ mod tests {
     #[test]
     fn an_atg_start_is_no_loss_of_function() {
         // H37Rv Rv0678 starts with GTG, so an ATG read differs from the reference — but ATG is
-        // a start codon, so the protein still starts and nothing is graded.
+        // a start codon, so the protein still starts, nothing is graded, and the codon counts as
+        // wild type for the verdict (ADR-0001), which the rest of the read then earns.
         let (verdict, calls) = call_read(&start_codon_read(b"ATG"));
-        assert_eq!(verdict, None, "{calls:?}");
+        assert_eq!(verdict, Some(true), "{calls:?}");
         assert_eq!(calls.len(), 1, "{calls:?}");
         assert_eq!(calls[0].0, "p.Val1Met");
         assert!(
@@ -260,9 +258,10 @@ mod tests {
 
     #[test]
     fn a_mixed_codon_1_counts_a_surviving_start_codon() {
-        // R = A/G, so the codon reads ATG or GTG: both start a protein.
+        // R = A/G, so the codon reads ATG or GTG: both start a protein, so the codon is wild type
+        // for the verdict and the read keeps its susceptible one.
         let (verdict, calls) = call_read(&start_codon_read(b"RTG"));
-        assert_eq!(verdict, None, "{calls:?}");
+        assert_eq!(verdict, Some(true), "{calls:?}");
         assert!(
             calls
                 .iter()

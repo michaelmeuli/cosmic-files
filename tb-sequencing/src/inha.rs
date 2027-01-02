@@ -12,14 +12,14 @@
 //! Calls are made by [`catalogue_cds`], which all the WHO-catalogue
 //! coding genes share. Like every *M. tuberculosis* complex resistance assay
 //! ([`Ab1Gene::is_mtbc_resistance_assay`](super::ab1_filename::Ab1Gene::is_mtbc_resistance_assay)),
-//! an inhA read names no species and its verdict is resistant or undetermined only: each read
-//! reaches one of the two stretches, and isoniazid resistance also arises through
-//! [`katg`](crate::katg) and other loci, so a wild-type read is no evidence of susceptibility.
-//! Its hits are a contamination check only ([`crate::batch::not_mtbc`]).
+//! an inhA read names no species, and its verdict is a statement about inhA alone
+//! (`docs/adr/0004-a-verdict-is-about-the-gene.md`) — never about isoniazid, which also arises
+//! through [`katg`](crate::katg) and other loci. In practice inhA can never answer susceptible:
+//! one of the catalogue's six graded sites lies outside both products, so every read leaves a
+//! graded site unresolved and the one rule withholds. Its hits are a contamination check only
+//! ([`crate::batch::not_mtbc`]).
 
-use super::catalogue_cds::{
-    self, Catalogue, CdsGene, CdsSnpCall, CdsSusceptibilityCalls, GeneSpec, Verdict,
-};
+use super::catalogue_cds::{self, Catalogue, CdsGene, CdsSusceptibilityCalls, GeneSpec};
 use super::{
     MIN_CDS_AMPLICON_REF_LEN, REF_AMPLICON_INHA, REF_AMPLICON_INHA_PROM, REF_INHA_H37RV, RefPool,
     SeqIdHit, parse_fasta_seq, ref_pool,
@@ -52,7 +52,6 @@ pub(super) static SPEC: GeneSpec = GeneSpec {
     cds_len: CDS_LEN,
     reference: || &INHA_H37RV,
     catalogue: || &CATALOGUE,
-    verdict: Verdict::FindingsOnly,
 };
 
 /// The gene's rows of the WHO catalogue, parsed on first use.
@@ -89,17 +88,11 @@ pub fn inha_susceptibility_calls(
     catalogue_cds::susceptibility_calls(CdsGene::InhA, hit, species_validated)
 }
 
-/// Returns `Some(false)` if the read carries a catalogued resistance mutation, `None`
-/// otherwise: a wild-type inhA read gets no susceptible verdict.
-pub fn is_susceptible_inha(calls: &[CdsSnpCall]) -> Option<bool> {
-    catalogue_cds::is_susceptible(calls)
-}
-
 /// The resistance statement for the inhA preview pane, in `lang`.
 pub fn inha_statement_in(calls: &CdsSusceptibilityCalls, lang: Lang) -> String {
     catalogue_cds::statement_in(
-        &calls.snp_calls,
-        calls.sites_read,
+        CdsGene::InhA,
+        calls,
         crate::fl_in!(lang, "call-inha-no-sites"),
         lang,
     )
@@ -108,7 +101,7 @@ pub fn inha_statement_in(calls: &CdsSusceptibilityCalls, lang: Lang) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::catalogue_cds::CdsCallKind;
+    use crate::catalogue_cds::{CdsCallKind, CdsSnpCall};
 
     /// The reference read as a perfect query, after `edit`.
     fn edited(edit: impl Fn(&mut Vec<u8>)) -> Vec<u8> {
@@ -126,7 +119,7 @@ mod tests {
             .filter(|c| !c.call_tag().is_empty())
             .map(|c| (c.site_label(), c.call_tag()))
             .collect();
-        (is_susceptible_inha(&hit.cds_calls), tagged)
+        (inha_susceptibility_calls(&hit, true).is_susceptible, tagged)
     }
 
     /// 0-based reference index of `c.` position `c_pos`.
@@ -151,10 +144,14 @@ mod tests {
         assert_eq!(CATALOGUE.aa[&94].0, "Ser");
     }
 
+    /// This read is the whole reference, so it resolves all six graded sites and is susceptible
+    /// for the gene. No real inhA read is: one of the six lies outside both PCR products, which is
+    /// why inhA is on the "cannot answer susceptible" side of
+    /// `catalogue_cds::tests::one_product_holds_every_graded_site_of_seven_genes`.
     #[test]
-    fn wild_type_read_gets_no_verdict() {
+    fn a_wild_type_read_of_the_whole_gene_is_susceptible() {
         let (verdict, calls) = call_read(&edited(|_| {}));
-        assert_eq!(verdict, None);
+        assert_eq!(verdict, Some(true));
         assert_eq!(calls, vec![]);
     }
 

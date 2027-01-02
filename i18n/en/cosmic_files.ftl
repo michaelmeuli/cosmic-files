@@ -553,5 +553,4 @@ seq-tlya-source = (tlyA, WHO mutation catalogue):
 seq-catalogue-sites-read = Catalogue sites read: {$read} of {$listed}
 seq-no-catalogued-sites = No catalogued sites covered.
 seq-all-wild-type = All sites read are wild type; no other change found.
-seq-pza-susceptible = Predicted pyrazinamide susceptible.
 seq-pza-resistant = Predicted pyrazinamide resistance.

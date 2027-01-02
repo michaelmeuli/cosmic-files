@@ -33,7 +33,7 @@ vocabularies, and says **not checked** in plain words where that is the answer. 
 |---|---|
 | Mutation catalogue | WHO catalogue of mutations in the *M. tuberculosis* complex, 2nd edition (2023), plus tbdb's own literature rows |
 | tbdb commit | `0a909094` (2025-08-05), vendored as `tbprofiler/mutations.csv` |
-| `ANALYSIS_VERSION` | 106 |
+| `ANALYSIS_VERSION` | 107 |
 | `REF_FINGERPRINT` | `4dbddb591b6e30e1` |
 | `references.lock` | `1f2644b951ebcc779d69310036d87ef685a273035db5703ea9cb30cae28f50c0` (SHA-256 of the file this build computes) |
 | ntm-db commit | `d8fe5884` (branch `species-4`) — **curated** |
@@ -136,12 +136,16 @@ This is the only claim of the analysis with real-read evidence at scale. `just l
 
 Every row here rests on material this project made: a sequence cut
 from a reference, a trace built in memory, a file it wrote itself. Several of these assays are
-**resistant or undetermined only** — a wild-type read gets no susceptible verdict, because the
-product reads part of the gene, or because the drug's resistance also arises in a gene the assay
-does not read. Of the WHO-catalogue genes only pncA and rpoB can be called susceptible at all,
-and rpoB only from a read that spans the whole RRDR, so of its three Mtb regions the RRDR and the
-Xpert product; of the rest, erm(41) and NTM rrl can, their wild-type base at one position being
-the whole claim ([RESISTANCE.md §2](RESISTANCE.md#2-per-gene) lists each assay's possible verdicts).
+**resistant or undetermined only** — a wild-type read gets no susceptible verdict. For the
+WHO-catalogue genes that is never a rule of the assay but a consequence of its reach: all eleven
+answer by the one rule, *every graded catalogue site of the gene read as wild type*, which is a
+statement about the gene and not a prediction about the drug
+([ADR 0004](adr/0004-a-verdict-is-about-the-gene.md)). pncA, Rv0678, atpE, ddn, gyrA, rpsL and tlyA
+can reach it, while inhA, katG, ethA and embB cannot, one product of theirs never resolving all
+their graded sites. Outside the catalogue genes, rpoB can be called susceptible from a read that
+spans the whole RRDR, so of its three Mtb regions the RRDR and the Xpert product, and erm(41) and
+NTM rrl can, their wild-type base at one position being the whole claim; rrs Mtb and rrl Mtb cannot
+at all ([RESISTANCE.md §2](RESISTANCE.md#2-per-gene) lists each assay's possible verdicts).
 
 **Which assay answers for a drug.**
 
@@ -290,9 +294,9 @@ The same rows and the same tests as amikacin; `interim_drugs_are_marked` asserts
 
 **Graded for pyrazinamide** 3 nucleotide positions, 108 codons, 103 named indels and 3 loss-of-function classes.
 
-**Ran on** constructed read · constructed trace · synthetic AB1 · hand-built result. **Report text** `call-cds-resistant`, `call-cds-no-resistance`, `call-cut-sites-note`.
+**Ran on** constructed read · constructed trace · synthetic AB1 · hand-built result. **Report text** `call-cds-resistant`, `call-cds-wild-type`, `call-cds-no-resistance`, `call-cut-sites-note`.
 
-The widest-covered claim in the analysis, and the one the shared catalogue engine was built from: 31 tests in `pnca.rs`, of which 14 are calls. `test_parse_pnca_resistance_snps` and `catalogue_rows_that_do_not_fit_h37rv_are_skipped` check the frame, `listed_indels_are_resistant`, `a_lost_start_codon_is_resistant` and `mixed_basecall_at_a_resistance_codon_is_resistant` (both strands) the calls, and `test_graded_sites_verdict` the combination from hand-built readings and calls. pncA is the only gene whose single-base gaps are checked against a chromatogram shape: `indel_trace.rs` judges peak spacing on 15 traces built in memory, and `batch.rs` writes synthetic AB1 files with peak positions and runs the gap-trace check end to end in both orientations. It is also the only gene of the shared catalogue engine that can be called **susceptible**, which `wildtype_read_is_susceptible` and `an_uncovered_site_withholds_the_verdict_only_when_it_is_graded` bound.
+The widest-covered claim in the analysis, and the one the shared catalogue engine was built from: 31 tests in `pnca.rs`, of which 14 are calls. `test_parse_pnca_resistance_snps` and `catalogue_rows_that_do_not_fit_h37rv_are_skipped` check the frame, `listed_indels_are_resistant`, `a_lost_start_codon_is_resistant` and `mixed_basecall_at_a_resistance_codon_is_resistant` (both strands) the calls, and `test_graded_sites_verdict` the combination from hand-built readings and calls. pncA is the only gene whose single-base gaps are checked against a chromatogram shape: `indel_trace.rs` judges peak spacing on 15 traces built in memory, and `batch.rs` writes synthetic AB1 files with peak positions and runs the gap-trace check end to end in both orientations. Its **susceptible** verdict is the one every catalogue gene now answers by, and the tests that bound it bound theirs: `wildtype_read_is_susceptible` and `an_uncovered_site_withholds_the_verdict_only_when_it_is_graded`.
 
 ### inhA — isoniazid
 
@@ -330,7 +334,7 @@ The same rows and the same test as isoniazid: the catalogue lists the fabG1 prom
 
 **Graded for bedaquiline** 23 codons, 49 named indels and 3 loss-of-function classes.
 
-**Ran on** constructed read. **Report text** `call-cds-resistant`, `call-rv0678-no-sites`.
+**Ran on** constructed read. **Report text** `call-cds-resistant`, `call-cds-wild-type`, `call-rv0678-no-sites`.
 
 `the_reference_frame_matches_the_catalogue` is the frame check and `a_catalogued_resistance_codon_is_resistant` the call, which names bedaquiline. Five further tests cover the start codon, which this gene shares with katG and tlyA (`GTG`), and `a_read_covers_nearly_every_catalogue_site` the product's reach. Forward strand only (docs-audit/06).
 
@@ -340,7 +344,7 @@ The same rows and the same test as isoniazid: the catalogue lists the fabG1 prom
 
 **Graded for clofazimine** 16 codons, 35 named indels and 3 loss-of-function classes.
 
-**Ran on** constructed read. **Report text** `call-cds-resistant`.
+**Ran on** constructed read. **Report text** `call-cds-resistant`, `call-cds-wild-type`.
 
 **Call not checked.** The catalogue lists most Rv0678 rows for bedaquiline and clofazimine together, so the read of `a_catalogued_resistance_codon_is_resistant` does produce a clofazimine finding and a resistant verdict — but the assertion reads only the bedaquiline half of the string, and the word *clofazimine* appears nowhere in the test suite. What is checked is the frame these rows are placed in, nothing of the output a reader would see for this drug (docs-audit/07).
 
@@ -350,9 +354,9 @@ The same rows and the same test as isoniazid: the catalogue lists the fabG1 prom
 
 **Graded for bedaquiline** 4 codons.
 
-**Ran on** constructed read. **Report text** `call-cds-resistant`, `call-atpe-no-sites`.
+**Ran on** constructed read. **Report text** `call-cds-resistant`, `call-cds-wild-type`, `call-atpe-no-sites`.
 
-`the_reference_frame_matches_the_catalogue` is the frame check and `asp28gly_is_resistant` the call, which names bedaquiline. The product covers the whole 81-codon gene, yet the verdict stays resistant or undetermined: bedaquiline resistance also arises in *Rv0678*, *pepQ* and *mmpL5*, so a wild-type atpE read is no susceptible strain. Forward strand only (docs-audit/06).
+`the_reference_frame_matches_the_catalogue` is the frame check and `asp28gly_is_resistant` the call, which names bedaquiline. The product covers the whole 81-codon gene and all four graded sites, so a wild-type read is susceptible *for atpE* (`a_wild_type_product_read_is_susceptible_for_the_gene`) and for nothing else: bedaquiline resistance also arises in *Rv0678*, *pepQ* and *mmpL5*, which this assay does not read. Forward strand only (docs-audit/06).
 
 ### ethA — ethionamide
 
@@ -370,7 +374,7 @@ The same rows and the same test as isoniazid: the catalogue lists the fabG1 prom
 
 **Graded for delamanid** 4 codons, 9 named indels and 3 loss-of-function classes.
 
-**Ran on** constructed read. **Report text** `call-cds-resistant`, `call-ddn-no-sites`.
+**Ran on** constructed read. **Report text** `call-cds-resistant`, `call-cds-wild-type`, `call-ddn-no-sites`.
 
 `the_reference_frame_matches_the_catalogue` is the frame check, `a_catalogued_resistance_codon_is_resistant` the call naming delamanid, and `a_read_covers_every_catalogue_site` the product's reach over the whole gene. Forward strand only (docs-audit/06).
 
@@ -380,7 +384,7 @@ The same rows and the same test as isoniazid: the catalogue lists the fabG1 prom
 
 **Graded for pretomanid** 3 loss-of-function classes.
 
-**Ran on** constructed read. **Report text** `call-cds-resistant`.
+**Ran on** constructed read. **Report text** `call-cds-resistant`, `call-cds-wild-type`.
 
 **Call not checked.** Pretomanid reaches this gene's output only through the loss-of-function classes, which the catalogue grades "Assoc w R - Interim" for delamanid and pretomanid together. The two loss-of-function tests do produce that string and assert the delamanid half of it; the word *pretomanid* appears nowhere in the test suite (docs-audit/07).
 
@@ -400,7 +404,7 @@ The only catalogue gene whose graded rows are all walked and asserted placed (`e
 
 **Graded for levofloxacin** 5 codons.
 
-**Ran on** constructed read. **Report text** `call-cds-resistant`, `call-gyra-no-sites`.
+**Ran on** constructed read. **Report text** `call-cds-resistant`, `call-cds-wild-type`, `call-gyra-no-sites`.
 
 `the_reference_frame_matches_the_catalogue` and `every_resistance_row_placed` check the frame over every graded row, `a_catalogued_resistance_codon_is_resistant` names both drugs, and `a_resistance_codon_is_called_on_the_reverse_strand_too` runs the same allele on the other strand. All graded rows are missense in the QRDR (codons 88–94), which `the_product_holds_the_whole_qrdr` pins inside the product.
 
@@ -410,7 +414,7 @@ The only catalogue gene whose graded rows are all walked and asserted placed (`e
 
 **Graded for moxifloxacin** 5 codons.
 
-**Ran on** constructed read. **Report text** `call-cds-resistant`, `call-gyra-no-sites`.
+**Ran on** constructed read. **Report text** `call-cds-resistant`, `call-cds-wild-type`, `call-gyra-no-sites`.
 
 The same rows and the same tests as levofloxacin: the catalogue lists every graded gyrA row for both fluoroquinolones, and `a_catalogued_resistance_codon_is_resistant` asserts this drug's name too. Fluoroquinolone resistance also arises in *gyrB*, which this analysis does not read at all.
 
@@ -420,7 +424,7 @@ The same rows and the same tests as levofloxacin: the catalogue lists every grad
 
 **Graded for streptomycin** 2 codons.
 
-**Ran on** constructed read. **Report text** `call-cds-resistant`, `call-rpsl-no-sites`, `call-uncertain`.
+**Ran on** constructed read. **Report text** `call-cds-resistant`, `call-cds-wild-type`, `call-rpsl-no-sites`, `call-uncertain`.
 
 `the_reference_frame_matches_the_catalogue` and `every_resistance_row_placed` check the frame, `a_catalogued_resistance_codon_is_resistant` (p.Lys43Arg) names the drug, and `a_resistance_codon_is_called_on_the_reverse_strand_too` runs it on the other strand. rpsL is the one gene whose loss-of-function classes the catalogue lists and grades too weakly to carry a verdict ("Uncertain significance"), which `the_loss_of_function_classes_are_listed_but_not_at_a_resistance_grade` and `a_frameshift_is_reported_without_a_verdict` pin. Streptomycin resistance also arises in *rrs* (a separate row), in *gid* and through efflux.
 
@@ -430,7 +434,7 @@ The same rows and the same tests as levofloxacin: the catalogue lists every grad
 
 **Graded for capreomycin** 12 codons, 53 named indels and 3 loss-of-function classes.
 
-**Ran on** constructed read. **Report text** `call-cds-resistant`, `call-tlya-no-sites`, `call-lof`.
+**Ran on** constructed read. **Report text** `call-cds-resistant`, `call-cds-wild-type`, `call-tlya-no-sites`, `call-lof`.
 
 `the_reference_frame_matches_the_catalogue` and `every_substitution_row_is_placed` check the frame, `the_graded_missense_is_resistant` (p.Asn236Lys) names the drug, and `the_graded_missense_is_called_on_the_reverse_strand_too` runs it on the other strand. Nearly every graded row of this gene is a frameshift or a premature stop — `the_graded_rows_are_almost_all_loss_of_function` counts them — and all three classes are graded "Assoc w R", so `an_unlisted_premature_stop_is_resistant`. Capreomycin resistance also arises in *rrs*, a separate row.
 

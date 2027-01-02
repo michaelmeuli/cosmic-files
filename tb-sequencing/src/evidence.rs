@@ -474,6 +474,7 @@ fn claims(gene: Ab1Gene) -> &'static [Curated] {
             frame: None,
             fluent: &[
                 "call-cds-resistant",
+                "call-cds-wild-type",
                 "call-cds-no-resistance",
                 "call-cut-sites-note",
             ],
@@ -487,10 +488,10 @@ fn claims(gene: Ab1Gene) -> &'static [Curated] {
                    the only gene whose single-base gaps are checked against a chromatogram \
                    shape: `indel_trace.rs` judges peak spacing on 15 traces built in memory, and \
                    `batch.rs` writes synthetic AB1 files with peak positions and runs the \
-                   gap-trace check end to end in both orientations. It is also the only gene of \
-                   the shared catalogue engine that can be called **susceptible**, which \
-                   `wildtype_read_is_susceptible` and \
-                   `an_uncovered_site_withholds_the_verdict_only_when_it_is_graded` bound.",
+                   gap-trace check end to end in both orientations. Its **susceptible** verdict \
+                   is the one every catalogue gene now answers by, and the tests that bound it \
+                   bound theirs: `wildtype_read_is_susceptible` and \
+                   `an_uncovered_site_withholds_the_verdict_only_when_it_is_graded`.",
         }],
         Ab1Gene::InhA => &[
             Curated {
@@ -554,7 +555,11 @@ fn claims(gene: Ab1Gene) -> &'static [Curated] {
                 limits: &[Limit::Identity, Limit::Mixed],
                 reference: &["res/sequences/rv0678/rv0678_h37rv.fasta"],
                 frame: None,
-                fluent: &["call-cds-resistant", "call-rv0678-no-sites"],
+                fluent: &[
+                    "call-cds-resistant",
+                    "call-cds-wild-type",
+                    "call-rv0678-no-sites",
+                ],
                 note: "`the_reference_frame_matches_the_catalogue` is the frame check and \
                        `a_catalogued_resistance_codon_is_resistant` the call, which names \
                        bedaquiline. Five further tests cover the start codon, which this gene \
@@ -570,7 +575,7 @@ fn claims(gene: Ab1Gene) -> &'static [Curated] {
                 limits: &[Limit::Identity, Limit::Mixed],
                 reference: &["res/sequences/rv0678/rv0678_h37rv.fasta"],
                 frame: None,
-                fluent: &["call-cds-resistant"],
+                fluent: &["call-cds-resistant", "call-cds-wild-type"],
                 note: "**Call not checked.** The catalogue lists most Rv0678 rows for bedaquiline \
                        and clofazimine together, so the read of \
                        `a_catalogued_resistance_codon_is_resistant` does produce a clofazimine \
@@ -588,13 +593,18 @@ fn claims(gene: Ab1Gene) -> &'static [Curated] {
             limits: &[Limit::Identity, Limit::Mixed],
             reference: &["res/sequences/atpe/atpe_h37rv.fasta"],
             frame: None,
-            fluent: &["call-cds-resistant", "call-atpe-no-sites"],
+            fluent: &[
+                "call-cds-resistant",
+                "call-cds-wild-type",
+                "call-atpe-no-sites",
+            ],
             note: "`the_reference_frame_matches_the_catalogue` is the frame check and \
                    `asp28gly_is_resistant` the call, which names bedaquiline. The product covers \
-                   the whole 81-codon gene, yet the verdict stays resistant or undetermined: \
-                   bedaquiline resistance also arises in *Rv0678*, *pepQ* and *mmpL5*, so a \
-                   wild-type atpE read is no susceptible strain. Forward strand only \
-                   (docs-audit/06).",
+                   the whole 81-codon gene and all four graded sites, so a wild-type read is \
+                   susceptible *for atpE* \
+                   (`a_wild_type_product_read_is_susceptible_for_the_gene`) and for nothing \
+                   else: bedaquiline resistance also arises in *Rv0678*, *pepQ* and *mmpL5*, \
+                   which this assay does not read. Forward strand only (docs-audit/06).",
         }],
         Ab1Gene::EthA => &[Curated {
             claim: "ethionamide",
@@ -622,7 +632,11 @@ fn claims(gene: Ab1Gene) -> &'static [Curated] {
                 limits: &[Limit::Identity, Limit::Mixed],
                 reference: &["res/sequences/ddn/ddn_h37rv.fasta"],
                 frame: None,
-                fluent: &["call-cds-resistant", "call-ddn-no-sites"],
+                fluent: &[
+                    "call-cds-resistant",
+                    "call-cds-wild-type",
+                    "call-ddn-no-sites",
+                ],
                 note: "`the_reference_frame_matches_the_catalogue` is the frame check, \
                        `a_catalogued_resistance_codon_is_resistant` the call naming delamanid, \
                        and `a_read_covers_every_catalogue_site` the product's reach over the \
@@ -636,7 +650,7 @@ fn claims(gene: Ab1Gene) -> &'static [Curated] {
                 limits: &[Limit::Identity, Limit::Mixed],
                 reference: &["res/sequences/ddn/ddn_h37rv.fasta"],
                 frame: None,
-                fluent: &["call-cds-resistant"],
+                fluent: &["call-cds-resistant", "call-cds-wild-type"],
                 note: "**Call not checked.** Pretomanid reaches this gene's output only through the \
                        loss-of-function classes, which the catalogue grades \
                        \"Assoc w R - Interim\" for delamanid and pretomanid together. The two \
@@ -672,7 +686,11 @@ fn claims(gene: Ab1Gene) -> &'static [Curated] {
                 limits: &[Limit::Identity, Limit::Mixed],
                 reference: &["res/sequences/gyra/gyra_h37rv.fasta"],
                 frame: None,
-                fluent: &["call-cds-resistant", "call-gyra-no-sites"],
+                fluent: &[
+                    "call-cds-resistant",
+                    "call-cds-wild-type",
+                    "call-gyra-no-sites",
+                ],
                 note: "`the_reference_frame_matches_the_catalogue` and \
                        `every_resistance_row_placed` check the frame over every graded row, \
                        `a_catalogued_resistance_codon_is_resistant` names both drugs, and \
@@ -689,7 +707,11 @@ fn claims(gene: Ab1Gene) -> &'static [Curated] {
                 limits: &[Limit::Identity, Limit::Mixed],
                 reference: &["res/sequences/gyra/gyra_h37rv.fasta"],
                 frame: None,
-                fluent: &["call-cds-resistant", "call-gyra-no-sites"],
+                fluent: &[
+                    "call-cds-resistant",
+                    "call-cds-wild-type",
+                    "call-gyra-no-sites",
+                ],
                 note: "The same rows and the same tests as levofloxacin: the catalogue lists \
                        every graded gyrA row for both fluoroquinolones, and \
                        `a_catalogued_resistance_codon_is_resistant` asserts this drug's name too. \
@@ -705,7 +727,12 @@ fn claims(gene: Ab1Gene) -> &'static [Curated] {
             limits: &[Limit::Identity, Limit::Mixed],
             reference: &["res/sequences/rpsl/rpsl_h37rv.fasta"],
             frame: None,
-            fluent: &["call-cds-resistant", "call-rpsl-no-sites", "call-uncertain"],
+            fluent: &[
+                "call-cds-resistant",
+                "call-cds-wild-type",
+                "call-rpsl-no-sites",
+                "call-uncertain",
+            ],
             note: "`the_reference_frame_matches_the_catalogue` and `every_resistance_row_placed` \
                    check the frame, `a_catalogued_resistance_codon_is_resistant` (p.Lys43Arg) \
                    names the drug, and `a_resistance_codon_is_called_on_the_reverse_strand_too` \
@@ -724,7 +751,12 @@ fn claims(gene: Ab1Gene) -> &'static [Curated] {
             limits: &[Limit::Identity, Limit::Mixed],
             reference: &["res/sequences/tlya/tlya_h37rv.fasta"],
             frame: None,
-            fluent: &["call-cds-resistant", "call-tlya-no-sites", "call-lof"],
+            fluent: &[
+                "call-cds-resistant",
+                "call-cds-wild-type",
+                "call-tlya-no-sites",
+                "call-lof",
+            ],
             note: "`the_reference_frame_matches_the_catalogue` and \
                    `every_substitution_row_is_placed` check the frame, \
                    `the_graded_missense_is_resistant` (p.Asn236Lys) names the drug, and \
@@ -1341,12 +1373,16 @@ Nothing of the kind exists for resistance.
 
 const RESISTANCE_INTRO: &str = r"Every row here rests on material this project made: a sequence cut
 from a reference, a trace built in memory, a file it wrote itself. Several of these assays are
-**resistant or undetermined only** — a wild-type read gets no susceptible verdict, because the
-product reads part of the gene, or because the drug's resistance also arises in a gene the assay
-does not read. Of the WHO-catalogue genes only pncA and rpoB can be called susceptible at all,
-and rpoB only from a read that spans the whole RRDR, so of its three Mtb regions the RRDR and the
-Xpert product; of the rest, erm(41) and NTM rrl can, their wild-type base at one position being
-the whole claim ([RESISTANCE.md §2](RESISTANCE.md#2-per-gene) lists each assay's possible verdicts).
+**resistant or undetermined only** — a wild-type read gets no susceptible verdict. For the
+WHO-catalogue genes that is never a rule of the assay but a consequence of its reach: all eleven
+answer by the one rule, *every graded catalogue site of the gene read as wild type*, which is a
+statement about the gene and not a prediction about the drug
+([ADR 0004](adr/0004-a-verdict-is-about-the-gene.md)). pncA, Rv0678, atpE, ddn, gyrA, rpsL and tlyA
+can reach it, while inhA, katG, ethA and embB cannot, one product of theirs never resolving all
+their graded sites. Outside the catalogue genes, rpoB can be called susceptible from a read that
+spans the whole RRDR, so of its three Mtb regions the RRDR and the Xpert product, and erm(41) and
+NTM rrl can, their wild-type base at one position being the whole claim; rrs Mtb and rrl Mtb cannot
+at all ([RESISTANCE.md §2](RESISTANCE.md#2-per-gene) lists each assay's possible verdicts).
 ";
 
 const LIMITS: &str = r"

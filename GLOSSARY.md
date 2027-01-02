@@ -18,9 +18,13 @@ A call that carries a resistance grade, and so makes the read resistant.
 _Avoid_: using "finding" for a call that carries no grade, or for any change the read shows.
 
 **Verdict**:
-A gene's one susceptibility answer for a read: resistant, susceptible, or none. Most genes can only
-ever be resistant or none, because their read covers less than the drug's resistance rests on.
-_Avoid_: result, call.
+A gene's one susceptibility answer for a read: resistant, susceptible, or none. It is a statement
+about that gene and not a prediction about the drug — susceptible means every site the pinned WHO
+catalogue grades in the gene was read as wild type, and says nothing about the genes the assay did
+not read ([ADR 0004](docs/adr/0004-a-verdict-is-about-the-gene.md)). A gene whose graded sites no
+single PCR product holds can never answer susceptible, so which genes can is a property of the
+pinned catalogue, not of the code.
+_Avoid_: result, call, and wording a susceptible verdict as a prediction about the drug.
 
 **Grade**:
 The WHO catalogue's confidence label for an allele or a class, such as "Assoc w R". Only a grade

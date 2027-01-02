@@ -49,7 +49,7 @@ committing. `tb-refs` is linted in CI with `-D warnings`.
 | `just golden-calls` | Rewrites `tb-sequencing/src/testdata/golden_calls.txt` (`UPDATE_GOLDEN_CALLS=1`, release build) |
 | `just evidence` | Rewrites [EVIDENCE.md](EVIDENCE.md), what each claim rests on (`UPDATE_EVIDENCE=1`); the curated notes are in `tb-sequencing/src/evidence.rs` |
 | `just lab-id-test` | Ignored test `lab_identification_matches_keim`: sample summary vs the lab's identifications, report only; the written evaluation names samples and is kept outside the repository |
-| `just pnca-verdict-count` | Ignored test `report_pnca_verdicts_on_the_lab_set`: what the lab set's pncA reads are judged as, and that none is silent ([RESISTANCE.md](RESISTANCE.md)); pncA files only, so it needs no full scan |
+| `just catalogue-verdict-count` | Ignored test `report_catalogue_verdicts_on_the_lab_set`: what the lab set's catalogue-gene reads are judged as, per gene, and that none is silent ([RESISTANCE.md](RESISTANCE.md)); those genes' files only, so it needs no full scan |
 | `just lab-id-fasta` | Ignored test `write_mismatch_fasta`: the contradicting samples' reads as one FASTA for NCBI BLAST |
 | `just lab-id-hits "<file>;<file>"` | Ignored test `print_read_hits`: the hit list per source for single reads |
 | `just tbdb-check` | Ignored `tbprofiler_live*` tests: over SSH, the cluster's TB-Profiler uses the pinned tbdb ([TBPROFILER.md](TBPROFILER.md)) |
@@ -156,7 +156,7 @@ email.
 | Test | Crate | How to run | Needs |
 |---|---|---|---|
 | `lab_identification_matches_keim` | tb-sequencing | `just lab-id-test` | `TB_LAB_ID_TEST_DIR` |
-| `report_pnca_verdicts_on_the_lab_set` | tb-sequencing | `just pnca-verdict-count` | `TB_LAB_ID_TEST_DIR` |
+| `report_catalogue_verdicts_on_the_lab_set` | tb-sequencing | `just catalogue-verdict-count` | `TB_LAB_ID_TEST_DIR` |
 | `write_mismatch_fasta` | tb-sequencing | `just lab-id-fasta` | A finished `lab_comparison.tsv` |
 | `print_read_hits` | tb-sequencing | `just lab-id-hits "<file>"` | The lab's reads |
 | `export_real_files` | tb-sequencing | `cargo test -p tb-sequencing -- export_real_files --ignored --nocapture` | `ALIGNMENT_AB1_DIR`, `ALIGNMENT_AB1_FILTER`, `ALIGNMENT_OUT_DIR` |

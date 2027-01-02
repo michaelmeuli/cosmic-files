@@ -10,13 +10,13 @@
 //! Calls are made by [`catalogue_cds`], which all the WHO-catalogue coding genes share. Like
 //! every *M. tuberculosis* complex resistance assay
 //! ([`Ab1Gene::is_mtbc_resistance_assay`](super::ab1_filename::Ab1Gene::is_mtbc_resistance_assay)),
-//! an atpE read names no species and its verdict is resistant or undetermined only: a wild-type
-//! atpE read says nothing about Rv0678, *pepQ* or *mmpL5*. Its hits are a contamination check
-//! only ([`crate::batch::not_mtbc`]).
+//! an atpE read names no species, and its verdict is a statement about atpE alone: a wild-type
+//! read says every graded atpE site was read as wild type and says nothing about Rv0678, *pepQ*
+//! or *mmpL5* (`docs/adr/0004-a-verdict-is-about-the-gene.md`). The 244 bp product does hold all
+//! four graded sites, so such a read is susceptible for the gene. Its hits are a contamination
+//! check only ([`crate::batch::not_mtbc`]).
 
-use super::catalogue_cds::{
-    self, Catalogue, CdsGene, CdsSnpCall, CdsSusceptibilityCalls, GeneSpec, Verdict,
-};
+use super::catalogue_cds::{self, Catalogue, CdsGene, CdsSusceptibilityCalls, GeneSpec};
 use super::{
     MIN_CDS_AMPLICON_REF_LEN, REF_AMPLICON_ATPE, REF_ATPE_H37RV, RefPool, SeqIdHit,
     parse_fasta_seq, ref_pool,
@@ -48,7 +48,6 @@ pub(super) static SPEC: GeneSpec = GeneSpec {
     cds_len: CDS_LEN,
     reference: || &ATPE_H37RV,
     catalogue: || &CATALOGUE,
-    verdict: Verdict::FindingsOnly,
 };
 
 /// The gene's rows of the WHO catalogue, parsed on first use.
@@ -82,17 +81,11 @@ pub fn atpe_susceptibility_calls(
     catalogue_cds::susceptibility_calls(CdsGene::AtpE, hit, species_validated)
 }
 
-/// Returns `Some(false)` if the read carries a catalogued resistance mutation, `None`
-/// otherwise: a wild-type atpE read gets no susceptible verdict.
-pub fn is_susceptible_atpe(calls: &[CdsSnpCall]) -> Option<bool> {
-    catalogue_cds::is_susceptible(calls)
-}
-
 /// The resistance statement for the atpE preview pane, in `lang`.
 pub fn atpe_statement_in(calls: &CdsSusceptibilityCalls, lang: Lang) -> String {
     catalogue_cds::statement_in(
-        &calls.snp_calls,
-        calls.sites_read,
+        CdsGene::AtpE,
+        calls,
         crate::fl_in!(lang, "call-atpe-no-sites"),
         lang,
     )
@@ -129,7 +122,7 @@ mod tests {
             .filter(|c| !c.call_tag().is_empty())
             .map(|c| (c.site_label(), c.call_tag()))
             .collect();
-        (is_susceptible_atpe(&hit.cds_calls), tagged)
+        (atpe_susceptibility_calls(&hit, true).is_susceptible, tagged)
     }
 
     #[test]
@@ -152,9 +145,9 @@ mod tests {
     }
 
     #[test]
-    fn wild_type_product_read_gets_no_verdict() {
+    fn a_wild_type_product_read_is_susceptible_for_the_gene() {
         let (verdict, calls) = call_read(&product_read(|_| {}));
-        assert_eq!(verdict, None);
+        assert_eq!(verdict, Some(true));
         assert_eq!(calls, vec![]);
     }
 
@@ -182,15 +175,21 @@ mod tests {
         assert_eq!(calls[0].0, "p.Ala40Val");
     }
 
+    /// The product misses the promoter site `c.-43`, so it reads fewer sites than the catalogue
+    /// lists — and is susceptible all the same, the verdict resting on the **graded** sites,
+    /// which the product does hold. Its statement says so, naming the gene and the drug the
+    /// grades are for rather than predicting anything about bedaquiline.
     #[test]
     fn a_read_covers_the_coding_sites_but_not_the_promoter() {
         let hit = identify_sequence_atpe(&product_read(|_| {})).swap_remove(0);
         let calls = atpe_susceptibility_calls(&hit, true);
         let (read, listed) = calls.sites_read;
         assert!(read > 0 && read < listed, "{read}/{listed}");
-        assert_eq!(calls.is_susceptible, None);
+        assert_eq!(calls.is_susceptible, Some(true));
         let statement = atpe_statement_in(&calls, Lang::english());
-        assert!(statement.contains(&read.to_string()), "{statement}");
+        assert!(statement.contains("atpE"), "{statement}");
+        assert!(statement.contains("bedaquiline"), "{statement}");
+        assert!(statement.contains("wild type"), "{statement}");
     }
 
     #[test]

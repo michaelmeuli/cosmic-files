@@ -789,25 +789,77 @@ impl SusceptibilityCalls {
         .collect()
     }
 
+    /// The catalogue genes these calls were computed for, each with its own calls.
+    ///
+    /// At most one: a read is dispatched to one gene ([`ab1_filename::parse_ab1_filename`]) and
+    /// its hit carries that gene's calls alone ([`SeqIdHit::cds_gene`]), every other gene's
+    /// staying at the default. The test `a_read_fills_at_most_one_catalogue_gene_s_calls` pins
+    /// that, which is what lets a caller read the read's gene off the calls. A gene is filled
+    /// when it has a call or a site count; an empty wild-type read of a gene with no catalogue
+    /// site is indistinguishable from an unfilled one, and says nothing either way.
+    pub(crate) fn cds_calls(
+        &self,
+    ) -> impl Iterator<
+        Item = (
+            catalogue_cds::CdsGene,
+            &catalogue_cds::CdsSusceptibilityCalls,
+        ),
+    > {
+        catalogue_cds::CdsGene::ALL
+            .into_iter()
+            .map(|gene| (gene, self.cds_gene_calls(gene)))
+            .filter(|(_, calls)| !calls.snp_calls.is_empty() || calls.sites_read.1 > 0)
+    }
+
+    /// What a susceptible catalogue-gene verdict asserts, short enough for a report cell:
+    /// `None` for every other read ([`catalogue_cds::wild_type_note_in`]).
+    pub(crate) fn cds_wild_type_note_in(&self, lang: Lang) -> Option<String> {
+        let (gene, calls) = self.cds_calls().next()?;
+        (calls.is_susceptible == Some(true)).then(|| catalogue_cds::wild_type_note_in(gene, lang))
+    }
+
+    /// The "Calls" text of a report row: [`Self::calls_text`], and ahead of it, for a susceptible
+    /// catalogue-gene verdict, the note saying what that verdict asserts
+    /// ([`Self::cds_wild_type_note_in`]). The "Susceptible" column beside it holds only the
+    /// letter `S`, which names no gene, while the verdict is a statement about the gene
+    /// (ADR-0004). The CSV needs no note: its `<gene>_susceptible` columns name the gene
+    /// themselves.
+    pub(crate) fn report_calls_text(&self, lang: Lang) -> String {
+        let text = self.calls_text(lang);
+        match self.cds_wild_type_note_in(lang) {
+            Some(note) if text.is_empty() => note,
+            Some(note) => format!("{note}; {text}"),
+            None => text,
+        }
+    }
+
+    /// One catalogue gene's calls, for the folds that walk [`catalogue_cds::CdsGene::ALL`].
+    fn cds_gene_calls(
+        &self,
+        gene: catalogue_cds::CdsGene,
+    ) -> &catalogue_cds::CdsSusceptibilityCalls {
+        use catalogue_cds::CdsGene;
+        match gene {
+            CdsGene::PncA => &self.pnca,
+            CdsGene::InhA => &self.inha,
+            CdsGene::KatG => &self.katg,
+            CdsGene::Rv0678 => &self.rv0678,
+            CdsGene::AtpE => &self.atpe,
+            CdsGene::EthA => &self.etha,
+            CdsGene::Ddn => &self.ddn,
+            CdsGene::EmbB => &self.embb,
+            CdsGene::GyrA => &self.gyra,
+            CdsGene::RpsL => &self.rpsl,
+            CdsGene::TlyA => &self.tlya,
+        }
+    }
+
     /// The verdict of one catalogue gene, for the checks that need the gene the read is of
     /// rather than the first `Some` across all of them: every gene's calls are computed from
     /// the same hit, so only the read's own gene has meaningful ones
     /// ([`crate::batch::cut_catalogue_sites`]).
     pub(crate) fn cds_verdict(&self, gene: catalogue_cds::CdsGene) -> Option<bool> {
-        use catalogue_cds::CdsGene;
-        match gene {
-            CdsGene::PncA => self.pnca.is_susceptible,
-            CdsGene::InhA => self.inha.is_susceptible,
-            CdsGene::KatG => self.katg.is_susceptible,
-            CdsGene::Rv0678 => self.rv0678.is_susceptible,
-            CdsGene::AtpE => self.atpe.is_susceptible,
-            CdsGene::EthA => self.etha.is_susceptible,
-            CdsGene::Ddn => self.ddn.is_susceptible,
-            CdsGene::EmbB => self.embb.is_susceptible,
-            CdsGene::GyrA => self.gyra.is_susceptible,
-            CdsGene::RpsL => self.rpsl.is_susceptible,
-            CdsGene::TlyA => self.tlya.is_susceptible,
-        }
+        self.cds_gene_calls(gene).is_susceptible
     }
 
     /// The "Calls" text of the reports in `lang`: wild-type calls are left out
@@ -2706,7 +2758,7 @@ pub fn read_result_text(rec: &batch::SampleSusceptibilityRecord, lang: Lang) -> 
     let (susceptible, calls) = pdf_verdict_and_calls(
         rec.is_susceptible,
         &warnings,
-        rec.susceptibility_calls.calls_text(lang),
+        rec.susceptibility_calls.report_calls_text(lang),
     );
     let species = rec
         .species
@@ -2785,7 +2837,7 @@ fn build_report_pdf_inner(filtered: &[&batch::SampleSusceptibilityRecord], title
         let (susceptible, calls) = pdf_verdict_and_calls(
             rec.is_susceptible,
             &warnings,
-            rec.susceptibility_calls.calls_text(Lang::app()),
+            rec.susceptibility_calls.report_calls_text(Lang::app()),
         );
         let species = rec
             .species

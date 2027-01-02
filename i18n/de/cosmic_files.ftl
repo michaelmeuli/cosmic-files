@@ -578,5 +578,4 @@ seq-tlya-source = (tlyA, WHO-Mutationskatalog):
 seq-catalogue-sites-read = Gelesene Katalogstellen: {$read} von {$listed}
 seq-no-catalogued-sites = Keine Katalogstellen abgedeckt.
 seq-all-wild-type = Alle gelesenen Stellen sind Wildtyp; keine weitere Änderung gefunden.
-seq-pza-susceptible = Voraussichtlich empfindlich auf Pyrazinamid.
 seq-pza-resistant = Voraussichtlich Pyrazinamidresistenz.

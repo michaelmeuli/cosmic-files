@@ -11,14 +11,14 @@
 //! Calls are made by [`catalogue_cds`], which all the WHO-catalogue coding genes share. Like
 //! every *M. tuberculosis* complex resistance assay
 //! ([`Ab1Gene::is_mtbc_resistance_assay`](super::ab1_filename::Ab1Gene::is_mtbc_resistance_assay)),
-//! a ddn read names no species and its verdict is resistant or undetermined only: although the
-//! read covers the gene, delamanid and pretomanid resistance also arises in the other genes of
-//! the F420 pathway (*fbiA*, *fbiB*, *fbiC*, *fgd1*), so a wild-type ddn read is no evidence of a
-//! susceptible strain. Its hits are a contamination check only ([`crate::batch::not_mtbc`]).
+//! a ddn read names no species, and its verdict is a statement about ddn alone
+//! (`docs/adr/0004-a-verdict-is-about-the-gene.md`): the product holds every graded site, so a
+//! wild-type read is susceptible for the gene, and for nothing else — delamanid and pretomanid
+//! resistance also arises in the other genes of the F420 pathway (*fbiA*, *fbiB*, *fbiC*,
+//! *fgd1*), which this assay does not read. Its hits are a contamination check only
+//! ([`crate::batch::not_mtbc`]).
 
-use super::catalogue_cds::{
-    self, Catalogue, CdsGene, CdsSnpCall, CdsSusceptibilityCalls, GeneSpec, Verdict,
-};
+use super::catalogue_cds::{self, Catalogue, CdsGene, CdsSusceptibilityCalls, GeneSpec};
 use super::{
     MIN_CDS_AMPLICON_REF_LEN, REF_AMPLICON_DDN, REF_DDN_H37RV, RefPool, SeqIdHit, parse_fasta_seq,
     ref_pool,
@@ -51,7 +51,6 @@ pub(super) static SPEC: GeneSpec = GeneSpec {
     cds_len: CDS_LEN,
     reference: || &DDN_H37RV,
     catalogue: || &CATALOGUE,
-    verdict: Verdict::FindingsOnly,
 };
 
 /// The gene's rows of the WHO catalogue, parsed on first use.
@@ -82,17 +81,11 @@ pub fn ddn_susceptibility_calls(hit: &SeqIdHit, species_validated: bool) -> CdsS
     catalogue_cds::susceptibility_calls(CdsGene::Ddn, hit, species_validated)
 }
 
-/// Returns `Some(false)` if the read carries a catalogued resistance mutation or a loss of
-/// function, `None` otherwise: a wild-type ddn read gets no susceptible verdict.
-pub fn is_susceptible_ddn(calls: &[CdsSnpCall]) -> Option<bool> {
-    catalogue_cds::is_susceptible(calls)
-}
-
 /// The resistance statement for the ddn preview pane, in `lang`.
 pub fn ddn_statement_in(calls: &CdsSusceptibilityCalls, lang: Lang) -> String {
     catalogue_cds::statement_in(
-        &calls.snp_calls,
-        calls.sites_read,
+        CdsGene::Ddn,
+        calls,
         crate::fl_in!(lang, "call-ddn-no-sites"),
         lang,
     )
@@ -129,7 +122,7 @@ mod tests {
             .filter(|c| !c.call_tag().is_empty())
             .map(|c| (c.site_label(), c.call_tag()))
             .collect();
-        (is_susceptible_ddn(&hit.cds_calls), tagged)
+        (ddn_susceptibility_calls(&hit, true).is_susceptible, tagged)
     }
 
     #[test]
@@ -156,9 +149,9 @@ mod tests {
     }
 
     #[test]
-    fn wild_type_product_read_gets_no_verdict() {
+    fn a_wild_type_product_read_is_susceptible_for_the_gene() {
         let (verdict, calls) = call_read(&product_read(|_| {}));
-        assert_eq!(verdict, None);
+        assert_eq!(verdict, Some(true));
         assert_eq!(calls, vec![]);
     }
 
@@ -229,10 +222,13 @@ mod tests {
         let calls = ddn_susceptibility_calls(&hit, true);
         let (read, listed) = calls.sites_read;
         assert_eq!(read, listed, "{read}/{listed}");
-        // Even so, there is no susceptible verdict: the F420 pathway carries resistance too.
-        assert_eq!(calls.is_susceptible, None);
+        // So the gene is susceptible — which says nothing about delamanid or pretomanid, the rest
+        // of the F420 pathway carrying resistance too. The statement names the gene, not a drug
+        // prediction.
+        assert_eq!(calls.is_susceptible, Some(true));
         let statement = ddn_statement_in(&calls, Lang::english());
-        assert!(statement.contains(&read.to_string()), "{statement}");
+        assert!(statement.contains("ddn"), "{statement}");
+        assert!(statement.contains("wild type"), "{statement}");
     }
 
     #[test]

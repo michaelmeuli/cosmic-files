@@ -25,14 +25,13 @@
 //!
 //! Like every *M. tuberculosis* complex resistance assay
 //! ([`Ab1Gene::is_mtbc_resistance_assay`](super::ab1_filename::Ab1Gene::is_mtbc_resistance_assay)),
-//! an rpsL read names no species and its verdict is resistant or undetermined only: streptomycin
-//! resistance also arises in *rrs*, in *gid* and through efflux, so a wild-type rpsL read is no
-//! evidence of a susceptible strain. Its hits are a contamination check only
+//! an rpsL read names no species, and its verdict is a statement about rpsL alone
+//! (`docs/adr/0004-a-verdict-is-about-the-gene.md`): the product holds both graded sites, so a
+//! wild-type read is susceptible for the gene, and for nothing else — streptomycin resistance
+//! also arises in *rrs*, in *gid* and through efflux. Its hits are a contamination check only
 //! ([`crate::batch::not_mtbc`]).
 
-use super::catalogue_cds::{
-    self, Catalogue, CdsGene, CdsSnpCall, CdsSusceptibilityCalls, GeneSpec, Verdict,
-};
+use super::catalogue_cds::{self, Catalogue, CdsGene, CdsSusceptibilityCalls, GeneSpec};
 use super::{
     MIN_CDS_AMPLICON_REF_LEN, REF_AMPLICON_RPSL, REF_RPSL_H37RV, RefPool, SeqIdHit,
     parse_fasta_seq, ref_pool,
@@ -65,7 +64,6 @@ pub(super) static SPEC: GeneSpec = GeneSpec {
     cds_len: CDS_LEN,
     reference: || &RPSL_H37RV,
     catalogue: || &CATALOGUE,
-    verdict: Verdict::FindingsOnly,
 };
 
 /// The gene's rows of the WHO catalogue, parsed on first use.
@@ -99,17 +97,11 @@ pub fn rpsl_susceptibility_calls(
     catalogue_cds::susceptibility_calls(CdsGene::RpsL, hit, species_validated)
 }
 
-/// Returns `Some(false)` if the read carries a catalogued resistance mutation, `None`
-/// otherwise: a wild-type rpsL read gets no susceptible verdict.
-pub fn is_susceptible_rpsl(calls: &[CdsSnpCall]) -> Option<bool> {
-    catalogue_cds::is_susceptible(calls)
-}
-
 /// The resistance statement for the rpsL preview pane, in `lang`.
 pub fn rpsl_statement_in(calls: &CdsSusceptibilityCalls, lang: Lang) -> String {
     catalogue_cds::statement_in(
-        &calls.snp_calls,
-        calls.sites_read,
+        CdsGene::RpsL,
+        calls,
         crate::fl_in!(lang, "call-rpsl-no-sites"),
         lang,
     )
@@ -179,7 +171,7 @@ mod tests {
             .filter(|c| !c.call_tag().is_empty())
             .map(|c| (c.site_label(), c.call_tag()))
             .collect();
-        (is_susceptible_rpsl(&hit.cds_calls), tagged)
+        (rpsl_susceptibility_calls(&hit, true).is_susceptible, tagged)
     }
 
     #[test]
@@ -298,9 +290,9 @@ mod tests {
     }
 
     #[test]
-    fn wild_type_product_read_gets_no_verdict() {
+    fn a_wild_type_product_read_is_susceptible_for_the_gene() {
         let (verdict, calls) = call_read(&product_read(|_, _| {}));
-        assert_eq!(verdict, None);
+        assert_eq!(verdict, Some(true));
         assert_eq!(calls, vec![]);
     }
 

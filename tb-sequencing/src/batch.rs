@@ -639,10 +639,17 @@ impl std::fmt::Display for PoorRead {
 ///     named by genus alone like every other gene's, and for a tie touching the *M. abscessus*
 ///     complex, whose four NTM panel records are written as four species and whose erm(41)-style
 ///     subspecies the label would have swallowed ([`group_rpob_call`]).
+/// 107: every catalogue gene answers by pncA's verdict rule
+///     ([`crate::catalogue_cds::graded_sites_verdict`]), the verdict being a statement about the
+///     gene the read covers and not a prediction about the drug
+///     (`docs/adr/0004-a-verdict-is-about-the-gene.md`, `tickets/mtbc-assays/19`). A wild-type
+///     read of Rv0678, atpE, ddn, gyrA, rpsL or tlyA is therefore susceptible where it had no
+///     verdict; inhA, katG, ethA and embB still get none, one product of theirs never resolving
+///     all their graded sites. `Verdict` and the findings-only rule are gone.
 ///
 /// Changes to the embedded reference data (FASTAs, ntm-db `variants.csv`, the WHO catalogue)
 /// don't need a bump: [`REF_FINGERPRINT`] covers them. Bump for changes to the calls' code.
-pub(crate) const ANALYSIS_VERSION: u32 = 106;
+pub(crate) const ANALYSIS_VERSION: u32 = 107;
 
 /// Hash of the reference data the analysis embeds, computed by `build.rs`
 /// (`reference_fingerprint`). Part of the disk-cache key next to [`ANALYSIS_VERSION`], so a
@@ -4715,44 +4722,70 @@ mod tests {
         assert!(cut_catalogue_sites(Some(Ab1Gene::PncA), &hits, &calls).is_empty());
     }
 
-    /// What the pncA reads of the laboratory set are judged as, by verdict and by what the read
-    /// has to say when there is none: the measurement of `tickets/mtbc-assays/14`. The counts
-    /// are printed, not asserted, so a reference or catalogue change that moves them shows up as
-    /// output rather than a failure; the one thing it does assert is the ticket's result, that
-    /// no read reports nothing at all. Only pncA files are analysed, so it runs in a fraction of
+    /// What the laboratory set's catalogue-gene reads are judged as, per gene: by verdict, and by
+    /// what the read has to say where there is none. The measurement of `tickets/mtbc-assays/14`
+    /// for pncA, and of `tickets/mtbc-assays/19` for the ten genes that joined pncA's verdict
+    /// rule — the one place where the six genes that newly answer susceptible are counted on real
+    /// reads rather than on constructed ones.
+    ///
+    /// The counts are printed, not asserted, so a reference or catalogue change that moves them
+    /// shows up as output rather than a failure; the one thing it does assert is
+    /// `mtbc-assays/14`'s result, that **no pncA read** reports nothing at all — no verdict, no
+    /// cut-site warning and no finding. That guarantee is pncA's alone: a gene whose graded sites
+    /// lie outside every PCR product can have a silent read however good it is, because the site
+    /// that withholds its verdict is one no read of the assay could reach and one
+    /// [`crate::catalogue_cds::cut_graded_sites`] therefore cannot name. inhA, embB and ethA have
+    /// such reads, and had them before every gene took pncA's rule; they are printed per gene
+    /// above the summary, and closing that gap is `tickets/mtbc-assays/22`, which will widen this
+    /// assertion to every gene.
+    ///
+    /// Only the catalogue genes' files are analysed, so it runs in a fraction of
     /// `just lab-id-test`; nothing is cached and no lab number is printed.
     #[test]
-    #[ignore = "needs the lab's reads (TB_LAB_ID_TEST_DIR); run with `just pnca-verdict-count`"]
-    fn report_pnca_verdicts_on_the_lab_set() {
+    #[ignore = "needs the lab's reads (TB_LAB_ID_TEST_DIR); run with `just catalogue-verdict-count`"]
+    fn report_catalogue_verdicts_on_the_lab_set() {
         let sequences = crate::sample_summary::lab_comparison::lab_test_dir().join("sequences");
         if !sequences.is_dir() {
             eprintln!(
-                "pncA measurement skipped: {} not found (set TB_LAB_ID_TEST_DIR)",
+                "catalogue-gene measurement skipped: {} not found (set TB_LAB_ID_TEST_DIR)",
                 sequences.display()
             );
             return;
         }
+        let gene_of = |path: &std::path::Path| {
+            path.extension()
+                .is_some_and(|e| e.eq_ignore_ascii_case("ab1"))
+                .then(|| path.file_name()?.to_str())
+                .flatten()
+                .and_then(|name| parse_ab1_filename(name).1)
+                .and_then(cds_gene_of)
+        };
         let mut files: Vec<PathBuf> = walkdir::WalkDir::new(&sequences)
             .into_iter()
             .filter_map(Result::ok)
             .map(walkdir::DirEntry::into_path)
-            .filter(|path| {
-                path.extension()
-                    .is_some_and(|e| e.eq_ignore_ascii_case("ab1"))
-                    && matches!(
-                        path.file_name()
-                            .and_then(|n| n.to_str())
-                            .map(|n| parse_ab1_filename(n).1),
-                        Some(Some(Ab1Gene::PncA))
-                    )
-            })
+            .filter(|path| gene_of(path).is_some())
             .collect();
         files.sort();
 
-        let (mut poor, mut susceptible, mut resistant) = (0, 0, 0);
-        let (mut silent, mut cut, mut tagged, mut no_sites) = (0, 0, 0, 0);
-        let (mut two_short, mut two_short_susceptible) = (0, 0);
+        /// One gene's tally.
+        #[derive(Default)]
+        struct Counts {
+            reads: usize,
+            poor: usize,
+            susceptible: usize,
+            resistant: usize,
+            cut: usize,
+            tagged: usize,
+            no_sites: usize,
+            silent: usize,
+        }
+        let mut per_gene: std::collections::BTreeMap<&'static str, Counts> =
+            std::collections::BTreeMap::new();
         for path in &files {
+            let cds = gene_of(path).expect("filtered for a catalogue gene");
+            let counts = per_gene.entry(cds.name()).or_default();
+            counts.reads += 1;
             let Some((sample_id, gene, file_name, poor_read, _mixed, hits)) = align_ab1(path)
             else {
                 continue;
@@ -4767,42 +4800,106 @@ mod tests {
                 hits,
             );
             if record.poor_read.is_some() {
-                poor += 1;
+                counts.poor += 1;
                 continue;
             }
-            let pnca = &record.susceptibility_calls.pnca;
-            let sites = pnca.sites_read;
-            if sites == (189, 191) {
-                two_short += 1;
-                two_short_susceptible += usize::from(pnca.is_susceptible == Some(true));
-            }
-            match pnca.is_susceptible {
-                Some(true) => susceptible += 1,
-                Some(false) => resistant += 1,
+            let calls = record.susceptibility_calls.cds_gene_calls(cds);
+            let sites = calls.sites_read;
+            match calls.is_susceptible {
+                Some(true) => counts.susceptible += 1,
+                Some(false) => counts.resistant += 1,
                 None => {
                     if sites.0 == 0 {
-                        no_sites += 1;
+                        counts.no_sites += 1;
                     } else if !record.cut_sites.is_empty() {
-                        cut += 1;
-                    } else if pnca.snp_calls.iter().any(crate::pnca::PncaSnpCall::has_tag) {
-                        tagged += 1;
+                        counts.cut += 1;
+                    } else if calls
+                        .snp_calls
+                        .iter()
+                        .any(crate::pnca::PncaSnpCall::has_tag)
+                    {
+                        counts.tagged += 1;
                     } else {
-                        silent += 1;
-                        println!("  silent: {} of {} sites read", sites.0, sites.1);
+                        counts.silent += 1;
+                        println!(
+                            "  silent {}: {} of {} sites read",
+                            cds.name(),
+                            sites.0,
+                            sites.1
+                        );
                     }
                 }
             }
         }
-        println!(
-            "pncA reads: {} ({poor} poor, {} usable)\n  \
-             susceptible {susceptible}, resistant {resistant}\n  \
-             no verdict: {cut} cut short, {tagged} with a finding, {no_sites} without a site, \
-             {silent} silent\n  \
-             sites_read == (189, 191): {two_short}, of them susceptible {two_short_susceptible}",
-            files.len(),
-            files.len() - poor,
+        for (gene, c) in &per_gene {
+            println!(
+                "{gene}: {} reads ({} poor, {} usable)\n  \
+                 susceptible {}, resistant {}\n  \
+                 no verdict: {} cut short, {} with a finding, {} without a site, {} silent",
+                c.reads,
+                c.poor,
+                c.reads - c.poor,
+                c.susceptible,
+                c.resistant,
+                c.cut,
+                c.tagged,
+                c.no_sites,
+                c.silent,
+            );
+        }
+        assert_eq!(
+            per_gene.get("pncA").map_or(0, |c| c.silent),
+            0,
+            "a pncA read reported nothing at all (tickets/mtbc-assays/14)"
         );
-        assert_eq!(silent, 0, "a pncA read reported nothing at all");
+    }
+
+    /// A read is dispatched to one gene and its hit carries that gene's calls alone, so of the
+    /// eleven `CdsSusceptibilityCalls` of a record exactly one is ever filled. Everything that
+    /// reads a verdict's gene off the calls rests on this —
+    /// [`SusceptibilityCalls::cds_wild_type_note_in`] does, and the collapse of the per-read CSV
+    /// to one set of gene columns (`tickets/mtbc-assays/20`) would.
+    #[test]
+    fn a_read_fills_at_most_one_catalogue_gene_s_calls() {
+        for gene in crate::catalogue_cds::CdsGene::ALL {
+            // The gene's own reference read whole: the widest read of it there can be, so no
+            // gene's calls are missing for want of sequence.
+            let read = (gene.spec().reference)();
+            let ab1 = ab1_gene_of(gene);
+            assert_eq!(
+                cds_gene_of(ab1),
+                Some(gene),
+                "the test's gene map has drifted from cds_gene_of"
+            );
+            let hits = hits_for_read(ab1, read);
+            let calls = susceptibility_from_hits(&hits).1;
+            let filled: Vec<&str> = calls.cds_calls().map(|(g, _)| g.name()).collect();
+            assert_eq!(
+                filled,
+                [gene.name()],
+                "a {} read filled another gene's calls",
+                gene.name()
+            );
+        }
+    }
+
+    /// The read dispatch of a catalogue gene, the inverse of [`cds_gene_of`]. Exhaustive, so a
+    /// twelfth gene stops the test module compiling rather than going unchecked.
+    fn ab1_gene_of(gene: crate::catalogue_cds::CdsGene) -> Ab1Gene {
+        use crate::catalogue_cds::CdsGene;
+        match gene {
+            CdsGene::PncA => Ab1Gene::PncA,
+            CdsGene::InhA => Ab1Gene::InhA,
+            CdsGene::KatG => Ab1Gene::KatG,
+            CdsGene::Rv0678 => Ab1Gene::Rv0678,
+            CdsGene::AtpE => Ab1Gene::AtpE,
+            CdsGene::EthA => Ab1Gene::EthA,
+            CdsGene::Ddn => Ab1Gene::Ddn,
+            CdsGene::EmbB => Ab1Gene::EmbB,
+            CdsGene::GyrA => Ab1Gene::GyrA,
+            CdsGene::RpsL => Ab1Gene::RpsL,
+            CdsGene::TlyA => Ab1Gene::TlyA,
+        }
     }
 
     /// Every gene's calls are computed from the same hit, so the warning has to go by the
@@ -5087,8 +5184,8 @@ mod tests {
         let (_, _, _, poor, _, hits) = align_ab1(&path).expect("the file parses");
         assert!(poor.is_none(), "the synthetic read is not a poor read");
         let hit = hits.into_iter().next().expect("a hit");
-        let calls = hit.cds_calls.clone();
-        (crate::etha::is_susceptible_etha(&calls), calls)
+        let verdict = crate::etha::etha_susceptibility_calls(&hit, true).is_susceptible;
+        (verdict, hit.cds_calls.clone())
     }
 
     /// The gap is one base period wide, like its neighbours: the template really lacks the base.
@@ -5154,7 +5251,10 @@ mod tests {
             .expect("the deletion is called")
             .call_tag_in(Lang::english());
         assert!(tag.contains("not supported by the trace"), "tag: {tag}");
-        assert_eq!(crate::etha::is_susceptible_etha(&hit.cds_calls), None);
+        assert_eq!(
+            crate::etha::etha_susceptibility_calls(&hit, true).is_susceptible,
+            None
+        );
     }
 
     /// Poor calls around the gap say nothing about the template either way.
