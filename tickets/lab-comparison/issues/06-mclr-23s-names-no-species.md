@@ -1,6 +1,6 @@
 # The NTM 23S (MCLR) read names no species
 
-Status: in-progress
+Status: done
 Priority: high
 
 ## Problem
@@ -34,7 +34,7 @@ Found while reviewing the audit of `docs/SEQUENCING.md`
 - [x] `named_from_all_hits` no longer lists `Rrl`, or says why it still must; see also
       [misc/06](../../misc/issues/06-rrl-mtb-named-from-all-hits.md), which is about `RrlMtb`
 - [x] `ANALYSIS_VERSION` bumped with a history line
-- [ ] `just lab-id-test` run before and after; the samples that change are listed in the private
+- [x] `just lab-id-test` run before and after; the samples that change are listed in the private
       notes
 - [x] `docs/PRIMERS.md`, `docs/SEQUENCING.md` (gene table: "hits only"), `CLAUDE.md` and any other
       page that says the 23S NTM read identifies are brought in step
@@ -58,3 +58,10 @@ only 23S reads now counts as `resistance_only` in `lab_comparison` (`identifying
 call (`preview_rrl_ntm`), so it needed no change; the sample pane words the read through
 `read_result_text`, which now says "not used for identification". The alignment PDF still draws
 its comparison rows from the hits, which is what "its hits are still shown" asks.
+
+2027-01-02: `just lab-id-test` after, against the 30 Dec run (which predates the rpoB complex-tie
+rule, so its changes mix in): 11 samples change, 4 of them with a 23S read. Of those, one leaves
+`mismatch` and two become `resistance_only` (a sample of 23S and MTBC resistance reads only), one
+`app_more_specific` becomes `match`, and one `match` becomes `app_less_specific`: its 16S reads
+give the MAC and the 23S read had narrowed that to the species the laboratory reports, which is
+the loss of specificity the ticket accepts. Details in the private notes.
