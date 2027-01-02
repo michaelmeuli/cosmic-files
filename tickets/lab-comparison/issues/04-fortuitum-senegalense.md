@@ -1,6 +1,6 @@
 # An rpoB read of the senegalense–farcinogenes lineage gives the M. fortuitum complex
 
-Status: in-progress
+Status: done
 Priority: high
 
 ## Problem
@@ -46,20 +46,20 @@ they become "M. fortuitum complex" (`app_less_specific`).
 
 ## Done when
 
-- [ ] KU240545.1 and KY947149.1 are `[[append]]` entries for `myco_rpob.fasta` in
+- [x] KU240545.1 and KY947149.1 are `[[append]]` entries for `myco_rpob.fasta` in
       `res/sequences/sequences.toml`, with a comment giving the reason: the laboratory's BLAST
       hits, one record of each name of a lineage rpoB cannot separate. `references.lock` is
       updated.
-- [ ] The rpoB read is called "M. fortuitum complex" (NCBI), shown with `just lab-id-hits`: the
+- [x] The rpoB read is called "M. fortuitum complex" (NCBI), shown with `just lab-id-hits`: the
       two new records tie, `AY262742.1` is outside the tie. Recorded in the private notes.
-- [ ] The sample summary for the sample is "M. fortuitum complex", a `match` with the
+- [x] The sample summary for the sample is "M. fortuitum complex", a `match` with the
       laboratory, and its entry in the private `LAB_MISMATCHES.md` is ticked.
-- [ ] `just lab-id-test` before and after says what else moved, in the private notes, at least
+- [x] `just lab-id-test` before and after says what else moved, in the private notes, at least
       the three §7.2 samples and the *M. senegalense* samples (§7.10 and the one now
       `app_more_specific` with *M. senegalense*). If the §7.2 samples drop to `app_less_specific`,
       that is recorded and accepted as the same call the laboratory makes for this lineage, or the
       ticket is left open with the question for the user.
-- [ ] A `golden_calls.txt` case pins the complex call. `ANALYSIS_VERSION` stays (a reference-data
+- [x] A `golden_calls.txt` case pins the complex call. `ANALYSIS_VERSION` stays (a reference-data
       change, covered by `REF_FINGERPRINT`), unless a rule had to change too.
 
 ## Comments
@@ -92,3 +92,45 @@ laboratory's two BLAST hits, KU240545.1 and KY947149.1, to the pool. The hit lis
 alignments against every NCBI *M. senegalense* and *M. farcinogenes* rpoB record are in the
 private notes. The earlier items (re-run after 05, record the hits, state the cause) are answered
 by them and the Problem section.
+
+2027-01-02: Done. Both records are `[[append]]` entries for `myco_rpob.fasta`, with the reasoning
+above them, and `references.lock` has `myco_rpob.fasta` at 432 entries. The ticket's premise that
+`batch::mycobacterial_call` would name the tie for the complex was wrong — `species_from_rpob_hits`
+never called it: it was `mac_rpob_call`, then the best hit's own name. So a rule had to change too,
+and the last item's "unless" applies: `batch::group_rpob_call` names an rpoB tie spanning more than
+one species of one complex for that complex (after the MAC rule, before the best-hit name), a tie of
+one species keeps its own name and subspecies, and a tie reaching outside the group keeps the
+best-hit name. `ANALYSIS_VERSION` is 104, and a `golden_calls.txt` case cut from KU240545.1 pins the
+complex call.
+
+`just lab-id-hits` on the read: `call: NCBI Some("M. fortuitum complex") (99.85402)`, the two new
+records tied at 685 and 684 reference bases, `AY262742.1` outside the tie at 99.72 % / 704 bases.
+
+The before/after `just lab-id-test` (private notes) moved six samples, three into `match` and three
+out of it, so the concordance totals are unchanged at 1592 (86.5 %, 95.2 % of the identifiable). The
+sample of this ticket is now a `match`, and two further samples became `match` through
+`group_rpob_call` alone. The three §7.2 *M. farcinogenes* samples dropped to `app_less_specific`:
+recorded and accepted per the last item's first branch, since that is what the laboratory's own
+BLAST note says of this lineage, `app_less_specific` still counts as concordant, and all three had
+carried the app's own `sources_differ` flag on the species name before. No *M. senegalense* sample
+moved.
+
+2027-01-02: Two defects of the new rule, both found by the code review of `8ad69f0f` and fixed
+(`ANALYSIS_VERSION` 106). `group_rpob_call` named *every* tie that shares a group, so it reached
+two ties it should never have:
+
+- A tie outside Mycobacteriaceae. 185 of the rpoB pool's 432 records are *Corynebacterium* or
+  *Nocardia*, and `species_groups.tsv` labels both genera, so a tie of two *Corynebacterium*
+  species read "Corynebacterium" where every gene must say "Corynebacterium sp."
+  (`is_mycobacteriaceae`, stated in `CLAUDE.md` and `docs/REFERENCES.md`).
+- A tie touching the *M. abscessus* complex. The four NTM panel records
+  (`ABSCESSUS_CHELONAE_RPOB_PANEL`) are written as four **species** — "M. abscessus",
+  "M. bolletii", "M. massiliense", "M. chelonae" — so they are four `species_key`s in one group,
+  and a tie among them gave "M. chelonae/abscessus complex" instead of the erm(41)-style
+  subspecies the macrolide verdict and the sample summary refine the 16S complex call with.
+  (The spec reviewer read this the other way round, expecting the four to share one key; the
+  deflines say otherwise.)
+
+Both ties are now left to the best hit, and `species_rpob_is_top_hit` pins all five boundaries.
+Neither defect fired on the comparison set — every identification outside the six moved samples
+was byte-identical between the two runs — so the fix needs no new `just lab-id-test` run.

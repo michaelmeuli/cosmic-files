@@ -402,7 +402,11 @@ Rules:
   this read, and the laboratory reports the group too (ticket `lab-comparison/04`: one NCBI rpoB
   record of *M. senegalense* and one of *M. farcinogenes* match such a read equally well). A tie
   of one species keeps the best hit's own name, subspecies included, and a tie reaching outside
-  the group keeps the best-hit name.
+  the group keeps the best-hit name. Two ties that do share a group keep it too, so the two rules
+  below still hold for rpoB: a tie outside Mycobacteriaceae, and a tie touching the
+  *M. abscessus* complex, whose four NTM panel records are written as four species
+  ("M. abscessus", "M. bolletii", "M. massiliense", "M. chelonae") and whose erm(41)-style
+  subspecies the group label would otherwise swallow.
 - If any tied mycobacterial hit has a group, tied mycobacterial species without one are left out.
 - The table's *Corynebacterium* and *Nocardia* rows are not used: those hits are named "Genus sp.".
 - A tie across groups names none of them: "Mycobacterium sp.".

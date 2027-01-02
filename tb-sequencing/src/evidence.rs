@@ -253,11 +253,15 @@ fn claims(gene: Ab1Gene) -> &'static [Curated] {
                    `ntm_pool_has_abscessus_subspecies_type_strains`, \
                    `ntm_pool_abscessus_chelonae_are_the_panel` and \
                    `ntm_pool_has_tsukamurella_type_strains` assert which references a read can \
-                   match, and `batch.rs`'s `mac_rpob_call` tests name *M. avium* complex hits \
-                   from hand-built hits. The subspecies naming of *M. abscessus* \
-                   (`abscessus_subspecies_desc`) is the one place where a species label is \
-                   written by the gene module instead of the shared rule. Real reads reach this \
-                   row the same way as hsp65's, through `just lab-id-test`.",
+                   match, and `species_rpob_is_top_hit` in `batch.rs` names hand-built ties: the \
+                   *M. avium* complex (`mac_rpob_call`), any other complex (`group_rpob_call`), \
+                   and the three ties that rule leaves to the best hit — one species, one \
+                   reaching outside the group, and one outside Mycobacteriaceae. The subspecies \
+                   naming of *M. abscessus* (`abscessus_subspecies_desc`) is the one place where \
+                   a species label is written by the gene module instead of the shared rule, and \
+                   the same test pins that a tie among the four NTM panel records, written as \
+                   four species, keeps it. Real reads reach this row the same way as hsp65's, \
+                   through `just lab-id-test`.",
         }],
         Ab1Gene::Rrs16S => &[
             Curated {

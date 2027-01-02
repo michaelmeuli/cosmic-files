@@ -33,7 +33,7 @@ vocabularies, and says **not checked** in plain words where that is the answer. 
 |---|---|
 | Mutation catalogue | WHO catalogue of mutations in the *M. tuberculosis* complex, 2nd edition (2023), plus tbdb's own literature rows |
 | tbdb commit | `0a909094` (2025-08-05), vendored as `tbprofiler/mutations.csv` |
-| `ANALYSIS_VERSION` | 105 |
+| `ANALYSIS_VERSION` | 106 |
 | `REF_FINGERPRINT` | `4dbddb591b6e30e1` |
 | `references.lock` | `1f2644b951ebcc779d69310036d87ef685a273035db5703ea9cb30cae28f50c0` (SHA-256 of the file this build computes) |
 | ntm-db commit | `d8fe5884` (branch `species-4`) — **curated** |
@@ -114,7 +114,7 @@ Nothing of the kind exists for resistance.
 
 **Ran on** constructed read · real read. **Report text** `call-no-species-match`, `call-no-species-span`.
 
-The pool is checked rather than the naming: `ntm_pool_has_abscessus_subspecies_type_strains`, `ntm_pool_abscessus_chelonae_are_the_panel` and `ntm_pool_has_tsukamurella_type_strains` assert which references a read can match, and `batch.rs`'s `mac_rpob_call` tests name *M. avium* complex hits from hand-built hits. The subspecies naming of *M. abscessus* (`abscessus_subspecies_desc`) is the one place where a species label is written by the gene module instead of the shared rule. Real reads reach this row the same way as hsp65's, through `just lab-id-test`.
+The pool is checked rather than the naming: `ntm_pool_has_abscessus_subspecies_type_strains`, `ntm_pool_abscessus_chelonae_are_the_panel` and `ntm_pool_has_tsukamurella_type_strains` assert which references a read can match, and `species_rpob_is_top_hit` in `batch.rs` names hand-built ties: the *M. avium* complex (`mac_rpob_call`), any other complex (`group_rpob_call`), and the three ties that rule leaves to the best hit — one species, one reaching outside the group, and one outside Mycobacteriaceae. The subspecies naming of *M. abscessus* (`abscessus_subspecies_desc`) is the one place where a species label is written by the gene module instead of the shared rule, and the same test pins that a tie among the four NTM panel records, written as four species, keeps it. Real reads reach this row the same way as hsp65's, through `just lab-id-test`.
 
 ### 16S — species
 

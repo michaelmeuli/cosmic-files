@@ -635,10 +635,14 @@ impl std::fmt::Display for PoorRead {
 /// 105: the NTM 23S read (MCLR) names no species ([`identifying_assay`],
 ///     `tickets/lab-comparison/06`): its species cell is [`NO_SPECIES_ASSAY`] and the sample
 ///     summary takes no taxon from it. The macrolide calls are unchanged.
+/// 106: version 104's group label is left to the best hit for a tie outside Mycobacteriaceae,
+///     named by genus alone like every other gene's, and for a tie touching the *M. abscessus*
+///     complex, whose four NTM panel records are written as four species and whose erm(41)-style
+///     subspecies the label would have swallowed ([`group_rpob_call`]).
 ///
 /// Changes to the embedded reference data (FASTAs, ntm-db `variants.csv`, the WHO catalogue)
 /// don't need a bump: [`REF_FINGERPRINT`] covers them. Bump for changes to the calls' code.
-pub(crate) const ANALYSIS_VERSION: u32 = 105;
+pub(crate) const ANALYSIS_VERSION: u32 = 106;
 
 /// Hash of the reference data the analysis embeds, computed by `build.rs`
 /// (`reference_fingerprint`). Part of the disk-cache key next to [`ANALYSIS_VERSION`], so a
@@ -1244,8 +1248,26 @@ fn mac_rpob_call(hits: &[&SeqIdHit]) -> Option<String> {
 /// spanning several groups or an ungrouped species, and for hits of no group at all: each is left
 /// to [`species_from_rpob_hits`]. The *M. avium* complex is named by [`mac_rpob_call`] before
 /// this, since a tie of *M. avium* subspecies is named for the species there.
+///
+/// Two ties are left to the best hit although they share a group:
+///
+/// - a tie outside Mycobacteriaceae ([`is_mycobacteriaceae`]), which is named by genus alone
+///   ([`display_description`]) for every gene, although the group table labels *Corynebacterium*
+///   and *Nocardia* and the rpoB pool holds hundreds of their records;
+/// - a tie touching the *M. abscessus* complex ([`super::abscessus_subspecies_desc`]), whose four
+///   NTM panel records ([`super::rpob::ABSCESSUS_CHELONAE_RPOB_PANEL`]) are written as four
+///   species ("M. abscessus", "M. bolletii", "M. massiliense", "M. chelonae"), so the group label
+///   would swallow the erm(41)-style subspecies that the macrolide verdict and the sample summary
+///   refine the 16S complex call with.
 fn group_rpob_call(hits: &[&SeqIdHit]) -> Option<String> {
     let ties = tied_hits(hits);
+    if !ties.iter().all(|hit| is_mycobacteriaceae(&hit.description))
+        || ties
+            .iter()
+            .any(|hit| super::abscessus_subspecies_desc(&hit.description).is_some())
+    {
+        return None;
+    }
     let mut keys: Vec<Option<String>> = ties.iter().map(|hit| species_key(hit)).collect();
     keys.sort();
     keys.dedup();
@@ -3213,11 +3235,7 @@ mod tests {
         let short_of = spanned("Mycobacterium gordonae", 100.0, 630);
         // Long but too distant to set the span measured against.
         let distant = spanned("Mycobacterium tuberculosis", 90.0, 2000);
-        for gene in [
-            Ab1Gene::Erm41,
-            Ab1Gene::Rrs16S,
-            Ab1Gene::Rrs3End,
-        ] {
+        for gene in [Ab1Gene::Erm41, Ab1Gene::Rrs16S, Ab1Gene::Rrs3End] {
             let call = species_call(Some(gene), &[&partial, &full, &distant]);
             assert!(
                 call.as_deref().is_some_and(|c| c.contains("kansasii")),
@@ -4080,6 +4098,45 @@ mod tests {
                 "{description}"
             );
         }
+        // A tie outside Mycobacteriaceae is named by genus alone, group table or not: the rpoB
+        // pool holds hundreds of Corynebacterium and Nocardia records and the table labels those
+        // genera, but only Mycobacteriaceae hits are named by species or group.
+        assert_eq!(
+            call(&[
+                ("Corynebacterium striatum", 99.0),
+                ("Corynebacterium amycolatum", 99.0)
+            ]),
+            Some("Corynebacterium sp.".to_string())
+        );
+        assert_eq!(
+            call(&[("Nocardia abscessus", 99.0), ("Nocardia asteroides", 99.0)]),
+            Some("Nocardia sp.".to_string())
+        );
+        // The M. abscessus complex keeps the erm(41)-style naming even in a tie: the four NTM
+        // panel records are written as four species ("M. abscessus", "M. bolletii",
+        // "M. massiliense", "M. chelonae"), so the group rule would otherwise swallow the
+        // subspecies the macrolide verdict and the sample summary refine with.
+        assert_eq!(
+            call(&[
+                ("Mycobacterium abscessus", 99.0),
+                ("Mycobacterium bolletii", 99.0)
+            ]),
+            Some(super::super::DESC_ABSCESSUS.to_string())
+        );
+        assert_eq!(
+            call(&[
+                ("Mycobacterium massiliense", 99.0),
+                ("Mycobacterium abscessus", 99.0)
+            ]),
+            Some(super::super::DESC_MASSILIENSE.to_string())
+        );
+        assert_eq!(
+            call(&[
+                ("Mycobacterium chelonae", 99.0),
+                ("Mycobacterium abscessus", 99.0)
+            ]),
+            Some("Mycobacterium chelonae".to_string())
+        );
         assert_eq!(
             call(&[("Nocardia abscessus", 99.0)]),
             Some("Nocardia sp.".to_string())
