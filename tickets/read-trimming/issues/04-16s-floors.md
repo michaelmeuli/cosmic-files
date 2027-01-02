@@ -78,3 +78,19 @@ rather than by the finished 02: at version 96 the floors silence 113 16S reads (
 under the culture 600) and not one of them is yet labelled correct or wrong. Laboratory concordance
 is no substitute - the epic found a silenced call that was right against a laboratory result that
 was itself a contamination (private notes).
+
+2027-01-02: **The five reads that crossed `MIN_SPECIES_IDENTITY_16S` are measured**, from the kept
+baselines; they are named in the private notes (`read-trimming-04.md`). All five went `match` →
+`app_less_specific`, each losing a species the laboratory also reported, and all five now sit
+between **98.73 % and 98.99 %** — inside 0.3 points below the 99 % bar, from 99.09–99.89 % before.
+None of them is a span case: they are identity alone.
+
+That is this epic's most concentrated evidence on any floor — five correct calls lost, no wrong call
+prevented among them — and it is why this ticket, not `03`, is where the 16S identity question was
+argued. By ADR 0002's corollary a floor that silences correct calls and prevents none is loss, so
+the question for 99 % is not whether it moves but how far: the five sit in a band 0.3 points wide,
+so a single candidate height around 98.5 % would recover all five, and ticket 08's labels decide
+what that costs in wrong calls. Two samples moved the other way in the same run (gaining a species
+where only the complex label survived), and they belong in the same scoring.
+
+`MIN_SEQ_ID_IDENTITY` (96 %) is **not** part of this: ticket 03 measured it and kept it.

@@ -34,6 +34,8 @@ revisions while the record was full length.
 - [ ] `docs/SHORT_REFERENCES.md` §5 ("80 %, not more") records the new derivation, replacing the
       short-read indel argument it gives now; §7 (`prefer_long_reference`) follows if rpoB/hsp65
       get a share of their own.
+- [ ] `MIN_SEQ_ID_IDENTITY`'s doc comment carries the measurement that kept it at 96 % (the per-gene
+      identity distribution, and the empty band above it for hsp65), beside its ADR 0002 pointer.
 
 ## Comments
 
@@ -79,22 +81,40 @@ and in which direction is countable rather than arguable. Raised by code review 
 `D:\cosmic-myc\baselines\read-trimming\` holds `cache.v94.sqlite` + `lab_comparison.v94.tsv`
 (version 94, before 02) and `cache.v96.sqlite` + `lab_comparison.v96.tsv` (after), with a README
 and the analysis scripts. What 02's run showed for this
-ticket: `app_level` moved species -4 and genus +6 over the 1,841 compared samples, so six reads now
-fall below a species floor that untrimmed identity has made stricter. Those six are the first
-reads to look at; they are named in the private notes (`read-trimming-06.md`).
+ticket: `app_level` moved species -4 and genus +6 over the 1,841 compared samples. Those reads are
+named in the private notes (`read-trimming-06.md`). A direct-detection 16S read whose alignment
+fell from 419 to 369 bases (below `MIN_SPECIES_SPAN_16S`, 400) stopped naming anything at all,
+while another sample was *fixed* when untrimmed identity stopped a 400-base reference outscoring
+the full-length records.
 
-The clearest single case is older than 02 and comes from ticket 01, found while reconciling the
-mismatch checklist: one hsp65 read named its species at 96.85 % over 381 reference bases, agreeing
-with the laboratory, and the shorter read scores 95.99 % - just under `MIN_SEQ_ID_IDENTITY` (96 %).
-With that read silent, only a 16S read naming a different complex is left, and a sample that was
-concordant became a `mismatch`. The floor did not move; what it measures did. Both directions are
-in the lab-set record now - that sample is the regression, and a direct-detection 16S read whose
-alignment fell from 419 to 369 bases (below `MIN_SPECIES_SPAN_16S`, 400) stopped naming anything at
-all, while a third sample was *fixed* when trimming stopped a 400-base reference outscoring the
-full-length records. Details in the private notes (`LAB_MISMATCHES.md`).
+2027-01-02: **Ownership of the floors in the list above.** The two 16S floors are ticket 04's,
+`MIN_SEQ_ID_IDENTITY` is measured and kept (next paragraph), and `MIN_H37RV_IDENTITY` has no ticket
+yet - an NTM rpoB read aligning to H37Rv in the low 80s with a noisy tail the old rule cut is still
+the case to look for, and whoever finds one opens the ticket.
 
-2026-12-29: The criterion by which `MIN_SEQ_ID_IDENTITY` is kept or moved here is ADR 0002's, not
-this ticket's to re-argue: a withheld call beats a wrong one, but a floor earns its cost only where
-it is shown to prevent wrong calls at the height it sits. The hsp65 case above is the awkward one
-for that rule - the floor silenced a read that agreed with the laboratory - so it is evidence the
-floor is too high for hsp65, not evidence that caution worked.
+2027-01-02: **`MIN_SEQ_ID_IDENTITY` (96 %) is measured and kept; it is out of this ticket.** The
+case this ticket carried for it does not survive checking (investigation of `lab-comparison/01`,
+private notes `lab-comparison-07.md`):
+
+- The sample was **never concordant**. At version 93 its outcome was `app_discordant` - its 16S and
+  hsp65 reads shared no taxon, so the app named nothing - and at 94 it became `mismatch`. The move
+  was from *not counted* to *counted against*, not from concordant, and the private checklist said
+  otherwise for two revisions.
+- The hsp65 read is no identification at any height. Across the whole lab set, of 54 non-poor hsp65
+  reads with a hit, the median best identity is 100.00 %, the 10th percentile 98.92 % and the
+  minimum 97.00 %; **not one lands between 96 % and 97 %**. Both of that sample's hsp65 reads carry
+  a mixed trace over about 9 % of the window, and every hit within ten of the top is a different MAC
+  species inside 1.1 points - a smeared profile, not a species match. Lowering the floor would admit
+  the 18 sub-96 % hsp65 reads and gain nothing in the empty band above them.
+- The read should not have identified the sample at all, whatever its identity: hsp65 refines only
+  the *M. kansasii*/*gastri* 16S outcome. That is `lab-comparison/07`, and it is where this case
+  belongs.
+
+By ADR 0002 the floor therefore needs no move here: the one read it was said to have silenced
+wrongly was a read no floor should have believed. Recording that in the doc comment is the last box
+below, so the next person does not re-argue it from whichever read is at hand.
+
+2027-01-02: **The 16S identity floor stays with ticket 04, which already owns it.** Ticket 04's
+first bullet is `MIN_SPECIES_IDENTITY_16S` and its 2026-12-29 comment already counts the five reads
+that crossed it; the measurement of those five is added there rather than here or in a ticket of its
+own. What is left in this ticket is its title: the span share.
